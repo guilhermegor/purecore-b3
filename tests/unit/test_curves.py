@@ -1,0 +1,214 @@
+"""Rates by vertex become the factor of one contract's remaining term."""
+
+from collections.abc import Sequence
+
+import numpy as np
+from numpy.typing import NDArray
+import pytest
+
+from purecore_b3 import UncoveredPositionError
+from purecore_b3.curves import convert_rates, interpolate_curve
+
+
+def _curve(*list_values: float) -> NDArray[np.float64]:
+    """Return one scenario and one day of a curve.
+
+    Parameters
+    ----------
+    *list_values : float
+        The value at each vertex.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Shape ``(1, 1, vertices)``.
+    """
+    return np.array([[list_values]], dtype=np.float64)
+
+
+def test_dollar_future_of_the_session() -> None:
+    """B3 prints 5,687.41 for ``DOLG27`` on 2026-12-23."""
+    arr_rate = convert_rates(np.array([0.1366]), days=[26], year_base=252, compounding="compound")
+    arr_coupon = convert_rates(np.array([0.0562]), days=[40], year_base=360, compounding="simple")
+    assert 1000 * 5.6478 * arr_rate[0] / arr_coupon[0] == pytest.approx(5687.41, abs=0.02)
+
+
+def test_di1_future_of_the_session() -> None:
+    """B3 prints a unit price of 92,634.15 for ``DI1Q27`` on 2026-12-23."""
+    arr_rate = convert_rates(np.array([0.1362]), days=[151], year_base=252, compounding="compound")
+    assert 100_000 / arr_rate[0] == pytest.approx(92_634.15, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    ("str_compounding", "float_rate", "float_factor"),
+    [
+        ("simple", 0.1, 1.05),
+        ("compound", 0.21, 1.1),
+        ("simple", -2.0, 1e-7),
+        ("simple", -3.0, 1e-7),
+        ("compound", -1.0, 1e-7),
+        ("compound", -1.5, 1e-7),
+    ],
+)
+def test_conversion_over_half_a_year(
+    *, str_compounding: str, float_rate: float, float_factor: float
+) -> None:
+    """Below the lowest rate of the formula the factor is B3's minimum value.
+
+    Parameters
+    ----------
+    str_compounding : str
+        Capitalization.
+    float_rate : float
+        Annual rate.
+    float_factor : float
+        Expected factor.
+    """
+    arr_factor = convert_rates(
+        np.array([float_rate]),
+        days=[126],
+        year_base=252,
+        compounding=str_compounding,  # type: ignore[arg-type]
+    )
+    assert arr_factor[0] == pytest.approx(float_factor)
+
+
+def test_conversion_uses_the_days_of_each_vertex() -> None:
+    """The last axis is the vertex."""
+    arr_factor = convert_rates(
+        np.full((2, 3, 2), 0.36), days=[10, 20], year_base=360, compounding="simple"
+    )
+    np.testing.assert_allclose(arr_factor[1, 2], [1.01, 1.02])
+
+
+@pytest.mark.parametrize(
+    ("int_target", "float_value"),
+    [(10, 100.0), (20, 110.0), (30, 121.0), (50, 133.1)],
+)
+def test_interpolation_grows_at_a_constant_rate_between_vertices(
+    *, int_target: int, float_value: float
+) -> None:
+    """Halfway in days is halfway in the exponent, and a vertex keeps its value.
+
+    Parameters
+    ----------
+    int_target : int
+        Days of the target.
+    float_value : float
+        Expected value.
+    """
+    arr_value = interpolate_curve(
+        _curve(100.0, 121.0, 133.1), vertex_days=[10, 30, 50], target_days=[int_target]
+    )
+    assert arr_value[0, 0] == pytest.approx(float_value)
+
+
+def test_each_scenario_and_day_reads_its_own_curve() -> None:
+    """The term gets one day shorter in each column."""
+    arr_curves = np.array(
+        [
+            [[1.0, 4.0], [2.0, 8.0], [3.0, 3.0]],
+            [[5.0, 5.0], [6.0, 6.0], [7.0, 28.0]],
+        ]
+    )
+    arr_value = interpolate_curve(arr_curves, vertex_days=[1, 3], target_days=[3, 2, 1])
+    np.testing.assert_allclose(arr_value, [[4.0, 4.0, 3.0], [5.0, 6.0, 7.0]])
+
+
+@pytest.mark.parametrize("int_target", [9, 31, 0, -1])
+def test_a_term_outside_the_curve_raises(int_target: int) -> None:
+    """The document gives no rule there.
+
+    Parameters
+    ----------
+    int_target : int
+        Days of the target.
+    """
+    with pytest.raises(UncoveredPositionError, match="outside the curve"):
+        interpolate_curve(_curve(1.0, 2.0), vertex_days=[10, 30], target_days=[int_target])
+
+
+@pytest.mark.parametrize(
+    ("arr_values", "list_vertex", "list_target", "str_message"),
+    [
+        (np.ones((2, 2)), [1, 2], [1, 1], "scenario, day and vertex"),
+        (np.ones((0, 1, 2)), [1, 2], [1], "scenario, day and vertex"),
+        (np.ones((1, 1, 2)), [1, 2, 3], [1], "one value per vertex"),
+        (np.ones((1, 1, 1)), [1], [1], "at least two vertices"),
+        (np.ones((1, 1, 2)), [2, 2], [2], "increasing"),
+        (np.ones((1, 1, 2)), [0, 2], [1], "positive"),
+        (np.ones((1, 2, 2)), [1, 2], [1], "one target per day"),
+        (_curve(1.0, 0.0), [1, 2], [1], "positive and finite"),
+        (_curve(1.0, -1.0), [1, 2], [1], "positive and finite"),
+        (_curve(1.0, np.nan), [1, 2], [1], "positive and finite"),
+        (_curve(1.0, np.inf), [1, 2], [1], "positive and finite"),
+        (np.ma.masked_invalid(_curve(1.0, np.nan)), [1, 2], [1], "masked"),
+        (_curve(1e-300, 1e300), [1, 3], [2], "too large or too small"),
+    ],
+)
+def test_interpolation_refuses_broken_input(
+    *,
+    arr_values: NDArray[np.float64],
+    list_vertex: Sequence[int],
+    list_target: Sequence[int],
+    str_message: str,
+) -> None:
+    """A wrong factor would become a wrong margin with no error.
+
+    Parameters
+    ----------
+    arr_values : NDArray[np.float64]
+        Curves.
+    list_vertex : Sequence[int]
+        Days of the vertices.
+    list_target : Sequence[int]
+        Days of the targets.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        interpolate_curve(arr_values, vertex_days=list_vertex, target_days=list_target)
+
+
+@pytest.mark.parametrize(
+    ("arr_rates", "list_days", "int_base", "str_message"),
+    [
+        (np.array([0.1]), [1, 2], 252, "one value per vertex"),
+        (np.array(0.1), [1], 252, "one value per vertex"),
+        (np.array([0.1]), [0], 252, "positive"),
+        (np.array([0.1]), [1], 365, "252 or 360"),
+        (np.array([np.nan]), [1], 252, "finite"),
+        (np.array([-np.inf]), [1], 252, "finite"),
+        (np.ma.masked_invalid([np.nan]), [1], 252, "masked"),
+        (np.array([1e300]), [2520], 252, "too large or too small"),
+    ],
+)
+def test_conversion_refuses_broken_input(
+    *, arr_rates: NDArray[np.float64], list_days: Sequence[int], int_base: int, str_message: str
+) -> None:
+    """A missing rate would otherwise become the minimum value.
+
+    Parameters
+    ----------
+    arr_rates : NDArray[np.float64]
+        Annual rates.
+    list_days : Sequence[int]
+        Days of the vertices.
+    int_base : int
+        Days of the year.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        convert_rates(arr_rates, days=list_days, year_base=int_base, compounding="compound")
+
+
+def test_conversion_refuses_an_unknown_capitalization() -> None:
+    """There are two formulas."""
+    with pytest.raises(TypeError, match="(?i)compounding"):
+        convert_rates(
+            np.array([0.1]),
+            days=[1],
+            year_base=252,
+            compounding="continuous",  # type: ignore[arg-type]
+        )

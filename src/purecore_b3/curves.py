@@ -1,0 +1,103 @@
+"""The factor or price of a contract's remaining term, read from a curve by vertex.
+
+B3 publishes scenarios of rates and prices by curve vertex. A contract needs them at its own
+maturity, and :class:`~purecore_b3.portfolio.Scenarios` holds rates and carry as factors for that
+term. For a rate curve: convert each vertex with :func:`convert_rates`, then read the term with
+:func:`interpolate_curve`. A forward price curve needs only the second step.
+
+References
+----------
+.. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025, section 7.2, p. 91-92 (rate
+   conversion), and section 7.3 a, p. 92-93 (forward interpolation).
+   https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=91
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Literal
+
+import numpy as np
+from numpy.typing import NDArray
+
+from purecore_b3._internal.closeout.interpolation import compound_rates, interpolate_forward
+from purecore_b3._internal.utils.typing import type_checker
+
+
+__all__ = [
+    "convert_rates",
+    "interpolate_curve",
+]
+
+
+@type_checker
+def convert_rates(
+    rates: NDArray[np.float64],
+    *,
+    days: Sequence[int],
+    year_base: int,
+    compounding: Literal["simple", "compound"],
+) -> NDArray[np.float64]:
+    """Turn annual rates into the factor of each vertex's term.
+
+    Parameters
+    ----------
+    rates : NDArray[np.float64]
+        Annual rates as fractions (``0.1366`` is 13.66%), with the vertex on the last axis.
+    days : Sequence[int]
+        Days of each vertex on the curve's base: business days when ``year_base`` is 252, and
+        calendar days when it is 360.
+    year_base : int
+        Days of the year, ``252`` or ``360``.
+    compounding : Literal['simple', 'compound']
+        Capitalization of the curve.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Factors with the shape of ``rates``. A rate at or below the lowest one of the formula
+        gives B3's minimum value, ``1e-7``.
+
+    Raises
+    ------
+    ValueError
+        If a rate is missing or not finite, the sizes do not match, a number of days is not
+        positive, the year base is another one, or a factor does not fit a float.
+    """
+    return compound_rates(
+        rates, list_days=days, int_base=year_base, bool_simple=compounding == "simple"
+    )
+
+
+@type_checker
+def interpolate_curve(
+    values: NDArray[np.float64], *, vertex_days: Sequence[int], target_days: Sequence[int]
+) -> NDArray[np.float64]:
+    """Read every scenario's curve of each day at the contract's remaining term.
+
+    Parameters
+    ----------
+    values : NDArray[np.float64]
+        Prices, or factors for each vertex's term, with shape ``(scenarios, days, vertices)``.
+    vertex_days : Sequence[int]
+        Days of each vertex on the curve's interpolation base, increasing.
+    target_days : Sequence[int]
+        Days left to maturity in each day of ``values``, on the same base. With business days and
+        a contract 26 days from maturity, today and the next two days are ``[26, 25, 24]``.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario and a column per day, ready for ``Scenarios``.
+
+    Raises
+    ------
+    ValueError
+        If a value is missing, not finite or not positive, the sizes do not match, or the vertex
+        days are not positive and increasing.
+    UncoveredPositionError
+        If a target is before the first vertex or after the last one.
+    """
+    return interpolate_forward(values, list_vertex_days=vertex_days, list_target_days=target_days)

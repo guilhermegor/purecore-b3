@@ -77,3 +77,61 @@ try:
 except UncoveredPositionError as err:
     print(err)  # OZ1G27: risk formula 4 is not covered
 ```
+
+## Do vértice à margem
+
+Os cenários da B3 vêm por vértice. Aqui são dois cenários, quatro dias (hoje a D+3) e três vértices. O dólar futuro vence em
+26 dias úteis, e cada dia do encerramento encurta o prazo em um.
+
+```python
+from decimal import Decimal
+
+import numpy as np
+
+from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.core0 import calculate_risk
+from purecore_b3.curves import convert_rates, interpolate_curve
+
+business_days = [6, 26, 44]
+calendar_days = [12, 40, 68]
+today = [0.1365, 0.1366, 0.1366]
+up = [0.1423, 0.1427, 0.1441]
+coupon_today = [0.0655, 0.0562, 0.0560]
+coupon_up = [0.1655, 0.1480, 0.1249]
+
+rate = convert_rates(
+    np.array([[today] * 4, [today, up, up, up]]),
+    days=business_days,
+    year_base=252,
+    compounding="compound",
+)
+coupon = convert_rates(
+    np.array([[coupon_today] * 4, [coupon_today, coupon_up, coupon_up, coupon_up]]),
+    days=calendar_days,
+    year_base=360,
+    compounding="simple",
+)
+remaining = [26, 25, 24, 23]
+scenarios = Scenarios(
+    {
+        "dólar": np.array([[5.6478] * 4, [5.6478, 4.97, 4.97, 4.97]]),
+        "juro": interpolate_curve(rate, vertex_days=business_days, target_days=remaining),
+        "cupom": interpolate_curve(coupon, vertex_days=business_days, target_days=remaining),
+    }
+)
+dollar = Future(
+    symbol="DOLG27",
+    formula_id=1,
+    risk_factors={0: "dólar", 1: "juro", 2: "cupom"},
+    multiplier=Decimal(50),
+    trading_unit=Decimal(1000),
+    daily_liquidity_limit=Decimal(10000),
+    minimum_closeout_day=2,
+    days_to_maturity=26,
+    near_maturity_days=1,
+    optimized_closeout=False,
+)
+
+result = calculate_risk([Position(dollar, 1)], scenarios=scenarios)
+print(result.risk)  # 36499.24
+```

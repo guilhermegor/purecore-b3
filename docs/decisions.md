@@ -173,3 +173,62 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | fórmula 8 impressa sem `M × N` | aplica os dois |
 | arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define | levanta `UncoveredPositionError` |
+
+## Curvas por vértice
+
+### Duas funções, e os dias vêm de quem chama
+
+**Escolha:** `convert_rates` transforma a taxa de cada vértice em fator, e `interpolate_curve` lê a curva no
+prazo do contrato em cada cenário e dia. A entrada é `(cenários, dias, vértices)` e a saída é a matriz
+`(cenários, dias)` que `Scenarios` guarda. Uma curva forward de preços usa só a segunda função.
+
+**Por quê:** o pacote não tem calendário. Quem chama dá os dias de cada vértice e o prazo que resta em cada
+coluna, e por isso o pacote não supõe que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
+[`FP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip) traz a curva `CUPOM` com base 360 e base de interpolação 252.
+
+**Descartado:** uma função única, que receberia as duas contagens de dias de uma vez e não serviria à curva
+de preços.
+
+**Como conferir:** o [exemplo](examples.md#do-vertice-a-margem).
+
+### A interpolação é a forward, sobre o fator
+
+**O documento:** define três interpolações ([Fórmulas, seção 7.3, p. 92](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=92)) e não diz qual vale para cada curva.
+
+**Leitura:** a forward (a) é a que o documento escreve para "preço ou fator ao período". A (b) entrega uma
+taxa contínua, e a (c), spline, é a das curvas de volatilidade.
+
+**Evidência que falta:** os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
+não distinguem um método do outro. Entre vértices ficam os dias do encerramento.
+
+### Fora dos vértices levanta erro
+
+**O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo
+([Fórmulas, seção 7.3 a, p. 93](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=93)), e não diz o que fazer quando falta um deles. A regra de repetir o primeiro ou o último
+valor aparece só na spline ([Fórmulas, seção 7.3 c, p. 95](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=95)).
+
+**Escolha:** `UncoveredPositionError`. **Descartado:** repetir a ponta, que daria um fator de outro prazo sem
+aviso.
+
+### A taxa entra em fração
+
+O documento fala em taxa "em percentual", e a função recebe `0,1366` para 13,66%, como o arquivo
+[`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip). Passar `13.66` não levanta erro e dá um fator errado.
+
+### Conferência com os preços de referência de 23/12/2026
+
+Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip), contra o preço de referência do arquivo
+[`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip). Os códigos de capitalização do
+`FP` (0 composta, 1 simples) são leitura deste confronto.
+
+| Contratos | Curvas | Resultado |
+|-----------|--------|-----------|
+| dólar, até 1.258 dias úteis | `PRE` composta 252 e `CUPOM` simples 360 | `DOLG27` dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto |
+| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; é o que se espera se o `CN` corta a taxa na quarta casa |
+| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN` |
+
+**O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
+desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
+Logo a leitura da curva `FCYBR` é consistente, e o que difere é o preço à vista. **O que falta:** um documento
+ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
+arquivos conferidos, e o pacote não o calcula.
