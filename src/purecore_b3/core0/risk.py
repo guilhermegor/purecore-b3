@@ -18,16 +18,16 @@ References
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
-from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
-from purecore_b3._internal.closeout.strategy import open_quantities
-from purecore_b3._internal.utils.typing import type_checker
+from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
@@ -36,7 +36,8 @@ _DECIMAL_CENT = Decimal("0.01")
 _CLS_CONTEXT = Context(prec=400)
 
 
-class _WorstCase(NamedTuple):
+@dataclass(frozen=True)
+class _WorstCase(metaclass=TypeChecker):
     """Losses of one portfolio in its worst scenario, as positive amounts.
 
     Attributes
@@ -80,13 +81,14 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     Raises
     ------
     ValueError
-        If the portfolio is empty or repeats a contract, a risk factor is missing, or an amount is
-        too large to calculate.
+        If the portfolio is empty or repeats a contract, a risk factor is missing, a rate or
+        carry factor is not positive, or an amount is too large to calculate.
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
+    check_common_first_day(tuple_positions)
     dict_flows = {
         cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=scenarios)
         for cls_position in tuple_positions

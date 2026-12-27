@@ -12,16 +12,17 @@ References
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.utils.typing import type_checker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 
 
-class Losses(NamedTuple):
+@dataclass(frozen=True, eq=False)
+class Losses(metaclass=TypeChecker):
     """Losses per scenario, zero or negative as in B3's formulas.
 
     Attributes

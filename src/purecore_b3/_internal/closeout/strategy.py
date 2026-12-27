@@ -11,6 +11,7 @@ References
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from fractions import Fraction
 
 import numpy as np
@@ -55,6 +56,33 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
         cls_position, int_last_day=int(np.count_nonzero(arr_open)), int_horizon=int_horizon
     )
     return np.sign(cls_position.quantity) * arr_open
+
+
+@type_checker
+def check_common_first_day(positions: Sequence[Position]) -> None:
+    """Refuse contracts with optimised closeout that cannot all be closed on the same day.
+
+    The contracts do not say which group they are in, so all of them are compared.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If their first days of closeout differ.
+    """
+    set_days = {
+        cls_position.future.minimum_closeout_day
+        for cls_position in positions
+        if cls_position.future.optimized_closeout
+    }
+    if len(set_days) > 1:
+        raise UncoveredPositionError(
+            f"optimised closeout with different first days is not covered: {sorted(set_days)}"
+        )
 
 
 @type_checker

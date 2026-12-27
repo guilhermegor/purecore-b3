@@ -25,7 +25,12 @@ from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.levels import copy_levels
 from purecore_b3._internal.utils.typing import TypeChecker
-from purecore_b3._internal.validation import require, store_fields, validate_fields
+from purecore_b3._internal.validation import (
+    copy_risk_factor,
+    require,
+    store_fields,
+    validate_fields,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,7 +81,12 @@ class Future(metaclass=TypeChecker):
             self,
             dict_values={
                 "formula_id": int(self.formula_id),
-                "risk_factors": MappingProxyType(dict(self.risk_factors)),
+                "risk_factors": MappingProxyType(
+                    dict(
+                        copy_risk_factor(int_qualifier, str_factor=str_factor)
+                        for int_qualifier, str_factor in self.risk_factors.items()
+                    )
+                ),
                 "minimum_closeout_day": int(self.minimum_closeout_day),
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
@@ -86,7 +96,7 @@ class Future(metaclass=TypeChecker):
             "multiplier must be positive and finite": 0 < float(self.multiplier) < inf,
             "trading_unit must be positive and finite": 0 < float(self.trading_unit) < inf,
             "daily_liquidity_limit must be zero or more, and finite": (
-                0 <= float(self.daily_liquidity_limit) < inf
+                float(self.daily_liquidity_limit) < inf and self.daily_liquidity_limit >= 0
             ),
             "minimum_closeout_day must be positive": self.minimum_closeout_day > 0,
             "days_to_maturity must be positive": self.days_to_maturity > 0,
@@ -129,7 +139,7 @@ class Scenarios(metaclass=TypeChecker):
     levels : Mapping[str, NDArray[np.float64]]
         One matrix per risk factor, all with the same shape: a row per scenario and a column per
         day. Column 0 is today's level and column ``t`` is the level on D+t, also after a contract
-        matures: a rate or carry factor is never zero. These are levels,
+        matures: a rate or carry factor is always positive. These are levels,
         not shocks. The same row is the same scenario in every matrix. The object keeps its own
         read-only copy.
     """

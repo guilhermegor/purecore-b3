@@ -26,7 +26,8 @@ também podem ser sintéticos, para um teste.
 ## Por que um contrato levanta `UncoveredPositionError`?
 
 Porque ele precisa de uma regra que esta versão não tem. A lista está em [Início](index.md). Contar a
-posição como zero daria uma margem menor que a real, sem aviso.
+posição como zero daria uma margem errada, sem aviso: menor que a real, ou maior quando ela protege
+outra posição da carteira.
 
 ## Como adiciono ou atualizo uma dependência?
 

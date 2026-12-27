@@ -106,7 +106,9 @@ def test_losses_of_the_manual() -> None:
     """Section 7.4.2.6 (b), p. 316-317, gives the flow, and 7.6.6, p. 340, its two losses."""
     arr_accumulated = _path(372856, -18135, -131144, -131144, -95844, 28766, -63066)
     cls_losses = measure_losses([np.diff(arr_accumulated, prepend=0)])
-    assert np.concatenate(cls_losses).tolist() == pytest.approx([-63066, -68078])
+    assert [cls_losses.permanent.item(), cls_losses.transitory.item()] == pytest.approx(
+        [-63066, -68078]
+    )
 
 
 def test_half_of_the_position_takes_the_third_adjustment(corn_fall: RiskResult) -> None:
@@ -320,6 +322,16 @@ def test_position_outside_the_scope_raises(
         calculate_risk([Position(cls_future, 10)], scenarios=_corn(70, 69, 67, 63))
 
 
+def test_optimised_contracts_with_different_first_days_raise() -> None:
+    """Section 7.4.2.7, item B.ii, p. 318, needs a day on which the whole group can close."""
+    cls_first = replace(FORWARD, optimized_closeout=True)
+    cls_later = replace(cls_first, symbol="CCMK27", minimum_closeout_day=3)
+    with pytest.raises(UncoveredPositionError, match="different first days"):
+        calculate_risk(
+            [Position(cls_first, 1), Position(cls_later, 1)], scenarios=_corn(70, 69, 68, 68, 68)
+        )
+
+
 def test_optimised_contract_that_closes_on_the_first_day_is_covered() -> None:
     """Section 7.4.2.7, item B.ii, p. 318: the optimised strategy is not applied then."""
     cls_future = replace(FORWARD, optimized_closeout=True)
@@ -342,6 +354,16 @@ def test_optimised_contract_that_closes_on_the_first_day_is_covered() -> None:
             [Position(DI1, 1)],
             {"rate": _path(0, 1, 1, 1), "index": _path(1, 1, 1, 1)},
             "factor is zero",
+        ),
+        (
+            [Position(DOLLAR, 1)],
+            {"dollar": _path(5, 5, 5, 5), "rate": _path(0, 0, 0, 0), "coupon": _path(1, 1, 1, 1)},
+            "rate: a rate or carry factor is zero",
+        ),
+        (
+            [Position(DOLLAR, 1)],
+            {"dollar": _path(5, 5, 5, 5), "rate": _path(1, 1, 1, 1), "coupon": _path(1, 1, -1, 1)},
+            "coupon: a rate or carry factor is zero or negative",
         ),
     ],
 )

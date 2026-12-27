@@ -36,8 +36,8 @@ quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 public
 
 **Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
 0,28999999999999998 não vire 0,28. O risco é cortado depois da soma das perdas, então as duas perdas somadas
-nunca passam dele. A leitura com 8 casas pode subir o valor em até 0,000000005, e só muda o centavo de um
-resultado que esteja a essa distância dele. A escolha da pior carteira também é feita antes do corte.
+nunca passam dele. A leitura com 8 casas pode subir cada perda em até 0,000000005, e portanto o risco, que é a
+soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que esteja a essa distância dele. A escolha da pior carteira também é feita antes do corte.
 
 ### O contrato conta como perto do vencimento a partir de X dias, inclusive
 
@@ -93,7 +93,10 @@ ela chama de comprado ([#4](https://github.com/guilhermegor/purecore-b3/issues/4
 
 **Escolha:** testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
 dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos puderem encerrar a partir
-do mesmo dia.
+do mesmo dia, então primeiros dias diferentes também levantam erro.
+
+**Limite:** o contrato não diz a que grupo pertence. A comparação é entre todos os contratos com
+encerramento otimizado da carteira, e recusa também dois grupos que tenham primeiros dias diferentes.
 
 **Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
 os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
@@ -102,15 +105,15 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` ig
 
 ### Uma posição sem cobertura levanta erro
 
-**Por quê:** ignorar a posição daria uma margem menor que a real, sem aviso. `UncoveredPositionError` diz o
-contrato e o motivo.
+**Por quê:** ignorar a posição daria uma margem errada, sem aviso: menor que a real, ou maior quando a
+posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 
 | Motivo | Por que não é calculado |
 |--------|-------------------------|
 | fórmula de risco fora de 1, 6, 8 e 10 | ainda não implementada ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)) |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
-| precisa do encerramento otimizado | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
+| precisa do encerramento otimizado, ou mistura primeiros dias diferentes nele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.

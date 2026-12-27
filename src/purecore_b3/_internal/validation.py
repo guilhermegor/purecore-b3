@@ -35,6 +35,27 @@ def store_fields(cls_instance: object, *, dict_values: dict[str, object]) -> Non
 
 
 @type_checker
+def copy_risk_factor(int_qualifier: int, *, str_factor: str) -> tuple[int, str]:
+    """Return one entry of a contract's risk factors, checked by the annotations.
+
+    The check of a whole mapping only looks at some of its entries.
+
+    Parameters
+    ----------
+    int_qualifier : int
+        B3's qualifier of the term.
+    str_factor : str
+        Name of the scenario.
+
+    Returns
+    -------
+    tuple[int, str]
+        The same entry, with a plain integer.
+    """
+    return int(int_qualifier), str_factor
+
+
+@type_checker
 def require(bool_condition: bool, *, message: str) -> None:
     """Raise when a condition does not hold.
 

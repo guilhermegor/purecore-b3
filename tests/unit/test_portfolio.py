@@ -43,6 +43,8 @@ def dict_future() -> dict[str, object]:
         ("daily_liquidity_limit", Decimal("Infinity")),
         ("trading_unit", Decimal(-1)),
         ("daily_liquidity_limit", Decimal(-1)),
+        ("daily_liquidity_limit", Decimal("-1e-400")),
+        ("daily_liquidity_limit", Decimal("NaN")),
         ("minimum_closeout_day", 0),
         ("days_to_maturity", 0),
         ("near_maturity_days", -1),
@@ -76,6 +78,19 @@ def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> No
     """
     with pytest.raises(TypeError, match="(?i)multiplier"):
         Future(**{**dict_future, "multiplier": 0.2})  # type: ignore[arg-type]
+
+
+def test_future_refuses_any_risk_factor_that_is_not_text(dict_future: dict[str, object]) -> None:
+    """Every entry is checked, not a sample of them.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    dict_factors = {0: "spot", 1: 123, 2: "carry"}
+    with pytest.raises(TypeError, match="(?i)factor"):
+        Future(**{**dict_future, "risk_factors": dict_factors})  # type: ignore[arg-type]
 
 
 def test_position_refuses_zero_contracts(dict_future: dict[str, object]) -> None:

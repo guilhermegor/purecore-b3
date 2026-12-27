@@ -34,6 +34,7 @@ _INT_CARRY = 2
 _INT_FORWARD = 7
 _INT_SPOT_INDEX = 9
 _FLOAT_MINIMUM = 1e-7
+_TUPLE_POSITIVE = (_INT_RATE, _INT_CARRY)
 
 _Levels = Mapping[int, NDArray[np.float64]]
 
@@ -76,7 +77,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         )
     require(
         bool(np.isfinite(arr_adjustments).all()),
-        message=f"{cls_future.symbol}: a factor is zero or an amount is too large",
+        message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
 
@@ -111,7 +112,12 @@ def _factor_levels(
         str_factor in cls_scenarios.levels,
         message=f"{str_symbol}: no scenario for risk factor {str_factor}",
     )
-    return cls_scenarios.levels[str_factor]
+    arr_levels = cls_scenarios.levels[str_factor]
+    require(
+        int_qualifier not in _TUPLE_POSITIVE or bool((arr_levels > 0).all()),
+        message=f"{str_symbol}: {str_factor}: a rate or carry factor is zero or negative",
+    )
+    return arr_levels
 
 
 @type_checker
