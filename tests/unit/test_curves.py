@@ -212,3 +212,62 @@ def test_conversion_refuses_an_unknown_capitalization() -> None:
             year_base=252,
             compounding="continuous",  # type: ignore[arg-type]
         )
+
+
+def _spoil(obj_bad: object) -> list[int]:
+    """Return a long list of days with one bad entry in the middle.
+
+    The check of the annotation only looks at a sample of a list.
+
+    Parameters
+    ----------
+    obj_bad : object
+        The entry that is not an integer.
+
+    Returns
+    -------
+    list[int]
+        Increasing days, but for that entry.
+    """
+    list_days: list[object] = list(range(1, 1002))
+    list_days[500] = obj_bad
+    return list_days  # type: ignore[return-value]
+
+
+@pytest.mark.parametrize("obj_bad", [501.5, 501.0, True, np.float64(501.5)])
+@pytest.mark.parametrize("str_list", ["days", "vertex_days", "target_days"])
+def test_every_day_has_to_be_an_integer(*, str_list: str, obj_bad: object) -> None:
+    """A fraction of a day would be cut off, and give the factor of another term.
+
+    Parameters
+    ----------
+    str_list : str
+        The list with the bad entry.
+    obj_bad : object
+        The entry.
+    """
+    dict_days = dict.fromkeys(("days", "vertex_days", "target_days"), list(range(1, 1002)))
+    dict_days[str_list] = _spoil(obj_bad)
+    with pytest.raises(TypeError, match="(?i)days"):
+        interpolate_curve(
+            convert_rates(
+                np.full((1, 1001, 1001), 0.1),
+                days=dict_days["days"],
+                year_base=252,
+                compounding="compound",
+            ),
+            vertex_days=dict_days["vertex_days"],
+            target_days=dict_days["target_days"],
+        )
+
+
+def test_numpy_integers_are_days_too() -> None:
+    """Days often come from an array."""
+    list_days = list(np.array([10, 30]))
+    arr_factor = convert_rates(
+        np.array([0.1, 0.1]), days=list_days, year_base=252, compounding="compound"
+    )
+    arr_value = interpolate_curve(
+        arr_factor[None, None], vertex_days=list_days, target_days=list_days[:1]
+    )
+    assert arr_value[0, 0] == pytest.approx(1.1 ** (10 / 252))

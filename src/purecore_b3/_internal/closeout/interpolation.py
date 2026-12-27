@@ -44,7 +44,7 @@ def compound_rates(
         arr_copy.ndim >= 1 and arr_copy.shape[-1] == len(list_days),
         message="rates need one value per vertex on the last axis",
     )
-    arr_years = np.array(list_days, dtype=np.float64) / int_base
+    arr_years = np.array(_copy_days(list_days), dtype=np.float64) / int_base
     require(bool((arr_years > 0).all()), message="every vertex needs a positive number of days")
     require(bool(np.isfinite(arr_copy).all()), message="every rate must be finite")
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
@@ -80,8 +80,8 @@ def interpolate_forward(
         A row per scenario, and a column per day.
     """
     arr_copy = copy_levels(arr_values, str_factor="values")
-    arr_vertex = np.array(list_vertex_days, dtype=np.int64)
-    arr_target = np.array(list_target_days, dtype=np.int64)
+    arr_vertex = np.array(_copy_days(list_vertex_days), dtype=np.int64)
+    arr_target = np.array(_copy_days(list_target_days), dtype=np.int64)
     _check_curves(arr_copy, arr_vertex=arr_vertex, arr_target=arr_target)
     arr_before = np.clip(
         np.searchsorted(arr_vertex, arr_target, side="right") - 1, 0, len(arr_vertex) - 2
@@ -94,6 +94,40 @@ def interpolate_forward(
     with np.errstate(divide="ignore", invalid="ignore", over="ignore", under="ignore"):
         arr_result = arr_low * (arr_copy[:, arr_day, arr_before + 1] / arr_low) ** arr_weight
     return _check_range(arr_result)
+
+
+@type_checker
+def _copy_days(list_days: Sequence[int]) -> list[int]:
+    """Return the days, after checking each one and not a sample of them.
+
+    Parameters
+    ----------
+    list_days : Sequence[int]
+        The caller's days.
+
+    Returns
+    -------
+    list[int]
+        The same days, as plain integers.
+    """
+    return [_copy_day(int_days) for int_days in list_days]
+
+
+@type_checker
+def _copy_day(int_days: int) -> int:
+    """Return one number of days, checked by the annotations.
+
+    Parameters
+    ----------
+    int_days : int
+        A whole number of days.
+
+    Returns
+    -------
+    int
+        The same number, as a plain integer.
+    """
+    return int(int_days)
 
 
 @type_checker
