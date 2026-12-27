@@ -23,7 +23,8 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.closeout.levels import copy_levels
+from purecore_b3._internal.utils.typing import TypeChecker
 from purecore_b3._internal.validation import require, store_fields, validate_fields
 
 
@@ -127,7 +128,8 @@ class Scenarios(metaclass=TypeChecker):
     ----------
     levels : Mapping[str, NDArray[np.float64]]
         One matrix per risk factor, all with the same shape: a row per scenario and a column per
-        day. Column 0 is today's level and column ``t`` is the level on D+t. These are levels,
+        day. Column 0 is today's level and column ``t`` is the level on D+t, also after a contract
+        matures: a rate or carry factor is never zero. These are levels,
         not shocks. The same row is the same scenario in every matrix. The object keeps its own
         read-only copy.
     """
@@ -137,7 +139,10 @@ class Scenarios(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse matrices of different shapes, empty, or with a missing value."""
         validate_fields(self)
-        dict_copies = {str_name: _copy_read_only(arr) for str_name, arr in self.levels.items()}
+        dict_copies = {
+            str_name: copy_levels(arr_level, str_factor=str_name)
+            for str_name, arr_level in self.levels.items()
+        }
         store_fields(self, dict_values={"levels": MappingProxyType(dict_copies)})
         require(len(self.levels) > 0, message="scenarios need at least one risk factor")
         set_shapes = {arr_level.shape for arr_level in self.levels.values()}
@@ -194,22 +199,3 @@ class RiskResult(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type."""
         validate_fields(self)
-
-
-@type_checker
-def _copy_read_only(arr_level: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Return a copy that a later change to the caller's matrix does not reach.
-
-    Parameters
-    ----------
-    arr_level : NDArray[np.float64]
-        The caller's matrix.
-
-    Returns
-    -------
-    NDArray[np.float64]
-        The copy, which refuses a write.
-    """
-    arr_copy = arr_level.copy()
-    arr_copy.setflags(write=False)
-    return arr_copy

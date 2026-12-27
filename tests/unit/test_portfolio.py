@@ -1,6 +1,7 @@
 """The data classes refuse what would later give a wrong margin."""
 
 from decimal import Decimal
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
@@ -99,6 +100,7 @@ def test_position_refuses_zero_contracts(dict_future: dict[str, object]) -> None
         ({"a": np.ones((0, 3))}, "scenarios in rows"),
         ({"a": np.ones((2, 1))}, "scenarios in rows"),
         ({"a": np.array([[1.0, np.nan]])}, "a: every level"),
+        ({"a": np.ma.masked_invalid([[1.0, np.nan]])}, "a: every level.*masked"),
     ],
 )
 def test_scenarios_refuse_a_broken_matrix(
@@ -136,6 +138,18 @@ def test_scenarios_keep_their_own_mapping() -> None:
     cls_scenarios = Scenarios(dict_levels)
     dict_levels.clear()
     assert cls_scenarios.horizon == 2
+
+
+def test_levels_are_a_plain_array(tmp_path: Path) -> None:
+    """A memory map, used for large files, does not keep its own arithmetic.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test.
+    """
+    arr_map = np.memmap(tmp_path / "levels", dtype=np.float64, mode="w+", shape=(2, 3))
+    assert type(Scenarios({"a": arr_map}).levels["a"]) is np.ndarray
 
 
 def test_levels_refuse_a_write() -> None:

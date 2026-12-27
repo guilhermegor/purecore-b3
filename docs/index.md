@@ -28,7 +28,7 @@ O manual da B3 define exatamente três.
 |--------|---------------|---------------|--------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | 7.7, p. 344 | futuros listados |
 | `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | [adiado](https://github.com/guilhermegor/purecore-b3/issues/14) |
-| `core2` | posições à vista alocadas, com garantia depositada pelo participante | soma os N comitentes de maior risco | 7.9, p. 355 | [adiado](https://github.com/guilhermegor/purecore-b3/issues/15) |
+| `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | 7.9, p. 355-357 | [adiado](https://github.com/guilhermegor/purecore-b3/issues/15) |
 
 O participante é o participante de negociação pleno (PNP) ou o participante de liquidação. O que
 separa os módulos é **quem deposita a garantia** e se a operação já foi alocada a um comitente, não

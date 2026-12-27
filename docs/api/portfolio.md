@@ -55,6 +55,9 @@ todas as matrizes.
 Os valores são **níveis**, não choques. Juro e custo de carregamento são fatores para o prazo que
 falta até o vencimento, como `1.0133`, e não taxas anuais. `horizon` devolve o último dia.
 
+Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
+carregamento igual a zero levanta `ValueError`. Se ele já venceu, repita o último valor, que não entra na conta.
+
 ## `RiskResult`
 
 Valores em reais, positivos ou zero, truncados em centavos.
