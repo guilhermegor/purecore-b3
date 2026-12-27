@@ -18,4 +18,3 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
 | `PurecoreB3Error` | base dos erros | [Erros](errors.md) |
 | `UncoveredPositionError` | posição que esta versão não cobre | [Erros](errors.md) |
-| `main` | exemplo do scaffold, sem uso; [sai antes da 0.1.0](https://github.com/guilhermegor/purecore-b3/issues/16) | |

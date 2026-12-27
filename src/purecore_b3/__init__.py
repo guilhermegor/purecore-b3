@@ -8,7 +8,6 @@ from importlib.metadata import PackageNotFoundError, version
 
 from purecore_b3.curves import convert_rates, interpolate_curve
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
-from purecore_b3.main import main
 from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
 
 
@@ -23,7 +22,6 @@ __all__ = [
     "convert_rates",
     "Future",
     "interpolate_curve",
-    "main",
     "Position",
     "PurecoreB3Error",
     "RiskResult",
