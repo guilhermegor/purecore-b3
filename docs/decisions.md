@@ -116,7 +116,7 @@ Nenhuma função objetivo foi inventada.
 
 | O que falta | Onde aparece no exemplo |
 |-------------|-------------------------|
-| exposição unitária ao PFR de cada instrumento: o Manual a define como uma derivada e não dá a fórmula | [p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320) |
+| exposição unitária ao PFR de cada instrumento: o Manual a define como uma derivada e não dá a fórmula | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
 | instrumentos de imunização, operações estruturadas e de rolagem, seus limites e os períodos de cada um | [p. 320-321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320) |
 | quando usar a estruturada só para reduzir o descasamento (D+2) e quando usar o máximo (D+3): o exemplo decide caso a caso | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
 | a ordem entre instrumentos quando mais de um pode reduzir a exposição: o exemplo nunca tem essa escolha | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
