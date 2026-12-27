@@ -135,6 +135,32 @@ engano, e não quem reativa a escrita de propósito pelo NumPy.
 **Como conferir:** `test_scenarios_keep_their_own_levels` e `test_levels_refuse_a_write`, em
 [`test_portfolio.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_portfolio.py). Nenhum módulo de `src/` importa rede ou abre arquivo.
 
+### O preço vem do documento da B3, e não de outra biblioteca
+
+**O documento:** define o preço de cada instrumento, [Fórmulas, seção 3, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) a 68, e até a
+matemática auxiliar: a normal acumulada com os coeficientes, [Fórmulas, seção 7.1 a, p. 88](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=88), e o
+código da bivariada, [Fórmulas, seção 7.1 c, p. 89](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=89).
+
+**Escolha:** implementar aqui essas fórmulas. Foram descartadas duas alternativas:
+
+- **Depender de uma biblioteca de preços**, como as planejadas `purepricing`
+  ([greenfield#50](https://github.com/guilhermegor/greenfield/issues/50)) e `purepricing-br`
+  ([greenfield#51](https://github.com/guilhermegor/greenfield/issues/51)). Elas dizem quanto vale o
+  instrumento, e este pacote diz quanto a B3 pede de margem. Um método melhor lá afastaria a margem daqui.
+- **Receber a função de preço como argumento.** Só a do documento é válida, e outra daria uma margem errada
+  sem aviso.
+
+**Custo:** uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
+cópia segue um dono diferente.
+
+**Uso previsto:** quando houver opções ([#8](https://github.com/guilhermegor/purecore-b3/issues/8)), uma
+biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
+desenvolvimento.
+
+**Como conferir:** as dependências de execução em
+[`pyproject.toml`](https://github.com/guilhermegor/purecore-b3/blob/main/pyproject.toml) não têm nenhuma
+biblioteca de preços.
+
 ### Os cenários são níveis, não choques
 
 É o que a equação 7.4 define: a realização do fator em cada dia, [Manual, seção 7.5.1, p. 336](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336). Choques obrigariam o
