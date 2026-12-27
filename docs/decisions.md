@@ -193,19 +193,50 @@ de preços.
 
 ### A interpolação é a forward, sobre o fator
 
-**O documento:** define três interpolações ([Fórmulas, seção 7.3, p. 92](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=92)) e não diz qual vale para cada curva.
+**O documento:** a versão 1.22 define quatro interpolações ([Fórmulas 1.22, seção 6.4, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)) e não diz qual vale para cada curva.
 
 **Leitura:** a forward (a) é a que o documento escreve para "preço ou fator ao período". A (b) entrega uma
-taxa contínua, e a (c), spline, é a das curvas de volatilidade.
+taxa contínua, a (c), linear, é nova e está na seção seguinte, e a (d), spline, é a das curvas de
+volatilidade.
 
 **Evidência que falta:** os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
 não distinguem um método do outro. Entre vértices ficam os dias do encerramento.
 
+### Curvas de taxa simples em base 360: o método está em aberto
+
+**O documento:** a versão 1.22 acrescenta a interpolação "Linear (360)", para taxa de juros linear em base
+360 ([Fórmulas 1.22, seção 6.4 c, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)). Ela não diz quais curvas a usam. A conversão de taxas e a forward não mudaram em
+relação à 1.19.
+
+**A curva afetada:** `CUPOM` é uma taxa simples em base 360. Mas o arquivo `FP` de 23/12/2026 traz para ela
+`BASE_DE_INTERPOLACAO` 252, em dias de saque, e a fórmula linear conta dias corridos. Nenhuma curva de taxa
+simples dos cenários tem base de interpolação 360.
+
+**A fórmula impressa:** o último fator é `(n − DCa) / 360`. Uma interpolação linear dividiria por
+`DCp − DCa`. Como está impressa, o valor quase não sai do vértice anterior.
+
+**Escolha:** manter a forward e não implementar a linear. Descartado: implementar a fórmula impressa, ou
+corrigir o denominador por conta própria.
+
+**Quanto muda**, no cenário 9998 de 23/12/2026, para o prazo de 25 dias úteis (37 corridos), entre os
+vértices de 12 e 40 dias corridos, com a curva `PRE` e o dólar do mesmo cenário:
+
+| Leitura | Fator do cupom | Preço do dólar futuro |
+|---------|----------------|-----------------------|
+| forward, em dias úteis | 1,006041 | 5.685,65 |
+| linear com o denominador corrigido | 1,005809 | 5.686,96 |
+| linear como impressa | 1,002465 | 5.705,93 |
+
+Entre a forward e a linear corrigida, a maior diferença de fator no primeiro ano é 0,054% (5 dias corridos),
+e na curva toda é 0,12%.
+
+**O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
+
 ### Fora dos vértices levanta erro
 
 **O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo
-([Fórmulas, seção 7.3 a, p. 93](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=93)), e não diz o que fazer quando falta um deles. A regra de repetir o primeiro ou o último
-valor aparece só na spline ([Fórmulas, seção 7.3 c, p. 95](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=95)).
+([Fórmulas 1.22, seção 6.4 a, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)), e não diz o que fazer quando falta um deles. A regra de repetir o primeiro ou o último
+valor aparece só na spline ([Fórmulas 1.22, seção 6.4 d, p. 99](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99)).
 
 **Escolha:** `UncoveredPositionError`. **Descartado:** repetir a ponta, que daria um fator de outro prazo sem
 aviso.

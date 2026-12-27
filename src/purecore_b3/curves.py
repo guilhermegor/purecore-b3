@@ -5,11 +5,14 @@ maturity, and :class:`~purecore_b3.portfolio.Scenarios` holds rates and carry as
 term. For a rate curve: convert each vertex with :func:`convert_rates`, then read the term with
 :func:`interpolate_curve`. A forward price curve needs only the second step.
 
+Version 1.22 also prints a "linear (360)" interpolation for simple 360 rates and does not say which
+curves use it. It is not implemented: see ``docs/decisions.md``.
+
 References
 ----------
-.. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025, section 7.2, p. 91-92 (rate
-   conversion), and section 7.3 a, p. 92-93 (forward interpolation).
-   https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=91
+.. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026, section 6.3, p. 95-96 (rate
+   conversion), and section 6.4 a, p. 96-97 (forward interpolation).
+   https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=95
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """

@@ -6,6 +6,10 @@ Módulo `purecore_b3.curves`: do cenário por vértice ao fator ou preço no pra
 
 ---
 
+!!! warning "Cupom cambial"
+    `interpolate_curve` faz a interpolação forward. A versão 1.22 da B3 também imprime uma linear para taxa
+    simples em base 360, e não diz se ela vale para a curva `CUPOM`. Veja [Decisões](../decisions.md).
+
 ## `convert_rates(rates, *, days, year_base, compounding)`
 
 Transforma taxas ao ano em fatores ao período de cada vértice.
