@@ -119,16 +119,29 @@ O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resul
 **O documento:** perto do primeiro vencimento, a B3 transfere o limite de liquidez diária para o vencimento
 seguinte, e o contrato que a perdeu também pode ter o limite alterado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253).
 No exemplo do Manual, o limite dele vai a zero, [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320). A
-[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf), itens 18 e 19, dá o prazo: 1 dia antes do
+[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF de uma página, de 25/04/2025), itens 18 e 19, dá o prazo: 1 dia antes do
 vencimento para DOL e WDO, e 2 dias para DDI. Não se aplica aos demais.
 
 **O que o pacote faz:** usa o `daily_liquidity_limit` recebido em todos os dias, e **não tem como perceber** a
 transição. O arquivo [`LD` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=LD261223.zip)
 traz um só limite por contrato, e também não a mostra.
 
-**Quando importa:** como o encerramento começa em D+2, o efeito aparece no DOL e no WDO a 3 dias úteis ou menos
-do vencimento, e no DDI a 4 ou menos. Ali o pacote pode supor um encerramento que a B3 não aceitaria. Fora
-desses prazos nada muda. Acompanhe em [#26](https://github.com/guilhermegor/purecore-b3/issues/26).
+**Quando importa:** no DOL e no WDO a 3 dias úteis ou menos do vencimento. Ali o pacote pode supor um
+encerramento que a B3 não aceitaria. O prazo vem de três regras:
+
+- O encerramento começa em D+2, e a transição, um dia antes do vencimento.
+- Os dois contratos têm encerramento otimizado (item 21 da tabela). Quem leva mais de um dia para sair já
+  levanta `UncoveredPositionError`, então só o limite de D+2 entra na conta. Isso exige
+  `optimized_closeout=True`, como a tabela manda.
+- O vencimento seguinte passa a ter um limite **maior**. Com o limite antigo, ele sai em D+2 do mesmo jeito
+  ou levanta erro, e a margem não fica errada.
+
+O DDI, que teria a transição 2 dias antes, é da fórmula 7, ainda não coberta.
+
+**Descartado:** recusar todo DOL e WDO perto do vencimento, porque o pacote não reconhece contrato pelo
+nome.
+
+**Como conferir:** a tabela e o arquivo `LD` nos links acima. Acompanhe em [#26](https://github.com/guilhermegor/purecore-b3/issues/26).
 
 ### Os dados entram como argumento
 
@@ -202,4 +215,4 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24 ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas 1, 6, 8 e 10 são iguais nas duas, pelo texto dos PDFs ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
