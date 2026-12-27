@@ -132,8 +132,9 @@ taxa `H` que está dentro do preço é a de cada dia.
 | "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)" | `v × S × i / c` | `M × N` | [Fórmulas, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 q, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
 | "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)" | `S × i / c / v` | `M × N` | [Fórmulas, seção 2.2 w, p. 14-15](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 r, p. 36-37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
 
-Um índice `índice[t−1]` igual a zero, e na fórmula 22 um valor forward `v` igual a zero, são trocados
-por `0,0000001`, o valor mínimo da B3:
+Um índice de hoje (D+0) igual a zero, e na fórmula 22 um valor forward `v` igual a zero, são trocados
+por `0,0000001`, o valor mínimo da B3. Um índice zero de D+1 em diante, ou negativo em qualquer dia,
+levanta `ValueError`: veja [Decisões](decisions.md#zero-e-sinal-trocado-sao-recusados).
 
 > "valor_mínimo = (10)−7"
 >

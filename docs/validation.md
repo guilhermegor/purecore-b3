@@ -56,8 +56,21 @@ contra um número da B3.
 | 3 | `CHFG27` | 6582,4 | 6629,105 | 0,70% |
 | 5 | `T05H27` | 105,3 a 105,8 | 104,2243 | 1,0% a 1,5% |
 
-As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**. Na 5, o preço de referência fica
-perto do próprio `S` (104,1946), e não de `S × c`: o pacote segue o documento. Os testes das fórmulas
+As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**.
+
+O que se tentou na fórmula 5, sem achar a causa:
+
+- O arquivo `MP` dá o mesmo mapeamento aos cinco grupos, sem intervalo de vencimento: `S` é o fator do
+  título (`T02Y`, `T05Y`, `T10Y`, `T10UY`, `T30Y`), `c` é o `CUPOM` (taxa, base 360) e `H` é o `DOLAR`.
+  Não há outra curva para o qualificador `2`.
+- Os dez contratos têm o preço de referência entre −0,6% e +0,1% de `S`. No `T10H27` os dois são iguais:
+  105,8906.
+- Com `c` igual ao fator do `CUPOM` para o prazo, o preço ficaria acima de `S` em cerca de 1,3% nos
+  vencimentos de março, e mais nos de junho.
+
+**Leitura sem prova:** o fator do título já parece ser um preço futuro, e o `c` do preço de referência
+estaria perto de 1. Nenhum documento diz isso, então o pacote segue a fórmula, e o `c` é o que quem chama
+passar. Os testes das fórmulas
 15, 16 e 22 estão em
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
 

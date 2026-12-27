@@ -163,6 +163,33 @@ Elas pedem dados que `Future` não tem, e por isso levantam `UncoveredPositionEr
 | 18 (SCS), [Fórmulas, seção 2.2 m, p. 9-10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=9) | o mesmo que a 13, e o spread para o prazo de `T0` |
 | 19 (termo de metais), [Fórmulas, seção 2.2 u, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | o preço negociado `S_start` e a fórmula de apreçamento do termo |
 
+### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
+
+**O que se viu:** o preço calculado com os níveis do arquivo `CN` difere do preço de referência do
+arquivo `MT`, de 0,28% a 1,5%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+
+**Escolha:** calcular, porque a fórmula é a do documento.
+
+**Por quê:** a diferença pode vir de como os níveis foram lidos do `CN`, e os níveis são entrada de quem
+chama o pacote. Nada prova que a fórmula esteja errada, e nada prova que esteja certa: a margem dessas
+quatro fórmulas não foi comparada com a B3.
+
+**Descartado:** levantar `UncoveredPositionError`. Deixaria sem cálculo nenhum posições cuja fórmula o
+documento define por inteiro.
+
+**Como conferir:** repetir a tabela de [Validação](validation.md) e comparar a margem com o simulador
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### As fórmulas cobertas são iguais nas versões 1.19 e 1.22
+
+**O que se fez:** as fórmulas de risco (p. 4-16) e de apreçamento (p. 33-38) da
+[versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), de dezembro de 2026, foram lidas como páginas e comparadas com o código.
+
+**Resultado:** 1, 2, 3, 5 a 12, 15 a 17 e 20 a 22 não mudaram. A fórmula 4 (ouro) saiu, na parte de
+risco e na de apreçamento.
+
+**Escolha:** manter a 4. Ela segue **só a versão 1.19**.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

@@ -36,7 +36,8 @@ nem chama sistema algum.
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
-comparado com o simulador da B3.
+comparado com o simulador da B3. Nas fórmulas 2, 3, 5 e 7, o preço difere do da B3 sem causa
+conhecida: veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação

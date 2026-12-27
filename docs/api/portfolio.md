@@ -34,19 +34,23 @@ da moeda contra o dólar, `9` índice à vista e `10` índice de spread.
 |---------|----------------|
 | 1, 8 | `0`, `1` e `2` |
 | 2, 3 | `0`, `1`, `2`, `3` e `5` |
-| 4 | `0` e `1` |
+| 4 ¹ | `0` e `1` |
 | 5 | `0`, `2` e `3` |
 | 6 | `1` e `9` |
 | 7 | `0`, `3` e `9` |
 | 9 | `0`, `6` e `9` |
 | 10 | `7` |
 | 11 | `3` e `7` |
-| 12 | `5` e `7` |
+| 12 ¹ | `5` e `7` |
 | 15 | `3`, `5` e `7` |
 | 16 | `1`, `5`, `9` e `10` |
 | 17 | `0`, `3`, `5`, `9` e `10` |
 | 20 | `3`, `7` e `8` |
-| 21, 22 | `0`, `1`, `2` e `7` |
+| 21 ¹, 22 | `0`, `1`, `2` e `7` |
+
+¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
+[Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a
+versão 1.19 do documento.
 
 ## `Position`
 

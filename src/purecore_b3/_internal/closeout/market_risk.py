@@ -117,6 +117,10 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
             f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
         )
     cls_formula = _DICT_FORMULAS[cls_future.formula_id]
+    require(
+        cls_formula.has_unit or cls_future.trading_unit == 1,
+        message=f"{cls_future.symbol}: formula {cls_future.formula_id}: trading_unit must be 1",
+    )
     dict_levels = {
         int_qualifier: _factor_levels(
             cls_future, int_qualifier=int_qualifier, cls_scenarios=cls_scenarios
@@ -137,10 +141,6 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     require(
         bool(np.isfinite(arr_adjustments).all()),
         message=f"{cls_future.symbol}: an amount is too large",
-    )
-    require(
-        cls_formula.has_unit or cls_future.trading_unit == 1,
-        message=f"{cls_future.symbol}: formula {cls_future.formula_id}: trading_unit must be 1",
     )
     return arr_adjustments
 

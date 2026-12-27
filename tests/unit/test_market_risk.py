@@ -5,11 +5,47 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from purecore_b3 import Future, Scenarios, UncoveredPositionError
+from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
+from purecore_b3.core0 import calculate_risk
 
 
 _Paths = dict[int, tuple[float, float]]
+
+
+def _future(
+    int_formula: int, *, list_qualifiers: list[int], int_size: int = 1, int_unit: int = 1
+) -> Future:
+    """Return a contract that reads the factor ``q<n>`` for each qualifier ``n``.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    list_qualifiers : list[int]
+        Qualifiers of the formula.
+    int_size : int
+        Multiplier.
+    int_unit : int
+        Trading unit.
+
+    Returns
+    -------
+    Future
+        The contract, which closes in one day.
+    """
+    return Future(
+        symbol="TEST",
+        formula_id=int_formula,
+        risk_factors={int_qualifier: f"q{int_qualifier}" for int_qualifier in list_qualifiers},
+        multiplier=Decimal(int_size),
+        trading_unit=Decimal(int_unit),
+        daily_liquidity_limit=Decimal(100),
+        minimum_closeout_day=2,
+        days_to_maturity=54,
+        near_maturity_days=3,
+        optimized_closeout=False,
+    )
 
 
 def _adjust(
@@ -33,17 +69,8 @@ def _adjust(
     float
         Reais.
     """
-    cls_future = Future(
-        symbol="TEST",
-        formula_id=int_formula,
-        risk_factors={int_qualifier: f"q{int_qualifier}" for int_qualifier in dict_paths},
-        multiplier=Decimal(int_size),
-        trading_unit=Decimal(int_unit),
-        daily_liquidity_limit=Decimal(1),
-        minimum_closeout_day=2,
-        days_to_maturity=54,
-        near_maturity_days=3,
-        optimized_closeout=False,
+    cls_future = _future(
+        int_formula, list_qualifiers=list(dict_paths), int_size=int_size, int_unit=int_unit
     )
     cls_scenarios = Scenarios(
         {
@@ -219,3 +246,63 @@ def test_trading_unit_of_a_formula_without_it_raises(
     """
     with pytest.raises(ValueError, match="trading_unit must be 1"):
         _adjust(int_formula, dict_paths=dict_paths, int_unit=2)
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths", "list_expected"),
+    [
+        (
+            5,
+            {
+                0: [[100, 110, 120], [100, 90, 80]],
+                2: [[2, 2, 2], [1, 1, 1]],
+                3: [[5, 6, 7], [5, 4, 3]],
+            },
+            [[120, 140], [-40, -30]],
+        ),
+        (
+            16,
+            {
+                1: [[1, 1, 1], [2, 4, 5]],
+                5: [[1, 1, 1], [1, 1, 2]],
+                9: [[10, 20, 20], [10, 10, 30]],
+                10: [[1, 1, 3], [2, 4, 4]],
+            },
+            [[-1, -2], [-0.75, -0.65]],
+        ),
+    ],
+)
+def test_every_day_of_every_scenario_is_adjusted(
+    *, int_formula: int, dict_paths: dict[int, list[list[int]]], list_expected: list[list[float]]
+) -> None:
+    """Each day uses its own levels and the day before, one scenario per row.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : dict[int, list[list[int]]]
+        Level of each qualifier, a row per scenario and a column per day.
+    list_expected : list[list[float]]
+        The adjustments from D+1.
+    """
+    cls_future = _future(int_formula, list_qualifiers=list(dict_paths))
+    cls_scenarios = Scenarios(
+        {f"q{key}": np.array(value, dtype=np.float64) for key, value in dict_paths.items()}
+    )
+    arr_adjustments = daily_adjustments(cls_future, cls_scenarios=cls_scenarios)
+    assert arr_adjustments == pytest.approx(np.array(list_expected, dtype=np.float64))
+
+
+def test_margin_with_a_trading_unit_goes_through_the_whole_calculation() -> None:
+    """Two long contracts of 50 x 1,000 lose 0.1 on D+1 and again on D+2."""
+    cls_future = _future(1, list_qualifiers=[0, 1, 2], int_size=50, int_unit=1000)
+    cls_scenarios = Scenarios(
+        {
+            "q0": np.array([[5, 4.9, 4.8, 4.8]]),
+            "q1": np.ones((1, 4)),
+            "q2": np.ones((1, 4)),
+        }
+    )
+    cls_result = calculate_risk([Position(cls_future, 2)], scenarios=cls_scenarios)
+    assert cls_result.risk == Decimal("20000.00")
