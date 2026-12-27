@@ -271,3 +271,46 @@ def test_numpy_integers_are_days_too() -> None:
         arr_factor[None, None], vertex_days=list_days, target_days=list_days[:1]
     )
     assert arr_value[0, 0] == pytest.approx(1.1 ** (10 / 252))
+
+
+@pytest.mark.parametrize("int_base", [252, 360])
+def test_the_exact_limit_of_the_simple_rate_gives_the_minimum(int_base: int) -> None:
+    """The document puts ``i <= -T / t`` on the minimum, whatever the binary rounding.
+
+    Parameters
+    ----------
+    int_base : int
+        Days of the year.
+    """
+    list_days = list(range(1, 2001))
+    arr_factor = convert_rates(
+        -int_base / np.array(list_days), days=list_days, year_base=int_base, compounding="simple"
+    )
+    np.testing.assert_array_equal(arr_factor, np.full(len(list_days), 1e-7))
+
+
+def test_conversion_refuses_a_curve_with_no_vertex() -> None:
+    """An empty result would pass for a curve."""
+    with pytest.raises(ValueError, match="at least one vertex"):
+        convert_rates(np.empty((2, 0)), days=[], year_base=252, compounding="simple")
+
+
+@pytest.mark.parametrize("float_ulps", [1, 2, 3])
+@pytest.mark.parametrize("int_base", [252, 360])
+def test_a_simple_rate_just_above_the_limit_never_gives_zero(
+    *, int_base: int, float_ulps: int
+) -> None:
+    """Rounding can give a factor of zero there, which becomes the minimum.
+
+    Parameters
+    ----------
+    int_base : int
+        Days of the year.
+    float_ulps : int
+        How many binary steps above the limit.
+    """
+    list_days = list(range(1, 2001))
+    arr_rates = -int_base / np.array(list_days)
+    arr_rates += float_ulps * np.abs(np.spacing(arr_rates))
+    arr_factor = convert_rates(arr_rates, days=list_days, year_base=int_base, compounding="simple")
+    assert (arr_factor > 0).all()

@@ -44,12 +44,16 @@ def compound_rates(
         arr_copy.ndim >= 1 and arr_copy.shape[-1] == len(list_days),
         message="rates need one value per vertex on the last axis",
     )
-    arr_years = np.array(_copy_days(list_days), dtype=np.float64) / int_base
+    require(arr_copy.size > 0, message="rates need at least one vertex")
+    arr_days = np.array(_copy_days(list_days), dtype=np.float64)
+    arr_years = arr_days / int_base
     require(bool((arr_years > 0).all()), message="every vertex needs a positive number of days")
     require(bool(np.isfinite(arr_copy).all()), message="every rate must be finite")
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        arr_simple = arr_copy * arr_years + 1
+        arr_above = (arr_copy > -int_base / arr_days) & (arr_simple > 0)
         arr_factors = (
-            np.where(arr_copy > -1 / arr_years, arr_copy * arr_years + 1, _FLOAT_MINIMUM)
+            np.where(arr_above, arr_simple, _FLOAT_MINIMUM)
             if bool_simple
             else np.where(arr_copy > -1, (1 + arr_copy) ** arr_years, _FLOAT_MINIMUM)
         )

@@ -4,6 +4,9 @@ Módulo `purecore_b3.curves`: do cenário por vértice ao fator ou preço no pra
 
 > **Veja também:** [Tipos](portfolio.md) · [Método](../method.md) · [Exemplo](../examples.md)
 
+As duas funções também são exportadas por `purecore_b3`: `from purecore_b3 import convert_rates` e
+`from purecore_b3.curves import convert_rates` dão a mesma função.
+
 ---
 
 !!! warning "Cupom cambial"
@@ -31,5 +34,23 @@ Lê a curva de cada cenário e dia no prazo que resta, e devolve a matriz `(cen�
 | `vertex_days` | sequência de `int` | dias de cada vértice na base de interpolação, crescentes |
 | `target_days` | sequência de `int` | prazo que resta em cada dia de `values`, na mesma base |
 
-As duas levantam `ValueError` para entrada errada. `interpolate_curve` levanta `UncoveredPositionError`
-quando o prazo fica antes do primeiro vértice ou depois do último.
+As duas levantam `ValueError` para um valor errado e `TypeError` para um tipo errado: um dia que não é
+inteiro, outra palavra em `compounding`, ou dias que não são uma sequência. Um array do NumPy não é uma
+sequência: passe `dias.tolist()`.
+
+## Prazo fora da curva
+
+`interpolate_curve` levanta `UncoveredPositionError` quando o prazo de **qualquer** dia fica antes do
+primeiro vértice ou depois do último, e não devolve a matriz. O prazo zero, o do dia do vencimento, está
+sempre fora.
+
+- **Contrato perto do vencimento:** com o primeiro vértice em 6 dias, um contrato a 7 dias do vencimento
+  levanta erro em `[7, 6, 5]`, mesmo que o encerramento não chegue ao terceiro dia. A curva não cobre esse
+  contrato.
+- **Colunas depois do vencimento:** não peça prazo para elas. Interpole só até o último dia antes do
+  vencimento e repita a última coluna, como em [`Scenarios`](portfolio.md#scenarios).
+
+## Dias que mudam de um dia para o outro
+
+`days` e `vertex_days` valem para todos os dias da chamada. Se os dias de um vértice mudam com o dia do
+encerramento, converta cada dia com os seus, como no [exemplo](../examples.md#dias-do-vertice-em-cada-data).

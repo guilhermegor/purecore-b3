@@ -232,6 +232,20 @@ e na curva toda é 0,12%.
 
 **O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
 
+### Os dias de um vértice em D+1, D+2 e seguintes: em aberto
+
+**O que se sabe:** o arquivo `CN` traz um valor por vértice, sem a data de cada dia do encerramento. O vértice
+da `CUPOM` é contado em dias corridos, e o da `PRE`, em dias de saque. Se o vértice guarda a contagem de dias
+de saque, a contagem de dias corridos muda com a data: os vértices de 6 e 26 dias de saque ficam a 12 e 40
+dias corridos de 23/12/2026, e a 9 e 37 de 28/12/2026.
+
+**O que nenhuma fonte lida diz:** se, em D+t, o vértice é um prazo fixo ou uma data fixa. Foram consultados o
+Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
+
+**Escolha:** o pacote não supõe nenhuma das duas. Cada chamada usa uma lista de dias, e quem chama converte
+cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
+Passar uma lista só para todos os dias é afirmar que a contagem não muda.
+
 ### Fora dos vértices levanta erro
 
 **O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo

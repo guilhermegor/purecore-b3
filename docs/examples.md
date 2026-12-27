@@ -133,3 +133,29 @@ index = Future(
 result = calculate_risk([Position(index, 1)], scenarios=scenarios)
 print(result.risk)  # 30821.03
 ```
+
+## Dias do vértice em cada data
+
+`convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
+o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de
+hoje (23/12/2026) e dos três dias de saque seguintes. A B3 não diz se é assim: veja
+[Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-em-aberto).
+
+```python
+import numpy as np
+
+from purecore_b3.curves import convert_rates, interpolate_curve
+
+calendar_days = [[12, 40], [12, 40], [9, 37], [9, 37]]  # hoje, D+1, D+2, D+3
+rates = np.array([[[0.0655, 0.0562]] * 4])  # (cenários, dias, vértices)
+
+factors = np.stack(
+    [
+        convert_rates(rates[:, day], days=days, year_base=360, compounding="simple")
+        for day, days in enumerate(calendar_days)
+    ],
+    axis=1,
+)
+coupon = interpolate_curve(factors, vertex_days=[6, 26], target_days=[25, 24, 23, 22])
+print(coupon.round(6))  # [[1.006041 1.005838 1.005154 1.004947]]
+```
