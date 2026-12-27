@@ -49,6 +49,10 @@ se o investidor é pessoa física ou instituição.
 O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
 [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
+A versão 1.19 não define as fórmulas 14, 23 e 24. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, define a 23 e a
+24, que ainda não são cobertas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não
+lista mais a fórmula 4.
+
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
 !!! warning "Uma exceção que o pacote não percebe"
