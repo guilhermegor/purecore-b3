@@ -10,11 +10,24 @@ entradas específicas do projeto conforme elas surgirem nas issues.
 ## Como instalo?
 
 ```bash
-pip install <project_name>
+pip install purecore-b3
 ```
 
-Troque pelo nome real da distribuição e pelos extras, se houver (por exemplo,
-`pip install "<project_name>[web]"`).
+## O número é a margem que a B3 vai cobrar?
+
+Não. É uma estimativa, de uma implementação independente. A B3 usa os próprios cenários e considera a
+carteira inteira e as garantias. Veja o que já foi conferido em [Validação](validation.md).
+
+## De onde vêm os cenários?
+
+De quem chama. O pacote não baixa nada. A B3 publica os cenários de cada sessão em arquivos, e eles
+também podem ser sintéticos, para um teste.
+
+## Por que um contrato levanta `UncoveredPositionError`?
+
+Porque ele precisa de uma regra que esta versão não tem. A lista está em [Início](index.md). Contar a
+posição como zero daria uma margem errada, sem aviso: menor que a real, ou maior quando ela protege
+outra posição da carteira.
 
 ## Como adiciono ou atualizo uma dependência?
 

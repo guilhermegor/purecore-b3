@@ -1,44 +1,19 @@
-# **Referência da API**
+# **Índice de nomes públicos**
 
-Interface pública desta biblioteca.
+Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do módulo, como
+`purecore_b3.core0`.
 
-> **Veja também:** [Uso](../usage.md)
-
----
-
-## Módulo: `main`
-
-Módulo de ponto de entrada. Estenda-o com as funções públicas da sua biblioteca.
-
-### `main() -> None`
-
-Executa o ponto de entrada da biblioteca. Troque o corpo pela lógica de nível superior do seu projeto.
-
-```python
-from <package_name>.main import main
-
-main()
-```
+> **Veja também:** [Visão geral](index.md)
 
 ---
 
-## Adicionando novos módulos
-
-Coloque os novos módulos em `src/<package_name>/`. Exporte os símbolos públicos em `src/<package_name>/__init__.py` para que quem usa a biblioteca possa fazer:
-
-```python
-from <package_name> import my_function
-```
-
-Siga a convenção de uma classe por arquivo: funções utilitárias sem estado compartilhado ficam no nível do módulo, e não dentro de uma classe.
-
----
-
-## Convenções
-
-| Convenção | Regra |
-|-----------|-------|
-| Type hints | Obrigatórias em todas as funções públicas, inclusive o retorno `-> None` |
-| Docstrings | Estilo NumPy; explique o *porquê*, não o *quê* |
-| Nomes de variáveis | Com prefixo de tipo (`str_`, `list_`, `cls_`, `dict_`, …) |
-| Testes | `unittest`; uma asserção por teste; nome no formato `test_<unit>_<scenario>_<expected>` |
+| Nome | O que é | Página |
+|------|---------|--------|
+| `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `Future` | um contrato futuro e os parâmetros dele | [Tipos](portfolio.md) |
+| `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
+| `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
+| `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
+| `PurecoreB3Error` | base dos erros | [Erros](errors.md) |
+| `UncoveredPositionError` | posição que esta versão não cobre | [Erros](errors.md) |
+| `main` | exemplo do scaffold, sem uso; [sai antes da 0.1.0](https://github.com/guilhermegor/purecore-b3/issues/16) | |

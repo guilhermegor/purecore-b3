@@ -20,11 +20,22 @@
 
 Implementação independente, em Python, do CORE, o método de margem da câmara da B3
 
-<!-- optional section: delete it when the project has no feature list -->
+O pacote só calcula: recebe a carteira e os cenários de risco e devolve a margem. Não baixa arquivo
+nem chama sistema algum.
+
 <!-- slug: features -->
 ## Funcionalidades
 
-- As capacidades que importam para quem usa, uma por linha.
+- **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
+- **Posição sem cobertura levanta erro**, nunca conta como zero. A exceção são os fatores de risco
+  independentes, que o pacote ainda não percebe: veja
+  [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
+- **Cada regra com a fonte:** documento, seção e página da B3, em
+  [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
+
+Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
+comparado com o simulador da B3.
 
 <!-- slug: documentation -->
 ## Documentação
@@ -66,8 +77,41 @@ no lugar, rode o `init` por `bash bin/poe_exec.sh init`, para que o bundle de CA
 <!-- slug: usage -->
 ### Uso
 
-Rode o projeto pelos pontos de entrada em `src/`; troque este parágrafo pelos comandos que as
-pessoas usuárias executam primeiro.
+```python
+from decimal import Decimal
+
+import numpy as np
+
+from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.core0 import calculate_risk
+
+corn = Future(
+    symbol="CCMH27",
+    formula_id=10,  # futuro baseado em curva forward
+    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(2000),
+    minimum_closeout_day=2,
+    days_to_maturity=54,
+    near_maturity_days=3,
+    optimized_closeout=False,
+)
+scenarios = Scenarios(
+    {
+        "milho": np.array(
+            [
+                [72.83, 70.10, 67.35, 66.00],  # um cenário por linha: hoje, D+1, D+2, D+3
+                [72.83, 75.20, 77.49, 78.00],
+            ]
+        )
+    }
+)
+
+result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
+print(result.risk)  # 24660.00
+print(result.worst_scenario)  # 0
+```
 
 <!-- slug: project-structure -->
 ## Estrutura do projeto
@@ -78,7 +122,7 @@ purecore-b3/
 ├── .specs/         specs de funcionalidades e trackers de backlog
 ├── bin/            scripts de gate e utilitários
 ├── docs/           documentação publicada
-├── src/            código da aplicação
+├── src/            código do pacote
 ├── tests/
 │   ├── unit/
 │   └── integration/
@@ -115,8 +159,9 @@ comunidade conhece; o `bin/poe_exec.sh` cobre os casos em que ele não basta:
 <!-- slug: public-api -->
 ## API pública
 
-A superfície pública é o que o `__init__.py` do pacote lista em `__all__`; tudo o que está em
-`_internal/` é privado.
+Os tipos e os erros vêm de `purecore_b3`, e o cálculo vem de `purecore_b3.core0`. Tudo o que está em
+`_internal/` é privado. Veja a
+[referência da API](https://guilhermegor.github.io/purecore-b3/latest/api/).
 
 <!-- slug: publishing -->
 ## Publicação
@@ -139,7 +184,7 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 <!-- slug: authors -->
 ## Autores
 
-- guilhermegor — [GitHub](https://github.com/guilhermegor) | [LinkedIn](https://www.linkedin.com/in/your-linkedin-handle)
+- guilhermegor — [GitHub](https://github.com/guilhermegor) | [LinkedIn](https://www.linkedin.com/in/guilhermegor)
 
 <!-- slug: useful-links -->
 ## Links úteis
@@ -150,5 +195,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx).</sub>
+<sub>Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx).</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->

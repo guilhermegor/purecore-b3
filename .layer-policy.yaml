@@ -5,6 +5,8 @@ annotation_only:
   pandas: >-
     Annotation only. Build a frame with utils.frames.from_cursor; read one with
     utils.tabular_reader.read_table / read_query (they enforce a FileContract + dtypes).
+  numpy: >-
+    Annotation only outside _internal/closeout, which owns the array calculations.
 
 src_prefix_depth: 2
 src_prefix_marker: _internal
@@ -12,6 +14,10 @@ src_prefix_marker: _internal
 layers:
   __root__:
     allow: {}
+
+  closeout:
+    allow:
+      numpy: "the margin calculation: 10,000 scenarios by 10 days for each position"
 
   utils:
     allow:
