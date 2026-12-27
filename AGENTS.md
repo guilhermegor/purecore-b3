@@ -30,8 +30,8 @@ nothing else: data comes in as arguments. The design is `.specs/purecore-b3/desi
 - **No I/O and no import of `opendata-b3` or `integrations-b3`.** Reading B3's files belongs to the
   first, and calling its simulator to the second.
 - **Follow B3's documents only.** Every rule cites document, date, section and page, in the
-  docstring's `References` and in `docs/method.md`, with a literal quote and a link to the page
-  (`#page=N`). Check the quote against the PDF, never from memory.
+  docstring's `References`. The literal quote and the link to its page (`#page=N`) go in
+  `docs/method.md`, once. Check the quote against the PDF, never from memory.
 - **Explain every decision in `docs/decisions.md`:** what, why, what was rejected and how to check
   it. A reading that no document states is marked as one, with its evidence.
 - **A position the engine does not cover raises `UncoveredPositionError`.** It never counts as zero

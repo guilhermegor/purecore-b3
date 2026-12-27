@@ -4,7 +4,9 @@ References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (a),
    p. 255-256 (futures), and section 7.4.2.7, p. 317-319 (optimised closeout).
-   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
 from __future__ import annotations

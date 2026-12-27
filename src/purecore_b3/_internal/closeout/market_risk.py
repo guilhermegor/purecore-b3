@@ -10,7 +10,9 @@ References
 ----------
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas 1 (p. 4), 6 (p. 6),
    8 (p. 10) and 10 (p. 11); pricing formulas, p. 32-36.
-   https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf
+   https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
 from __future__ import annotations

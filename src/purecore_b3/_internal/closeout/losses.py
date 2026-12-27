@@ -4,7 +4,9 @@ References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 7.6.4 to 7.6.6,
    p. 338-341.
-   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.utils.typing import type_checker
+from purecore_b3._internal.validation import require
 
 
 class Losses(NamedTuple):
@@ -48,7 +51,12 @@ def measure_losses(list_flows: Sequence[NDArray[np.float64]]) -> Losses:
     Losses
         A value per scenario.
     """
-    arr_accumulated = np.cumsum(np.sum(list_flows, axis=0), axis=1)
+    with np.errstate(invalid="ignore", over="ignore"):
+        arr_accumulated = np.cumsum(np.sum(list_flows, axis=0), axis=1)
+    require(
+        bool(np.isfinite(arr_accumulated).all()),
+        message="the portfolio's amounts are too large to add up",
+    )
     arr_permanent = np.minimum(arr_accumulated[:, -1], 0.0)
     arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
     return Losses(permanent=arr_permanent, transitory=arr_worst - arr_permanent)

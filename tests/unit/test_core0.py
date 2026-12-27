@@ -243,6 +243,14 @@ def test_adjustment_too_large_for_a_float_raises() -> None:
         daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
 
 
+@pytest.mark.filterwarnings("ignore:overflow encountered")
+def test_portfolio_too_large_for_a_float_raises() -> None:
+    """Each adjustment is finite, and the quantity takes it past the limit."""
+    cls_future = replace(FORWARD, multiplier=Decimal("1e308"))
+    with pytest.raises(ValueError, match="too large to add up"):
+        calculate_risk([Position(cls_future, 2)], scenarios=_corn(0, -1, 0, 0))
+
+
 def test_amount_is_truncated_to_cents() -> None:
     """B3 truncates too: 7118.38088 is published as 7118.3808."""
     cls_result = calculate_risk([Position(FORWARD, 1)], scenarios=_corn(1, 0.99998, 0.99996, 1))

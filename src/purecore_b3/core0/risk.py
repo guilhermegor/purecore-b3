@@ -10,7 +10,9 @@ References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.7.1, p. 344
    (residual risk), and section 7.6.8, p. 341-342 (contracts near maturity).
-   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
 from __future__ import annotations
@@ -55,7 +57,8 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     Raises
     ------
     ValueError
-        If the portfolio is empty or repeats a contract, or a risk factor is missing.
+        If the portfolio is empty or repeats a contract, a risk factor is missing, or an amount is
+        too large to calculate.
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """

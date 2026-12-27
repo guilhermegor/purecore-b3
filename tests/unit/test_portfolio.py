@@ -141,7 +141,7 @@ def test_scenarios_keep_their_own_mapping() -> None:
 def test_levels_refuse_a_write() -> None:
     """The copy is read-only."""
     cls_scenarios = Scenarios({"a": np.ones((2, 3))})
-    with pytest.raises(ValueError, match="read-only"):
+    with pytest.raises(ValueError):  # noqa: PT011 -- the message is NumPy's
         cls_scenarios.levels["a"][0, 0] = 5
 
 

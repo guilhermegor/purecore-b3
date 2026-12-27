@@ -90,6 +90,9 @@ contrato e o motivo.
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
 | precisa do encerramento otimizado | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
+**Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
+para cada motivo.
+
 ### Fatores de risco independentes não são detectados
 
 Alguns instrumentos usam o pior extremo do próprio fator, sem relação com os outros, [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
@@ -101,22 +104,37 @@ O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resul
 
 O pacote não baixa nem lê arquivo. Assim um teste pode usar cenários sintéticos, e uma mudança de layout da
 B3 não altera o cálculo. `Future` e `Scenarios` guardam uma cópia do que recebem, para que uma matriz
-reaproveitada depois não misture cenários de versões diferentes.
+reaproveitada depois não misture cenários de versões diferentes. A cópia é só de leitura. Isso evita um
+engano, e não quem reativa a escrita de propósito pelo NumPy.
+
+**Como conferir:** `test_scenarios_keep_their_own_levels` e `test_levels_refuse_a_write`, em
+[`test_portfolio.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_portfolio.py). Nenhum módulo de `src/` importa rede ou abre arquivo.
 
 ### Os cenários são níveis, não choques
 
 É o que a equação 7.4 define: a realização do fator em cada dia, [Manual, seção 7.5.1, p. 336](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336). Choques obrigariam o
 pacote a saber se cada fator varia em percentual ou em pontos-base.
 
+**Como conferir:** a coluna `FORMATO_DE_VARIACAO` do arquivo
+[`FP`](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip) traz os dois formatos.
+
 ### `float64` na conta e `Decimal` nas pontas
 
 São 10 mil cenários por até 10 dias ([Nota técnica, seção 2, p. 6](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=6)), e o resultado é uma estimativa por natureza. Os
-parâmetros do contrato e o resultado são `Decimal`, porque são valores exatos.
+parâmetros do contrato e o resultado são `Decimal`, porque são valores exatos. Um valor grande demais para
+`float64` levanta `ValueError`, e nunca vira uma margem `NaN`.
+
+**Como conferir:** `test_amount_stored_just_below_the_cent_keeps_it`,
+`test_amount_just_below_a_cent_is_not_rounded_up` e `test_portfolio_too_large_for_a_float_raises`, em
+[`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
 ### As etapas ficam privadas
 
 O resultado de uma etapa sozinha parece uma margem e não é. Só `calculate_risk` é público. `core0` é um
 subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
+
+**Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
+[índice de nomes públicos](api/reference.md).
 
 ## Problemas encontrados nos documentos
 
