@@ -1,6 +1,6 @@
 # **Exemplos**
 
-Receitas por tarefa. Cada uma é independente: copie e ajuste.
+Receitas por tarefa. A segunda continua a primeira, e a terceira continua a segunda: rode na ordem.
 
 > **Veja também:** [Uso](usage.md) · [Referência da API](api/index.md)
 

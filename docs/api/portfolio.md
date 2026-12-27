@@ -1,7 +1,8 @@
 # **Tipos**
 
 O que entra no cálculo e o que sai dele. Importe direto de `purecore_b3`. Todos são imutáveis, e um
-campo de outro tipo levanta `TypeError`.
+campo de outro tipo levanta `TypeError`. `Future` e `Scenarios` guardam uma cópia do que recebem: mudar
+o dicionário ou a matriz depois não altera o objeto.
 
 > **Veja também:** [`core0`](core0.md) · [Exemplos](../examples.md)
 

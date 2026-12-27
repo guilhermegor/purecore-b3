@@ -166,30 +166,47 @@ def _worst_result(
     """
     cls_losses = measure_losses(list_flows)
     int_worst = find_worst_scenario(cls_losses)
-    float_permanent = -float(cls_losses.permanent[int_worst])
-    float_transitory = -float(cls_losses.transitory[int_worst])
+    decimal_permanent = _to_decimal(cls_losses.permanent[int_worst])
+    decimal_transitory = _to_decimal(cls_losses.transitory[int_worst])
     return RiskResult(
-        risk=_to_cents(float_permanent + float_transitory),
-        permanent_loss=_to_cents(float_permanent),
-        transitory_loss=_to_cents(float_transitory),
+        risk=_truncate_to_cents(decimal_permanent + decimal_transitory),
+        permanent_loss=_truncate_to_cents(decimal_permanent),
+        transitory_loss=_truncate_to_cents(decimal_transitory),
         worst_scenario=int_worst,
         left_out=tuple_left_out,
     )
 
 
 @type_checker
-def _to_cents(float_amount: float) -> Decimal:
-    """Return an amount truncated to cents.
+def _to_decimal(float_loss: float) -> Decimal:
+    """Return a loss as a positive amount, without the noise of binary fractions.
 
     Parameters
     ----------
-    float_amount : float
-        Reais, zero or positive.
+    float_loss : float
+        Reais, zero or negative.
 
     Returns
     -------
     Decimal
-        The amount. Six decimals are kept first, so that ``0.29`` stored as ``0.28999999999``
-        does not become ``0.28``.
+        The amount with 8 decimals: ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again,
+        and ``0.0099996`` stays below a cent.
     """
-    return abs(Decimal(f"{float_amount:.6f}")).quantize(_DECIMAL_CENT, rounding=ROUND_DOWN)
+    return abs(Decimal(f"{float_loss:.8f}"))
+
+
+@type_checker
+def _truncate_to_cents(decimal_amount: Decimal) -> Decimal:
+    """Return an amount with two decimals, never rounded up.
+
+    Parameters
+    ----------
+    decimal_amount : Decimal
+        Reais.
+
+    Returns
+    -------
+    Decimal
+        The amount in cents.
+    """
+    return decimal_amount.quantize(_DECIMAL_CENT, rounding=ROUND_DOWN)

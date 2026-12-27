@@ -69,12 +69,14 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         for int_qualifier in tuple_qualifiers
     }
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        arr_adjustments = fn_adjust(dict_levels)
+        arr_adjustments = (
+            fn_adjust(dict_levels) * float(cls_future.multiplier) * float(cls_future.trading_unit)
+        )
     require(
         bool(np.isfinite(arr_adjustments).all()),
-        message=f"{cls_future.symbol}: a rate or carry factor is zero in some scenario",
+        message=f"{cls_future.symbol}: a factor is zero or an amount is too large",
     )
-    return arr_adjustments * float(cls_future.multiplier) * float(cls_future.trading_unit)
+    return arr_adjustments
 
 
 @type_checker

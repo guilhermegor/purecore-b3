@@ -16,6 +16,7 @@ consulta o simulador pelo [integrations-b3](https://guilhermegor.github.io/integ
 | [Uso](usage.md) | Instalação e primeiro cálculo |
 | [Exemplos](examples.md) | Receitas por tarefa |
 | [Método](method.md) | Cada regra do cálculo, com documento, seção e página |
+| [Decisões](decisions.md) | O que foi escolhido, por quê e como conferir |
 | [Validação](validation.md) | O que já foi conferido com números da B3 e o que falta |
 | [Referência da API](api/index.md) | Funções e tipos |
 

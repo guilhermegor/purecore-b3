@@ -6,7 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
-from purecore_b3 import Future, Position, Scenarios
+from purecore_b3 import Future, Position, RiskResult, Scenarios
 
 
 @pytest.fixture
@@ -36,6 +36,10 @@ def dict_future() -> dict[str, object]:
     ("str_field", "obj_value"),
     [
         ("multiplier", Decimal(0)),
+        ("multiplier", Decimal("Infinity")),
+        ("multiplier", Decimal("NaN")),
+        ("trading_unit", Decimal("1e400")),
+        ("daily_liquidity_limit", Decimal("Infinity")),
         ("trading_unit", Decimal(-1)),
         ("daily_liquidity_limit", Decimal(-1)),
         ("minimum_closeout_day", 0),
@@ -116,3 +120,59 @@ def test_scenarios_refuse_a_broken_matrix(
 def test_horizon_does_not_count_today() -> None:
     """Column 0 is today."""
     assert Scenarios({"a": np.ones((2, 11))}).horizon == 10
+
+
+def test_scenarios_keep_their_own_levels() -> None:
+    """A matrix the caller reuses does not change scenarios already built."""
+    arr_level = np.ones((2, 3))
+    cls_scenarios = Scenarios({"a": arr_level})
+    arr_level[0, 0] = 5
+    assert cls_scenarios.levels["a"][0, 0] == 1
+
+
+def test_scenarios_keep_their_own_mapping() -> None:
+    """Emptying the caller's dictionary does not empty the scenarios."""
+    dict_levels = {"a": np.ones((2, 3))}
+    cls_scenarios = Scenarios(dict_levels)
+    dict_levels.clear()
+    assert cls_scenarios.horizon == 2
+
+
+def test_levels_refuse_a_write() -> None:
+    """The copy is read-only."""
+    cls_scenarios = Scenarios({"a": np.ones((2, 3))})
+    with pytest.raises(ValueError, match="read-only"):
+        cls_scenarios.levels["a"][0, 0] = 5
+
+
+def test_future_keeps_its_own_risk_factors(dict_future: dict[str, object]) -> None:
+    """Changing the caller's dictionary does not change the contract.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    dict_factors = {7: "corn"}
+    cls_future = Future(**{**dict_future, "risk_factors": dict_factors})  # type: ignore[arg-type]
+    dict_factors[7] = "cattle"
+    assert cls_future.risk_factors[7] == "corn"
+
+
+def test_numpy_integers_are_accepted_and_stored_as_int(dict_future: dict[str, object]) -> None:
+    """Quantities often come from an array.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    cls_future = Future(**{**dict_future, "days_to_maturity": np.int64(54)})  # type: ignore[arg-type]
+    cls_position = Position(cls_future, np.int64(10))  # type: ignore[arg-type]
+    assert {type(cls_future.days_to_maturity), type(cls_position.quantity)} == {int}
+
+
+def test_result_refuses_a_text_amount() -> None:
+    """The result is checked like the other types."""
+    with pytest.raises(TypeError, match="(?i)risk"):
+        RiskResult("bad", Decimal(0), Decimal(0), 0, ())  # type: ignore[arg-type]

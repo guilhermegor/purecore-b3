@@ -8,6 +8,7 @@ nav:
       - Uso: usage.md
       - Exemplos: examples.md
       - Método: method.md
+      - Decisões: decisions.md
       - Validação: validation.md
   - Referência da API:
       - Visão geral: api/index.md

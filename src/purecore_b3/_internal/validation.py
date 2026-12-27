@@ -21,6 +21,20 @@ def validate_fields(cls_instance: object) -> None:
 
 
 @type_checker
+def store_fields(cls_instance: object, *, dict_values: dict[str, object]) -> None:
+    """Replace fields of a frozen object while it is being built.
+
+    Parameters
+    ----------
+    cls_instance : object
+        The object being built.
+    dict_values : dict[str, object]
+        The new value of each field.
+    """
+    vars(cls_instance).update(dict_values)
+
+
+@type_checker
 def require(bool_condition: bool, *, message: str) -> None:
     """Raise when a condition does not hold.
 

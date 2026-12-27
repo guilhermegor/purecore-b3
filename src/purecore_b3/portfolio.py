@@ -16,12 +16,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from math import inf
+from types import MappingProxyType
 
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.utils.typing import TypeChecker
-from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.validation import require, store_fields, validate_fields
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -68,10 +69,22 @@ class Future(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
         validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "formula_id": int(self.formula_id),
+                "risk_factors": MappingProxyType(dict(self.risk_factors)),
+                "minimum_closeout_day": int(self.minimum_closeout_day),
+                "days_to_maturity": int(self.days_to_maturity),
+                "near_maturity_days": int(self.near_maturity_days),
+            },
+        )
         dict_valid = {
-            "multiplier must be positive": self.multiplier > 0,
-            "trading_unit must be positive": self.trading_unit > 0,
-            "daily_liquidity_limit cannot be negative": self.daily_liquidity_limit >= 0,
+            "multiplier must be positive and finite": 0 < float(self.multiplier) < inf,
+            "trading_unit must be positive and finite": 0 < float(self.trading_unit) < inf,
+            "daily_liquidity_limit must be zero or more, and finite": (
+                0 <= float(self.daily_liquidity_limit) < inf
+            ),
             "minimum_closeout_day must be positive": self.minimum_closeout_day > 0,
             "days_to_maturity must be positive": self.days_to_maturity > 0,
             "near_maturity_days cannot be negative": self.near_maturity_days >= 0,
@@ -100,6 +113,7 @@ class Position(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or a position with no contracts."""
         validate_fields(self)
+        store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.future.symbol}: quantity cannot be zero")
 
 
@@ -112,7 +126,8 @@ class Scenarios(metaclass=TypeChecker):
     levels : Mapping[str, NDArray[np.float64]]
         One matrix per risk factor, all with the same shape: a row per scenario and a column per
         day. Column 0 is today's level and column ``t`` is the level on D+t. These are levels,
-        not shocks. The same row is the same scenario in every matrix.
+        not shocks. The same row is the same scenario in every matrix. The object keeps its own
+        read-only copy.
     """
 
     levels: Mapping[str, NDArray[np.float64]]
@@ -120,6 +135,8 @@ class Scenarios(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse matrices of different shapes, empty, or with a missing value."""
         validate_fields(self)
+        dict_copies = {str_name: _copy_read_only(arr) for str_name, arr in self.levels.items()}
+        store_fields(self, dict_values={"levels": MappingProxyType(dict_copies)})
         require(len(self.levels) > 0, message="scenarios need at least one risk factor")
         set_shapes = {arr_level.shape for arr_level in self.levels.values()}
         require(len(set_shapes) == 1, message="every risk factor needs the same shape")
@@ -171,3 +188,26 @@ class RiskResult(metaclass=TypeChecker):
     transitory_loss: Decimal
     worst_scenario: int
     left_out: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type."""
+        validate_fields(self)
+
+
+@type_checker
+def _copy_read_only(arr_level: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return a copy that a later change to the caller's matrix does not reach.
+
+    Parameters
+    ----------
+    arr_level : NDArray[np.float64]
+        The caller's matrix.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The copy, which refuses a write.
+    """
+    arr_copy = arr_level.copy()
+    arr_copy.setflags(write=False)
+    return arr_copy

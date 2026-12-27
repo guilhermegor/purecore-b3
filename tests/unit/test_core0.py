@@ -217,6 +217,32 @@ def test_portfolio_all_near_maturity_is_measured_whole() -> None:
     assert (cls_result.left_out, cls_result.risk) == ((), 900)
 
 
+def test_amount_just_below_a_cent_is_not_rounded_up() -> None:
+    """Both losses are 0.0099996, so each is zero cents and together they are one."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_scenarios = _corn(1, 0.9800008, 0.9900004, 0.9900004)
+    cls_result = calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+    assert (cls_result.risk, cls_result.permanent_loss, cls_result.transitory_loss) == (
+        Decimal("0.01"),
+        0,
+        0,
+    )
+
+
+def test_amount_stored_just_below_the_cent_keeps_it() -> None:
+    """0.29 is 0.28999999999999998 as a float."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_result = calculate_risk([Position(cls_future, 1)], scenarios=_corn(0.29, 0, 0, 0))
+    assert cls_result.risk == Decimal("0.29")
+
+
+def test_adjustment_too_large_for_a_float_raises() -> None:
+    """An infinite adjustment would end as a margin that is not a number."""
+    cls_future = replace(FORWARD, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    with pytest.raises(ValueError, match="amount is too large"):
+        daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
+
+
 def test_amount_is_truncated_to_cents() -> None:
     """B3 truncates too: 7118.38088 is published as 7118.3808."""
     cls_result = calculate_risk([Position(FORWARD, 1)], scenarios=_corn(1, 0.99998, 0.99996, 1))
