@@ -246,6 +246,18 @@ Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
 cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
 Passar uma lista só para todos os dias é afirmar que a contagem não muda.
 
+### No dia do vencimento o fator é 1
+
+**O que o documento diz:** o fator é `i × t / T + 1` ou `(1 + i)^(t / T)`
+([Fórmulas 1.22, seção 6.3 b e c, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)), e os dois valem 1 com `t = 0`.
+
+**Escolha do pacote:** nenhum documento lido diz o que pôr na coluna do dia do vencimento. A nossa leitura é
+que o fator de juro e o de custo de carregamento são 1. Repetir a coluna anterior muda a margem sem aviso:
+num índice que vence no último dia do encerramento, com fator de 1,005 na véspera, ela sai pela metade.
+`interpolate_curve` continua a recusar o prazo zero, e quem chama preenche a coluna.
+
+**Limite:** um preço forward não tem valor definido por essa conta.
+
 ### Fora dos vértices levanta erro
 
 **O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo
@@ -274,6 +286,8 @@ Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?fi
 
 **O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
 desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
-Logo a leitura da curva `FCYBR` é consistente, e o que difere é o preço à vista. **O que falta:** um documento
+A leitura mais provável é que a curva `FCYBR` está certa e que o preço à vista é outro: o desvio é o mesmo
+em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
+([Validação](validation.md)). **O que falta:** um documento
 ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
 arquivos conferidos, e o pacote não o calcula.

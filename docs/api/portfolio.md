@@ -56,7 +56,8 @@ Os valores são **níveis**, não choques. Juro e custo de carregamento são fat
 falta até o vencimento, como `1.0133`, e não taxas anuais. `horizon` devolve o último dia.
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
-carregamento zero ou negativo levanta `ValueError`. Se ele já venceu, repita o último valor, que não entra na conta.
+carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do
+vencimento, repita o último valor, que não entra.
 
 ## `RiskResult`
 

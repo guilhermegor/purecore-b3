@@ -14,6 +14,7 @@ from purecore_b3.errors import UncoveredPositionError
 
 
 _FLOAT_MINIMUM = 1e-7
+_INT_LIMIT = 2**63
 
 
 @type_checker
@@ -45,19 +46,63 @@ def compound_rates(
         message="rates need one value per vertex on the last axis",
     )
     require(arr_copy.size > 0, message="rates need at least one vertex")
-    arr_days = np.array(_copy_days(list_days), dtype=np.float64)
-    arr_years = arr_days / int_base
-    require(bool((arr_years > 0).all()), message="every vertex needs a positive number of days")
+    list_copy = _copy_days(list_days)
+    _check_size(list_copy)
+    arr_days = np.array(list_copy, dtype=np.float64)
+    require(bool((arr_days > 0).all()), message="every vertex needs a positive number of days")
     require(bool(np.isfinite(arr_copy).all()), message="every rate must be finite")
+    fn_convert = _convert_simple if bool_simple else _convert_compound
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        arr_simple = arr_copy * arr_years + 1
-        arr_above = (arr_copy > -int_base / arr_days) & (arr_simple > 0)
-        arr_factors = (
-            np.where(arr_above, arr_simple, _FLOAT_MINIMUM)
-            if bool_simple
-            else np.where(arr_copy > -1, (1 + arr_copy) ** arr_years, _FLOAT_MINIMUM)
-        )
+        arr_factors = fn_convert(arr_copy, arr_days=arr_days, int_base=int(int_base))
     return _check_range(arr_factors)
+
+
+@type_checker
+def _convert_simple(
+    arr_rates: NDArray[np.float64], *, arr_days: NDArray[np.float64], int_base: int
+) -> NDArray[np.float64]:
+    """Return the factors of simple capitalization.
+
+    Parameters
+    ----------
+    arr_rates : NDArray[np.float64]
+        Annual rates.
+    arr_days : NDArray[np.float64]
+        Days of each vertex.
+    int_base : int
+        Days of the year.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Factors, with the minimum value at and below the limit of the rate.
+    """
+    arr_factors = arr_rates * (arr_days / int_base) + 1
+    arr_above = (arr_rates > -int_base / arr_days) & (arr_factors > 0)
+    return np.where(arr_above, arr_factors, _FLOAT_MINIMUM)
+
+
+@type_checker
+def _convert_compound(
+    arr_rates: NDArray[np.float64], *, arr_days: NDArray[np.float64], int_base: int
+) -> NDArray[np.float64]:
+    """Return the factors of compound capitalization.
+
+    Parameters
+    ----------
+    arr_rates : NDArray[np.float64]
+        Annual rates.
+    arr_days : NDArray[np.float64]
+        Days of each vertex.
+    int_base : int
+        Days of the year.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Factors, with the minimum value for a rate of -1 or lower.
+    """
+    return np.where(arr_rates > -1, (1 + arr_rates) ** (arr_days / int_base), _FLOAT_MINIMUM)
 
 
 @type_checker
@@ -84,8 +129,12 @@ def interpolate_forward(
         A row per scenario, and a column per day.
     """
     arr_copy = copy_levels(arr_values, str_factor="values")
-    arr_vertex = np.array(_copy_days(list_vertex_days), dtype=np.int64)
-    arr_target = np.array(_copy_days(list_target_days), dtype=np.int64)
+    list_vertex = _copy_days(list_vertex_days)
+    list_target = _copy_days(list_target_days)
+    _check_vertices(list_vertex)
+    _check_covered(list_vertex, list_target=list_target)
+    arr_vertex = np.array(list_vertex, dtype=np.int64)
+    arr_target = np.array(list_target, dtype=np.int64)
     _check_curves(arr_copy, arr_vertex=arr_vertex, arr_target=arr_target)
     arr_before = np.clip(
         np.searchsorted(arr_vertex, arr_target, side="right") - 1, 0, len(arr_vertex) - 2
@@ -95,9 +144,10 @@ def interpolate_forward(
     )
     arr_day = np.arange(len(arr_target))
     arr_low = arr_copy[:, arr_day, arr_before]
+    arr_high = arr_copy[:, arr_day, arr_before + 1]
     with np.errstate(divide="ignore", invalid="ignore", over="ignore", under="ignore"):
-        arr_result = arr_low * (arr_copy[:, arr_day, arr_before + 1] / arr_low) ** arr_weight
-    return _check_range(arr_result)
+        arr_result = arr_low * (arr_high / arr_low) ** arr_weight
+    return _check_range(np.where(arr_target == arr_vertex[arr_before + 1], arr_high, arr_result))
 
 
 @type_checker
@@ -135,13 +185,73 @@ def _copy_day(int_days: int) -> int:
 
 
 @type_checker
+def _check_size(list_days: Sequence[int]) -> None:
+    """Refuse a number of days that the arrays cannot hold.
+
+    Parameters
+    ----------
+    list_days : Sequence[int]
+        Days of each vertex.
+    """
+    require(
+        max(map(abs, list_days), default=0) < _INT_LIMIT,
+        message="a number of days is too large",
+    )
+
+
+@type_checker
+def _check_vertices(list_vertex: Sequence[int]) -> None:
+    """Refuse vertices that the formula cannot read.
+
+    Parameters
+    ----------
+    list_vertex : Sequence[int]
+        Days of each vertex.
+    """
+    require(len(list_vertex) >= 2, message="a curve needs at least two vertices")  # noqa: PLR2004
+    _check_size(list_vertex)
+    require(
+        list_vertex[0] > 0 and list(list_vertex) == sorted(set(list_vertex)),
+        message="vertex days must be positive and increasing",
+    )
+
+
+@type_checker
+def _check_covered(list_vertex: Sequence[int], *, list_target: Sequence[int]) -> None:
+    """Refuse a term before the first vertex or after the last one.
+
+    The days are still Python integers here, so a huge one is compared and not converted.
+
+    Parameters
+    ----------
+    list_vertex : Sequence[int]
+        Days of each vertex, increasing.
+    list_target : Sequence[int]
+        Days of each target.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a target is outside the curve.
+    """
+    list_outside = [
+        int_days for int_days in list_target if not list_vertex[0] <= int_days <= list_vertex[-1]
+    ]
+    if list_outside:
+        raise UncoveredPositionError(
+            f"a term of {list_outside[0]} days is outside the curve, which goes from "
+            f"{list_vertex[0]} to {list_vertex[-1]} days"
+        )
+
+
+@type_checker
 def _check_curves(
     arr_values: NDArray[np.float64],
     *,
     arr_vertex: NDArray[np.int64],
     arr_target: NDArray[np.int64],
 ) -> None:
-    """Refuse curves and terms that the formula cannot read.
+    """Refuse curves that do not match the days.
 
     Parameters
     ----------
@@ -157,41 +267,11 @@ def _check_curves(
         message="values need one axis each for scenario, day and vertex",
     )
     require(arr_values.shape[2] == len(arr_vertex), message="values need one value per vertex")
-    require(len(arr_vertex) >= 2, message="a curve needs at least two vertices")  # noqa: PLR2004
-    require(
-        bool(arr_vertex[0] > 0 and (np.diff(arr_vertex) > 0).all()),
-        message="vertex days must be positive and increasing",
-    )
     require(arr_values.shape[1] == len(arr_target), message="values need one target per day")
     require(
         bool((np.isfinite(arr_values) & (arr_values > 0)).all()),
         message="every value must be positive and finite",
     )
-    _check_covered(arr_vertex, arr_target=arr_target)
-
-
-@type_checker
-def _check_covered(arr_vertex: NDArray[np.int64], *, arr_target: NDArray[np.int64]) -> None:
-    """Refuse a term before the first vertex or after the last one.
-
-    Parameters
-    ----------
-    arr_vertex : NDArray[np.int64]
-        Days of each vertex, increasing.
-    arr_target : NDArray[np.int64]
-        Days of each target.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If a target is outside the curve.
-    """
-    arr_outside = arr_target[(arr_target < arr_vertex[0]) | (arr_target > arr_vertex[-1])]
-    if arr_outside.size:
-        raise UncoveredPositionError(
-            f"a term of {arr_outside[0]} days is outside the curve, which goes from "
-            f"{arr_vertex[0]} to {arr_vertex[-1]} days"
-        )
 
 
 @type_checker

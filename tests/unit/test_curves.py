@@ -314,3 +314,77 @@ def test_a_simple_rate_just_above_the_limit_never_gives_zero(
     arr_rates += float_ulps * np.abs(np.spacing(arr_rates))
     arr_factor = convert_rates(arr_rates, days=list_days, year_base=int_base, compounding="simple")
     assert (arr_factor > 0).all()
+
+
+@pytest.mark.parametrize("type_int", [np.uint16, np.uint64, np.int64])
+@pytest.mark.parametrize("int_base", [252, 360])
+def test_a_numpy_year_base_gives_the_same_factor(*, int_base: int, type_int: type) -> None:
+    """An unsigned base would wrap around when the limit of the rate negates it.
+
+    Parameters
+    ----------
+    int_base : int
+        Days of the year.
+    type_int : type
+        NumPy type of the base.
+    """
+    arr_factor = convert_rates(
+        np.array([0.01]), days=[126], year_base=type_int(int_base), compounding="simple"
+    )
+    assert arr_factor[0] == pytest.approx(1 + 0.01 * 126 / int_base)
+
+
+@pytest.mark.parametrize(("int_target", "float_value"), [(1, 1e300), (2, 1e-300), (3, 1e300)])
+def test_a_vertex_gives_its_stored_value(*, int_target: int, float_value: float) -> None:
+    """Rebuilding it from the ratio of two vertices can overflow.
+
+    Parameters
+    ----------
+    int_target : int
+        Days of a vertex.
+    float_value : float
+        Its value.
+    """
+    arr_value = interpolate_curve(
+        _curve(1e300, 1e-300, 1e300), vertex_days=[1, 2, 3], target_days=[int_target]
+    )
+    assert arr_value[0, 0] == float_value
+
+
+@pytest.mark.parametrize("int_target", [2**63, -(2**63) - 1, 10**400])
+def test_a_huge_term_is_outside_the_curve(int_target: int) -> None:
+    """It does not fit the integers of the arrays.
+
+    Parameters
+    ----------
+    int_target : int
+        Days of the target.
+    """
+    with pytest.raises(UncoveredPositionError, match="outside the curve"):
+        interpolate_curve(_curve(1.0, 2.0), vertex_days=[10, 30], target_days=[int_target])
+
+
+@pytest.mark.parametrize("int_days", [2**63, 10**400])
+def test_a_huge_vertex_is_refused(int_days: int) -> None:
+    """No curve has it.
+
+    Parameters
+    ----------
+    int_days : int
+        Days of the last vertex.
+    """
+    with pytest.raises(ValueError, match="too large"):
+        interpolate_curve(_curve(1.0, 2.0), vertex_days=[10, int_days], target_days=[20])
+
+
+@pytest.mark.parametrize("int_days", [2**63, 10**400])
+def test_conversion_refuses_a_huge_vertex(int_days: int) -> None:
+    """The same limit holds for the days of a rate.
+
+    Parameters
+    ----------
+    int_days : int
+        Days of the vertex.
+    """
+    with pytest.raises(ValueError, match="too large"):
+        convert_rates(np.array([0.1]), days=[int_days], year_base=252, compounding="simple")

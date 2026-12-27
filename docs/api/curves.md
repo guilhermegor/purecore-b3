@@ -47,10 +47,26 @@ sempre fora.
 - **Contrato perto do vencimento:** com o primeiro vértice em 6 dias, um contrato a 7 dias do vencimento
   levanta erro em `[7, 6, 5]`, mesmo que o encerramento não chegue ao terceiro dia. A curva não cobre esse
   contrato.
-- **Colunas depois do vencimento:** não peça prazo para elas. Interpole só até o último dia antes do
-  vencimento e repita a última coluna, como em [`Scenarios`](portfolio.md#scenarios).
+- **Dia do vencimento:** para fator de juro e de custo de carregamento, use `1`. Não resta prazo, e as
+  fórmulas de capitalização dão 1 com zero dias. **Não repita a coluna anterior:** o `core0` usa a coluna do
+  vencimento quando o encerramento termina nesse dia, e a margem sai errada sem aviso. Interpole só até a
+  véspera e junte a coluna de uns:
+
+  ```python
+  factors = np.column_stack(
+      [interpolate_curve(values[:, :2], vertex_days=vertex_days, target_days=[2, 1]),
+       np.ones(len(values))]
+  )
+  ```
+
+- **Depois do vencimento:** repita o `1`. O `core0` não usa essas colunas, como em
+  [`Scenarios`](portfolio.md#scenarios).
+- **Preço forward (fórmula 10):** não há regra parecida. O preço no vencimento não é 1, a curva não o
+  cobre, e o pacote não diz qual usar.
 
 ## Dias que mudam de um dia para o outro
 
 `days` e `vertex_days` valem para todos os dias da chamada. Se os dias de um vértice mudam com o dia do
-encerramento, converta cada dia com os seus, como no [exemplo](../examples.md#dias-do-vertice-em-cada-data).
+encerramento, chame `convert_rates` uma vez por dia com os `days` daquele dia. Se mudam também os
+`vertex_days`, chame `interpolate_curve` uma vez por dia e junte as colunas, como no
+[exemplo](../examples.md#dias-do-vertice-em-cada-data).

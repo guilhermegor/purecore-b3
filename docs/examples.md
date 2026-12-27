@@ -159,3 +159,17 @@ factors = np.stack(
 coupon = interpolate_curve(factors, vertex_days=[6, 26], target_days=[25, 24, 23, 22])
 print(coupon.round(6))  # [[1.006041 1.005838 1.005154 1.004947]]
 ```
+
+Se a base de interpolação da curva também muda de um dia para o outro, como numa curva interpolada em dias
+corridos, a interpolação também é uma chamada por dia:
+
+```python
+targets = [37, 36, 33, 32]
+joined = np.column_stack(
+    [
+        interpolate_curve(factors[:, [day]], vertex_days=days, target_days=[targets[day]])
+        for day, days in enumerate(calendar_days)
+    ]
+)
+print(joined.shape)  # (1, 4)
+```
