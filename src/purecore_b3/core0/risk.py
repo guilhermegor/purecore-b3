@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from decimal import ROUND_DOWN, Context, Decimal
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
@@ -33,6 +34,27 @@ from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
 _DECIMAL_CENT = Decimal("0.01")
 _CLS_CONTEXT = Context(prec=400)
+
+
+class _WorstCase(NamedTuple):
+    """Losses of one portfolio in its worst scenario, as positive amounts.
+
+    Attributes
+    ----------
+    permanent : Decimal
+        Permanent loss.
+    transitory : Decimal
+        Transitory loss.
+    scenario : int
+        Row of the scenario, counted from 0.
+    left_out : tuple[str, ...]
+        Contracts the portfolio leaves out.
+    """
+
+    permanent: Decimal
+    transitory: Decimal
+    scenario: int
+    left_out: tuple[str, ...]
 
 
 @type_checker
@@ -63,18 +85,18 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
-    require(len(positions) > 0, message="the portfolio has no position")
-    list_symbols = [cls_position.future.symbol for cls_position in positions]
-    require(
-        len(set(list_symbols)) == len(list_symbols),
-        message="a contract appears twice: add its quantities first",
-    )
+    tuple_positions = tuple(positions)
+    require(len(tuple_positions) > 0, message="the portfolio has no position")
     dict_flows = {
         cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=scenarios)
-        for cls_position in positions
+        for cls_position in tuple_positions
     }
-    list_results = [
-        _worst_result(
+    require(
+        len(dict_flows) == len(tuple_positions),
+        message="a contract appears twice: add its quantities first",
+    )
+    list_cases = [
+        _find_worst_case(
             [
                 arr_flows
                 for str_symbol, arr_flows in dict_flows.items()
@@ -82,9 +104,16 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
             ],
             tuple_left_out=tuple_out,
         )
-        for tuple_out in _portfolios_to_measure(positions)
+        for tuple_out in _portfolios_to_measure(tuple_positions)
     ]
-    return max(list_results, key=lambda cls_result: cls_result.risk)
+    cls_worst = max(list_cases, key=_add_losses)
+    return RiskResult(
+        risk=_truncate_to_cents(_add_losses(cls_worst)),
+        permanent_loss=_truncate_to_cents(cls_worst.permanent),
+        transitory_loss=_truncate_to_cents(cls_worst.transitory),
+        worst_scenario=cls_worst.scenario,
+        left_out=cls_worst.left_out,
+    )
 
 
 @type_checker
@@ -151,10 +180,10 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 
 
 @type_checker
-def _worst_result(
+def _find_worst_case(
     list_flows: Sequence[NDArray[np.float64]], *, tuple_left_out: tuple[str, ...]
-) -> RiskResult:
-    """Return the largest loss among the scenarios.
+) -> _WorstCase:
+    """Return the largest loss of one portfolio among the scenarios.
 
     Parameters
     ----------
@@ -165,20 +194,34 @@ def _worst_result(
 
     Returns
     -------
-    RiskResult
-        The margin of this portfolio.
+    _WorstCase
+        The losses, not truncated yet.
     """
     cls_losses = measure_losses(list_flows)
     int_worst = find_worst_scenario(cls_losses)
-    decimal_permanent = _to_decimal(cls_losses.permanent[int_worst])
-    decimal_transitory = _to_decimal(cls_losses.transitory[int_worst])
-    return RiskResult(
-        risk=_truncate_to_cents(_CLS_CONTEXT.add(decimal_permanent, decimal_transitory)),
-        permanent_loss=_truncate_to_cents(decimal_permanent),
-        transitory_loss=_truncate_to_cents(decimal_transitory),
-        worst_scenario=int_worst,
+    return _WorstCase(
+        permanent=_to_decimal(cls_losses.permanent[int_worst]),
+        transitory=_to_decimal(cls_losses.transitory[int_worst]),
+        scenario=int_worst,
         left_out=tuple_left_out,
     )
+
+
+@type_checker
+def _add_losses(cls_case: _WorstCase) -> Decimal:
+    """Return the aggregate loss of a portfolio, not truncated.
+
+    Parameters
+    ----------
+    cls_case : _WorstCase
+        The worst case of the portfolio.
+
+    Returns
+    -------
+    Decimal
+        Reais.
+    """
+    return _CLS_CONTEXT.add(cls_case.permanent, cls_case.transitory)
 
 
 @type_checker

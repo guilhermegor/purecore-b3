@@ -11,6 +11,8 @@ References
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -39,9 +41,16 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
         Signed contracts, for D+1 to D+T.
     """
     cls_future = cls_position.future
-    arr_trading_days = np.arange(1, int_horizon + 1) - cls_future.minimum_closeout_day
-    arr_closed = np.maximum(arr_trading_days, 0) * float(cls_future.daily_liquidity_limit)
-    arr_open = np.maximum(abs(cls_position.quantity) - arr_closed, 0.0)
+    frac_limit = Fraction(cls_future.daily_liquidity_limit)
+    list_trading_days = [
+        max(int_day - cls_future.minimum_closeout_day, 0) for int_day in range(1, int_horizon + 1)
+    ]
+    arr_open = np.array(
+        [
+            float(max(abs(cls_position.quantity) - int_days * frac_limit, Fraction(0)))
+            for int_days in list_trading_days
+        ]
+    )
     _check_covered(
         cls_position, int_last_day=int(np.count_nonzero(arr_open)), int_horizon=int_horizon
     )

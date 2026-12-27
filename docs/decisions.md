@@ -36,7 +36,7 @@ quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 public
 
 **Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
 0,28999999999999998 não vire 0,28. O risco é cortado depois da soma das perdas, então as duas perdas somadas
-nunca passam dele.
+nunca passam dele. A escolha da pior carteira também é feita antes do corte.
 
 ### O contrato conta como perto do vencimento a partir de X dias, inclusive
 

@@ -10,6 +10,7 @@ import pytest
 from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
+from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3.core0 import calculate_risk
 
 
@@ -202,6 +203,30 @@ def test_hedge_near_maturity_is_not_counted_on() -> None:
     assert (cls_result.left_out, cls_result.risk) == (("CCMF27",), 90000)
 
 
+def test_worst_portfolio_is_chosen_before_truncation() -> None:
+    """The whole portfolio loses 10.005 and the other one 10.009: both are 10.00 in cents."""
+    cls_far = replace(FORWARD, multiplier=Decimal(1), risk_factors={7: "far"})
+    cls_near = replace(cls_far, symbol="CCMF27", risk_factors={7: "near"}, days_to_maturity=3)
+    cls_scenarios = Scenarios(
+        {
+            "far": _path(20, 9.991, 20, 20),
+            "near": _path(20, 30.009, 9.995, 9.995),
+        }
+    )
+    list_positions = [Position(cls_far, 1), Position(cls_near, 1)]
+    cls_result = calculate_risk(list_positions, scenarios=cls_scenarios)
+    assert (cls_result.left_out, cls_result.transitory_loss) == (("CCMF27",), 10)
+
+
+def test_fractional_limit_closes_on_the_exact_day() -> None:
+    """29 contracts at 0.58 a day take exactly 50 days."""
+    cls_future = replace(
+        FORWARD, daily_liquidity_limit=Decimal("0.58"), minimum_closeout_day=1, days_to_maturity=60
+    )
+    arr_open = open_quantities(Position(cls_future, 29), int_horizon=51)
+    assert np.count_nonzero(arr_open) == 50
+
+
 def test_whole_portfolio_wins_when_it_is_the_worse_one() -> None:
     """A contract near maturity still counts when it adds risk."""
     cls_near = replace(FORWARD, symbol="CCMF27", days_to_maturity=3)
@@ -247,8 +272,8 @@ def test_precision_of_the_caller_does_not_change_the_margin() -> None:
     """A program that works with 4 digits still gets the whole amount."""
     with localcontext() as cls_context:
         cls_context.prec = 4
-        cls_result = calculate_risk([Position(FORWARD, 123)], scenarios=_corn(70, 69, 68, 68))
-    assert cls_result.risk == Decimal("110700.00")
+        cls_result = calculate_risk([Position(FORWARD, 123)], scenarios=_corn(70, 69, 68.5, 68.5))
+    assert cls_result.risk == Decimal("83025.00")
 
 
 @pytest.mark.filterwarnings("ignore:overflow encountered")
