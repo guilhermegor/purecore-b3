@@ -295,7 +295,7 @@ def test_amount_is_truncated_to_cents() -> None:
 @pytest.mark.parametrize(
     ("dict_change", "str_message"),
     [
-        ({"formula_id": 2}, "risk formula 2 is not covered"),
+        ({"formula_id": 13}, "risk formula 13 is not covered"),
         ({"daily_liquidity_limit": Decimal(0)}, "does not close and settle"),
         ({"daily_liquidity_limit": Decimal(5)}, "does not close and settle"),
         ({"days_to_maturity": 1}, "matures before the closeout ends"),
