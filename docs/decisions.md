@@ -86,20 +86,44 @@ Quem está comprado em taxa tem quantidade negativa aqui.
 **A confirmar:** a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
 ela chama de comprado ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-### O encerramento otimizado é decidido contrato a contrato
+### O encerramento otimizado é decidido contrato a contrato, dentro do grupo
 
 **O documento:** a dispensa vale quando todas as posições do grupo podem encerrar no dia,
 [Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318).
 
 **Escolha:** testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
-dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos puderem encerrar a partir
-do mesmo dia, então primeiros dias diferentes também levantam erro.
+dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos do grupo puderem encerrar
+a partir do mesmo dia, então primeiros dias diferentes no mesmo grupo também levantam erro.
 
-**Limite:** o contrato não diz a que grupo pertence. A comparação é entre todos os contratos com
-encerramento otimizado da carteira, e recusa também dois grupos que tenham primeiros dias diferentes.
+**Como o grupo é informado:** `closeout_group`, um rótulo do principal fator de risco (PFR). O Manual diz
+que os instrumentos e os fatores constam na tabela de parâmetros do modelo de risco,
+[Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318). O arquivo
+[`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip) não tem coluna
+de PFR nem de estratégia otimizada, então não há código da B3 para copiar. Sem o rótulo, o contrato é
+tratado como se fosse de qualquer grupo, que é a leitura que recusa mais.
 
-**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
-os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+**Descartado:** trocar `optimized_closeout` pelo nome do grupo (quebraria quem já o usa) e supor grupos
+diferentes quando o rótulo falta (calcularia sem poder conferir a condição).
+
+**Como conferir:** [`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
+No mesmo `PG`, os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+
+### A estratégia otimizada não é montada
+
+O exemplo do Manual, [seção 7.4.2.7, p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), não pode ser reproduzido só com o
+que a B3 escreve e publica. Por isso o contrato que não sai no primeiro dia continua levantando erro.
+Nenhuma função objetivo foi inventada.
+
+| O que falta | Onde aparece no exemplo |
+|-------------|-------------------------|
+| exposição unitária ao PFR de cada instrumento: o Manual a define como uma derivada e não dá a fórmula | [p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320) |
+| instrumentos de imunização, operações estruturadas e de rolagem, seus limites e os períodos de cada um | [p. 320-321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320) |
+| quando usar a estruturada só para reduzir o descasamento (D+2) e quando usar o máximo (D+3): o exemplo decide caso a caso | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
+| a ordem entre instrumentos quando mais de um pode reduzir a exposição: o exemplo nunca tem essa escolha | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
+| o arredondamento das quantidades | [p. 324](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324) |
+
+**Como conferir:** as colunas dos arquivos `PG`, `MP` e `LD` não trazem os instrumentos de imunização nem
+as operações. A tabela 7.1 é o caso de `test_position_of_the_manual_that_outlasts_the_first_day_raises`.
 
 ## Escolhas do pacote
 
@@ -113,7 +137,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | fórmula de risco fora de 1, 6, 8 e 10 | ainda não implementada ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)) |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
-| precisa do encerramento otimizado, ou mistura primeiros dias diferentes nele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
+| precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
