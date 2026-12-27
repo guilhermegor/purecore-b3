@@ -71,9 +71,9 @@ Uma posição que esta versão não cobre levanta erro com o código do contrato
 ```python
 from purecore_b3 import UncoveredPositionError
 
-gold = replace(corn, symbol="OZ1G27", formula_id=4)
+swap = replace(corn, symbol="SCCF27", formula_id=13)
 try:
-    calculate_risk([Position(gold, 1)], scenarios=scenarios)
+    calculate_risk([Position(swap, 1)], scenarios=scenarios)
 except UncoveredPositionError as err:
-    print(err)  # OZ1G27: risk formula 4 is not covered
+    print(err)  # SCCF27: risk formula 13 is not covered
 ```

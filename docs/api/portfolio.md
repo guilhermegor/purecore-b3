@@ -16,7 +16,7 @@ publica o dado.
 | Campo | Descrição | Arquivo da B3 |
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
-| `formula_id` | fórmula de risco: `1`, `6`, `8` ou `10` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
+| `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `22` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
 | `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3 | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); `1` se a fórmula não tem | cadastro de instrumentos |
@@ -26,14 +26,27 @@ publica o dado.
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 
-Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `7` curva forward e
-`9` índice à vista.
+Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `3` taxa de
+câmbio auxiliar, `5` spread, `6` índice de inflação pró-rata, `7` curva forward, `8` valor à vista
+da moeda contra o dólar, `9` índice à vista e `10` índice de spread.
 
 | Fórmula | Qualificadores |
 |---------|----------------|
-| 1 e 8 | `0`, `1` e `2` |
+| 1, 8 | `0`, `1` e `2` |
+| 2, 3 | `0`, `1`, `2`, `3` e `5` |
+| 4 | `0` e `1` |
+| 5 | `0`, `2` e `3` |
 | 6 | `1` e `9` |
+| 7 | `0`, `3` e `9` |
+| 9 | `0`, `6` e `9` |
 | 10 | `7` |
+| 11 | `3` e `7` |
+| 12 | `5` e `7` |
+| 15 | `3`, `5` e `7` |
+| 16 | `1`, `5`, `9` e `10` |
+| 17 | `0`, `3`, `5`, `9` e `10` |
+| 20 | `3`, `7` e `8` |
+| 21, 22 | `0`, `1`, `2` e `7` |
 
 ## `Position`
 

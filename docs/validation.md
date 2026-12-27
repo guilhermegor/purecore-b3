@@ -37,6 +37,36 @@ O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas 
 **O que não fechou:** a mesma leitura não reproduz o preço do `INDG27` com a curva `FCYBR`. A causa ainda não
 é conhecida ([#12](https://github.com/guilhermegor/purecore-b3/issues/12)).
 
+## Preço de cada fórmula contra o arquivo `MT`
+
+O preço de cada fórmula foi calculado com os níveis neutros do arquivo
+[`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip) (cenário 9998) e
+comparado com o preço de referência do arquivo
+[`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), os dois de 23/12/2026.
+Isto confere o apreçamento e as unidades, **não a margem**: a margem de nenhuma fórmula foi conferida
+contra um número da B3.
+
+| Fórmula | Contrato | Pacote | B3 | Diferença |
+|---------|----------|--------|----|-----------|
+| 15 | `ISPH27` | 7449,47 | 7449,5 | 0,0004% |
+| 16 | `OC1F28` | 87.900 | 87.894,11 | 0,007% |
+| 22 | `ARBN27` | 3,1625 | 3,163 | 0,015% |
+| 7 | `DDIF28` | 94.057 | 93.795,9 | 0,28% |
+| 2 | `GBPG27` | 7246,2 | 7268,113 | 0,30% |
+| 3 | `CHFG27` | 6582,4 | 6629,105 | 0,70% |
+| 5 | `T05H27` | 105,3 a 105,8 | 104,2243 | 1,0% a 1,5% |
+
+As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**. Na 5, o preço de referência fica
+perto do próprio `S` (104,1946), e não de `S × c`: o pacote segue o documento. Os testes das fórmulas
+15, 16 e 22 estão em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+| Fórmulas | Conferidas só contra o documento, porque |
+|----------|------------------------------------------|
+| 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
+| 17 | o arquivo `MT` não tem contrato dela |
+| 9, 11 e 20 | o preço é `N / c` ou o próprio `v`, e nada além disso foi comparado |
+
 ## Falta conferir
 
 O resultado completo ainda **não** foi comparado com o [simulador de margem](https://simulador.b3.com.br/)
