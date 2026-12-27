@@ -1,13 +1,14 @@
 [tool.poetry]
 name = "purecore-b3"
-version = "0.0.1"
+version = "0.0.0"
 description = "Implementação independente, em Python, do CORE, o método de margem da câmara da B3"
 authors = ["guilhermegor"]
 readme = "README.md"
 license = "MIT"
-homepage = "https://example.com/purecore-b3"
+homepage = "https://guilhermegor.github.io/purecore-b3/"
+documentation = "https://guilhermegor.github.io/purecore-b3/"
 repository = "https://github.com/guilhermegor/purecore-b3"
-keywords = ["purecore-b3", "python", "library"]
+keywords = ["b3", "core", "margin", "risk", "clearing", "brazil"]
 packages = [{ include = "purecore_b3", from = "src" }]
 exclude = ["src/**/CLAUDE.md"]
 package-mode = true
@@ -25,18 +26,15 @@ classifiers = [
 ]
 
 [tool.poetry.urls]
+"Documentation" = "https://guilhermegor.github.io/purecore-b3/"
 "Bug Reports" = "https://github.com/guilhermegor/purecore-b3/issues"
 "Source" = "https://github.com/guilhermegor/purecore-b3"
 
 [tool.poetry.dependencies]
 python = ">=3.11,<4.0"
 beartype = ">=0.22"
-pandas = ">=2.1.0"
-numpy = ">=1.22"
+numpy = ">=1.26"
 purecalendars = ">=3.0.1"
-openpyxl = ">=3.1.0"
-defusedxml = ">=0.7"
-purepii-br = ">=2.0.0"
 pure-schema-regimes = ">=0.1.0,<0.2"
 
 [tool.poetry.group.dev.dependencies]
@@ -67,9 +65,11 @@ mkdocs-material = ">=9.5.0"
 pymdown-extensions = ">=10.0"
 mike = ">=2.1.0"
 
-[tool.deptry.per_rule_ignores]
-DEP002 = ["openpyxl"]
+[tool.poetry-dynamic-versioning]
+enable = true
+vcs = "git"
+style = "pep440"
 
 [build-system]
-requires = ["poetry-core>=1.7.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["poetry-core>=1.7.0", "poetry-dynamic-versioning>=1.4.0,<2.0.0"]
+build-backend = "poetry_dynamic_versioning.backend"

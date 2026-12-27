@@ -1,0 +1,54 @@
+"""Losses of a closeout in every scenario.
+
+References
+----------
+.. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 7.6.4 to 7.6.6,
+   p. 338-341.
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import NamedTuple
+
+import numpy as np
+from numpy.typing import NDArray
+
+from purecore_b3._internal.utils.typing import type_checker
+
+
+class Losses(NamedTuple):
+    """Losses per scenario, zero or negative as in B3's formulas.
+
+    Attributes
+    ----------
+    permanent : NDArray[np.float64]
+        What is lost when the closeout ends, equation 7.8.
+    transitory : NDArray[np.float64]
+        Cash needed along the way beyond the permanent loss, equation 7.9.
+    """
+
+    permanent: NDArray[np.float64]
+    transitory: NDArray[np.float64]
+
+
+@type_checker
+def measure_losses(list_flows: Sequence[NDArray[np.float64]]) -> Losses:
+    """Return the losses of a portfolio with no collateral and no liquidity resource.
+
+    Parameters
+    ----------
+    list_flows : Sequence[NDArray[np.float64]]
+        Cash flow of each position: a row per scenario, and a column per day. Gains and losses
+        of the same scenario and day offset each other.
+
+    Returns
+    -------
+    Losses
+        A value per scenario.
+    """
+    arr_accumulated = np.cumsum(np.sum(list_flows, axis=0), axis=1)
+    arr_permanent = np.minimum(arr_accumulated[:, -1], 0.0)
+    arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
+    return Losses(permanent=arr_permanent, transitory=arr_worst - arr_permanent)

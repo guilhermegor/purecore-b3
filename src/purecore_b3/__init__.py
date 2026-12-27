@@ -1,8 +1,14 @@
-"""purecore-b3 package."""
+"""Independent implementation of CORE, the margin method of B3's clearing house.
+
+Not sponsored, endorsed or reviewed by B3. The result is an estimate, and B3's own calculation is
+the one that counts. The calculation is in :mod:`purecore_b3.core0`.
+"""
 
 from importlib.metadata import PackageNotFoundError, version
 
-from .main import main
+from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
+from purecore_b3.main import main
+from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
 
 
 try:
@@ -13,5 +19,11 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "Future",
     "main",
+    "Position",
+    "PurecoreB3Error",
+    "RiskResult",
+    "Scenarios",
+    "UncoveredPositionError",
 ]

@@ -1,15 +1,20 @@
 site_name: purecore-b3
 site_description: "Implementação independente, em Python, do CORE, o método de margem da câmara da B3"
 repo_url: https://github.com/guilhermegor/purecore-b3
-copyright: 'Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>.'
+copyright: 'Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>.'
 nav:
   - Início: index.md
   - Guia:
       - Uso: usage.md
       - Exemplos: examples.md
+      - Método: method.md
+      - Validação: validation.md
   - Referência da API:
       - Visão geral: api/index.md
-      - Referência: api/reference.md
+      - core0: api/core0.md
+      - Tipos: api/portfolio.md
+      - Erros: api/errors.md
+      - Índice de nomes: api/reference.md
   - Projeto:
       - FAQ: faq.md
       - Contribuindo: contributing.md

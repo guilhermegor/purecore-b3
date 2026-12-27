@@ -8,7 +8,10 @@ A interface pública, agrupada pela divisão de nível superior do próprio cód
 
 | Grupo | Conteúdo |
 |-------|----------|
-| [Referência](reference.md) | A superfície pública entregue desde o primeiro dia |
+| [`core0`](core0.md) | Margem de posições alocadas, com garantia do comitente |
+| [Tipos](portfolio.md) | O que entra no cálculo e o que sai dele |
+| [Erros](errors.md) | Os erros do pacote |
+| [Índice de nomes](reference.md) | Todo nome público e a página dele |
 
 ## Fazendo esta seção crescer
 
