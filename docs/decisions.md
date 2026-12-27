@@ -97,7 +97,8 @@ a partir do mesmo dia, então primeiros dias diferentes no mesmo grupo também l
 
 **Como o grupo é informado:** `closeout_group`, um rótulo do principal fator de risco (PFR). O Manual diz
 que os instrumentos e os fatores constam na tabela de parâmetros do modelo de risco,
-[Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318). O arquivo
+[Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318). A
+[tabela](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) lista três PFR: dólar à vista, juro prefixado e cupom de IPCA. O arquivo
 [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip) não tem coluna
 de PFR nem de estratégia otimizada, então não há código da B3 para copiar. Sem o rótulo, o contrato é
 tratado como se fosse de qualquer grupo, que é a leitura que recusa mais.
@@ -110,20 +111,40 @@ No mesmo `PG`, os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_E
 
 ### A estratégia otimizada não é montada
 
-O exemplo do Manual, [seção 7.4.2.7, p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), não pode ser reproduzido só com o
-que a B3 escreve e publica. Por isso o contrato que não sai no primeiro dia continua levantando erro.
-Nenhuma função objetivo foi inventada.
+O contrato que não sai no primeiro dia continua levantando erro: a estratégia ainda não foi implementada, e
+nenhuma função objetivo foi inventada.
 
-| O que falta | Onde aparece no exemplo |
-|-------------|-------------------------|
-| exposição unitária ao PFR de cada instrumento: o Manual a define como uma derivada e não dá a fórmula | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
-| instrumentos de imunização, operações estruturadas e de rolagem, seus limites e os períodos de cada um | [p. 320-321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320) |
-| quando usar a estruturada só para reduzir o descasamento (D+2) e quando usar o máximo (D+3): o exemplo decide caso a caso | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
-| a ordem entre instrumentos quando mais de um pode reduzir a exposição: o exemplo nunca tem essa escolha | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
+**O que a tabela de parâmetros traz.** A B3 publica a
+[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF criado em 25/04/2025), na página
+[Parâmetros do modelo de risco](https://www.b3.com.br/pt_br/produtos-e-servicos/compensacao-e-liquidacao/clearing/administracao-de-riscos/risco-intradiario/parametros-do-modelo-de-risco/):
+
+| Item | O que diz |
+|------|-----------|
+| 17, data máxima do encerramento | D+10 |
+| 18 e 19, transição de liquidez | DOL e WDO 1 dia, DDI 2 dias, um vencimento; não se aplica aos demais |
+| 20, dia de rolagem | nenhuma operação de rolagem |
+| 21, PFR dólar à vista | futuros de DOL, WDO, DDI e DCO e swaps cambiais de SCS; imunização pelo DOL 1º vencimento |
+| 22, PFR juro prefixado | futuro de DI1; sem imunização |
+| 23, PFR cupom de IPCA | futuro de DAP com vencimento em 1 ano ou mais; sem imunização |
+
+Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rolagem será incluída. O exemplo do
+Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), usa as duas, então não descreve os parâmetros dessa tabela.
+
+**Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR, o instrumento de
+imunização e a transição de liquidez. A transição muda o limite diário perto do vencimento, e o pacote usa o
+`daily_liquidity_limit` recebido em todos os dias.
+
+**Regras que o texto do Manual deixa em aberto:**
+
+| O que falta | Onde |
+|-------------|------|
+| a exposição unitária ao PFR é definida como uma derivada, sem fórmula por instrumento (item B.iii) | [p. 318-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) |
+| a ordem entre instrumentos quando mais de um pode reduzir a exposição (itens B.vi e B.viii) | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
 | o arredondamento das quantidades | [p. 324](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324) |
+| quando a operação estruturada só reduz o descasamento (D+2) e quando usa o máximo (D+3); não se aplica enquanto a tabela não incluir estruturadas | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
 
-**Como conferir:** as colunas dos arquivos `PG`, `MP` e `LD` não trazem os instrumentos de imunização nem
-as operações. A tabela 7.1 é o caso de `test_position_of_the_manual_that_outlasts_the_first_day_raises`.
+**Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
+`test_position_of_the_manual_that_outlasts_the_first_day_raises`.
 
 ## Escolhas do pacote
 
