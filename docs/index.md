@@ -46,4 +46,10 @@ se o investidor é pessoa física ou instituição.
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
-Uma posição fora da cobertura levanta `UncoveredPositionError`. Ela nunca conta como zero.
+Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
+
+!!! warning "Uma exceção que o pacote não percebe"
+    Um contrato mapeado em fator de risco independente é calculado como os outros, e o resultado sai
+    errado sem aviso. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
+    da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
+    [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).

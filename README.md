@@ -28,7 +28,9 @@ nem chama sistema algum.
 
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Nada é ignorado:** uma posição que a versão não cobre levanta erro, nunca conta como zero.
+- **Posição sem cobertura levanta erro**, nunca conta como zero. A exceção são os fatores de risco
+  independentes, que o pacote ainda não percebe: veja
+  [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 

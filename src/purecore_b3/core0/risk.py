@@ -18,7 +18,7 @@ References
 from __future__ import annotations
 
 from collections.abc import Sequence
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, Context, Decimal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,6 +32,7 @@ from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
 
 _DECIMAL_CENT = Decimal("0.01")
+_CLS_CONTEXT = Context(prec=400)
 
 
 @type_checker
@@ -172,7 +173,7 @@ def _worst_result(
     decimal_permanent = _to_decimal(cls_losses.permanent[int_worst])
     decimal_transitory = _to_decimal(cls_losses.transitory[int_worst])
     return RiskResult(
-        risk=_truncate_to_cents(decimal_permanent + decimal_transitory),
+        risk=_truncate_to_cents(_CLS_CONTEXT.add(decimal_permanent, decimal_transitory)),
         permanent_loss=_truncate_to_cents(decimal_permanent),
         transitory_loss=_truncate_to_cents(decimal_transitory),
         worst_scenario=int_worst,
@@ -195,7 +196,7 @@ def _to_decimal(float_loss: float) -> Decimal:
         The amount with 8 decimals: ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again,
         and ``0.0099996`` stays below a cent.
     """
-    return abs(Decimal(f"{float_loss:.8f}"))
+    return Decimal(f"{float_loss:.8f}").copy_abs()
 
 
 @type_checker
@@ -212,4 +213,4 @@ def _truncate_to_cents(decimal_amount: Decimal) -> Decimal:
     Decimal
         The amount in cents.
     """
-    return decimal_amount.quantize(_DECIMAL_CENT, rounding=ROUND_DOWN)
+    return decimal_amount.quantize(_DECIMAL_CENT, rounding=ROUND_DOWN, context=_CLS_CONTEXT)

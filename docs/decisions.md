@@ -25,9 +25,13 @@ razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
 ### O resultado é truncado em centavos
 
-**Escolha:** cortar as casas que sobram, sem arredondar.
+**Escolha:** cortar as casas que sobram, sem arredondar. Foi descartado arredondar para o centavo mais
+próximo, que pode publicar um valor maior que o calculado.
 
-**Evidência:** no mesmo arquivo `MT`, o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
+**O que nenhum documento diz:** com quantas casas a B3 fecha a margem. As duas casas são escolha do
+pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que a B3 faz com quatro casas.
+
+**Evidência do corte em quatro casas:** no mesmo arquivo `MT`, o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
 quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.
 
 **Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
@@ -57,7 +61,12 @@ futuro não é liquidado por entrega em D+1. A regra entra junto com as ações 
 **O documento:** o ajuste de D+1 é pago em D+2, [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255), figura 7.3.
 
 **Escolha:** manter o valor no dia do ajuste. Todos os futuros têm o mesmo atraso de um dia, então mover
-todas as colunas juntas não muda nem o saldo final nem o pior saldo do caminho. Isso deixa de valer quando
+todas as colunas juntas não muda nem o saldo final nem o pior saldo do caminho.
+
+**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
+os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_DE_LIQUIDACAO` igual a 1.
+
+**Limite:** isso deixa de valer quando
 entrarem posições com outro prazo de liquidação, e a escolha terá que mudar.
 
 ### O ajuste de hoje não entra
@@ -75,6 +84,18 @@ Quem está comprado em taxa tem quantidade negativa aqui.
 
 **A confirmar:** a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
 ela chama de comprado ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### O encerramento otimizado é decidido contrato a contrato
+
+**O documento:** a dispensa vale quando todas as posições do grupo podem encerrar no dia,
+[Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318).
+
+**Escolha:** testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
+dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos puderem encerrar a partir
+do mesmo dia.
+
+**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
+os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
 
 ## Escolhas do pacote
 
@@ -123,6 +144,10 @@ pacote a saber se cada fator varia em percentual ou em pontos-base.
 São 10 mil cenários por até 10 dias ([Nota técnica, seção 2, p. 6](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=6)), e o resultado é uma estimativa por natureza. Os
 parâmetros do contrato e o resultado são `Decimal`, porque são valores exatos. Um valor grande demais para
 `float64` levanta `ValueError`, e nunca vira uma margem `NaN`.
+
+A soma e o corte usam um contexto decimal próprio, de 400 dígitos, que comporta qualquer `float64` finito com
+8 casas. Assim a precisão que o programa chamador configurou no `decimal` não altera a margem
+(`test_precision_of_the_caller_does_not_change_the_margin`).
 
 **Como conferir:** `test_amount_stored_just_below_the_cent_keeps_it`,
 `test_amount_just_below_a_cent_is_not_rounded_up` e `test_portfolio_too_large_for_a_float_raises`, em

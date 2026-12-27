@@ -1,7 +1,7 @@
 """CORE0 for listed futures, against the numbers B3 prints in its own documents."""
 
 from dataclasses import replace
-from decimal import Decimal
+from decimal import Decimal, localcontext
 
 import numpy as np
 from numpy.typing import NDArray
@@ -241,6 +241,14 @@ def test_adjustment_too_large_for_a_float_raises() -> None:
     cls_future = replace(FORWARD, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
     with pytest.raises(ValueError, match="amount is too large"):
         daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
+
+
+def test_precision_of_the_caller_does_not_change_the_margin() -> None:
+    """A program that works with 4 digits still gets the whole amount."""
+    with localcontext() as cls_context:
+        cls_context.prec = 4
+        cls_result = calculate_risk([Position(FORWARD, 123)], scenarios=_corn(70, 69, 68, 68))
+    assert cls_result.risk == Decimal("110700.00")
 
 
 @pytest.mark.filterwarnings("ignore:overflow encountered")
