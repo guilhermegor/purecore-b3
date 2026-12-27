@@ -21,7 +21,7 @@ from decimal import ROUND_DOWN, Decimal
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import measure_losses
+from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
@@ -165,12 +165,13 @@ def _worst_result(
         The margin of this portfolio.
     """
     cls_losses = measure_losses(list_flows)
-    arr_aggregate = cls_losses.permanent + cls_losses.transitory
-    int_worst = int(arr_aggregate.argmin())
+    int_worst = find_worst_scenario(cls_losses)
+    float_permanent = -float(cls_losses.permanent[int_worst])
+    float_transitory = -float(cls_losses.transitory[int_worst])
     return RiskResult(
-        risk=_to_cents(-arr_aggregate[int_worst]),
-        permanent_loss=_to_cents(-cls_losses.permanent[int_worst]),
-        transitory_loss=_to_cents(-cls_losses.transitory[int_worst]),
+        risk=_to_cents(float_permanent + float_transitory),
+        permanent_loss=_to_cents(float_permanent),
+        transitory_loss=_to_cents(float_transitory),
         worst_scenario=int_worst,
         left_out=tuple_left_out,
     )

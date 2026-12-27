@@ -52,3 +52,20 @@ def measure_losses(list_flows: Sequence[NDArray[np.float64]]) -> Losses:
     arr_permanent = np.minimum(arr_accumulated[:, -1], 0.0)
     arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
     return Losses(permanent=arr_permanent, transitory=arr_worst - arr_permanent)
+
+
+@type_checker
+def find_worst_scenario(cls_losses: Losses) -> int:
+    """Return the scenario with the largest aggregate loss, equations 7.11 and 7.13.
+
+    Parameters
+    ----------
+    cls_losses : Losses
+        The losses per scenario.
+
+    Returns
+    -------
+    int
+        Its row, counted from 0.
+    """
+    return int(np.argmin(cls_losses.permanent + cls_losses.transitory))
