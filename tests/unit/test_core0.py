@@ -131,7 +131,7 @@ def test_dollar_price_matches_the_settlement_of_b3() -> None:
 
 
 def test_mini_index_is_a_fifth_of_the_full_contract() -> None:
-    """The multiplier applies to formula 8, which B3 prints without it."""
+    """Formula 8, p. 10, multiplies by the contract multiplier."""
     cls_scenarios = Scenarios(
         {
             "ibovespa": _path(170000, 160000, 150000, 1),
