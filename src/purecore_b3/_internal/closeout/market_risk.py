@@ -3,12 +3,6 @@
 Every price of the document is a product of terms over a product of terms, so each formula is a row
 of ``_DICT_FORMULAS``, and the same function calculates them all.
 
-Notes
------
-B3 prints formula 8 without ``M`` and ``N`` and still defines both under it. They apply: in the
-maximum theoretical margin file of 2026-12-23, ``WING27`` is one fifth of ``INDG27``, which is
-the ratio of their multipliers.
-
 References
 ----------
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
@@ -61,6 +55,8 @@ class _Formula(metaclass=TypeChecker):
         Terms that must be positive in this formula, besides those that always must.
     nonnegative : tuple[int, ...]
         Terms that cannot be negative in this formula.
+    has_unit : bool
+        Whether the document multiplies by ``N``; without it the trading unit must be 1.
     """
 
     numerator: tuple[int, ...] = ()
@@ -69,6 +65,7 @@ class _Formula(metaclass=TypeChecker):
     indices: tuple[int, ...] = ()
     positive: tuple[int, ...] = ()
     nonnegative: tuple[int, ...] = ()
+    has_unit: bool = True
 
 
 _CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,))
@@ -82,10 +79,10 @@ _DICT_FORMULAS: dict[int, _Formula] = {
     7: _Formula(numerator=(3,), denominator=(0,), indices=(9,), positive=(0,)),
     8: _CLS_CARRIED,
     9: _Formula(numerator=(6,), denominator=(0,), indices=(9,), positive=(0,)),
-    10: _Formula(numerator=(7,)),
+    10: _Formula(numerator=(7,), has_unit=False),
     11: _Formula(numerator=(7,), converter=(3,)),
-    12: _Formula(numerator=(7, 5), positive=(7,)),
-    15: _Formula(numerator=(7, 5), converter=(3,), positive=(7,)),
+    12: _Formula(numerator=(7, 5), positive=(7,), has_unit=False),
+    15: _Formula(numerator=(7, 5), converter=(3,), positive=(7,), has_unit=False),
     16: _Formula(denominator=(1, 5), indices=(9, 10)),
     17: _Formula(numerator=(3,), denominator=(0, 5), indices=(9, 10), positive=(0,)),
     20: _Formula(numerator=(7,), converter=(3, 8)),
@@ -140,6 +137,10 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     require(
         bool(np.isfinite(arr_adjustments).all()),
         message=f"{cls_future.symbol}: an amount is too large",
+    )
+    require(
+        cls_formula.has_unit or cls_future.trading_unit == 1,
+        message=f"{cls_future.symbol}: formula {cls_future.formula_id}: trading_unit must be 1",
     )
     return arr_adjustments
 

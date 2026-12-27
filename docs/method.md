@@ -139,8 +139,8 @@ por `0,0000001`, o valor mínimo da B3:
 >
 > [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) e [Fórmulas, seção 3.1 r, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37)
 
-Nas fórmulas 10, 12 e 15 o documento não tem `N`. O pacote multiplica por `trading_unit` em todas,
-então ele tem que ser `1` nessas três.
+Nas fórmulas 10, 12 e 15 o documento não tem `N`: um `trading_unit` diferente de `1` levanta
+`ValueError` nessas três.
 
 ## 3. Perdas
 

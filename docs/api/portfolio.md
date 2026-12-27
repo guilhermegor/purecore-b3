@@ -19,7 +19,7 @@ publica o dado.
 | `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `22` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
 | `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3 | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
-| `trading_unit` | unidade de apregoação ou valor nocional (`N`); `1` se a fórmula não tem | cadastro de instrumentos |
+| `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
 | `minimum_closeout_day` | primeiro dia em que o contrato pode ser encerrado | `PG`, `PRAZO_MINIMO_PARA_ENCERRAMENTO` |
 | `days_to_maturity` | dias úteis até o vencimento | |

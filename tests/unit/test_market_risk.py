@@ -12,7 +12,9 @@ from purecore_b3._internal.closeout.market_risk import daily_adjustments
 _Paths = dict[int, tuple[float, float]]
 
 
-def _adjust(int_formula: int, *, dict_paths: _Paths, int_size: int = 1) -> float:
+def _adjust(
+    int_formula: int, *, dict_paths: _Paths, int_size: int = 1, int_unit: int = 1
+) -> float:
     """Return the adjustment of D+1 of one contract in one scenario.
 
     Parameters
@@ -23,6 +25,8 @@ def _adjust(int_formula: int, *, dict_paths: _Paths, int_size: int = 1) -> float
         Level of each qualifier today and on D+1.
     int_size : int
         Multiplier.
+    int_unit : int
+        Trading unit.
 
     Returns
     -------
@@ -34,7 +38,7 @@ def _adjust(int_formula: int, *, dict_paths: _Paths, int_size: int = 1) -> float
         formula_id=int_formula,
         risk_factors={int_qualifier: f"q{int_qualifier}" for int_qualifier in dict_paths},
         multiplier=Decimal(int_size),
-        trading_unit=Decimal(1),
+        trading_unit=Decimal(int_unit),
         daily_liquidity_limit=Decimal(1),
         minimum_closeout_day=2,
         days_to_maturity=54,
@@ -191,3 +195,27 @@ def test_formula_without_coverage_raises(int_formula: int) -> None:
     """
     with pytest.raises(UncoveredPositionError, match=f"risk formula {int_formula} is not covered"):
         _adjust(int_formula, dict_paths={7: (1, 1)})
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths"),
+    [
+        (10, {7: (1, 2)}),
+        (12, {7: (1, 2), 5: (1, 1)}),
+        (15, {7: (1, 2), 5: (1, 1), 3: (1, 1)}),
+    ],
+)
+def test_trading_unit_of_a_formula_without_it_raises(
+    *, int_formula: int, dict_paths: _Paths
+) -> None:
+    """The document has no N in these formulas, so another value would change the margin.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : _Paths
+        Level of each qualifier.
+    """
+    with pytest.raises(ValueError, match="trading_unit must be 1"):
+        _adjust(int_formula, dict_paths=dict_paths, int_unit=2)

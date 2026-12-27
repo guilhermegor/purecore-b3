@@ -46,6 +46,9 @@ se o investidor é pessoa física ou instituição.
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
+O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
+[Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
 !!! warning "Uma exceção que o pacote não percebe"
