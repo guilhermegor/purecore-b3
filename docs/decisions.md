@@ -193,7 +193,8 @@ para cada motivo.
 
 Alguns instrumentos usam o pior extremo do próprio fator, sem relação com os outros, [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
 O pacote ainda não faz isso e **não tem como perceber**. O caso conhecido que hoje sai errado é o
-futuro `XFI` (`XFIG27`, `XFIJ27`): a fórmula 10 é coberta, e o contrato é calculado como dependente. Antes de usar o resultado, confira a coluna
+futuro `XFI` (`XFIG27`, `XFIJ27`): a fórmula 10 é coberta, e o contrato é calculado como dependente. O futuro `BIT` também sai errado junto de outros contratos,
+como mostra a medida abaixo. Antes de usar o resultado, confira a coluna
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
 [de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
@@ -209,25 +210,49 @@ diz foi lido assim:
 | os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
 | a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
 
-Os contratos de um fator independente se compensam, porque a exposição é de "todos os instrumentos
-mapeados" nele. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
+Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os
+instrumentos mapeados" nele, e cada vencimento de uma curva é um fator. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
 
 **Como conferir:** [`test_independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py). A B3 não imprime um exemplo numérico. A coluna
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` de 23/12/2026 marca 638 grupos: 637 de renda
 variável (ETFs e fundos) e o do futuro `XFI`.
 
-#### Valores esperados, não confirmados
+#### O que o simulador da B3 mostrou
 
-Calculados à mão com a equação 7.45 e os arquivos da sessão de 23/12/2026, para comparar com o simulador
-da B3. **Nenhum foi confirmado.** O multiplicador 10 foi inferido do arquivo `MT`, e a conta ignora a
-perda transitória em D+1.
+Margens sem recurso de liquidez e sem garantia, medidas em 28/12/2026 com os arquivos de 23/12/2026.
+A coluna "esperado" é a conta feita antes da medida.
 
-| Carteira | Margem esperada (R$) | O que testa |
-|----------|----------------------|-------------|
-| +1 `XFIG27` | 10.121,91 | ponta inferior |
-| -1 `XFIG27` | 9.992,67 | ponta superior |
-| +1 `XFIG27`, -1 `XFIJ27` | 69,41 (59,83 com a ponta inferior) | exposição zero leva a ponta superior |
-| +2 `XFIG27`, -1 `XFIJ27` | cerca de 10.181,75 | exposição comprada líquida |
+| Carteira | Esperado (R$) | Simulador (R$) | O que mostra |
+|----------|---------------|----------------|--------------|
+| +1 `XFIG27` | 10.121,91 | 10.121,9185 | confirma a ponta inferior |
+| -1 `XFIG27` | 9.992,67 | 9.992,6744 | confirma a ponta superior |
+| +1 `XFIG27`, -1 `XFIJ27` | 69,41 | 20.184,0085 | **refuta** a compensação: é a soma das pontas |
+| +2 `XFIG27`, -1 `XFIJ27` | 10.181,75 | 30.305,9271 | **refuta** a compensação |
+| +1 `WING27`, +1 `XFIG27` | | 16.312,8300 | soma exata das duas |
+| +1 `WING27`, -1 `XFIG27` | | 16.148,9162 | 34,67 abaixo da soma |
+| +1 `BITF27`, -1 `BITG27` | | 7,5863 | o `BIT` compensa entre vencimentos |
+| +2 `BITF27`, -1 `BITG27` | | 1.357,7138 | idem |
+| +1 `WING27`, +1 `BITF27` | | 7.541,0390 | soma exata das duas |
+| +1 `WING27`, -1 `BITF27` | | 7.531,4360 | 2,40 abaixo da soma |
+
+O que se lê disso, sem que o Manual diga:
+
+- **Cada vencimento da curva é um fator `f` da equação 7.45.** A exposição não se soma pelo nome `XFI`.
+  O Manual fala só em "f-ésimo FPR",
+  [seção 7.10.2.1, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
+- **O envelope são os cenários 9999 (superior) e 10000 (inferior) do arquivo de curva**
+  (`CenariosTipoCurva`), no prazo que o contrato tem em cada dia.
+- **As partes se somam dia a dia, e não pelo risco de cada uma.** A ponta vendida de `XFIG27` perde
+  9.992,6744 acumulados em D+1 e 9.958,0047 em D+2. Sozinha, vale o pior dia, D+1. Com o `WING27`, o pior
+  dia da soma é D+2, e por isso o total é o do `WING27` mais 9.958,0047: 34,67 a menos. Com o `BITF27`
+  vendido é igual: 1.342,9238 em D+1 e 1.340,5245 em D+2, 2,40 a menos.
+- **O `BIT` se comporta como o conjunto independente da seção 7.10.2.2:** compensa por cenário entre os
+  seus contratos e tem o pior cenário escolhido separado do resto. O arquivo `MP` não o marca no indicador
+  de fator independente. `ETH` e `SOL` não foram testados.
+
+A conta que refaz as margens de `XFIG27`, `BITF27` e `BITG27` usa os arquivos de curva, com interpolação
+exponencial entre os vértices, o preço de referência do arquivo `MT`, multiplicador 10 (`XFI`) e 0,01
+(`BIT`) e um prazo de hoje por contrato (37, 24 e 42 dias úteis), ajustado aos valores medidos.
 
 ### Os dados entram como argumento
 
