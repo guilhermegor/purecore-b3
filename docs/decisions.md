@@ -34,10 +34,25 @@ pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que 
 **Evidência do corte em quatro casas:** no mesmo arquivo `MT`, o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
 quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.
 
-**Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
-0,28999999999999998 não vire 0,28. O risco é cortado depois da soma das perdas, então as duas perdas somadas
-nunca passam dele. A leitura com 8 casas pode subir cada perda em até 0,000000005, e portanto o risco, que é a
-soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que esteja a essa distância dele. A escolha da pior carteira também é feita antes do corte.
+**Detalhe:** as perdas permanente e transitória são somadas em `float64`, a soma é lida **uma vez** com 8 casas,
+para que 0,29 guardado como 0,28999999999999998 não vire 0,28, e só então cortada. O mesmo vale para o saldo,
+a chamada de margem e a escolha da pior carteira. Somar primeiro e arredondar depois é decisão do dono do
+projeto (28/12/2026). Foi descartado ler cada perda com 8 casas e depois somar.
+
+O que vale:
+
+- O risco pode ficar até 0,000000005 acima da soma em `float64`, e isso só muda o centavo quando a soma está a
+  essa distância, abaixo, de um centavo inteiro. Acontece em cenários reais: veja
+  [Validação](validation.md#ordem-da-soma-e-do-arredondamento).
+- `permanent_loss` e `transitory_loss` são lidas e cortadas cada uma por si. A soma delas pode ficar um centavo
+  **abaixo** do risco e, em um caso de fronteira, um centavo **acima**: perdas de 0,009999996 e 0,999999998 dão
+  risco 1,00 e parcelas 0,01 e 1,00. Na medição com cenários reais a soma nunca passou do risco.
+- Sem garantia, a chamada de margem é o mesmo número que o risco, a menos do último bit do `float64`, porque as
+  duas somas são feitas por caminhos diferentes.
+
+**Como conferir:** `test_losses_are_added_before_they_are_read`, `test_margin_call_adds_before_it_reads` e
+`test_real_scenarios_add_before_they_read`, em
+[`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
 ### O contrato conta como perto do vencimento a partir de X dias, inclusive
 

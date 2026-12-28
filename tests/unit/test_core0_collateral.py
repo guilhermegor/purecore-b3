@@ -333,3 +333,23 @@ def test_negative_limit_alone_raises() -> None:
     """The limit is money that exists."""
     with pytest.raises(ValueError, match="limit must be zero or more"):
         LiquidityLimit(limit=Decimal(-1))
+
+
+def test_assets_and_positions_are_added_before_they_are_read() -> None:
+    """1.009999994 less 0.000000004 is 1.00999999; each read on its own would give 1.01."""
+    cls_scenarios = Scenarios(
+        {
+            "petr4": np.array([[1.0, 1.0, 0.000000004] + [1.0] * 8]),
+            "vale3": np.array([[1.009999994] * 11]),
+        }
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=cls_scenarios,
+        collateral=Decimal(0),
+        asset_positions=[
+            SpotTrade(asset=OTHER, quantity=-1, settled=False, settlement_day=2, price=Decimal(0))
+        ],
+        collateral_assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)],
+    )
+    assert cls_result.margin_call == Decimal("1.00")

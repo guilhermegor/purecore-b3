@@ -1,17 +1,18 @@
 """CORE0 for listed futures, against the numbers B3 prints in its own documents."""
 
 from dataclasses import replace
-from decimal import Decimal, localcontext
+from decimal import ROUND_DOWN, Decimal, localcontext
 
 import numpy as np
 from numpy.typing import NDArray
 import pytest
 
 from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
-from purecore_b3._internal.closeout.losses import measure_losses
+from purecore_b3._internal.closeout.losses import Losses, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3.core0 import LiquidityResource, calculate_balance, calculate_risk
+from purecore_b3.core0.risk import _add_once
 
 
 FORWARD = Future(
@@ -511,3 +512,84 @@ def test_eligible_symbol_with_no_position_raises() -> None:
             scenarios=_corn(70, 69, 68, 68),
             liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMK27"})),
         )
+
+
+@pytest.mark.parametrize("str_amount", ["-1e-1000", "-1e-400"])
+def test_negative_amount_too_small_for_a_float_raises(str_amount: str) -> None:
+    """As a float it is -0.0, which is not below zero.
+
+    Parameters
+    ----------
+    str_amount : str
+        The bad amount.
+    """
+    with pytest.raises(ValueError, match="collateral must be zero or more"):
+        calculate_balance(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(str_amount),
+        )
+
+
+def _two_losses() -> Scenarios:
+    """Return a path that loses 0.009999996 for good and 0.999999998 along the way.
+
+    Returns
+    -------
+    Scenarios
+        The scenario.
+    """
+    return _corn(10, 8.990000006, 9.990000004, 9.990000004)
+
+
+def test_losses_are_added_before_they_are_read() -> None:
+    """The total is 1.009999994; each loss read on its own would add up to 1.01."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_result = calculate_risk([Position(cls_future, 1)], scenarios=_two_losses())
+    assert (cls_result.risk, cls_result.permanent_loss, cls_result.transitory_loss) == (
+        Decimal("1.00"),
+        Decimal("0.01"),
+        Decimal("1.00"),
+    )
+
+
+def test_margin_call_adds_before_it_reads() -> None:
+    """With no collateral the margin call is the risk."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_result = calculate_balance(
+        [Position(cls_future, 1)], scenarios=_two_losses(), collateral=Decimal(0)
+    )
+    assert cls_result.margin_call == Decimal("1.00")
+
+
+@pytest.mark.parametrize(
+    ("float_permanent", "float_transitory", "str_risk"),
+    [
+        (528750.9599056025, 175562.7700943926, "704313.73"),
+        (66357.3048807474, 71.79511924693361, "66429.09"),
+    ],
+)
+def test_real_scenarios_add_before_they_read(
+    *, float_permanent: float, float_transitory: float, str_risk: str
+) -> None:
+    """Losses of DI1 portfolios in B3's scenarios of 2026-12-23, on the edge of a cent.
+
+    Parameters
+    ----------
+    float_permanent : float
+        Permanent loss.
+    float_transitory : float
+        Transitory loss.
+    str_risk : str
+        Cents of their sum.
+    """
+    arr_zero = np.zeros(1)
+    cls_losses = Losses(
+        permanent=np.array([-float_permanent]),
+        transitory=np.array([-float_transitory]),
+        worst_positions=arr_zero,
+        resource=arr_zero,
+        balance=arr_zero,
+    )
+    decimal_loss = _add_once(cls_losses, int_scenario=0)
+    assert decimal_loss.quantize(Decimal("0.01"), rounding=ROUND_DOWN) == Decimal(str_risk)
