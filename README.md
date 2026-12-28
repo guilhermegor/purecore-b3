@@ -32,7 +32,7 @@ nem chama sistema algum.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
   ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja
   [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
-- **Prazos a partir de datas:** `closeout_terms` conta sessões, dias úteis e dias corridos de cada
+- **Prazos a partir de datas:** `count_closeout_terms` conta sessões, dias úteis e dias corridos de cada
   dia do encerramento.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
@@ -87,7 +87,7 @@ from decimal import Decimal
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
-from purecore_b3.calendar import closeout_terms
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 
 scenarios = Scenarios(
@@ -101,7 +101,7 @@ scenarios = Scenarios(
     }
 )
 
-terms = closeout_terms(
+terms = count_closeout_terms(
     date(2026, 12, 23),  # data do cálculo
     maturity=date(2027, 3, 15),
     last_day=scenarios.horizon,

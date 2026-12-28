@@ -33,7 +33,7 @@ from decimal import Decimal
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
-from purecore_b3.calendar import closeout_terms
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 
 scenarios = Scenarios(
@@ -47,7 +47,7 @@ scenarios = Scenarios(
     }
 )
 
-terms = closeout_terms(
+terms = count_closeout_terms(
     date(2026, 12, 23),  # data do cálculo
     maturity=date(2027, 3, 15),
     last_day=scenarios.horizon,

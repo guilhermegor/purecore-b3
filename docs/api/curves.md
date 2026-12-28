@@ -32,7 +32,7 @@ Lê a curva de cada cenário e dia no prazo que resta, e devolve a matriz `(cen�
 |-----------|------|-----------|
 | `values` | `NDArray[float64]` | preços ou fatores, `(cenários, dias, vértices)` |
 | `vertex_days` | sequência de `int` | dias de cada vértice na base de interpolação, crescentes |
-| `target_days` | sequência de `int` | prazo que resta em cada dia de `values`, na mesma base: [`closeout_terms`](calendar.md) conta |
+| `target_days` | sequência de `int` | prazo que resta em cada dia de `values`, na mesma base: [`count_closeout_terms`](calendar.md) conta |
 
 As duas levantam `ValueError` para um valor errado e `TypeError` para um tipo errado: um dia que não é
 inteiro, outra palavra em `compounding`, ou dias que não são uma sequência. Um array do NumPy não é uma
@@ -54,8 +54,10 @@ sempre fora.
 
   ```python
   factors = np.column_stack(
-      [interpolate_curve(values[:, :2], vertex_days=vertex_days, target_days=[2, 1]),
-       np.ones(len(values))]
+      [
+          interpolate_curve(values[:, :2], vertex_days=vertex_days, target_days=[2, 1]),
+          np.ones(len(values)),
+      ]
   )
   ```
 

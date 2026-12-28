@@ -63,7 +63,7 @@ class CloseoutTerms(metaclass=TypeChecker):
 
 
 @type_checker
-def closeout_terms(session_date: date, *, maturity: date, last_day: int) -> CloseoutTerms:
+def count_closeout_terms(session_date: date, *, maturity: date, last_day: int) -> CloseoutTerms:
     """Count the terms left to a maturity, today and on each day of the closeout.
 
     A term counts the days after a date, up to and including the maturity.
@@ -73,7 +73,7 @@ def closeout_terms(session_date: date, *, maturity: date, last_day: int) -> Clos
     session_date : date
         The calculation date, a day with a trading session.
     maturity : date
-        Maturity of the contract.
+        Maturity of the contract, a day with a trading session.
     last_day : int
         Last day of the closeout, B3's ``T``: :attr:`~purecore_b3.Scenarios.horizon`.
 
@@ -87,8 +87,9 @@ def closeout_terms(session_date: date, *, maturity: date, last_day: int) -> Clos
     TypeError
         If a date comes with a time.
     ValueError
-        If the calculation date has no session, the maturity is before it, ``last_day`` is not
-        positive, or a date falls outside the years of the calendars.
+        If the calculation date or the maturity has no session, the maturity is before the
+        calculation date, ``last_day`` is not positive, or a date falls outside the years of the
+        calendars.
     """
     _check_inputs(session_date, maturity=maturity, last_day=last_day)
     int_last_year = min(
@@ -97,6 +98,7 @@ def closeout_terms(session_date: date, *, maturity: date, last_day: int) -> Clos
     )
     tuple_sessions = list_sessions(session_date.year, int_last_year=int_last_year)
     tuple_dates = _closeout_dates(session_date, tuple_sessions=tuple_sessions, last_day=last_day)
+    _check_session(maturity, tuple_sessions=tuple_sessions, str_name="maturity")
     tuple_rate_days = list_rate_days(session_date.year, int_last_year=int_last_year)
     return CloseoutTerms(
         dates=tuple_dates,
@@ -132,6 +134,32 @@ def _check_inputs(session_date: date, *, maturity: date, last_day: int) -> None:
 
 
 @type_checker
+def _check_session(date_day: date, *, tuple_sessions: tuple[date, ...], str_name: str) -> int:
+    """Return where a date is among the sessions, and refuse a date that is not one.
+
+    Parameters
+    ----------
+    date_day : date
+        The date.
+    tuple_sessions : tuple[date, ...]
+        Sessions covering the year of the date.
+    str_name : str
+        What the date is, for the message.
+
+    Returns
+    -------
+    int
+        Its position.
+    """
+    int_day = bisect_left(tuple_sessions, date_day)
+    require(
+        date_day in tuple_sessions[int_day : int_day + 1],
+        message=f"{date_day}: the {str_name} has no trading session",
+    )
+    return int_day
+
+
+@type_checker
 def _closeout_dates(
     session_date: date, *, tuple_sessions: tuple[date, ...], last_day: int
 ) -> tuple[date, ...]:
@@ -151,10 +179,8 @@ def _closeout_dates(
     tuple[date, ...]
         ``last_day + 1`` dates.
     """
-    int_today = bisect_left(tuple_sessions, session_date)
-    require(
-        session_date in tuple_sessions[int_today : int_today + 1],
-        message=f"{session_date}: there is no trading session on the calculation date",
+    int_today = _check_session(
+        session_date, tuple_sessions=tuple_sessions, str_name="calculation date"
     )
     tuple_dates = tuple_sessions[int_today : int_today + last_day + 1]
     require(len(tuple_dates) == last_day + 1, message=_STR_OUTSIDE)

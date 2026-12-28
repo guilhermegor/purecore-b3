@@ -56,9 +56,12 @@ class Future(metaclass=TypeChecker):
     minimum_closeout_day : int
         First day of the closeout on which the contract can be traded.
     days_to_maturity : int
-        Business days until the contract matures.
+        Trading sessions of B3 from today until the contract matures, B3's ``WRKG_DAYS``: not
+        the business days of a rate. :func:`~purecore_b3.calendar.count_closeout_terms` gives it
+        as ``trading_sessions[0]``. A reading no document states, see ``docs/decisions.md``.
     near_maturity_days : int
-        A contract this close to maturity, or closer, is also left out in a second calculation.
+        A contract this many sessions from maturity, or fewer, is also left out in a second
+        calculation. The same scale as ``days_to_maturity``, and the same reading.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
     """

@@ -15,7 +15,7 @@ from decimal import Decimal
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
-from purecore_b3.calendar import closeout_terms
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 
 scenarios = Scenarios(
@@ -29,7 +29,7 @@ scenarios = Scenarios(
     }
 )
 
-terms = closeout_terms(
+terms = count_closeout_terms(
     date(2026, 12, 23),  # data do cálculo
     maturity=date(2027, 3, 15),
     last_day=scenarios.horizon,
@@ -55,10 +55,10 @@ print(result.worst_scenario)  # 0
 
 A coluna `t` dos cenários é a `t`-ésima sessão de negociação depois da data do cálculo, e há dias
 úteis sem sessão, como 24/12 e 31/12. Por isso o prazo de uma taxa em D+t **não** é o prazo de hoje
-menos `t`. `closeout_terms` conta os três prazos, com a posição 0 para hoje:
+menos `t`. `count_closeout_terms` conta os três prazos, com a posição 0 para hoje:
 
 ```python
-terms = closeout_terms(date(2026, 12, 23), maturity=date(2027, 2, 1), last_day=3)
+terms = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 2, 1), last_day=3)
 
 print([day.day for day in terms.dates])  # [23, 28, 29, 30]
 print(terms.trading_sessions)  # (24, 23, 22, 21)
@@ -112,7 +112,7 @@ except UncoveredPositionError as err:
 ## Do vértice à margem
 
 Os cenários da B3 vêm por vértice, e cada curva tem os seus. Aqui são dois cenários, quatro dias (hoje a D+3).
-O índice futuro vence em 17/02/2027, a 36 dias úteis de 23/12/2026, e `closeout_terms` dá o prazo de cada
+O índice futuro vence em 17/02/2027, a 36 dias úteis de 23/12/2026, e `count_closeout_terms` dá o prazo de cada
 sessão do encerramento: 36, 34, 33 e 32.
 
 ```python
@@ -122,7 +122,7 @@ from decimal import Decimal
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
-from purecore_b3.calendar import closeout_terms
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 from purecore_b3.curves import convert_rates, interpolate_curve
 
@@ -143,7 +143,7 @@ carry = convert_rates(
     year_base=252,
     compounding="compound",
 )
-terms = closeout_terms(date(2026, 12, 23), maturity=date(2027, 2, 17), last_day=3)
+terms = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 2, 17), last_day=3)
 remaining = terms.rate_business_days  # (36, 34, 33, 32)
 scenarios = Scenarios(
     {
@@ -181,10 +181,10 @@ from datetime import date
 
 import numpy as np
 
-from purecore_b3.calendar import closeout_terms
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.curves import convert_rates, interpolate_curve
 
-terms = closeout_terms(date(2026, 12, 23), maturity=date(2027, 1, 29), last_day=3)
+terms = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 1, 29), last_day=3)
 calendar_days = [[12, 40], [9, 37], [9, 37], [9, 37]]  # hoje, D+1, D+2, D+3
 rates = np.array([[[0.0655, 0.0562]] * 4])  # (cenários, dias, vértices)
 

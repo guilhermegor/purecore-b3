@@ -8,10 +8,13 @@ import subprocess
 import sys
 from types import ModuleType
 
+import numpy as np
 import pytest
 import yaml
 
-from purecore_b3.calendar import CloseoutTerms, closeout_terms
+from purecore_b3 import UncoveredPositionError
+from purecore_b3.calendar import CloseoutTerms, count_closeout_terms
+from purecore_b3.curves import interpolate_curve
 
 
 PATH_ROOT = Path(__file__).resolve().parents[2]
@@ -41,7 +44,7 @@ def test_today_matches_the_counters_of_b3(
     int_sessions : int
         B3's ``WRKG_DAYS``.
     """
-    cls_terms = closeout_terms(DATE_SESSION, maturity=date_maturity, last_day=10)
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date_maturity, last_day=10)
     assert (cls_terms.rate_business_days[0], cls_terms.trading_sessions[0]) == (
         int_rate_days,
         int_sessions,
@@ -67,26 +70,26 @@ def test_a_business_day_without_a_session_counts_for_the_rate(
     list_fallen : list[int]
         Rate days gone on D+1 to D+10.
     """
-    cls_terms = closeout_terms(date_session, maturity=date(2027, 2, 1), last_day=10)
+    cls_terms = count_closeout_terms(date_session, maturity=date(2027, 2, 1), last_day=10)
     int_today = cls_terms.rate_business_days[0]
     assert [int_today - int_left for int_left in cls_terms.rate_business_days[1:]] == list_fallen
 
 
 def test_each_day_is_one_session_less() -> None:
     """Day ``t`` of the scenarios is the ``t``-th session."""
-    cls_terms = closeout_terms(DATE_SESSION, maturity=date(2027, 2, 1), last_day=10)
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2027, 2, 1), last_day=10)
     assert [int_a - int_b for int_a, int_b in pairwise(cls_terms.trading_sessions)] == [1] * 10
 
 
 def test_dates_are_the_sessions_after_the_calculation_date() -> None:
     """The weekend, 24 and 25 December have no session."""
-    cls_terms = closeout_terms(DATE_SESSION, maturity=date(2027, 2, 1), last_day=2)
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2027, 2, 1), last_day=2)
     assert cls_terms.dates == (DATE_SESSION, date(2026, 12, 28), date(2026, 12, 29))
 
 
 def test_nothing_is_left_from_the_maturity_on() -> None:
     """The terms stop at zero and are never negative."""
-    cls_terms = closeout_terms(DATE_SESSION, maturity=date(2026, 12, 28), last_day=3)
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 28), last_day=3)
     assert cls_terms == CloseoutTerms(
         dates=cls_terms.dates,
         trading_sessions=(1, 0, 0, 0),
@@ -97,19 +100,21 @@ def test_nothing_is_left_from_the_maturity_on() -> None:
 
 def test_a_closeout_crosses_into_the_next_year() -> None:
     """The sessions after the maturity's year are still counted."""
-    cls_terms = closeout_terms(date(2026, 12, 30), maturity=date(2026, 12, 30), last_day=1)
+    cls_terms = count_closeout_terms(date(2026, 12, 30), maturity=date(2026, 12, 30), last_day=1)
     assert cls_terms.dates[1] == date(2027, 1, 4)
 
 
 @pytest.mark.parametrize(
     ("date_session", "date_maturity", "int_last_day", "str_message"),
     [
-        (date(2026, 12, 24), date(2027, 2, 1), 10, "no trading session"),
+        (date(2026, 12, 24), date(2027, 2, 1), 10, "calculation date has no trading session"),
         (DATE_SESSION, date(2026, 12, 22), 10, "maturity is before"),
         (date(2000, 12, 28), date(2027, 2, 1), 10, "2001 to 2099"),
         (DATE_SESSION, date(2100, 1, 4), 10, "2001 to 2099"),
         (date(2099, 12, 30), date(2099, 12, 30), 10, "2001 to 2099"),
         (DATE_SESSION, date(2027, 2, 1), 0, "last_day must be positive"),
+        (DATE_SESSION, date(2026, 12, 24), 10, "maturity has no trading session"),
+        (DATE_SESSION, date(2027, 1, 30), 10, "maturity has no trading session"),
     ],
 )
 def test_a_wrong_input_raises(
@@ -129,13 +134,13 @@ def test_a_wrong_input_raises(
         What the message says.
     """
     with pytest.raises(ValueError, match=str_message):
-        closeout_terms(date_session, maturity=date_maturity, last_day=int_last_day)
+        count_closeout_terms(date_session, maturity=date_maturity, last_day=int_last_day)
 
 
 def test_a_date_with_a_time_raises() -> None:
     """A time, maybe in another time zone, could move the date."""
     with pytest.raises(TypeError, match="without a time"):
-        closeout_terms(datetime(2026, 12, 23, 22), maturity=date(2027, 2, 1), last_day=10)
+        count_closeout_terms(datetime(2026, 12, 23, 22), maturity=date(2027, 2, 1), last_day=10)
 
 
 def test_importing_does_not_load_pandas() -> None:
@@ -196,3 +201,29 @@ def test_a_public_module_cannot_import_the_calendar_library(
     assert cls_gate.find_file_problems(
         path_file, str_layer="__root__", dict_policy=dict_policy, set_first_party={"purecore_b3"}
     )
+
+
+def test_the_curve_refuses_the_days_from_the_maturity_on() -> None:
+    """A term of zero is outside every curve, so those days are not interpolated."""
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 29), last_day=3)
+    with pytest.raises(UncoveredPositionError):
+        interpolate_curve(
+            np.ones((1, 4, 2)), vertex_days=[1, 10], target_days=cls_terms.rate_business_days
+        )
+
+
+def test_a_factor_is_one_from_the_maturity_on() -> None:
+    """The documented way to join the curve and the terms of a contract that matures."""
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 29), last_day=3)
+    tuple_days = cls_terms.rate_business_days
+    int_alive = sum(int_day > 0 for int_day in tuple_days)
+    arr_values = np.full((1, 4, 2), 1.5)
+    arr_factors = np.column_stack(
+        [
+            interpolate_curve(
+                arr_values[:, :int_alive], vertex_days=[1, 10], target_days=tuple_days[:int_alive]
+            ),
+            np.ones((len(arr_values), len(tuple_days) - int_alive)),
+        ]
+    )
+    assert arr_factors[0, int_alive - 1 :].tolist() == [pytest.approx(arr_factors[0, 1]), 1, 1]

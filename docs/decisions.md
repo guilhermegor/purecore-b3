@@ -211,7 +211,7 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 
 ### O prazo de cada dia vem de datas
 
-**Decisão do dono, 28/12/2026:** `closeout_terms` recebe a data do cálculo, o vencimento e o último dia
+**Decisão do dono, 28/12/2026:** `count_closeout_terms` recebe a data do cálculo, o vencimento e o último dia
 do encerramento, e conta os prazos. O `purecalendars` é dependência **obrigatória**, e só
 `_internal/utils/dates.py` o importa. Contar à mão é fácil de errar: com o prazo caindo um dia útil
 por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, as 742
@@ -221,6 +221,15 @@ por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, a
 `days_to_maturity` e `near_maturity_days` contam **sessões** (`WRKG_DAYS`), porque o cálculo os compara
 com as colunas dos cenários. As curvas contam dias úteis da taxa (`WDRWL_DAYS`). O Manual não diz qual
 calendário: [seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253) e [seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
+
+**Vencimento sem sessão levanta erro:** no arquivo de instrumentos de 23/12/2026, os 624 futuros com
+vencimento de hoje em diante vencem num dia com sessão. Um vencimento em 24/12 ou num sábado é, então,
+uma data errada, e contá-la daria um prazo sem aviso. **Rejeitado:** contar até o dia útil anterior ou
+seguinte.
+
+**Conferência com o mesmo arquivo:** os dias úteis da taxa batem com `WDRWL_DAYS` nos 624 futuros. As
+sessões batem com `WRKG_DAYS` em 622: no `DAPK55` e no `DAPQ60`, que vencem em 2055 e 2060, a B3 conta 2
+e 3 sessões a mais.
 
 **Como conferir:** no arquivo de instrumentos de 23/12/2026, o `DOLG27` tem `WDRWL_DAYS` 26 e
 `WRKG_DAYS` 24, o `DI1F27` 6 e 4, e o `DI1F28` 257 e 253. São os casos de
