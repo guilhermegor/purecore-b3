@@ -43,11 +43,53 @@ No arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?fi
 contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
 razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
+## Margem comparada com o simulador da B3
+
+Simulador em 28/12/2026, com os arquivos de 23/12/2026, sem recurso de liquidez e sem garantia. O pacote
+calcula com os 10 mil cenários públicos e trunca em centavos.
+
+| Carteira | Simulador (R$) | Pacote (R$) |
+|----------|----------------|-------------|
+| +1 `XFIG27` | 10.121,9185 | 10.121,91 |
+| -1 `XFIG27` | 9.992,6744 | 9.992,67 |
+| +1 ou -1 `XFIJ27` | 10.062,0900 | 10.062,09 |
+| +1 `XFIG27`, -1 `XFIJ27` | 20.184,0085 | 20.184,00 |
+| +2 `XFIG27`, -1 `XFIJ27` | 30.305,9271 | 30.305,92 |
+| +1 `BITF27` | 1.350,1275 | 1.350,12 |
+| -1 `BITF27` | 1.342,9238 | 1.342,92 |
+| +1 `BITG27` | 1.342,7879 | 1.342,78 |
+| -1 `BITG27` | 1.345,5009 | 1.345,50 |
+| +1 `BITF27`, -1 `BITG27` | 7,5863 | 7,58 |
+| +2 `BITF27`, -1 `BITG27` | 1.357,7138 | 1.357,71 |
+| +1 `WING27` | 6.190,9115 | 6.190,79 |
+| -1 `WING27` | 6.090,4438 | 6.090,56 |
+| +1 `WING27`, +1 `XFIG27` | 16.312,8300 | 16.312,71 |
+| +1 `WING27`, -1 `XFIG27` | 16.148,9162 | 16.148,80 |
+| -1 `WING27`, -1 `XFIG27` | 16.048,4485 | 16.048,56 |
+| +1 `WING27`, +1 `BITF27` | 7.541,0390 | 7.540,92 |
+| +1 `WING27`, -1 `BITF27` | 7.531,4360 | 7.531,32 |
+
+As carteiras com `WING27` diferem em até 12 centavos. As taxas são publicadas com 4 casas, e meia unidade na
+quarta casa de uma delas já move esta margem em cerca de 20 centavos. As demais diferem só pelo corte em centavos. O número do pior
+cenário das carteiras com `WING27` difere em 1 ou 2 do que o simulador informa, e isso não foi investigado.
+
+**Como os arquivos foram lidos:**
+
+| Entrada | Arquivo | Leitura |
+|---------|---------|---------|
+| preço à vista do Ibovespa | `CenariosTipoSpot`, fator 2923 | o nível de cada dia, com o fechamento (166.987) como nível de hoje |
+| juro (`PRE`) e custo (`FCYBR`) | `CenariosTipoCurva`, fatores 2962 e 2951 | `convert_rates` (252, composta) e `interpolate_curve` |
+| `XFI` e `BIT` | `CenariosTipoCurva`, fatores 11250 e 12867 | `interpolate_curve` sobre o preço; os envelopes do `XFI` são os cenários 10000 e 9999 |
+
+O prazo de hoje, em dias úteis de juros, é 36 (`WING27`), 38 (`XFIG27`), 75 (`XFIJ27`), 25 (`BITF27`) e
+43 (`BITG27`), e nos pregões seguintes cai 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12. Os multiplicadores são 0,2
+(`WING27`), 10 (`XFI`) e 0,01 (`BIT`).
+
 ## Falta conferir
 
-O resultado completo ainda **não** foi comparado com o [simulador de margem](https://simulador.b3.com.br/)
-da B3, que só responde em dia útil. A comparação precisa dos 10 mil cenários da sessão. Enquanto ela
-não existe, não há tolerância a declarar. Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
+A comparação cobre só as carteiras acima. DI1, dólar, os outros contratos e o recurso de liquidez não foram
+comparados aqui, e não há uma tolerância declarada para o pacote. Acompanhe em
+[#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.

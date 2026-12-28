@@ -34,8 +34,9 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
-comparado com o simulador da B3.
+Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
+comparado com o simulador da B3 em parte: veja
+[Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação
