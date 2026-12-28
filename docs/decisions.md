@@ -149,7 +149,9 @@ limite de liquidez diária, ou com adicional de concentração, pode exigir mais
 Um prazo maior muda o número. Cada posição pode informar o seu, porque um ativo emprestado pode precisar de
 um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta `ValueError`.
 
-**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada.
+**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada. Assim uma opção comprada
+conta com a margem requerida, que é 0, e a perda dela, que o arquivo não traz, nunca entra como zero em uma
+soma de perdas, porque o pacote não soma perdas.
 
 **Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro. Foi descartado
 levantar erro, que jogaria fora o total das outras posições.
