@@ -25,6 +25,16 @@ ele nunca vira 0.
 | `reference_price` | preço de referência |
 | `long_value` | margem teórica máxima, comprada, `phi1` |
 | `short_value` | margem teórica máxima, vendida, `phi1` |
+| `market` | não está no arquivo: mercado do registro, no cadastro de instrumentos. Obrigatório para ação (`round_lot`, `odd_lot` ou `block_lot`); `None` para futuro e opção. **Não há padrão** |
+
+| `market` | Código de mercado da B3 | Sufixo |
+|---|---|---|
+| `round_lot`, lote padrão | 10 (5 nos ETFs de renda fixa) | |
+| `odd_lot`, fracionário | 20 | `F` |
+| `block_lot`, grandes lotes (`BLOCK LOT`) | 21 | `M` e `Q` ([FAQ da B3](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf)) |
+
+A perda no pior cenário de `odd_lot` e `block_lot` levanta `UncoveredPositionError`: o preço de referência
+deles é antigo. A margem requerida não usa esse preço e é respondida.
 
 ## `calculate_required_margin` e `calculate_worst_scenario_loss`
 
@@ -46,11 +56,6 @@ nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem
 arquivo. Num futuro, levanta o lado que o arquivo traz como 0, como o comprado do `DI1F27` a poucos dias
 do vencimento. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
 `long_value` acima dele, ou `short_value` abaixo, na tomada em empréstimo.
-
-!!! warning "Use o registro do mercado principal para a perda"
-    Os códigos com sufixo `F`, `M` ou `Q` trazem as margens do código principal com um preço de referência
-    próprio e antigo. Quando ele fica dentro da faixa, a perda sai errada sem aviso. Veja
-    [Decisões](../decisions.md#valor-no-pior-cenario-alem-do-preco-de-referencia).
 
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
@@ -85,6 +90,7 @@ bova11 = MaximumMargin(
     reference_price=Decimal("164.69"),
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
+    market="round_lot",
 )
 
 print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342

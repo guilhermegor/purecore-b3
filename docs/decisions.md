@@ -193,26 +193,43 @@ preço de referência próprio, que não anda entre as sessões. Exemplo: `TECK1
 `TECK11Q`, com as mesmas margens, tem 50,00. Das linhas além da referência, 471 são desses códigos; as outras
 9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`).
 
-**Limite importante:** a mesma referência velha pode ficar **dentro** da faixa, e aí a perda sai errada sem
-aviso: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. O pacote não
-recebe o código, então não tem como recusar. **Para a perda no pior cenário, use o registro do código do
-mercado principal.** A margem requerida não usa o preço de referência.
+**O mercado é informado (dono do pacote, 28/12/2026):** a mesma referência velha pode ficar **dentro** da faixa,
+e aí nada a denuncia: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. Por
+isso o registro de ação exige `market`, sem padrão, e a perda de `odd_lot` e `block_lot` levanta erro. A margem
+requerida não usa o preço de referência. Os nomes seguem a B3: lote padrão, fracionário e, para o código 21,
+`BLOCK LOT`, com sufixo `M` no Midpoint e `Q` no BBT ([FAQ de grandes lotes](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf), perguntas 20 e 41,
+atualizado em 02/04/2026). Foi descartado deduzir o mercado do código de negociação, que o pacote não recebe.
 
-### Prêmio de opção comprada e ainda não liquidada
+### Opção comprada que pode ser exercida dentro do encerramento
 
-**Escolha:** a margem requerida de uma opção comprada é 0, com o prêmio pago ou não, e a função não pergunta.
+**Os dois casos:** a opção americana, exercível em qualquer dia, e a europeia que vence em 10 pregões ou menos.
+Depois do exercício, a posição passa a ser uma compra (call) ou uma venda (put) de ações a liquidar.
 
-**O documento:** o Manual descreve o encerramento da posição titular como uma venda da mesma opção, com o
-prêmio dessa venda como saldo positivo ([Manual, seção 7.4.2.1 (b), p. 257](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257)). Ele não fala do
-prêmio da compra original ainda a pagar.
+**Escolha:** a margem requerida da opção comprada continua 0. **Depois de exercida, informe a ação**, e não a opção.
 
-**Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
-recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
-`PETRA6`, no mesmo envio, pede 1.800,20. Nas ações, o preço informado muda o resultado; nas opções, não muda.
+**O documento:** a posição titular é encerrada vendendo a mesma opção, e o exercício até o prazo mínimo de
+encerramento gera só o crédito do valor intrínseco ([Manual, seção 7.4.2.4 (a), p. 282-283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282)):
 
-**Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
-resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
-levantaria erro.
+> "o exercício gera somente uma liquidação financeira para dois dias referente ao valor"
+>
+> [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283)
+
+A operação à vista que vem do exercício é garantida pelo comitente ([Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)).
+O Manual não fala de exercício antecipado pelo titular.
+
+**Evidência:** simulador da B3 em 28/12/2026, sem recurso de liquidez, 100 unidades. Todas as compradas deram 0:
+
+| Caso | Opções testadas | Vendida (controle) |
+|---|---|---|
+| Call americana, dentro, no e fora do dinheiro, 08/01 e 30/12 | `PETRA369W1`, `PETRA434W1`, `PETRA494W1`, `PETRL374W5`, `PETRL434W5` | 484,08 a 1.676,79 |
+| Call europeia, dentro e fora, 30/12 e 08/01 | `BOVAL150W5`, `BOVAL194W5`, `BOVAA160W1`, `BOVAA194W1` | 164,07 a 4.441,34 |
+| Put europeia, dentro e fora, 30/12 e 08/01 | `PETRX494W5`, `PETRX374W5`, `PETRM494W1`, `PETRM369W1` | 586,57 a 1.840,89 |
+
+Já a ação que sobra do exercício é chamada: 100 `PETR4` compradas a 34,66 pedem 3.466,00, e vendidas a 47,16
+pedem 414,00.
+
+**Limites:** o simulador não tem como receber "exercida"; o vencimento mais próximo testado foi 30/12, e não o
+mesmo dia; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
 
 ### Zero em um lado só
 

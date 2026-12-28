@@ -1,6 +1,7 @@
 """Margin per unit and haircut, with rows of B3's ``MT`` file of 23/12/2026."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal, localcontext
 
 import pytest
@@ -9,6 +10,7 @@ from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
 from purecore_b3.unit_margin import (
     Holding,
     InstrumentClass,
+    Market,
     calculate_haircut,
     calculate_required_margin,
     calculate_worst_scenario_loss,
@@ -36,6 +38,7 @@ def _row_of(tuple_row: tuple[InstrumentClass, str, str, str]) -> MaximumMargin:
         reference_price=Decimal(str_reference),
         long_value=Decimal(str_long),
         short_value=Decimal(str_short),
+        market="round_lot" if str_class == "equity" else None,
     )
 
 
@@ -276,6 +279,54 @@ def test_unusable_amounts_raise(*, str_reference: str, str_long: str, str_short:
         _row_of(("equity", str_reference, str_long, str_short))
 
 
+@pytest.mark.parametrize("str_market", ["odd_lot", "block_lot"])
+def test_loss_outside_the_round_lot_raises(*, str_market: Market) -> None:
+    """Never compare with the old reference price of the odd lot or the block lot.
+
+    Parameters
+    ----------
+    str_market : Market
+        Market of the record.
+    """
+    cls_margin = replace(_row_of(_BOVA11), market=str_market)
+
+    with pytest.raises(UncoveredPositionError, match="round lot"):
+        calculate_worst_scenario_loss(cls_margin, holding="settled")
+
+
+@pytest.mark.parametrize("str_market", ["odd_lot", "block_lot"])
+def test_required_margin_outside_the_round_lot_is_answered(*, str_market: Market) -> None:
+    """The required margin does not read the reference price.
+
+    Parameters
+    ----------
+    str_market : Market
+        Market of the record.
+    """
+    cls_margin = replace(_row_of(_BOVA11), market=str_market)
+
+    result = calculate_required_margin(cls_margin, holding="borrowed")
+
+    assert result.amount == Decimal("194.3342")
+
+
+@pytest.mark.parametrize(("str_class", "obj_market"), [("equity", None), ("future", "round_lot")])
+def test_market_out_of_place_raises(
+    *, str_class: InstrumentClass, obj_market: Market | None
+) -> None:
+    """Ask for the market of an equity record, and only of it.
+
+    Parameters
+    ----------
+    str_class : InstrumentClass
+        Class of the instrument.
+    obj_market : Market or None
+        Market given.
+    """
+    with pytest.raises(ValueError, match="market is required"):
+        replace(_row_of((str_class, "10", "0", "0")), market=obj_market)
+
+
 def test_empty_field_is_not_zero() -> None:
     """Refuse a missing column."""
     with pytest.raises(TypeError):
@@ -286,6 +337,7 @@ def test_empty_field_is_not_zero() -> None:
             reference_price=Decimal(1),
             long_value=None,
             short_value=Decimal(1),
+            market="round_lot",
         )
 
 

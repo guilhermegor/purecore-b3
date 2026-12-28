@@ -32,6 +32,7 @@ from purecore_b3.errors import UncoveredPositionError
 InstrumentClass = Literal["future", "option", "equity"]
 Holding = Literal["long", "short", "settled", "unsettled", "borrowed"]
 Measure = Literal["required_margin", "worst_scenario_loss"]
+Market = Literal["round_lot", "odd_lot", "block_lot"]
 
 _HOLDINGS: dict[str, tuple[str, ...]] = {
     "future": ("long", "short"),
@@ -56,13 +57,15 @@ class MaximumMargin(metaclass=TypeChecker):
         ``holdingDay`` of the record, in business days.
     reference_price : Decimal
         ``Preço de Referência``. Zero in some instruments of the file.
-        A secondary listing (suffix ``F``, ``M`` or ``Q``) carries the margins of the main code
-        with an old reference price of its own. When that price is inside the range, the loss is
-        wrong with no error: use the record of the main market.
     long_value : Decimal
         ``Margem Teórica Máxima - comprada - phi1``, with B3's sign.
     short_value : Decimal
         ``Margem Teórica Máxima - vendida - phi1``, with B3's sign.
+    market : {"round_lot", "odd_lot", "block_lot"} or None
+        Market of an equity record, as B3's instrument file gives it: code 10 (or 5, for an ETF
+        of fixed income) is ``round_lot``, 20 is ``odd_lot`` (suffix ``F``) and 21, B3's ``BLOCK
+        LOT``, is ``block_lot`` (suffixes ``M`` and ``Q``). Required for an equity, without a
+        default, and None for a future or an option.
     """
 
     instrument_id: str
@@ -71,6 +74,7 @@ class MaximumMargin(metaclass=TypeChecker):
     reference_price: Decimal
     long_value: Decimal
     short_value: Decimal
+    market: Market | None
 
     def __post_init__(self) -> None:
         """Refuse missing or infinite amounts, and signs that fit no known convention.
@@ -80,13 +84,17 @@ class MaximumMargin(metaclass=TypeChecker):
         UncoveredPositionError
             If the signs do not fit the class of the instrument.
         ValueError
-            If the identification is empty, the holding day negative, an amount not finite or
-            the reference price negative.
+            If the identification is empty, the holding day negative, an amount not finite, the
+            reference price negative, or ``market`` missing for an equity or given otherwise.
         TypeError
             If a field is missing or of another type.
         """
         validate_fields(self)
         require(self.instrument_id != "", message="instrument_id cannot be empty")
+        require(
+            (self.market is not None) == (self.instrument_class == "equity"),
+            message=f"{self.instrument_id}: market is required for an equity, and only for it",
+        )
         require(self.holding_day >= 0, message=f"{self.instrument_id}: negative holding_day")
         tuple_amounts = (self.reference_price, self.long_value, self.short_value)
         require(
@@ -237,9 +245,6 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
     0, but the holder can lose the premium, and the file has no value in the worst scenario.
 
-    A secondary listing (suffix ``F``, ``M`` or ``Q``) carries the margins of the main code with
-    an old reference price of its own. When that price is inside the range, the loss is wrong
-    with no error: use the record of the main market.
 
     Parameters
     ----------
@@ -257,8 +262,8 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     ------
     UncoveredPositionError
         If the holding is a long option or does not fit the class, the record has 0 on both
-        sides, the side held in a future is 0, or an equity has a reference price of zero or a
-        worst-case value beyond it.
+        sides, the side held in a future is 0, or an equity is of the odd lot or the block lot,
+        has a reference price of zero or a worst-case value beyond it.
 
     References
     ----------
@@ -272,6 +277,7 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     _require_loss_in_file(margin, str_holding=holding)
     _require_computed_value(margin, str_holding=holding, bool_reads_file=True)
     _require_side_of_future(margin, str_holding=holding)
+    _require_round_lot(margin)
     _require_reference_price(margin)
     _require_within_reference(margin, str_holding=holding)
     decimal_bought = _floor_difference(
@@ -403,6 +409,30 @@ def _require_computed_value(
 
 
 @type_checker
+def _require_round_lot(cls_margin: MaximumMargin) -> None:
+    """Refuse the loss of a record whose reference price is old.
+
+    The odd lot and the block lot carry the margins of the round lot with a reference price of
+    their own, which does not follow the market.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is an equity of the odd lot or the block lot.
+    """
+    if cls_margin.market in {"odd_lot", "block_lot"}:
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the reference price of the {cls_margin.market} is old; "
+            "use the record of the round lot"
+        )
+
+
+@type_checker
 def _require_within_reference(cls_margin: MaximumMargin, *, str_holding: str) -> None:
     """Refuse a stock whose worst-case value is better than its reference price.
 
@@ -428,8 +458,7 @@ def _require_within_reference(cls_margin: MaximumMargin, *, str_holding: str) ->
     if dict_beyond.get(str_holding, False):
         raise UncoveredPositionError(
             f"{cls_margin.instrument_id}: the value in the worst scenario is beyond the reference "
-            f"price of {cls_margin.reference_price}; if this is a secondary listing (suffix F, M "
-            "or Q), use the record of the main market"
+            f"price of {cls_margin.reference_price}"
         )
 
 

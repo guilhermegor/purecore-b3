@@ -12,6 +12,7 @@ from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
 from purecore_b3.unit_margin import (
     Holding,
     InstrumentClass,
+    Market,
     MaximumMargin,
     Measure,
     UnitMargin,
@@ -37,6 +38,7 @@ __all__ = [
     "Holding",
     "InstrumentClass",
     "interpolate_curve",
+    "Market",
     "MaximumMargin",
     "Measure",
     "Position",
