@@ -242,8 +242,8 @@ As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os tes
 | `P` e `Q` não inteiros, p. 80 e 82 | `Q` arredonda para cima; `P` não diz | `P` arredonda para baixo, para a partição não passar do último delta |
 
 **Cenários:** a superfície é "para o cenário de risco analisado". O arquivo público
-`CenariosTipoSuperficie261223.zip` traz só o cenário 1, no dia 0. As superfícies dos cenários de risco terão
-que entrar como argumento.
+`CenariosTipoSuperficie261223.zip` traz todos, 10 mil cenários e os dias 0 a 10 de cada fator, e a `opendata-b3` o lê
+(`surface_scenarios`). Eles entram como argumento.
 
 ## Problemas encontrados nos documentos
 

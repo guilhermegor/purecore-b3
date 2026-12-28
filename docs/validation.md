@@ -107,7 +107,7 @@ que o prêmio de referência da B3 não sai da superfície do CORE nesses vencim
 diz isso.
 
 Seis séries reais foram recusadas porque duas volatilidades empatam. Não foram conferidas as superfícies
-dos cenários de risco, que não são públicas.
+dos cenários de risco, que são públicas e a `opendata-b3` lê (`surface_scenarios`).
 
 ## Falta conferir
 
