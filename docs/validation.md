@@ -84,7 +84,7 @@ passar. Os testes das fórmulas
 |----------|------------------------------------------|
 | 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
 | 17 | o arquivo `MT` não tem contrato dela |
-| 9, 11 e 20 | o preço é `N / c` ou o próprio `v`, e nada além disso foi comparado |
+| 9, 11 e 20 | o preço é `I × N / c` ou o próprio `v`, e nada além disso foi comparado |
 
 ## Falta conferir
 
