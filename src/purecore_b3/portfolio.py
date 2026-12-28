@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from math import inf
+from math import inf, nan
 from types import MappingProxyType
 
 import numpy as np
@@ -48,6 +48,23 @@ def _copy_day(int_day: int | None) -> int | None:
         The same day.
     """
     return None if int_day is None else int(int_day)
+
+
+@type_checker
+def _to_float(decimal_value: Decimal) -> float:
+    """Return a parameter as a float, so that a range check can refuse it by name.
+
+    Parameters
+    ----------
+    decimal_value : Decimal
+        The parameter.
+
+    Returns
+    -------
+    float
+        The same number; NaN for a signalling NaN, which ``float`` itself refuses.
+    """
+    return nan if decimal_value.is_snan() else float(decimal_value)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -126,10 +143,10 @@ class Future(metaclass=TypeChecker):
             },
         )
         dict_valid = {
-            "multiplier must be positive and finite": 0 < float(self.multiplier) < inf,
-            "trading_unit must be positive and finite": 0 < float(self.trading_unit) < inf,
+            "multiplier must be positive and finite": 0 < _to_float(self.multiplier) < inf,
+            "trading_unit must be positive and finite": 0 < _to_float(self.trading_unit) < inf,
             "daily_liquidity_limit must be zero or more, and finite": (
-                float(self.daily_liquidity_limit) < inf and self.daily_liquidity_limit >= 0
+                _to_float(self.daily_liquidity_limit) < inf and self.daily_liquidity_limit >= 0
             ),
             "minimum_closeout_day must be positive": self.minimum_closeout_day > 0,
             "days_to_maturity must be positive": self.days_to_maturity > 0,
@@ -148,7 +165,7 @@ class Future(metaclass=TypeChecker):
                 or self.liquidity_transition_day is not None
             ),
             "daily_liquidity_limit_after_transition must be zero or more, and finite": (
-                0 <= float(self.daily_liquidity_limit_after_transition or 0) < inf
+                0 <= _to_float(self.daily_liquidity_limit_after_transition or Decimal(0)) < inf
                 and (self.daily_liquidity_limit_after_transition or 0) >= 0
             ),
         }

@@ -261,3 +261,29 @@ def test_result_refuses_a_text_amount() -> None:
     """The result is checked like the other types."""
     with pytest.raises(TypeError, match="(?i)risk"):
         RiskResult("bad", Decimal(0), Decimal(0), 0, ())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "str_field",
+    [
+        "multiplier",
+        "trading_unit",
+        "daily_liquidity_limit",
+        "daily_liquidity_limit_after_transition",
+    ],
+)
+def test_future_names_the_field_with_a_signalling_nan(
+    *, dict_future: dict[str, object], str_field: str
+) -> None:
+    """A signalling NaN refuses the conversion itself, and the message still names the field.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field to change.
+    """
+    dict_fields = {**dict_future, "liquidity_transition_day": 2, str_field: Decimal("sNaN")}
+    with pytest.raises(ValueError, match=f"{str_field} must be"):
+        Future(**dict_fields)  # type: ignore[arg-type]

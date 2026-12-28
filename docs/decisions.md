@@ -183,6 +183,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 |--------|-------------------------|
 | fórmula de risco fora de 1, 6, 8 e 10 | ainda não implementada ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)) |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
+| chega à transição de liquidez sem o novo limite | o limite dado deixa de valer e o novo não se deduz ([leitura](#a-transicao-de-liquidez-e-informada-no-contrato)) |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 

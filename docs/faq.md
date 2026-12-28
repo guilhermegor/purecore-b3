@@ -27,7 +27,8 @@ também podem ser sintéticos, para um teste.
 
 Porque ele precisa de uma regra que esta versão não tem. A lista está em [Início](index.md). Contar a
 posição como zero daria uma margem errada, sem aviso: menor que a real, ou maior quando ela protege
-outra posição da carteira.
+outra posição da carteira. A lista completa dos motivos está em
+[Decisões](decisions.md#uma-posicao-sem-cobertura-levanta-erro).
 
 ## Como adiciono ou atualizo uma dependência?
 
