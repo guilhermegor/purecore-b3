@@ -147,8 +147,9 @@ chamador ver. Um recurso que cobre só uma parte também fica de fora.
 
 ### Deságio: `1 − valor mínimo / preço de referência`
 
-**Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. O resultado
-não é arredondado nem truncado: sai com 28 dígitos.
+**Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. A diferença
+`preço − valor mínimo` é exata, e só a divisão arredonda: 28 dígitos significativos, com o meio indo para o
+par (`ROUND_HALF_EVEN`). Uma dízima, como preço 3 e valor 2,99, sai arredondada.
 
 **`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No

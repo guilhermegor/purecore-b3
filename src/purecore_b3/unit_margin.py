@@ -20,7 +20,7 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Context, Decimal, localcontext
+from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from typing import Literal
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -38,7 +38,7 @@ _HOLDINGS: dict[str, tuple[str, ...]] = {
     "equity": ("settled", "unsettled", "borrowed"),
 }
 _EXACT = Context(prec=400)
-_RATIO = Context(prec=28)
+_RATIO = Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -272,7 +272,7 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
     Returns
     -------
     Decimal
-        Between 0 and 1, with 28 significant digits.
+        Between 0 and 1, rounded half to even to 28 significant digits.
 
     Raises
     ------
@@ -297,8 +297,9 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
             f"no haircut for a reference price of {reference_price} and a minimum value of "
             f"{minimum_value}"
         )
+    decimal_discount = _floor_difference(decimal_from=reference_price, decimal_take=minimum_value)
     with localcontext(_RATIO):
-        return 1 - minimum_value / reference_price
+        return decimal_discount / reference_price
 
 
 @type_checker

@@ -371,6 +371,15 @@ def test_haircut(*, str_reference: str, str_minimum: str, str_expected: str) -> 
     assert decimal_haircut == Decimal(str_expected)
 
 
+def test_haircut_keeps_28_digits_of_a_small_discount() -> None:
+    """Subtract before dividing, so a small discount loses no digits."""
+    decimal_haircut = calculate_haircut(
+        reference_price=Decimal("3"), minimum_value=Decimal("2.99")
+    )
+
+    assert decimal_haircut == Decimal("0.003333333333333333333333333333")
+
+
 @pytest.mark.parametrize(("str_reference", "str_minimum"), [("0", "1"), ("14.495", "57.3251")])
 def test_haircut_undefined_raises(*, str_reference: str, str_minimum: str) -> None:
     """Never answer zero when there is no haircut.
