@@ -162,6 +162,24 @@ def test_position_refuses_zero_contracts(dict_future: dict[str, object]) -> None
         Position(cls_future, 0)
 
 
+@pytest.mark.parametrize("int_quantity", [10**400, -(10**400)], ids=["long", "short"])
+def test_position_refuses_a_quantity_beyond_a_float(
+    *, dict_future: dict[str, object], int_quantity: int
+) -> None:
+    """The closeout counts contracts as floats, so the error comes early and names the field.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    int_quantity : int
+        More contracts than a float holds.
+    """
+    cls_future = Future(**dict_future)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="CCMH27: quantity is too large"):
+        Position(cls_future, int_quantity)
+
+
 @pytest.mark.parametrize(
     ("dict_levels", "str_message"),
     [

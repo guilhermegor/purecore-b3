@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from math import inf, nan
+from sys import float_info
 from types import MappingProxyType
 
 import numpy as np
@@ -191,10 +192,14 @@ class Position(metaclass=TypeChecker):
     quantity: int
 
     def __post_init__(self) -> None:
-        """Refuse a field of the wrong type or a position with no contracts."""
+        """Refuse a field of the wrong type, or no contracts, or more than a float holds."""
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.future.symbol}: quantity cannot be zero")
+        require(
+            abs(self.quantity) <= float_info.max,
+            message=f"{self.future.symbol}: quantity is too large",
+        )
 
 
 @dataclass(frozen=True, eq=False)
