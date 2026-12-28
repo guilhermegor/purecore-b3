@@ -172,3 +172,50 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
+
+## Margem por unidade e deságio
+
+Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
+Nada daqui foi comparado com o simulador da B3 ainda ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### M.1 O que é a margem teórica máxima
+
+O resultado do `core0` para uma carteira com uma unidade do instrumento. Os valores vêm do arquivo `MT`,
+com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), aba `MARGEM TEÓRICA MÁXIMA`.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+
+### M.2 Ação tomada em empréstimo
+
+A margem requerida é o valor de liquidação inteiro no pior cenário, com o principal.
+
+> "risco de mercado acrescido do principal, utilizando os preços estressados do pior cenário"
+>
+> [Nota técnica, seção 4.2, p. 16](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=16)
+
+### M.3 Compra à vista ainda não liquidada
+
+`max(preço de compra − venda no pior cenário, 0)`. O comprador ainda deve o preço, e a venda do
+encerramento recupera parte dele:
+
+> "a ser coberto pela garantia requerida"
+>
+> [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), onde o risco que sobra é `Q × (P − P2)`
+
+**O resultado pode ficar abaixo da margem da B3.** A fórmula supõe que o recurso de liquidez cobre todo o
+valor da venda. Quando não cobre, a B3 considera um risco maior ([Manual, seção 7.4.2.2 (a) e 7.6, p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)).
+
+### M.4 Operações à vista colateralizadas pela corretora
+
+O participante pode depositar a garantia das operações à vista no lugar do comitente. Essas operações
+saem da margem do comitente, e a função não sabe disso: quem chama decide se a posição entra.
+
+> "podem ser colateralizadas (i) pelo"
+>
+> [Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)
+
+> "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
+>
+> [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)

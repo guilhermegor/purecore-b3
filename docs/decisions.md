@@ -101,6 +101,47 @@ encerramento otimizado da carteira, e recusa também dois grupos que tenham prim
 **Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
 os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
 
+### Duas convenções de sinal no arquivo `MT`
+
+**O que nenhum documento diz:** o layout não explica o sinal das colunas.
+
+**Leitura:** em futuros e opções o número é uma perda, zero ou negativa; em ações, units, ETFs e BDRs é o
+valor de liquidação no pior cenário, zero ou positivo, com a coluna comprada nunca acima da vendida. Sinais
+fora disso levantam `UncoveredPositionError`. A classe vem de quem chama, e nunca do sinal ou do código.
+
+**Evidência:** no [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, não há linha com um lado positivo e o outro negativo, nem
+linha com os dois lados positivos e o comprado acima do vendido. Exemplos: `DI1F29` −3334,305 / −2739,6157;
+`PETRA469W4` 0 / −6,5292; `BOVA11` 135,0458 / 194,3342.
+
+**Como conferir:** `test_signs_of_another_convention_raise`, em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
+
+### Duas medidas, sem padrão
+
+**Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
+`calculate_worst_scenario_loss` com o RCF. Só mudam as ações. Ação liquidada exige 0, porque quem pagou não
+deve nada à câmara; essa é uma leitura, e não uma frase dos documentos. Foi descartado um parâmetro com
+valor padrão, que escolheria a medida sem o chamador ver.
+
+**Leitura na perda:** a compra não liquidada perde o mesmo que a liquidada, `referência − valor comprado`,
+porque o preço pago não muda o quanto o ativo cai.
+
+**Sem preço de referência:** há instrumentos com preço 0 no arquivo. A perda de uma ação não tem como ser
+calculada, e levanta `UncoveredPositionError`.
+
+**Limite:** venda à vista ainda não liquidada não é coberta.
+
+### Deságio: `1 − valor mínimo / preço de referência`
+
+**Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. O resultado
+não é arredondado nem truncado: sai com 28 dígitos.
+
+**`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
+layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
+[`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
+
+**Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
+segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

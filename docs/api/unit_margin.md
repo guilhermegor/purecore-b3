@@ -1,0 +1,74 @@
+# **Margem por unidade**
+
+Módulo `purecore_b3.unit_margin`: transforma um registro do arquivo `MT` em margem por unidade, zero ou
+positiva, em reais, e calcula o deságio de um ativo dado em garantia.
+
+> **Veja também:** [Método](../method.md) · [Decisões](../decisions.md)
+
+---
+
+!!! warning "Ainda não conferido"
+    Nenhum número daqui foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+## `MaximumMargin`
+
+Um instrumento em um prazo (`holdingDay`). Importe de `purecore_b3`. Um campo vazio levanta `TypeError`:
+ele nunca vira 0.
+
+| Campo | No arquivo `MT` |
+|-------|-----------------|
+| `instrument_id` | identificação do instrumento. O código de negociação **não** é chave |
+| `instrument_class` | não está no arquivo: `future`, `option` ou `equity` (ação, unit, ETF, BDR) |
+| `holding_day` | `holdingDay` |
+| `reference_price` | preço de referência |
+| `long_value` | margem teórica máxima, comprada, `phi1` |
+| `short_value` | margem teórica máxima, vendida, `phi1` |
+
+## `calculate_required_margin` e `calculate_worst_scenario_loss`
+
+A primeira dá a margem requerida, para comparar com o IMBARQ014. A segunda dá a perda no pior cenário,
+para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`, com o instrumento, o
+`holding`, o prazo, a medida (`measure`) e o valor (`amount`).
+
+| `holding` | Classe | Margem requerida | Perda no pior cenário |
+|-----------|--------|------------------|-----------------------|
+| `long` | futuro ou opção | `−long_value` | igual |
+| `short` | futuro ou opção | `−short_value` | igual |
+| `settled` | ação | 0 | `max(referência − long_value, 0)` |
+| `unsettled` | ação | `max(preço de compra − long_value, 0)` | `max(referência − long_value, 0)` |
+| `borrowed` | ação | `short_value` | `max(short_value − referência, 0)` |
+
+`unsettled` exige `purchase_price` na margem requerida; nos outros casos ele é recusado.
+
+!!! warning "Compra não liquidada"
+    O resultado pode ficar **abaixo** da margem da B3: a fórmula supõe que o recurso de liquidez cobre todo
+    o valor da venda. E o participante pode colateralizar as operações à vista no lugar do comitente, e
+    então elas não entram na margem dele. Veja [Método](../method.md#m3-compra-a-vista-ainda-nao-liquidada).
+
+```python
+from decimal import Decimal
+
+from purecore_b3 import MaximumMargin
+from purecore_b3.unit_margin import calculate_required_margin, calculate_worst_scenario_loss
+
+bova11 = MaximumMargin(
+    instrument_id="200003162198",
+    instrument_class="equity",
+    holding_day=2,
+    reference_price=Decimal("164.69"),
+    long_value=Decimal("135.0458"),
+    short_value=Decimal("194.3342"),
+)
+
+print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342
+print(calculate_worst_scenario_loss(bova11, holding="borrowed").amount)  # 29.6442
+print(
+    calculate_required_margin(bova11, holding="unsettled", purchase_price=Decimal("170.00")).amount
+)  # 34.9542
+```
+
+## `calculate_haircut`
+
+`calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
+como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
+Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`.

@@ -10,6 +10,7 @@ A interface pública, agrupada pela divisão de nível superior do próprio cód
 |-------|----------|
 | [`core0`](core0.md) | Margem de posições alocadas, com garantia do comitente |
 | [Tipos](portfolio.md) | O que entra no cálculo e o que sai dele |
+| [Margem por unidade](unit_margin.md) | Margem por unidade e deságio, do arquivo `MT` |
 | [Erros](errors.md) | Os erros do pacote |
 | [Índice de nomes](reference.md) | Todo nome público e a página dele |
 

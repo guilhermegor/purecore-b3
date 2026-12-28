@@ -1,0 +1,332 @@
+"""Margin per unit and haircut, with rows of B3's ``MT`` file of 23/12/2026."""
+
+from decimal import Decimal, localcontext
+
+import pytest
+
+from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
+from purecore_b3.unit_margin import (
+    Holding,
+    InstrumentClass,
+    calculate_haircut,
+    calculate_required_margin,
+    calculate_worst_scenario_loss,
+)
+
+
+def _row_of(tuple_row: tuple[InstrumentClass, str, str, str]) -> MaximumMargin:
+    """Build the record of an instrument on holding day 2.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class, reference price, long column and short column.
+
+    Returns
+    -------
+    MaximumMargin
+        The record.
+    """
+    str_class, str_reference, str_long, str_short = tuple_row
+    return MaximumMargin(
+        instrument_id="X",
+        instrument_class=str_class,
+        holding_day=2,
+        reference_price=Decimal(str_reference),
+        long_value=Decimal(str_long),
+        short_value=Decimal(str_short),
+    )
+
+
+_DI1F29 = ("future", "77793.08", "-3334.305", "-2739.6157")
+_PETRA469W4 = ("option", "0.14", "0", "-6.5292")
+_BOVA11 = ("equity", "164.69", "135.0458", "194.3342")
+
+
+@pytest.mark.parametrize(
+    ("tuple_row", "str_holding", "str_expected"),
+    [
+        (_DI1F29, "long", "3334.305"),
+        (_DI1F29, "short", "2739.6157"),
+        (_PETRA469W4, "long", "0"),
+        (_PETRA469W4, "short", "6.5292"),
+        (_BOVA11, "settled", "0"),
+        (_BOVA11, "borrowed", "194.3342"),
+    ],
+)
+def test_required_margin(
+    *, tuple_row: tuple[InstrumentClass, str, str, str], str_holding: Holding, str_expected: str
+) -> None:
+    """Return each class's margin as zero or positive.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class and amounts of the record.
+    str_holding : Holding
+        Kind of position.
+    str_expected : str
+        Margin per unit.
+    """
+    result = calculate_required_margin(_row_of(tuple_row), holding=str_holding)
+
+    assert result.amount == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(
+    ("str_price", "str_expected"),
+    [("164.69", "29.6442"), ("170.00", "34.9542"), ("130.00", "0")],
+)
+def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
+    """Require what the worst sale does not pay back.
+
+    Parameters
+    ----------
+    str_price : str
+        Purchase price.
+    str_expected : str
+        Margin per unit.
+    """
+    result = calculate_required_margin(
+        _row_of(_BOVA11), holding="unsettled", purchase_price=Decimal(str_price)
+    )
+
+    assert result.amount == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(
+    ("tuple_row", "str_holding", "str_expected"),
+    [
+        (_DI1F29, "long", "3334.305"),
+        (_PETRA469W4, "short", "6.5292"),
+        (_BOVA11, "settled", "29.6442"),
+        (_BOVA11, "unsettled", "29.6442"),
+        (_BOVA11, "borrowed", "29.6442"),
+        (("equity", "100", "137.9915", "183.1968"), "settled", "0"),
+        (("equity", "100", "9.702", "66.15"), "borrowed", "0"),
+    ],
+)
+def test_worst_scenario_loss(
+    *, tuple_row: tuple[InstrumentClass, str, str, str], str_holding: Holding, str_expected: str
+) -> None:
+    """Return the loss against the reference price, never below zero.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class and amounts of the record.
+    str_holding : Holding
+        Kind of position.
+    str_expected : str
+        Loss per unit.
+    """
+    result = calculate_worst_scenario_loss(_row_of(tuple_row), holding=str_holding)
+
+    assert result.amount == Decimal(str_expected)
+
+
+def test_borrowed_stock_of_the_technical_note() -> None:
+    """Give the margin of B3's ``USIM5`` example: 6,950,000 for a notional of 5,000,000."""
+    cls_margin = _row_of(("equity", "1", "0.61", "1.39"))
+
+    result = calculate_required_margin(cls_margin, holding="borrowed")
+
+    assert result.amount * 5_000_000 == Decimal(6_950_000)
+
+
+def test_result_carries_its_origin() -> None:
+    """Keep the instrument, the day, the position and the measure with the amount."""
+    result = calculate_required_margin(_row_of(_BOVA11), holding="borrowed")
+
+    assert result == UnitMargin(
+        instrument_id="X",
+        holding="borrowed",
+        holding_day=2,
+        measure="required_margin",
+        amount=Decimal("194.3342"),
+    )
+
+
+def test_precision_of_the_caller_does_not_change_the_amount() -> None:
+    """Subtract with the package's own decimal context."""
+    with localcontext(prec=3):
+        result = calculate_worst_scenario_loss(_row_of(_BOVA11), holding="settled")
+
+    assert result.amount == Decimal("29.6442")
+
+
+@pytest.mark.parametrize(
+    ("str_class", "str_long", "str_short"),
+    [
+        ("future", "135.0458", "194.3342"),
+        ("option", "0", "6.5292"),
+        ("future", "1", "-1"),
+        ("equity", "-3334.305", "-2739.6157"),
+        ("equity", "0", "-1"),
+        ("equity", "194.3342", "135.0458"),
+    ],
+)
+def test_signs_of_another_convention_raise(
+    *, str_class: InstrumentClass, str_long: str, str_short: str
+) -> None:
+    """Never convert signs that do not fit the class.
+
+    Parameters
+    ----------
+    str_class : InstrumentClass
+        Class of the instrument.
+    str_long : str
+        Long column.
+    str_short : str
+        Short column.
+    """
+    with pytest.raises(UncoveredPositionError, match="convention"):
+        _row_of((str_class, "10", str_long, str_short))
+
+
+@pytest.mark.parametrize(
+    ("str_reference", "str_long", "str_short"),
+    [
+        ("NaN", "0", "0"),
+        ("1", "NaN", "0"),
+        ("1", "0", "Infinity"),
+        ("-1", "0", "0"),
+    ],
+)
+def test_unusable_amounts_raise(*, str_reference: str, str_long: str, str_short: str) -> None:
+    """Refuse an amount that is not a number, infinite or a negative price.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_long : str
+        Long column.
+    str_short : str
+        Short column.
+    """
+    with pytest.raises(ValueError, match="X: "):
+        _row_of(("equity", str_reference, str_long, str_short))
+
+
+def test_empty_field_is_not_zero() -> None:
+    """Refuse a missing column."""
+    with pytest.raises(TypeError):
+        MaximumMargin(
+            instrument_id="X",
+            instrument_class="equity",
+            holding_day=2,
+            reference_price=Decimal(1),
+            long_value=None,
+            short_value=Decimal(1),
+        )
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "obj_price"),
+    [
+        ("unsettled", None),
+        ("unsettled", Decimal(0)),
+        ("unsettled", Decimal("NaN")),
+        ("settled", Decimal(10)),
+    ],
+)
+def test_purchase_price_out_of_place_raises(
+    *, str_holding: Holding, obj_price: Decimal | None
+) -> None:
+    """Ask for a usable price for an unsettled purchase, and only for it.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    obj_price : Decimal or None
+        Purchase price.
+    """
+    with pytest.raises(ValueError, match="purchase_price"):
+        calculate_required_margin(_row_of(_BOVA11), holding=str_holding, purchase_price=obj_price)
+
+
+@pytest.mark.parametrize(
+    ("tuple_row", "str_holding"),
+    [(_BOVA11, "short"), (_BOVA11, "long"), (_DI1F29, "borrowed")],
+)
+def test_holding_of_another_class_raises(
+    *, tuple_row: tuple[InstrumentClass, str, str, str], str_holding: Holding
+) -> None:
+    """Refuse a kind of position the class does not have.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class and amounts of the record.
+    str_holding : Holding
+        Kind of position.
+    """
+    with pytest.raises(UncoveredPositionError, match="no holding"):
+        calculate_required_margin(_row_of(tuple_row), holding=str_holding)
+
+
+def test_loss_without_reference_price_raises() -> None:
+    """Never compare a stock with a price of zero."""
+    cls_margin = _row_of(("equity", "0", "100.6795", "144.8804"))
+
+    with pytest.raises(UncoveredPositionError, match="reference price"):
+        calculate_worst_scenario_loss(cls_margin, holding="borrowed")
+
+
+@pytest.mark.parametrize(
+    ("str_reference", "str_minimum", "str_expected"),
+    [("164.69", "135.0458", "0.18"), ("55.1", "41.325", "0.25"), ("41.04", "28.728", "0.3")],
+)
+def test_haircut(*, str_reference: str, str_minimum: str, str_expected: str) -> None:
+    """Match the discounts of ``BOVA11``, ``VALE3`` and ``PETR4``.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_minimum : str
+        Minimum collateral value.
+    str_expected : str
+        Haircut.
+    """
+    decimal_haircut = calculate_haircut(
+        reference_price=Decimal(str_reference), minimum_value=Decimal(str_minimum)
+    )
+
+    assert decimal_haircut == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(("str_reference", "str_minimum"), [("0", "1"), ("14.495", "57.3251")])
+def test_haircut_undefined_raises(*, str_reference: str, str_minimum: str) -> None:
+    """Never answer zero when there is no haircut.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_minimum : str
+        Minimum collateral value.
+    """
+    with pytest.raises(UncoveredPositionError, match="no haircut"):
+        calculate_haircut(
+            reference_price=Decimal(str_reference), minimum_value=Decimal(str_minimum)
+        )
+
+
+@pytest.mark.parametrize(("str_reference", "str_minimum"), [("NaN", "1"), ("10", "-1")])
+def test_haircut_of_unusable_amounts_raises(*, str_reference: str, str_minimum: str) -> None:
+    """Refuse a missing or negative amount.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_minimum : str
+        Minimum collateral value.
+    """
+    with pytest.raises(ValueError, match="amount|negative"):
+        calculate_haircut(
+            reference_price=Decimal(str_reference), minimum_value=Decimal(str_minimum)
+        )

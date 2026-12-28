@@ -45,3 +45,9 @@ não existe, não há tolerância a declarar. Acompanhe em [#4](https://github.c
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.
+
+## Margem por unidade
+
+`unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
+com o exemplo de `USIM5` da Nota técnica (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
+de nocional como unidade). **Nada foi comparado com o simulador da B3.**

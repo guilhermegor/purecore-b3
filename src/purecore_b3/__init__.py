@@ -8,6 +8,16 @@ from importlib.metadata import PackageNotFoundError, version
 
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
 from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
+from purecore_b3.unit_margin import (
+    Holding,
+    InstrumentClass,
+    MaximumMargin,
+    Measure,
+    UnitMargin,
+    calculate_haircut,
+    calculate_required_margin,
+    calculate_worst_scenario_loss,
+)
 
 
 try:
@@ -18,10 +28,18 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "calculate_haircut",
+    "calculate_required_margin",
+    "calculate_worst_scenario_loss",
     "Future",
+    "Holding",
+    "InstrumentClass",
+    "MaximumMargin",
+    "Measure",
     "Position",
     "PurecoreB3Error",
     "RiskResult",
     "Scenarios",
     "UncoveredPositionError",
+    "UnitMargin",
 ]
