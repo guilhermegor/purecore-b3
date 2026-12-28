@@ -145,7 +145,8 @@ def calculate_theoretical_margin(
         What is held.
     unit_margins : Sequence[UnitMargin]
         Required margin per unit, from :func:`purecore_b3.unit_margin.calculate_required_margin`.
-        Those of instruments that are not held are ignored.
+        Those of instruments that are not held are ignored. For an unsettled purchase, the
+        amount already carries the caller's ``sale_covered_by_liquidity``.
     holding_day : int, optional
         Holding period in business days, for the positions that do not state their own.
 

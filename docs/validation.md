@@ -75,7 +75,7 @@ A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 13
 `PETR4`.
 
 **Sem recurso de liquidez** o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
-`BOVA11`. A função não cobre esse caso.
+`BOVA11`, o mesmo que a função com `sale_covered_by_liquidity=False`.
 
 **Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
 O restante de `unit_margin` não foi comparado.

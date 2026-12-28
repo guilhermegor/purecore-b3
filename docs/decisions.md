@@ -127,6 +127,24 @@ calculada, e levanta `UncoveredPositionError`.
 
 **Limite:** venda à vista ainda não liquidada não é coberta.
 
+### O chamador diz se há recurso de liquidez
+
+**Escolha (dono do pacote, 28/12/2026):** a compra não liquidada exige `sale_covered_by_liquidity`, sem
+padrão. Com `True`, `max(preço de compra − venda no pior cenário, 0)`; com `False`, o preço de compra.
+
+**O documento:** [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265) e [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304).
+
+**Evidência:** simulador da B3 em 28/12/2026, 100 `BOVA11`, déficit em reais:
+
+| Preço de compra | Com o recurso | Sem o recurso |
+|---|---|---|
+| 130,00 | 0 | 13.000,00 |
+| 164,69 | 2.964,42 | 16.469,00 |
+| 170,00 | 3.495,42 | 17.000,00 |
+
+**Descartado:** continuar supondo o recurso e só avisar, o que daria margem menor que a da B3 sem o
+chamador ver. Um recurso que cobre só uma parte também fica de fora.
+
 ### Deságio: `1 − valor mínimo / preço de referência`
 
 **Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. O resultado

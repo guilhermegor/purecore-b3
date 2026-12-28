@@ -67,14 +67,19 @@ bova11 = MaximumMargin(
     short_value=Decimal("194.3342"),
 )
 
-# 100 a 170,00 e 300 a 150,00, com a mesma data de liquidação
+# 100 a 170,00 e 300 a 150,00, com a mesma data de liquidação e recurso de liquidez
 quantity = 100 + 300
 average_price = (100 * Decimal("170.00") + 300 * Decimal("150.00")) / quantity
 
 result = calculate_theoretical_margin(
     [MarginPosition(instrument_id="200003162198", holding="unsettled", quantity=quantity)],
     unit_margins=[
-        calculate_required_margin(bova11, holding="unsettled", purchase_price=average_price)
+        calculate_required_margin(
+            bova11,
+            holding="unsettled",
+            purchase_price=average_price,
+            sale_covered_by_liquidity=True,
+        )
     ],
 )
 

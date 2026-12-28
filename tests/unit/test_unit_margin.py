@@ -88,7 +88,10 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
         Margin per unit.
     """
     result = calculate_required_margin(
-        _row_of(_BOVA11), holding="unsettled", purchase_price=Decimal(str_price)
+        _row_of(_BOVA11),
+        holding="unsettled",
+        purchase_price=Decimal(str_price),
+        sale_covered_by_liquidity=True,
     )
 
     assert result.amount == Decimal(str_expected)
@@ -126,18 +129,48 @@ def test_worst_scenario_loss(
 
 
 @pytest.mark.parametrize(
-    ("str_holding", "obj_price", "str_expected"),
+    ("str_price", "bool_covered", "str_expected"),
     [
-        ("unsettled", Decimal("130"), "0"),
-        ("unsettled", Decimal("164.69"), "2964.42"),
-        ("unsettled", Decimal("170"), "3495.42"),
-        ("settled", None, "0"),
+        ("130", True, "0"),
+        ("164.69", True, "2964.42"),
+        ("170", True, "3495.42"),
+        ("130", False, "13000"),
+        ("164.69", False, "16469"),
+        ("170", False, "17000"),
     ],
 )
 def test_matches_the_simulator_of_2026_12_28(
-    *, str_holding: Holding, obj_price: Decimal | None, str_expected: str
+    *, str_price: str, bool_covered: bool, str_expected: str
 ) -> None:
-    """Give B3's simulator amounts for 100 ``BOVA11`` with a liquidity resource.
+    """Give B3's simulator amounts for 100 ``BOVA11``, with and without the resource.
+
+    Parameters
+    ----------
+    str_price : str
+        Purchase price.
+    bool_covered : bool
+        Whether the liquidity resource covers the sale.
+    str_expected : str
+        Margin of 100 units.
+    """
+    result = calculate_required_margin(
+        _row_of(_BOVA11),
+        holding="unsettled",
+        purchase_price=Decimal(str_price),
+        sale_covered_by_liquidity=bool_covered,
+    )
+
+    assert result.amount * 100 == Decimal(str_expected)
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "obj_price", "obj_covered"),
+    [("unsettled", Decimal(170), None), ("settled", None, True), ("borrowed", None, False)],
+)
+def test_resource_choice_out_of_place_raises(
+    *, str_holding: Holding, obj_price: Decimal | None, obj_covered: bool | None
+) -> None:
+    """Ask about the resource for an unsettled purchase, and only for it.
 
     Parameters
     ----------
@@ -145,14 +178,16 @@ def test_matches_the_simulator_of_2026_12_28(
         Kind of position.
     obj_price : Decimal or None
         Purchase price.
-    str_expected : str
-        Margin of 100 units.
+    obj_covered : bool or None
+        Answer about the resource.
     """
-    result = calculate_required_margin(
-        _row_of(_BOVA11), holding=str_holding, purchase_price=obj_price
-    )
-
-    assert result.amount * 100 == Decimal(str_expected)
+    with pytest.raises(ValueError, match="pass True if"):
+        calculate_required_margin(
+            _row_of(_BOVA11),
+            holding=str_holding,
+            purchase_price=obj_price,
+            sale_covered_by_liquidity=obj_covered,
+        )
 
 
 def test_borrowed_stock_of_the_technical_note() -> None:

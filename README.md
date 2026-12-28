@@ -27,7 +27,8 @@ nem chama sistema algum.
 ## Funcionalidades
 
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
-- **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal.
+- **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal. Em compra à vista não
+  liquidada, quem chama diz se há recurso de liquidez.
 - **Margem teórica bruta** de uma lista de posições: referência por cima, sem compensação.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
