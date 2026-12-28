@@ -59,11 +59,12 @@ class Future(metaclass=TypeChecker):
     symbol : str
         Trading code, such as ``DOLG27``.
     formula_id : int
-        B3's risk formula: ``1`` exchange rate, ``6`` DI1, ``8`` index, ``10`` forward curve.
+        B3's risk formula: ``1`` to ``12``, ``15`` to ``17`` or ``20`` to ``22``.
     risk_factors : Mapping[int, str]
-        The scenario of each term of the formula, by B3's qualifier: ``0`` underlying price,
-        ``1`` interest rate, ``2`` cost of carry, ``7`` forward price, ``9`` spot index. Rates
-        and carry are factors for the contract's remaining term, such as ``1.0133``.
+        The scenario of each term of the formula, by B3's qualifier. What a qualifier holds
+        changes with the formula: ``0`` is the underlying price in most, and the coupon factor
+        in 7, 9 and 17. ``docs/api/portfolio.md`` has one row per formula. Rates and carry are
+        factors for the contract's remaining term, such as ``1.0133``.
     multiplier : Decimal
         Contract multiplier, the ``M`` of the formula.
     trading_unit : Decimal

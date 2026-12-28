@@ -43,6 +43,49 @@ No arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?fi
 contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
 razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
+## Preço de cada fórmula contra o arquivo `MT`
+
+O preço de cada fórmula foi calculado com os níveis neutros do arquivo
+[`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip) (cenário 9998) e
+comparado com o preço de referência do arquivo
+[`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), os dois de 23/12/2026.
+Isto confere o apreçamento e as unidades, **não a margem**: a margem das fórmulas desta tabela não foi
+conferida contra um número da B3.
+
+| Fórmula | Contrato | Pacote | B3 | Diferença |
+|---------|----------|--------|----|-----------|
+| 15 | `ISPH27` | 7449,47 | 7449,5 | 0,0004% |
+| 16 | `OC1F28` | 87.900 | 87.894,11 | 0,007% |
+| 22 | `ARBN27` | 3,1625 | 3,163 | 0,015% |
+| 7 | `DDIF28` | 94.057 | 93.795,9 | 0,28% |
+| 2 | `GBPG27` | 7246,2 | 7268,113 | 0,30% |
+| 3 | `CHFG27` | 6582,4 | 6629,105 | 0,70% |
+| 5 | `T05H27` | 105,3 a 105,8 | 104,2243 | 1,0% a 1,5% |
+
+As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**.
+
+O que se tentou na fórmula 5, sem achar a causa:
+
+- O arquivo `MP` dá o mesmo mapeamento aos cinco grupos, sem intervalo de vencimento: `S` é o fator do
+  título (`T02Y`, `T05Y`, `T10Y`, `T10UY`, `T30Y`), `c` é o `CUPOM` (taxa, base 360) e `H` é o `DOLAR`.
+  Não há outra curva para o qualificador `2`.
+- Os dez contratos têm o preço de referência entre −0,6% e +0,1% de `S`. No `T10H27` os dois são iguais:
+  105,8906.
+- Com `c` igual ao fator do `CUPOM` para o prazo, o preço ficaria acima de `S` em cerca de 1,3% nos
+  vencimentos de março, e mais nos de junho.
+
+**Leitura sem prova:** o fator do título já parece ser um preço futuro, e o `c` do preço de referência
+estaria perto de 1. Nenhum documento diz isso, então o pacote segue a fórmula, e o `c` é o que quem chama
+passar. Os testes das fórmulas
+15, 16 e 22 estão em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+| Fórmulas | Conferidas só contra o documento, porque |
+|----------|------------------------------------------|
+| 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
+| 17 | o arquivo `MT` não tem contrato dela |
+| 9, 11 e 20 | o preço é `I × N / c` ou o próprio `v`, e nada além disso foi comparado |
+
 ## Simulador de margem da B3
 
 Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC (carteiras de `XFI` e `BIT` depois das 10h15), no [simulador de margem](https://simulador.b3.com.br/)
@@ -263,7 +306,11 @@ então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse di
 dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
 vencimento, e o valor intermediário do `DDIF27` não tem explicação.
 
-Na `main`, o `core0` cobre as fórmulas 1, 6, 8 e 10: `DDI` e `SCS` levantam `UncoveredPositionError`.
+O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado com a transição que
+quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+ao dia da transição e levanta `UncoveredPositionError`; com `None`, o pacote aceita a afirmação de que o
+limite vale em todos os dias. Veja
+[Decisões](decisions.md#a-transicao-de-liquidez-e-informada-no-contrato).
 
 ### Fatores independentes (`XFI`) e `BIT`
 

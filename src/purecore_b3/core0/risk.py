@@ -1,8 +1,8 @@
 """Margin of a customer's portfolio by CORE0.
 
-Covers listed futures of risk formulas 1, 6, 8 and 10, with independent risk factors and sets,
-and no collateral. Every other position
-raises :class:`~purecore_b3.errors.UncoveredPositionError`.
+Covers listed futures of risk formulas 1 to 12, 15 to 17 and 20 to 22, with independent risk
+factors and sets, and no collateral. Every other position raises
+:class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
 one that counts.

@@ -268,9 +268,16 @@ def test_amount_stored_just_below_the_cent_keeps_it() -> None:
 
 def test_adjustment_too_large_for_a_float_raises() -> None:
     """An infinite adjustment would end as a margin that is not a number."""
-    cls_future = replace(FORWARD, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_future = replace(DOLLAR, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_scenarios = Scenarios(
+        {
+            "dollar": _path(70, 69, 68, 68),
+            "rate": _path(1, 1, 1, 1),
+            "coupon": _path(1, 1, 1, 1),
+        }
+    )
     with pytest.raises(ValueError, match="amount is too large"):
-        daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
+        daily_adjustments(cls_future, cls_scenarios=cls_scenarios)
 
 
 def test_precision_of_the_caller_does_not_change_the_margin() -> None:
@@ -298,7 +305,7 @@ def test_amount_is_truncated_to_cents() -> None:
 @pytest.mark.parametrize(
     ("dict_change", "str_message"),
     [
-        ({"formula_id": 2}, "risk formula 2 is not covered"),
+        ({"formula_id": 13}, "risk formula 13 is not covered"),
         ({"daily_liquidity_limit": Decimal(0)}, "does not close and settle"),
         ({"daily_liquidity_limit": Decimal(5)}, "does not close and settle"),
         ({"days_to_maturity": 1}, "matures before the closeout ends"),
@@ -802,3 +809,71 @@ def test_a_set_that_loses_one_cent_counts_it() -> None:
     positions = [Position(cls_set, 1), Position(_set_contract("B", str_set=None), 1)]
     cls_scenarios = Scenarios({"A": _path(70, 69.99, 69.99, 69.99), "B": _path(70, 68, 68, 68)})
     assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("900.01")
+
+
+_MULTIPLYING = {(1, 0), (1, 1), (8, 0), (8, 1), (10, 7)}
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (int_formula, int_qualifier)
+        for int_formula in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 20, 21, 22)
+        for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
+        if (int_formula, int_qualifier) not in _MULTIPLYING
+    ],
+    ids=str,
+)
+def test_every_other_term_of_every_formula_refuses_an_independent_factor(
+    *, tuple_case: tuple
+) -> None:
+    """Nothing is calculated by equation 7.45 without its sign being known.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A risk formula, and the qualifier declared independent.
+    """
+    int_formula, int_qualifier = tuple_case
+    cls_future = replace(
+        FORWARD,
+        formula_id=int_formula,
+        risk_factors={int_qualifier: "factor"},
+        independent_factors=frozenset({int_qualifier}),
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=Scenarios({"factor": _path(1, 1)}))
+
+
+_DDI = replace(
+    FORWARD,
+    symbol="DDIF27",
+    formula_id=7,
+    risk_factors={0: "coupon", 3: "dollar", 9: "index"},
+)
+_DDI_SCENARIOS = Scenarios(
+    {
+        "coupon": _path(1, 1, 1, 1),
+        "dollar": _path(5, 5.1, 5.2, 5.2),
+        "index": _path(100, 100, 100, 100),
+    }
+)
+
+
+@pytest.mark.parametrize("int_day", [1, 2])
+def test_first_ddi_inside_the_liquidity_transition_raises(*, int_day: int) -> None:
+    """The closeout on D+2 reaches the day, and the limit after it is not given.
+
+    Parameters
+    ----------
+    int_day : int
+        Day of the transition.
+    """
+    cls_future = replace(_DDI, liquidity_transition_day=int_day)
+    with pytest.raises(UncoveredPositionError, match="after the liquidity transition"):
+        calculate_risk([Position(cls_future, 1)], scenarios=_DDI_SCENARIOS)
+
+
+def test_ddi_with_no_transition_is_calculated() -> None:
+    """``None`` is the caller's statement that the limit holds on every day."""
+    assert calculate_risk([Position(_DDI, -1)], scenarios=_DDI_SCENARIOS).risk > 0

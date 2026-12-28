@@ -26,7 +26,8 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 da B3, como
+  câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
@@ -37,7 +38,8 @@ nem chama sistema algum.
 
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte: veja
-[Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
+[Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/). Nas fórmulas 2, 3, 5 e 7, o preço difere do da B3
+sem causa conhecida.
 
 <!-- slug: documentation -->
 ## Documentação

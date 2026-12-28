@@ -16,10 +16,10 @@ publica o dado.
 | Campo | Descrição | Arquivo da B3 |
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
-| `formula_id` | fórmula de risco: `1`, `6`, `8` ou `10` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
-| `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3 | `MP`, `ID_DO_QUALIFICADOR` |
+| `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `22` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
+| `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3; veja a tabela abaixo | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
-| `trading_unit` | unidade de apregoação ou valor nocional (`N`); `1` se a fórmula não tem | cadastro de instrumentos |
+| `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
 | `minimum_closeout_day` | primeiro dia em que o contrato pode ser encerrado | `PG`, `PRAZO_MINIMO_PARA_ENCERRAMENTO` |
 | `days_to_maturity` | sessões de negociação até o vencimento, não dias úteis da taxa ([leitura](../decisions.md)) | arquivo de instrumentos, `WRKG_DAYS` |
@@ -35,22 +35,49 @@ publica o dado.
 tratado como se pudesse ser de qualquer grupo. Informá-lo num contrato sem `optimized_closeout`, ou em
 branco, levanta `ValueError`.
 
+O significado do qualificador **muda com a fórmula**. Leia a linha da fórmula do contrato.
+
+Um fator independente só é calculado no preço à vista e no juro das fórmulas 1 e 8 e na curva forward
+da fórmula 10. Em qualquer outro termo, ou fórmula, levanta `UncoveredPositionError`.
+
 Os rótulos `closeout_group` e `independent_set` diferenciam maiúsculas e não podem ter espaços nas
-pontas. O DDI usa a fórmula 7: numa versão que não a cubra, o contrato levanta `UncoveredPositionError`
-de qualquer forma.
+pontas.
 
 Nos contratos de DOL, WDO e DDI perto do primeiro vencimento, informe o dia: com `None`, o limite dado vale
 em todos os dias. O dia é o prazo do primeiro vencimento menos o da tabela de parâmetros, também no
 contrato do vencimento seguinte. Veja [Método, 1.5](../method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).
 
-Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `7` curva forward e
-`9` índice à vista.
+!!! warning "Nas fórmulas 7, 9 e 17, o `0` é um fator, e não um preço"
+    O arquivo `MP` chama o `0` de "Ativo-objeto" também nessas três, mas nelas ele é o fator do cupom, que
+    **divide** o preço. Passar ali um preço dá uma margem errada **sem aviso**: o pacote só recusa zero e
+    negativo, e não tem como separar um fator de um preço sem adivinhar. O mesmo vale para o `5` e o `7` da
+    fórmula 15.
 
-| Fórmula | Qualificadores |
-|---------|----------------|
-| 1 e 8 | `0`, `1` e `2` |
-| 6 | `1` e `9` |
-| 10 | `7` |
+"Fator" é a taxa para o prazo do contrato, como `1,0133`. Uma taxa (`0,0133`) no lugar do fator também
+não é percebida.
+
+| Fórmula | O que passar em cada qualificador |
+|---------|-----------------------------------|
+| 1 | `0` preço à vista; `1` fator de juro; `2` fator de custo de carregamento |
+| 2, 3 | `0` preço à vista da moeda; `1` fator de juro; `2` fator de carregamento; `3` câmbio auxiliar; `5` fator de spread |
+| 4 ¹ | `0` preço à vista do ouro; `1` fator de juro |
+| 5 | `0` preço à vista do título; `2` fator de carregamento; `3` câmbio auxiliar |
+| 6 | `1` fator de juro; `9` índice DI |
+| 7 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `9` índice DI |
+| 8 | `0` preço à vista; `1` fator de juro; `2` fator de carregamento |
+| 9 | `0` **fator** do cupom de inflação; `6` índice de inflação pró-rata; `9` índice DI |
+| 10 | `7` preço da curva forward |
+| 11 | `3` câmbio auxiliar; `7` preço da curva forward |
+| 12 ¹ | `5` fator de spread; `7` preço da curva forward |
+| 15 | `3` câmbio auxiliar; `5` **nível do índice** à vista; `7` **fator** da curva forward |
+| 16 | `1` fator de juro; `5` fator de spread; `9` índice DI; `10` índice do spread |
+| 17 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `5` fator de spread; `9` índice DI; `10` índice do spread |
+| 20 | `3` reais por dólar; `7` preço da curva forward; `8` moeda do contrato por dólar |
+| 21 ¹, 22 | `0` preço à vista; `1` fator de juro; `2` fator de carregamento; `7` valor da curva forward |
+
+¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
+[Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a
+versão 1.19 do documento.
 
 ## `Position`
 
