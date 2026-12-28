@@ -147,4 +147,8 @@ curva conta dias úteis de juros: depois de 23/12/2026 ele cai 2 no primeiro pre
 útil sem pregão. Que o envelope do Manual é esse par de cenários é uma leitura confirmada no simulador em
 28/12/2026.
 
-Um conjunto declarado ainda levanta `UncoveredPositionError`.
+Um conjunto declarado não precisa de envelope. Os contratos do mesmo conjunto se compensam em cada
+cenário, o conjunto escolhe o seu pior cenário, e esses fluxos entram em todos os cenários do resto da
+carteira. Que o `BIT` é um conjunto é uma leitura sustentada pelo simulador em 28/12/2026, e não uma
+afirmação da B3. `ETH` e `SOL` não foram testados. Para o `BIT`, a única marca encontrada é a classe 2 do
+arquivo `MP`.

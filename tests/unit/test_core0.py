@@ -306,7 +306,6 @@ def test_amount_is_truncated_to_cents() -> None:
             {"daily_liquidity_limit": Decimal(5), "optimized_closeout": True},
             "needs the optimised closeout",
         ),
-        ({"independent_set": "BIT"}, "independent sets are not covered"),
     ],
 )
 def test_position_outside_the_scope_raises(
@@ -482,3 +481,49 @@ def test_declared_factor_without_envelope_raises(cls_scenarios: Scenarios) -> No
     """The dependent scenarios are never taken as the envelope."""
     with pytest.raises(ValueError, match="needs a scenario and an envelope"):
         calculate_risk([Position(INDEPENDENT, 1)], scenarios=cls_scenarios)
+
+
+def _set_contract(str_symbol: str, *, str_set: str | None) -> Future:
+    """Return a forward contract of 450 per point on its own factor."""
+    return replace(
+        FORWARD, symbol=str_symbol, risk_factors={7: str_symbol}, independent_set=str_set
+    )
+
+
+def _two_rows(float_first: float, *, float_second: float) -> NDArray[np.float64]:
+    """Return two scenarios that move from 70 on D+1 and stay there."""
+    return np.vstack([_path(70, value, value, value) for value in (float_first, float_second)])
+
+
+_SETS = Scenarios(
+    {
+        "A": _two_rows(69, float_second=72),
+        "B": _two_rows(72, float_second=67),
+        "C": _two_rows(68, float_second=71),
+    }
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([("A", "one", 1), ("B", "two", 1)], "1800.00"),
+        ([("A", "one", 1), ("B", "one", 1)], "450.00"),
+        ([("A", "one", 1), ("C", None, -1)], "900.00"),
+        ([("A", "one", 1), ("B", "two", 1), ("C", None, 1)], "2700.00"),
+    ],
+)
+def test_each_independent_set_picks_its_own_worst_scenario(*, tuple_case: tuple) -> None:
+    """Sets lose apart from each other and from the rest, and net inside, p. 364.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Symbol, set and quantity of each contract, and the margin.
+    """
+    list_contracts, str_margin = tuple_case
+    positions = [
+        Position(_set_contract(str_symbol, str_set=str_set), quantity)
+        for str_symbol, str_set, quantity in list_contracts
+    ]
+    assert calculate_risk(positions, scenarios=_SETS).risk == Decimal(str_margin)

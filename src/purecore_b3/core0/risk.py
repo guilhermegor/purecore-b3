@@ -1,7 +1,7 @@
 """Margin of a customer's portfolio by CORE0.
 
-Covers listed futures of risk formulas 1, 6, 8 and 10, with independent risk factors and no
-collateral. Every other position
+Covers listed futures of risk formulas 1, 6, 8 and 10, with independent risk factors and sets,
+and no collateral. Every other position
 raises :class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
@@ -25,13 +25,15 @@ from decimal import ROUND_DOWN, Context, Decimal
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.independent import fix_scenarios
+from purecore_b3._internal.closeout.independent import (
+    fix_scenarios,
+    fix_set_flows,
+)
 from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
-from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
 
@@ -92,7 +94,6 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
-    _check_no_set(tuple_positions)
     require(
         len({p.future.symbol for p in tuple_positions}) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",
@@ -115,29 +116,6 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
         worst_scenario=cls_worst.scenario,
         left_out=cls_worst.left_out,
     )
-
-
-@type_checker
-def _check_no_set(positions: Sequence[Position]) -> None:
-    """Refuse independent sets, which would be calculated as the other factors.
-
-    Parameters
-    ----------
-    positions : Sequence[Position]
-        The portfolio.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If some contract declares one.
-    """
-    list_found = [
-        cls_position.future.symbol
-        for cls_position in positions
-        if cls_position.future.independent_set
-    ]
-    if list_found:
-        raise UncoveredPositionError(f"independent sets are not covered: {', '.join(list_found)}")
 
 
 @type_checker
@@ -186,8 +164,9 @@ def _portfolio_flows(
 ) -> list[NDArray[np.float64]]:
     """Return the cash flow of each position of one portfolio.
 
-    Independent factors are fixed by the exposure of this portfolio, so a portfolio that leaves
-    contracts out is calculated again.
+    Independent factors are fixed by the exposure of this portfolio, and independent sets pick
+    their worst scenario among its contracts, so a portfolio that leaves contracts out is
+    calculated again.
 
     Parameters
     ----------
@@ -202,10 +181,11 @@ def _portfolio_flows(
         Reais: a row per scenario, and a column per day from D+1, for each position.
     """
     list_scenarios = fix_scenarios(positions, cls_scenarios=cls_scenarios)
-    return [
+    list_flows = [
         _cash_flows(cls_position, cls_scenarios=cls_own)
         for cls_position, cls_own in zip(positions, list_scenarios, strict=True)
     ]
+    return fix_set_flows(positions, list_flows=list_flows)
 
 
 @type_checker

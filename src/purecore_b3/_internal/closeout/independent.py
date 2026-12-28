@@ -19,6 +19,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
@@ -228,3 +229,45 @@ def _replace_levels(
         return cls_scenarios
     dict_own = {str_name: dict_fixed[str_name] for str_name in set_names}
     return Scenarios({**cls_scenarios.levels, **dict_own})
+
+
+@type_checker
+def fix_set_flows(
+    positions: Sequence[Position], *, list_flows: Sequence[NDArray[np.float64]]
+) -> list[NDArray[np.float64]]:
+    """Return the flows of a portfolio with each independent set at its own worst scenario.
+
+    A set picks the scenario with its largest aggregate loss, on the flows of its contracts alone,
+    Manual section 7.10.2.2, p. 364. Those flows then enter every scenario of the rest.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+    list_flows : Sequence[NDArray[np.float64]]
+        Cash flow of each position, in the same order: a row per scenario, a column per day.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        The flows, with every row of a set's contract equal to the set's worst row.
+    """
+    set_labels = {p.future.independent_set for p in positions} - {None}
+    dict_worst = {
+        str_set: find_worst_scenario(
+            measure_losses(
+                [
+                    arr_flows
+                    for p, arr_flows in zip(positions, list_flows, strict=True)
+                    if p.future.independent_set == str_set
+                ]
+            )
+        )
+        for str_set in set_labels
+    }
+    return [
+        arr_flows
+        if p.future.independent_set is None
+        else np.tile(arr_flows[dict_worst[p.future.independent_set]], (len(arr_flows), 1))
+        for p, arr_flows in zip(positions, list_flows, strict=True)
+    ]

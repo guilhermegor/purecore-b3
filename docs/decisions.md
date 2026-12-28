@@ -193,8 +193,8 @@ para cada motivo.
 
 Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
 [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362). O pacote não lê arquivo, então `Future` exige `independent_factors` e `independent_set`,
-sem valor padrão. Um fator declarado é calculado pelos envelopes, e um conjunto declarado ainda levanta
-`UncoveredPositionError`. Só o contrato que declara o fator recebe o envelope, porque a marca é do
+sem valor padrão. Um fator declarado é calculado pelos envelopes, e um conjunto declarado, pelo seu
+próprio pior cenário. Só o contrato que declara o fator recebe o envelope, porque a marca é do
 mapeamento do grupo de instrumentos, e o mesmo fator é dependente em outros grupos. Rejeitado: valor
 padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro `XFI`
 (`XFIG27`, `XFIJ27`), e o de conjunto, o futuro `BIT`. Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
@@ -212,10 +212,13 @@ diz foi lido assim:
 | a exposição de um futuro é a quantidade que recebe o ajuste do dia, antes do que se encerra no dia | com o que sobra depois, a exposição é zero no último dia e uma posição comprada passaria à ponta superior, ganhando ao encerrar | o que sobra no fim do dia |
 | a exposição dos demais instrumentos é a quantidade negociada em cada dia, e não o que falta negociar | o texto diz "quantidade a ser liquidamente comprada [...] ou vendida [...] em cada data", e o preço do dia só afeta o que se negocia nele | o acumulado a negociar |
 | os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
+| o pior cenário do conjunto é o de maior perda agregada dos fluxos dele, e esses fluxos se somam aos outros dia a dia | o Manual usa os preços desse cenário nas posições do conjunto, [seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364), e o simulador deu 2,40 a menos que a soma dos riscos | somar o risco do conjunto ao do resto |
 | a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
 
 Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os
 instrumentos mapeados" nele, e cada vencimento de uma curva é um fator. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
+
+Não testados: `ETH`, `SOL` e a carteira com dois conjuntos, coberta só com dados sintéticos.
 
 **Como conferir:** [`test_independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py). A B3 não imprime um exemplo numérico. A coluna
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` de 23/12/2026 marca 638 grupos: 637 de renda

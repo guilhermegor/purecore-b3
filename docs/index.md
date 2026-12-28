@@ -51,5 +51,5 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
 !!! warning "Fatores e conjuntos independentes são declarados por quem chama"
     Todo `Future` declara `independent_factors` e `independent_set`. Uma declaração errada dá uma margem
     errada sem aviso: o futuro `XFI` (como `XFIG27`) tem fator independente, e o futuro `BIT` (como
-    `BITF27`) está em um conjunto, que ainda levanta `UncoveredPositionError`. Veja
+    `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).

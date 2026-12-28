@@ -98,8 +98,7 @@ class Future(metaclass=TypeChecker):
     independent_set : str | None
         Label of the independent set of factors the contract belongs to, the same for the
         contracts of one set: the eleventh field of ``MP`` where the tenth is ``2``. B3's layout
-        does not describe these two fields. ``None`` states there is none; it has no default. A
-        declared set is refused by this version.
+        does not describe these two fields. ``None`` states there is none; it has no default.
     """
 
     symbol: str
@@ -305,7 +304,9 @@ class RiskResult(metaclass=TypeChecker):
     transitory_loss : Decimal
         Part of the risk that is only a temporary need of cash during the closeout.
     worst_scenario : int
-        Row of :attr:`Scenarios.levels` that gives this risk, counted from 0.
+        Row of :attr:`Scenarios.levels` that gives this risk, counted from 0. Independent sets
+        pick their own scenario, which is not reported, and a portfolio that is all in sets or
+        independent factors gives the same loss in every row, so the row is then 0.
     left_out : tuple[str, ...]
         What the worst portfolio leaves out, such as contracts near maturity or assets that
         settle on D+1; empty when it is the whole one.

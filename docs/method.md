@@ -213,7 +213,7 @@ O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumento
 ## 5. Fatores de risco independentes
 
 Código: [`independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py).
-**Ainda não ligado ao cálculo da margem** ([#11](https://github.com/guilhermegor/purecore-b3/issues/11)).
+Ligado ao cálculo em [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py).
 
 Um fator independente tem o mesmo nível em todos os cenários. Os fluxos dos instrumentos dele continuam
 somados aos outros dentro de cada cenário e dia (seção 2.1), com o mesmo valor em todos.
@@ -241,7 +241,7 @@ instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (neg
 > [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
 
 Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
-pior cenário é escolhido só para eles, separado do resto da carteira. O pacote ainda não faz isso.
+pior cenário é escolhido só para eles, separado do resto da carteira.
 
 > "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
 > medidas independentes daquelas calculadas para outros FPRs do portfólio."
