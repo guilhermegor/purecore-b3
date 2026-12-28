@@ -26,6 +26,9 @@ class CollateralAsset(metaclass=TypeChecker):
     B3 gives no value to what exceeds its deposit limits (Manual, section 6.3): pass only the
     quantity it accepts.
 
+    The cover of a covered sale or of a covered borrowed asset is not collateral. Listing the same
+    units here too lowers the margin twice, and the package cannot notice it.
+
     Attributes
     ----------
     asset : Asset
