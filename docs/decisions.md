@@ -227,6 +227,19 @@ No arquivo de [prêmios de referência de 23/12/2026](https://www.b3.com.br/pesq
 Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
 contra uma árvore binomial.
 
+### O prazo de cada dia do encerramento é em dias de saque
+
+**O documento:** o prazo das fórmulas é `ds / 252`, com `ds` o "Número de dias de saque para o vencimento do
+contrato", Fórmulas 1.22, seção 3.2 a, p. 39. No dia `t` do encerramento, `t` conta **pregões**.
+
+**Escolha:** quem chama passa os dias de saque que restam na data do `t`-ésimo pregão, e não o prazo menos `t`.
+
+**Evidência:** no simulador, a diferença das três opções de dólar cai de até 4,1% para até 0,4% quando o prazo
+em D+5 é o do calendário da B3, ver [Validação](validation.md). Só foi medido em opções de compra de dólar, em
+um encerramento de um dia.
+
+**O que falta:** o pacote não tem calendário. Como ele entra na chamada ainda será decidido.
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |

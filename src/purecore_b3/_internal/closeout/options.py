@@ -68,7 +68,9 @@ class OptionTerms(metaclass=TypeChecker):
     volatility : NDArray[np.float64]
         Annual volatility of the option.
     business_days : int
-        Business days left to maturity; ``0`` on the maturity day.
+        Days of saque left to maturity on the day being priced; ``0`` on the maturity day. On
+        holding day ``t`` it is the days to maturity less the days of saque up to the ``t``-th
+        trading day, which can be more than ``t``.
     is_call : bool
         A call or a put.
     multiplier : float
@@ -205,7 +207,9 @@ def di_option_premiums(
     calendar_days : tuple[int, int]
         Calendar days to the maturity of the option and of the future.
     business_days : tuple[int, int]
-        Business days to the maturity of the option and of the future.
+        Days of saque left to the maturity of the option and of the future on the day being
+        priced. On holding day ``t`` they are the days to each maturity less the days of saque up
+        to the ``t``-th trading day, not less ``t``.
     is_call : bool
         A call on the rate, or a put.
 
