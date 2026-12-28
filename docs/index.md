@@ -1,4 +1,4 @@
-# **purecore-b3** <img src="assets/logo.png" align="right" width="200" style="border-radius: 15px;" alt="purecore-b3">
+# **purecore-b3** <img src="assets/hero.jpg" align="right" width="300" style="border-radius: 15px;" alt="Gráfico financeiro em fundo escuro, com a linha azul que cai e fica vermelha">
 
 Implementação independente, em Python, do CORE (*Closeout Risk Evaluation*), o método de margem da câmara da B3.
 
@@ -59,7 +59,7 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
 !!! warning "Duas exceções que o pacote não percebe"
     Nos dois casos abaixo o resultado pode sair errado sem aviso.
 
-    **DOL e WDO a 3 dias úteis ou menos do vencimento, e DDI a 4 ou menos:** a B3 passa a liquidez para o
+    **DOL e WDO a 3 sessões ou menos do vencimento, e DDI a 4 ou menos:** a B3 passa a liquidez para o
     vencimento seguinte, e o pacote usa o mesmo limite todos os dias. Veja
     [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
 

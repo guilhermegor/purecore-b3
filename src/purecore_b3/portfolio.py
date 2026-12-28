@@ -42,11 +42,12 @@ class Future(metaclass=TypeChecker):
     symbol : str
         Trading code, such as ``DOLG27``.
     formula_id : int
-        B3's risk formula: ``1`` exchange rate, ``6`` DI1, ``8`` index, ``10`` forward curve.
+        B3's risk formula: ``1`` to ``12``, ``15`` to ``17`` or ``20`` to ``22``.
     risk_factors : Mapping[int, str]
-        The scenario of each term of the formula, by B3's qualifier: ``0`` underlying price,
-        ``1`` interest rate, ``2`` cost of carry, ``7`` forward price, ``9`` spot index. Rates
-        and carry are factors for the contract's remaining term, such as ``1.0133``.
+        The scenario of each term of the formula, by B3's qualifier. What a qualifier holds
+        changes with the formula: ``0`` is the underlying price in most, and the coupon factor
+        in 7, 9 and 17. ``docs/api/portfolio.md`` has one row per formula. Rates and carry are
+        factors for the contract's remaining term, such as ``1.0133``.
     multiplier : Decimal
         Contract multiplier, the ``M`` of the formula.
     trading_unit : Decimal
@@ -56,11 +57,16 @@ class Future(metaclass=TypeChecker):
     minimum_closeout_day : int
         First day of the closeout on which the contract can be traded.
     days_to_maturity : int
-        Business days until the contract matures.
+        Trading sessions until the contract matures, not business days of the rate. This is a
+        reading that no B3 document states: see ``docs/decisions.md``.
     near_maturity_days : int
         A contract this close to maturity, or closer, is also left out in a second calculation.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
+    closeout_group : str | None
+        The group's principal risk factor (PFR), such as ``"USD"``: any label, the same for
+        contracts of the same PFR. ``None`` when unknown, and then the contract is taken to
+        be in any group. Only for a contract with ``optimized_closeout``.
     """
 
     symbol: str
@@ -73,6 +79,7 @@ class Future(metaclass=TypeChecker):
     days_to_maturity: int
     near_maturity_days: int
     optimized_closeout: bool
+    closeout_group: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -101,6 +108,12 @@ class Future(metaclass=TypeChecker):
             "minimum_closeout_day must be positive": self.minimum_closeout_day > 0,
             "days_to_maturity must be positive": self.days_to_maturity > 0,
             "near_maturity_days cannot be negative": self.near_maturity_days >= 0,
+            "closeout_group cannot be blank": (
+                self.closeout_group is None or bool(self.closeout_group.strip())
+            ),
+            "closeout_group needs optimized_closeout": (
+                self.closeout_group is None or self.optimized_closeout
+            ),
         }
         for str_message, bool_valid in dict_valid.items():
             require(bool_valid, message=f"{self.symbol}: {str_message}")

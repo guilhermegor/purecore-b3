@@ -44,6 +44,13 @@ print(result.risk)  # 24660.00
 print(result.worst_scenario)  # 0
 ```
 
+!!! warning "O prazo de cada dia é o do calendário"
+    A coluna `t` é a `t`-ésima sessão de negociação da B3, e o prazo de uma taxa nessa coluna é contado
+    em dias úteis a partir da data dessa sessão, não `prazo de hoje - t`. Depois de 23/12/2026, de D+1
+    a D+10, já passaram 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12 dias úteis, porque 24/12 e 31/12 não têm
+    sessão. É uma leitura, que nenhum documento da B3 escreve, e o pacote não conhece o
+    calendário. Ver [Decisões](decisions.md).
+
 ## Posições que se compensam
 
 Ganhos e perdas do mesmo cenário se somam. A quantidade negativa é de quem ganha quando o preço de
@@ -81,7 +88,8 @@ except UncoveredPositionError as err:
 ## Do vértice à margem
 
 Os cenários da B3 vêm por vértice, e cada curva tem os seus. Aqui são dois cenários, quatro dias (hoje a D+3).
-O índice futuro vence em 36 dias úteis, e cada dia do encerramento encurta o prazo em um.
+O índice futuro vence em 36 dias úteis, e o exemplo supõe que não há dia útil sem sessão: só assim
+cada dia do encerramento encurta o prazo em um.
 
 ```python
 from decimal import Decimal
@@ -135,6 +143,10 @@ print(result.risk)  # 30821.03
 ```
 
 ## Dias do vértice em cada data
+
+Este exemplo só interpola em dias de saque dados. **Não é a entrada de `Scenarios`**: lá a coluna `t` é a
+`t`-ésima sessão. Em 23/12/2026 o último vértice abaixo tem prazo 26 e o alvo começa em 25; na entrada de
+`Scenarios` o D+1, que é 28/12, teria o alvo 23, e não 24.
 
 `convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
 o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de

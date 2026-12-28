@@ -60,9 +60,9 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
 
 @type_checker
 def check_common_first_day(positions: Sequence[Position]) -> None:
-    """Refuse contracts with optimised closeout that cannot all be closed on the same day.
+    """Refuse a group with optimised closeout that cannot close all of it on the same day.
 
-    The contracts do not say which group they are in, so all of them are compared.
+    A contract with no group is taken to be in any of them.
 
     Parameters
     ----------
@@ -72,16 +72,21 @@ def check_common_first_day(positions: Sequence[Position]) -> None:
     Raises
     ------
     UncoveredPositionError
-        If their first days of closeout differ.
+        If the first days of closeout of one group differ.
     """
-    set_days = {
-        cls_position.future.minimum_closeout_day
+    set_pairs = {
+        (cls_position.future.closeout_group, cls_position.future.minimum_closeout_day)
         for cls_position in positions
         if cls_position.future.optimized_closeout
     }
-    if len(set_days) > 1:
+    list_days = [
+        sorted({int_day for str_other, int_day in set_pairs if str_other in {str_group, None}})
+        for str_group, _ in set_pairs
+    ]
+    list_mixed = [list_group for list_group in list_days if len(list_group) > 1]
+    if list_mixed:
         raise UncoveredPositionError(
-            f"optimised closeout with different first days is not covered: {sorted(set_days)}"
+            f"optimised closeout with different first days is not covered: {max(list_mixed)}"
         )
 
 

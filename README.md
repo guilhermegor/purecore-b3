@@ -1,7 +1,7 @@
 <!-- readme-archetype: library -->
 # purecore-b3
 
-<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/purecore-b3/main/assets/logo_lorem_ipsum.png" width="200" alt="purecore-b3 logo"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/purecore-b3/main/assets/hero.jpg" width="600" alt="Gráfico financeiro em fundo escuro, com a linha azul que cai e fica vermelha"></p>
 
 [![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 ![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)
@@ -198,5 +198,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx).</sub>
+<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Imagem de capa: [Rafael Minguet Delgado no Pexels](https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/).</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->
