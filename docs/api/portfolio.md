@@ -50,8 +50,12 @@ contrato do vencimento seguinte. Veja [Método, 1.5](../method.md#15-a-transicao
 !!! warning "Nas fórmulas 7, 9 e 17, o `0` é um fator, e não um preço"
     O arquivo `MP` chama o `0` de "Ativo-objeto" também nessas três, mas nelas ele é o fator do cupom, que
     **divide** o preço. Passar ali um preço dá uma margem errada **sem aviso**: o pacote só recusa zero e
-    negativo, e não tem como separar um fator de um preço sem adivinhar. O mesmo vale para o `5` e o `7` da
-    fórmula 15.
+    negativo, e não tem como separar um fator de um preço sem adivinhar.
+
+!!! warning "Na fórmula 15, `5` é um nível de índice, e `7` é um fator"
+    Os dois **multiplicam** o preço. O `5` é o nível do índice à vista (como `7378,44`), e não um fator
+    de spread; o `7` é o fator da curva forward (como `1,0096`), e não um preço. Trocar um pelo outro, ou
+    passar uma taxa, dá uma margem errada sem aviso.
 
 "Fator" é a taxa para o prazo do contrato, como `1,0133`. Uma taxa (`0,0133`) no lugar do fator também
 não é percebida.

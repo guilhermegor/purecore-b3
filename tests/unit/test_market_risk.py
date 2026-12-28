@@ -309,3 +309,25 @@ def test_margin_with_a_trading_unit_goes_through_the_whole_calculation() -> None
     )
     cls_result = calculate_risk([Position(cls_future, 2)], scenarios=cls_scenarios)
     assert cls_result.risk == Decimal("20000.00")
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths"),
+    [
+        (2, {3: (1, 1), 0: (1, 1e200), 1: (1, 1), 2: (1, 1e200), 5: (1, 1e200)}),
+        (16, {1: (1, 1e200), 5: (1, 1e200), 9: (1, 1), 10: (1, 1)}),
+        (12, {7: (1, 1e-200), 5: (1, 1e-200)}),
+    ],
+)
+def test_product_outside_the_float_range_raises(*, int_formula: int, dict_paths: _Paths) -> None:
+    """An intermediate product must never end as a margin of zero.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : _Paths
+        Level of each qualifier.
+    """
+    with pytest.raises(ValueError, match="too large or too small"):
+        _adjust(int_formula, dict_paths=dict_paths)

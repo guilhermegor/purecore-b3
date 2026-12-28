@@ -142,12 +142,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         )
     }
     _check_underlying_sign(cls_future, dict_levels=dict_levels)
-    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        arr_adjustments = (
-            _adjust_price(cls_formula, dict_levels=dict_levels)
-            * float(cls_future.multiplier)
-            * float(cls_future.trading_unit)
-        )
+    arr_adjustments = _scale_price(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
     require(
         bool(np.isfinite(arr_adjustments).all()),
         message=f"{cls_future.symbol}: an amount is too large",
@@ -247,6 +242,47 @@ def _check_underlying_sign(cls_future: Future, *, dict_levels: _Levels) -> None:
         raise UncoveredPositionError(
             f"{cls_future.symbol}: independent rate with a negative underlying is not covered"
         )
+
+
+@type_checker
+def _scale_price(
+    cls_future: Future, *, cls_formula: _Formula, dict_levels: _Levels
+) -> NDArray[np.float64]:
+    """Return the daily change of the price times ``M`` and ``N``.
+
+    An overflow or underflow on the way is refused: a product that becomes infinite in a divisor,
+    or zero in a factor, would otherwise end as a margin of zero.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+    cls_formula : _Formula
+        The formula.
+    dict_levels : _Levels
+        The path of each of its terms, by qualifier.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A column per day from D+1.
+
+    Raises
+    ------
+    ValueError
+        If an intermediate amount is outside the range of a float.
+    """
+    try:
+        with np.errstate(divide="ignore", invalid="ignore", over="raise", under="raise"):
+            return (
+                _adjust_price(cls_formula, dict_levels=dict_levels)
+                * float(cls_future.multiplier)
+                * float(cls_future.trading_unit)
+            )
+    except FloatingPointError as err:
+        raise ValueError(
+            f"{cls_future.symbol}: an amount is too large or too small to calculate"
+        ) from err
 
 
 @type_checker
