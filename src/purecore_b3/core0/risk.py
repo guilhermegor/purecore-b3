@@ -1,8 +1,9 @@
 """Margin of a customer's portfolio by CORE0.
 
-Covers listed futures of risk formulas 1, 6, 8 and 10, with cash collateral and one group of
-positions eligible for the liquidity resource. Every other position
-raises :class:`~purecore_b3.errors.UncoveredPositionError`.
+Covers listed futures of risk formulas 1, 6, 8 and 10, stocks and fixed income ETF shares in the
+spot and forward markets and in securities lending, with cash collateral and one group of
+positions eligible for the liquidity resource. A position that needs another rule raises
+:class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
 one that counts.
@@ -30,6 +31,7 @@ from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
+from purecore_b3.core0.assets import AssetPosition, _close_positions, _require_usable_loans
 from purecore_b3.core0.collateral import CollateralBalance, LiquidityResource
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
@@ -70,8 +72,9 @@ def calculate_risk(
     *,
     scenarios: Scenarios,
     liquidity: LiquidityResource | None = None,
+    asset_positions: Sequence[AssetPosition] = (),
 ) -> RiskResult:
-    """Calculate the margin of a customer's futures, before any collateral.
+    """Calculate the margin of a customer's portfolio, before any collateral.
 
     Positions are taken as already marked at today's settlement price: today's adjustment is not
     part of the result.
@@ -79,17 +82,21 @@ def calculate_risk(
     Parameters
     ----------
     positions : Sequence[Position]
-        The portfolio, with each contract at most once.
+        The futures, with each contract at most once.
     scenarios : Scenarios
-        The path of every risk factor the contracts use.
+        The path of every risk factor the positions use.
     liquidity : LiquidityResource | None
         The liquidity resource, when some position is eligible for it.
+    asset_positions : Sequence[AssetPosition]
+        Spot trades, forwards and loans. Leave out the spot trades whose collateral the broker
+        posts.
 
     Returns
     -------
     RiskResult
-        The margin and the scenario that gives it. When some contract is near maturity, it is
-        the worse of two portfolios: the whole one, and the one without those contracts.
+        The margin and the scenario that gives it. It is the worst of up to four portfolios: the
+        whole one, without the contracts near maturity, without what settles on D+1, and without
+        both.
 
     Raises
     ------
@@ -105,6 +112,7 @@ def calculate_risk(
         cls_scenarios=scenarios,
         decimal_collateral=_DECIMAL_ZERO,
         cls_liquidity=liquidity,
+        asset_positions=asset_positions,
     )
     return RiskResult(
         risk=_truncate_to_cents(_add_losses(cls_worst)),
@@ -122,8 +130,9 @@ def calculate_balance(
     scenarios: Scenarios,
     collateral: Decimal,
     liquidity: LiquidityResource | None = None,
+    asset_positions: Sequence[AssetPosition] = (),
 ) -> CollateralBalance:
-    """Calculate the collateral balance of a customer's futures, and the margin call.
+    """Calculate the collateral balance of a customer's portfolio, and the margin call.
 
     Only cash in reais is covered as collateral. Positions are taken as already marked at today's
     settlement price.
@@ -131,13 +140,15 @@ def calculate_balance(
     Parameters
     ----------
     positions : Sequence[Position]
-        The portfolio, with each contract at most once.
+        The futures, with each contract at most once.
     scenarios : Scenarios
-        The path of every risk factor the contracts use.
+        The path of every risk factor the positions use.
     collateral : Decimal
         Cash in reais the customer has deposited.
     liquidity : LiquidityResource | None
         The liquidity resource, when some position is eligible for it.
+    asset_positions : Sequence[AssetPosition]
+        Spot trades, forwards and loans.
 
     Returns
     -------
@@ -154,7 +165,11 @@ def calculate_balance(
     """
     require_amount(collateral, name="collateral")
     cls_worst = _find_worst_portfolio(
-        positions, cls_scenarios=scenarios, decimal_collateral=collateral, cls_liquidity=liquidity
+        positions,
+        cls_scenarios=scenarios,
+        decimal_collateral=collateral,
+        cls_liquidity=liquidity,
+        asset_positions=asset_positions,
     )
     decimal_balance = _truncate_to_cents(cls_worst.balance)
     return CollateralBalance(
@@ -174,6 +189,7 @@ def _find_worst_portfolio(
     cls_scenarios: Scenarios,
     decimal_collateral: Decimal,
     cls_liquidity: LiquidityResource | None,
+    asset_positions: Sequence[AssetPosition],
 ) -> _WorstCase:
     """Return the worst case among the portfolios to measure, equations 7.18 to 7.20.
 
@@ -187,6 +203,8 @@ def _find_worst_portfolio(
         Cash deposited.
     cls_liquidity : LiquidityResource | None
         The liquidity resource.
+    asset_positions : Sequence[AssetPosition]
+        Spot trades, forwards and loans.
 
     Returns
     -------
@@ -194,7 +212,8 @@ def _find_worst_portfolio(
         The losses, not truncated yet.
     """
     tuple_positions = tuple(positions)
-    require(len(tuple_positions) > 0, message="the portfolio has no position")
+    tuple_assets = tuple(asset_positions)
+    require(len(tuple_positions) + len(tuple_assets) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
     dict_flows = {
         cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=cls_scenarios)
@@ -204,53 +223,182 @@ def _find_worst_portfolio(
         len(dict_flows) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",
     )
+    set_symbols = _find_symbols(tuple_assets, set_futures=frozenset(dict_flows))
+    _require_usable_loans(tuple_assets, horizon=cls_scenarios.horizon)
     set_eligible: frozenset[str] = frozenset()
     float_limit = 0.0
     if cls_liquidity is not None:
         set_eligible = cls_liquidity.eligible
         float_limit = float(cls_liquidity.limit)
+    set_all = set_symbols | dict_flows.keys()
     require(
-        set_eligible <= dict_flows.keys(),
-        message=f"eligible symbols with no position: {sorted(set_eligible - dict_flows.keys())}",
+        set_eligible <= set_all,
+        message=f"eligible symbols with no position: {sorted(set_eligible - set_all)}",
     )
     list_cases = [
         _find_worst_case(
-            {
-                str_symbol: arr_flows
-                for str_symbol, arr_flows in dict_flows.items()
-                if str_symbol not in tuple_out
-            },
+            _close_portfolio(
+                dict_flows,
+                asset_positions=tuple_assets,
+                tuple_left_out=tuple_out,
+                tuple_dropped=tuple_dropped,
+                cls_scenarios=cls_scenarios,
+            ),
             tuple_left_out=tuple_out,
             decimal_collateral=decimal_collateral,
             set_eligible=set_eligible,
             float_limit=float_limit,
         )
-        for tuple_out in _portfolios_to_measure(tuple_positions)
+        for tuple_out, tuple_dropped in _portfolios_to_measure(
+            tuple_positions, asset_positions=tuple_assets
+        )
     ]
     return max(list_cases, key=_rank_case)
 
 
 @type_checker
-def _portfolios_to_measure(positions: Sequence[Position]) -> list[tuple[str, ...]]:
-    """Return the contracts each calculation leaves out.
+def _find_symbols(
+    asset_positions: Sequence[AssetPosition], *, set_futures: frozenset[str]
+) -> frozenset[str]:
+    """Return the symbols of the assets, one asset for each.
+
+    Parameters
+    ----------
+    asset_positions : Sequence[AssetPosition]
+        Spot trades, forwards and loans.
+    set_futures : frozenset[str]
+        Symbols of the futures.
+
+    Returns
+    -------
+    frozenset[str]
+        The symbols.
+    """
+    set_assets = {cls_position.asset for cls_position in asset_positions}
+    set_symbols = frozenset(cls_asset.symbol for cls_asset in set_assets)
+    require(
+        len(set_symbols) == len(set_assets) and not set_symbols & set_futures,
+        message="a symbol stands for two different contracts or assets",
+    )
+    return set_symbols
+
+
+@type_checker
+def _close_portfolio(
+    dict_futures: Mapping[str, NDArray[np.float64]],
+    *,
+    asset_positions: Sequence[AssetPosition],
+    tuple_left_out: tuple[str, ...],
+    tuple_dropped: tuple[int, ...],
+    cls_scenarios: Scenarios,
+) -> dict[str, NDArray[np.float64]]:
+    """Return the flows of one portfolio, closing each asset again with what it keeps.
+
+    Parameters
+    ----------
+    dict_futures : Mapping[str, NDArray[np.float64]]
+        Flows of every future.
+    asset_positions : Sequence[AssetPosition]
+        Every position in an asset.
+    tuple_left_out : tuple[str, ...]
+        Symbols this portfolio leaves out in part or whole.
+    tuple_dropped : tuple[int, ...]
+        Places of the asset positions it leaves out.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        Flows by symbol.
+    """
+    dict_kept: dict[str, list[AssetPosition]] = {}
+    for int_place, cls_position in enumerate(asset_positions):
+        dict_kept.setdefault(cls_position.asset.symbol, []).extend(
+            [cls_position] * (int_place not in tuple_dropped)
+        )
+    dict_flows = {
+        str_symbol: arr_flows
+        for str_symbol, arr_flows in dict_futures.items()
+        if str_symbol not in tuple_left_out
+    }
+    dict_flows.update(
+        {
+            str_symbol: _close_positions(list_kept, scenarios=cls_scenarios)
+            for str_symbol, list_kept in dict_kept.items()
+            if list_kept
+        }
+    )
+    return dict_flows
+
+
+@type_checker
+def _portfolios_to_measure(
+    positions: Sequence[Position], *, asset_positions: Sequence[AssetPosition]
+) -> list[tuple[tuple[str, ...], tuple[int, ...]]]:
+    """Return what each calculation leaves out, equations 7.18 and 7.19.
 
     Parameters
     ----------
     positions : Sequence[Position]
-        The whole portfolio.
+        Every future.
+    asset_positions : Sequence[AssetPosition]
+        Every position in an asset.
 
     Returns
     -------
-    list[tuple[str, ...]]
-        No contract, for the whole portfolio, and then the contracts near maturity, when there
-        are some and they are not all of it.
+    list[tuple[tuple[str, ...], tuple[int, ...]]]
+        For each portfolio, the symbols it leaves out and the places of the asset positions it
+        leaves out. The whole portfolio comes first, and an empty one is not measured.
     """
     tuple_near = tuple(
         cls_position.future.symbol for cls_position in positions if _is_near_maturity(cls_position)
     )
-    if 0 < len(tuple_near) < len(positions):
-        return [(), tuple_near]
-    return [()]
+    tuple_first = tuple(
+        int_place
+        for int_place, cls_position in enumerate(asset_positions)
+        if cls_position.settles_first_day
+    )
+    dict_portfolios = dict.fromkeys(
+        (tuple_futures, tuple_places)
+        for tuple_places in ((), tuple_first)
+        for tuple_futures in ((), tuple_near)
+    )
+    int_whole = len(positions) + len(asset_positions)
+    return [
+        _name_left_out(tuple_futures, tuple_places=tuple_places, asset_positions=asset_positions)
+        for tuple_futures, tuple_places in dict_portfolios
+        if len(tuple_futures) + len(tuple_places) < int_whole
+    ]
+
+
+@type_checker
+def _name_left_out(
+    tuple_futures: tuple[str, ...],
+    *,
+    tuple_places: tuple[int, ...],
+    asset_positions: Sequence[AssetPosition],
+) -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """Add the symbols of the asset positions left out to those of the futures.
+
+    Parameters
+    ----------
+    tuple_futures : tuple[str, ...]
+        Futures left out.
+    tuple_places : tuple[int, ...]
+        Places of the asset positions left out.
+    asset_positions : Sequence[AssetPosition]
+        Every position in an asset.
+
+    Returns
+    -------
+    tuple[tuple[str, ...], tuple[int, ...]]
+        Symbols left out, and the same places.
+    """
+    tuple_symbols = tuple(
+        dict.fromkeys(asset_positions[int_place].asset.symbol for int_place in tuple_places)
+    )
+    return tuple_futures + tuple_symbols, tuple_places
 
 
 @type_checker

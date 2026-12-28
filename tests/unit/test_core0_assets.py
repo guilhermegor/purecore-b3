@@ -1,0 +1,482 @@
+"""Stocks, forwards and lending through ``core0``, with the examples of B3's manual.
+
+``MANUAL`` is the portfolio of section 7.4.2.6 (a), p. 300-304, at 9.02 in the scenario.
+"""
+
+from dataclasses import replace
+from decimal import Decimal
+
+import numpy as np
+import pytest
+
+from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
+from purecore_b3.core0 import (
+    Asset,
+    Forward,
+    LiquidityResource,
+    Loan,
+    SpotTrade,
+    calculate_balance,
+    calculate_risk,
+)
+from purecore_b3.core0.assets import _close_positions
+
+
+STOCK = Asset(
+    symbol="PETR4",
+    risk_factor="petr4",
+    settlement_days=2,
+    daily_liquidity_limit=Decimal("1000000.9"),
+)
+CORN = Future(
+    symbol="CCMH27",
+    formula_id=10,
+    risk_factors={7: "corn"},
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(2000),
+    minimum_closeout_day=2,
+    days_to_maturity=54,
+    near_maturity_days=3,
+    optimized_closeout=False,
+)
+EVERYTHING = LiquidityResource(limit=Decimal("1e12"), eligible=frozenset({"PETR4"}))
+
+
+def _scenarios(*floats_path: float, **dict_others: list[float]) -> Scenarios:
+    """Return one scenario with the stock price up to D+10.
+
+    Parameters
+    ----------
+    *floats_path : float
+        Price from today on; the last one repeats.
+    **dict_others : list[float]
+        Other factors, in the same way.
+
+    Returns
+    -------
+    Scenarios
+        The scenario.
+    """
+    dict_paths = {"petr4": list(floats_path), **dict_others}
+    return Scenarios(
+        {
+            str_name: np.array([list_path + list_path[-1:] * (11 - len(list_path))], dtype=float)
+            for str_name, list_path in dict_paths.items()
+        }
+    )
+
+
+def _purchase(int_quantity: int = 10, **dict_change: object) -> SpotTrade:
+    """Return a purchase of the stock that settles on D+2 at 10.
+
+    Parameters
+    ----------
+    int_quantity : int
+        Units.
+    **dict_change : object
+        Fields to change.
+
+    Returns
+    -------
+    SpotTrade
+        The trade.
+    """
+    dict_fields: dict[str, object] = {
+        "asset": STOCK,
+        "quantity": int_quantity,
+        "settled": False,
+        "settlement_day": 2,
+        "price": Decimal(10),
+        **dict_change,
+    }
+    return SpotTrade(**dict_fields)  # type: ignore[arg-type]
+
+
+MANUAL = [
+    Loan(asset=STOCK, quantity=31000, maturity=1, grace=None),
+    _purchase(-18200, settlement_day=1, price=Decimal("12.80")),
+    _purchase(18000, price=Decimal("15.63")),
+    Forward(asset=STOCK, quantity=15200, price=Decimal("13.70"), maturity=14),
+    Loan(asset=STOCK, quantity=-19000, maturity=15, grace=0),
+    Loan(asset=STOCK, quantity=12000, maturity=161, grace=None),
+]
+
+
+def test_whole_portfolio_of_the_manual() -> None:
+    """Figures 7.73 and 7.82: +232,960, then -48,380, then -13,080 from D+4."""
+    arr_flows = _close_positions(MANUAL, scenarios=_scenarios(9.02))
+    assert np.cumsum(arr_flows[0]).round(2).tolist() == [232960, -48380, -48380] + [-13080] * 7
+
+
+def test_manual_portfolio_is_measured_without_what_settles_on_the_first_day() -> None:
+    """Section 7.6.7: without the 31,000 lent and the sale, both purchases are paid: 361,496."""
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(9.02), asset_positions=MANUAL, liquidity=EVERYTHING
+    )
+    assert (cls_result.left_out, cls_result.risk) == (("PETR4",), 361496)
+
+
+@pytest.mark.parametrize(
+    ("float_price", "str_risk"), [(164.69, "29.64"), (170.0, "34.95"), (130.0, "0")]
+)
+def test_unsettled_purchase_of_the_owner(*, float_price: float, str_risk: str) -> None:
+    """Issue #13: price paid less worst sale price, 135.0458, never below zero.
+
+    Parameters
+    ----------
+    float_price : float
+        Price paid.
+    str_risk : str
+        Margin of one unit.
+    """
+    cls_result = calculate_risk(
+        [],
+        scenarios=_scenarios(164.69, 135.0458),
+        asset_positions=[_purchase(1, price=Decimal(str(float_price)))],
+        liquidity=EVERYTHING,
+    )
+    assert cls_result.risk == Decimal(str_risk)
+
+
+def test_unsettled_purchase_without_liquidity_requires_the_principal() -> None:
+    """The whole payment is due before the sale comes back."""
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 9), asset_positions=[_purchase()])
+    assert cls_result.risk == 100
+
+
+def test_settled_purchase_requires_no_margin() -> None:
+    """A stock that is already paid takes part in nothing."""
+    cls_result = calculate_risk(
+        [],
+        scenarios=_scenarios(10, 1),
+        asset_positions=[SpotTrade(asset=STOCK, quantity=10, settled=True)],
+    )
+    assert cls_result.risk == 0
+
+
+def test_settled_purchase_does_not_cover_a_sale() -> None:
+    """Only a sale marked as covered has the asset set aside."""
+    list_positions = [SpotTrade(asset=STOCK, quantity=10, settled=True), _purchase(-10)]
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 12), asset_positions=list_positions)
+    assert cls_result.risk == 20
+
+
+def test_covered_sale_requires_no_margin() -> None:
+    """Figure 7.26: the money comes in, whatever the price does."""
+    cls_result = calculate_balance(
+        [],
+        scenarios=_scenarios(10, 99),
+        collateral=Decimal(0),
+        asset_positions=[_purchase(-10, covered=True)],
+    )
+    assert cls_result.margin_call == 0
+
+
+def test_margin_call_of_an_asset_counts_the_collateral() -> None:
+    """A short sale that costs 20 more to buy back, with 15 deposited."""
+    cls_result = calculate_balance(
+        [], scenarios=_scenarios(10, 12), collateral=Decimal(15), asset_positions=[_purchase(-10)]
+    )
+    assert cls_result.margin_call == 5
+
+
+@pytest.mark.parametrize("cls_trade", [{"settlement_day": None}, {"price": None}], ids=str)
+def test_trade_not_settled_without_its_terms_raises(cls_trade: dict[str, object]) -> None:
+    """No margin of zero appears by omission.
+
+    Parameters
+    ----------
+    cls_trade : dict[str, object]
+        What is missing.
+    """
+    with pytest.raises(ValueError, match="needs settlement_day and price"):
+        _purchase(**cls_trade)
+
+
+def test_purchase_that_does_not_say_whether_it_settled_raises() -> None:
+    """There is no default for settled."""
+    with pytest.raises(TypeError):
+        SpotTrade(asset=STOCK, quantity=1)  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "str_message"),
+    [
+        ({"settlement_day": 0}, "settlement_day is from 1"),
+        ({"settlement_day": 3}, "settlement_day is from 1"),
+        ({"price": Decimal(-1)}, "price must be zero or more"),
+        ({"price": Decimal("NaN")}, "price must be zero or more"),
+        ({"quantity": 0}, "quantity cannot be zero"),
+        ({"covered": True}, "only a sale can be covered"),
+    ],
+)
+def test_impossible_trade_raises(*, dict_change: dict[str, object], str_message: str) -> None:
+    """A bad field is named.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        What is wrong.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        _purchase(**dict_change)
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "str_message"),
+    [
+        ({"settlement_days": 3}, "settlement_days must be 1 or 2"),
+        ({"daily_liquidity_limit": Decimal(-1)}, "daily_liquidity_limit must be zero or more"),
+        ({"daily_liquidity_limit": Decimal("NaN")}, "daily_liquidity_limit must be zero or more"),
+    ],
+)
+def test_impossible_asset_raises(*, dict_change: dict[str, object], str_message: str) -> None:
+    """A bad field is named.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        What is wrong.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        replace(STOCK, **dict_change)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "str_message"),
+    [
+        ({"maturity": 0}, "maturity must be positive"),
+        ({"price": Decimal("Infinity")}, "price must be zero or more"),
+        ({"covered": True}, "only a sale can be covered"),
+    ],
+)
+def test_impossible_forward_raises(*, dict_change: dict[str, object], str_message: str) -> None:
+    """A bad field is named.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        What is wrong.
+    str_message : str
+        Part of the error.
+    """
+    cls_forward = Forward(asset=STOCK, quantity=10, price=Decimal(10), maturity=5)
+    with pytest.raises(ValueError, match=str_message):
+        replace(cls_forward, **dict_change)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "str_message"),
+    [
+        ({"maturity": 0}, "maturity must be positive"),
+        ({"grace": -1}, "grace cannot be negative"),
+        ({"covered": True}, "only a borrowed asset can be covered"),
+    ],
+)
+def test_impossible_loan_raises(*, dict_change: dict[str, object], str_message: str) -> None:
+    """A bad field is named.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        What is wrong.
+    str_message : str
+        Part of the error.
+    """
+    cls_loan = Loan(asset=STOCK, quantity=10, maturity=5, grace=0)
+    with pytest.raises(ValueError, match=str_message):
+        replace(cls_loan, **dict_change)  # type: ignore[arg-type]
+
+
+def test_second_calculation_closes_the_asset_again() -> None:
+    """Without the purchase on D+1 the sale needs a purchase of its own: 10 x (30 - 15)."""
+    list_positions = [_purchase(settlement_day=1), _purchase(-10, price=Decimal(15))]
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 30), asset_positions=list_positions)
+    assert (cls_result.left_out, cls_result.risk) == (("PETR4",), 150)
+
+
+def test_positions_near_maturity_and_on_the_first_day_give_four_portfolios() -> None:
+    """Section 7.7.3, p. 348: the worst one here leaves out both."""
+    cls_near = replace(CORN, symbol="CCMF27", days_to_maturity=3)
+    cls_scenarios = _scenarios(10, 20, corn=[70.0, 60.0, 50.0])
+    cls_result = calculate_risk(
+        [Position(CORN, 1), Position(cls_near, -1)],
+        scenarios=cls_scenarios,
+        asset_positions=[_purchase(settlement_day=1), _purchase(-10)],
+    )
+    assert cls_result.left_out == ("CCMF27", "PETR4")
+
+
+def test_portfolio_that_settles_whole_on_the_first_day_is_measured_whole() -> None:
+    """Leaving everything out is not a calculation."""
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(10, 9), asset_positions=[_purchase(settlement_day=1)]
+    )
+    assert (cls_result.left_out, cls_result.risk) == ((), 100)
+
+
+def test_resource_of_a_future_and_an_asset_together() -> None:
+    """The stock is eligible, and the future keeps its own loss."""
+    cls_result = calculate_risk(
+        [Position(CORN, 1)],
+        scenarios=_scenarios(10, 9, corn=[70.0, 69.0]),
+        asset_positions=[_purchase()],
+        liquidity=EVERYTHING,
+    )
+    assert cls_result.risk == 460
+
+
+def test_long_forward_sale_provisions_the_deficit_with_interest() -> None:
+    """Figure 7.47: 10 x (10 - 12 x 1.1) on D+T."""
+    cls_forward = Forward(
+        asset=STOCK, quantity=-10, price=Decimal(10), maturity=30, interest_factor="rate"
+    )
+    cls_result = calculate_risk(
+        [],
+        scenarios=_scenarios(10, 12, rate=[1.0, 1.0, 1.1]),
+        asset_positions=[cls_forward],
+    )
+    assert cls_result.risk == 32
+
+
+def test_long_forward_sale_without_its_interest_raises() -> None:
+    """The factor cannot be taken as one."""
+    cls_forward = Forward(asset=STOCK, quantity=-10, price=Decimal(10), maturity=30)
+    with pytest.raises(ValueError, match="needs interest_factor"):
+        calculate_risk([], scenarios=_scenarios(10, 12), asset_positions=[cls_forward])
+
+
+def test_long_forward_sales_share_the_daily_limit() -> None:
+    """Two sales of 6 do not fit a limit of 10."""
+    cls_forward = Forward(
+        asset=replace(STOCK, daily_liquidity_limit=Decimal(10)),
+        quantity=-6,
+        price=Decimal(10),
+        maturity=30,
+        interest_factor="rate",
+    )
+    with pytest.raises(UncoveredPositionError, match="above the daily liquidity limit"):
+        calculate_risk(
+            [],
+            scenarios=_scenarios(10, 12, rate=[1.0]),
+            asset_positions=[cls_forward, cls_forward],
+        )
+
+
+@pytest.mark.parametrize(("int_maturity", "int_risk"), [(5, 0), (30, 0)])
+def test_covered_forward_sale_requires_no_margin(*, int_maturity: int, int_risk: int) -> None:
+    """Figure 7.46: money in, or nothing when it matures after the closeout.
+
+    Parameters
+    ----------
+    int_maturity : int
+        Days to maturity.
+    int_risk : int
+        Margin.
+    """
+    cls_forward = Forward(
+        asset=STOCK, quantity=-10, price=Decimal(10), maturity=int_maturity, covered=True
+    )
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 99), asset_positions=[cls_forward])
+    assert cls_result.risk == int_risk
+
+
+def test_short_forward_sale_is_bought_in_the_spot_market() -> None:
+    """Figure 7.48: paid 12, received 10."""
+    cls_forward = Forward(asset=STOCK, quantity=-10, price=Decimal(10), maturity=2)
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 12), asset_positions=[cls_forward])
+    assert cls_result.risk == 20
+
+
+def test_covered_borrowed_asset_takes_part_in_nothing() -> None:
+    """Its return is already set aside."""
+    cls_loan = Loan(asset=STOCK, quantity=-10, maturity=30, grace=0, covered=True)
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 99), asset_positions=[cls_loan])
+    assert cls_result.risk == 0
+
+
+def test_loan_into_a_collateral_portfolio_raises() -> None:
+    """Section 7.6.7, p. 341: the exception on D+1 is not covered."""
+    cls_loan = Loan(asset=STOCK, quantity=10, maturity=1, grace=None, to_collateral=True)
+    with pytest.raises(UncoveredPositionError, match="collateral portfolio"):
+        calculate_risk([], scenarios=_scenarios(10), asset_positions=[cls_loan])
+
+
+def test_lent_asset_that_only_helps_after_the_closeout_raises() -> None:
+    """Section 7.4.2.6, p. 307, projects it at D+T, which is not covered."""
+    list_positions = [
+        Loan(asset=STOCK, quantity=10, maturity=30, grace=None),
+        Loan(asset=STOCK, quantity=-10, maturity=40, grace=None),
+    ]
+    with pytest.raises(UncoveredPositionError, match="for a loan due after it"):
+        calculate_risk([], scenarios=_scenarios(10), asset_positions=list_positions)
+
+
+@pytest.mark.parametrize(
+    ("dict_lent", "dict_borrowed", "int_risk"),
+    [
+        ({"maturity": 50}, {}, 120),
+        ({}, {"grace": 0}, 120),
+        ({}, {"covered": True}, 0),
+        ({}, {"maturity": 8}, 120),
+    ],
+    ids=["lent_later", "recalled_early", "covered", "due_before_the_end"],
+)
+def test_lent_asset_of_no_use_is_ignored(
+    *, dict_lent: dict[str, object], dict_borrowed: dict[str, object], int_risk: int
+) -> None:
+    """The lender changes nothing when it cannot help a loan due after the closeout.
+
+    Parameters
+    ----------
+    dict_lent : dict[str, object]
+        Change to the lent contract.
+    dict_borrowed : dict[str, object]
+        Change to the borrowed contract.
+    int_risk : int
+        Margin.
+    """
+    cls_lent = Loan(asset=STOCK, quantity=10, maturity=30, grace=None)
+    cls_borrowed = Loan(asset=STOCK, quantity=-10, maturity=40, grace=None)
+    list_positions = [replace(cls_lent, **dict_lent), replace(cls_borrowed, **dict_borrowed)]  # type: ignore[arg-type]
+    cls_result = calculate_risk([], scenarios=_scenarios(10, 12), asset_positions=list_positions)
+    assert cls_result.risk == int_risk
+
+
+@pytest.mark.parametrize(
+    "list_positions",
+    [
+        [_purchase(), _purchase(asset=replace(STOCK, risk_factor="other"))],
+        [_purchase(asset=replace(STOCK, symbol="CCMH27"))],
+    ],
+    ids=["two_assets", "a_future_and_an_asset"],
+)
+def test_symbol_that_stands_for_two_things_raises(list_positions: list[SpotTrade]) -> None:
+    """The flows of one would hide the other.
+
+    Parameters
+    ----------
+    list_positions : list[SpotTrade]
+        The positions.
+    """
+    with pytest.raises(ValueError, match="two different contracts or assets"):
+        calculate_risk(
+            [Position(CORN, 1)],
+            scenarios=_scenarios(10, corn=[70.0]),
+            asset_positions=list_positions,
+        )
+
+
+def test_asset_without_its_price_scenario_raises() -> None:
+    """A missing price is not zero."""
+    with pytest.raises(ValueError, match="no scenario for risk factor"):
+        calculate_risk(
+            [],
+            scenarios=_scenarios(10),
+            asset_positions=[_purchase(asset=replace(STOCK, risk_factor="vale3"))],
+        )

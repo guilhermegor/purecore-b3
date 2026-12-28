@@ -55,7 +55,7 @@ carteira vazia, de risco zero. Só a carteira inteira é calculada.
 **O documento:** repete o cálculo sem "as posições a liquidar em D+1", [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
 
 **Leitura:** essas são compras e vendas à vista que liquidam no dia seguinte, como no exemplo da seção. Um
-futuro não é liquidado por entrega em D+1. A regra entra junto com as ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)).
+futuro não é liquidado por entrega em D+1. A regra vale para operações à vista, termos e empréstimos.
 
 ### As colunas ficam no dia do ajuste, não no da liquidação
 
@@ -187,6 +187,31 @@ de um dia de atraso, mostram um só lançamento, pelo preço do dia anterior à 
 - posição de recompra do devedor: o texto usa o preço `P4` e a figura 7.37a usa `P3`,
   [Manual, seção 7.4.2.2, p. 279](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279). Não há função para ela
 
+### A subcarteira 1 é aplicada como o texto manda, mesmo quando pesa muito
+
+**O documento:** o segundo cálculo desconsidera tudo o que liquida em D+1, [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341). No
+portfólio da [Manual, seção 7.4.2.6 (a), p. 300](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=300), isso tira os 31.000 ativos que voltam de empréstimo e a venda de
+18.200, e as duas compras ficam para pagar: a margem passa de R$ 13.080 (carteira inteira, o número do
+Manual) para R$ 361.496.
+
+**Escolha:** seguir o texto. O exemplo do Manual é o da estratégia de encerramento, e não mostra o cálculo de
+risco completo. **A conferir no simulador** ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+**Como conferir:** `test_manual_portfolio_is_measured_without_what_settles_on_the_first_day`.
+
+### Compra já liquidada não participa de nada
+
+**Por quê:** a ação paga não exige margem (decisão do dono do projeto,
+[#13](https://github.com/guilhermegor/purecore-b3/issues/13)). Ela também não serve para entregar outra venda:
+para isso a venda tem que ser marcada como coberta. **Descartado:** usar a ação em custódia para cobrir
+vendas em silêncio, o que reduziria a margem sem que ninguém tivesse separado o ativo.
+
+`settled` não tem valor padrão, e uma operação não liquidada sem preço ou sem dia levanta `ValueError`, para
+que nenhuma margem zero apareça por omissão.
+
+**Cuidado:** a margem `preço pago − pior preço de venda` só vale quando o recurso de liquidez cobre a venda
+inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
@@ -203,6 +228,20 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
+
+### O que falta nas posições em ativos
+
+| Não coberto | O que acontece |
+|-------------|----------------|
+| renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
+| eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
+| posição de recompra do devedor | não há como informar |
+| garantia no próprio ativo, que tem prioridade no limite diário | só dinheiro é aceito como garantia |
+| empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
+| ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |
+| ativo que não fecha até D+T pelo limite diário ou pelo horizonte | levanta `UncoveredPositionError` |
+| venda e devolução de empréstimo no mesmo dia, entregues só em parte | levanta `UncoveredPositionError` |
+| termo vendido sem cobertura, depois de D+T, acima do limite diário | levanta `UncoveredPositionError` |
 
 ### Fatores de risco independentes não são detectados
 

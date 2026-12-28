@@ -228,6 +228,7 @@ def close_asset(
     prices: NDArray[np.float64],
     lag: int,
     daily_limit: int,
+    cash: Sequence[tuple[int, float]] = (),
 ) -> NDArray[np.float64]:
     """Return the cash of closing every position that settles one asset.
 
@@ -244,6 +245,8 @@ def close_asset(
         Settlement days of a spot trade: ``2`` for stocks and ``1`` for fixed income funds.
     daily_limit : int
         Units that can be traded on one day.
+    cash : Sequence[tuple[int, float]]
+        Day and amount of what settles in money only, such as a covered sale.
 
     Returns
     -------
@@ -264,19 +267,22 @@ def close_asset(
     )
     require(lag > 0 <= daily_limit, message="lag must be positive, and daily_limit zero or more")
     int_horizon = prices.shape[1] - 1
+    list_days = [cls_movement.day for cls_movement in movements]
+    list_days += [int_day for int_day, _ in cash]
     require(
-        all(cls_movement.day <= int_horizon for cls_movement in movements),
+        all(0 < int_day <= int_horizon for int_day in list_days),
         message="a movement settles after the last day",
     )
     arr_net = np.zeros(int_horizon, dtype=np.int64)
     np.add.at(
         arr_net,
-        [cls_movement.day - 1 for cls_movement in movements],
-        [cls_movement.quantity for cls_movement in movements],
+        np.array([cls_movement.day - 1 for cls_movement in movements], dtype=np.int64),
+        np.array([cls_movement.quantity for cls_movement in movements], dtype=np.int64),
     )
     arr_trades = plan_trades(np.cumsum(arr_net), lag=lag, daily_limit=daily_limit)
     arr_flows = _pay_trades(arr_trades, prices=prices, lag=lag)
     arr_flows += _pay_receipts(movements, int_horizon=int_horizon)
+    arr_flows += _place_cash(cash, int_horizon=int_horizon)
     arr_settled = np.concatenate([np.zeros(lag, dtype=np.int64), arr_trades[:-lag]])
     arr_available = np.cumsum(_sum_receipts(movements, int_horizon=int_horizon) + arr_settled)
     return arr_flows + _pay_deliveries(movements, arr_available=arr_available, prices=prices)
@@ -355,6 +361,31 @@ def _pay_receipts(movements: Sequence[Movement], *, int_horizon: int) -> NDArray
         arr_cash,
         np.array([cls_movement.day - 1 for cls_movement in list_receipts], dtype=np.int64),
         [-cls_movement.quantity * cls_movement.price for cls_movement in list_receipts],
+    )
+    return arr_cash
+
+
+@type_checker
+def _place_cash(cash: Sequence[tuple[int, float]], *, int_horizon: int) -> NDArray[np.float64]:
+    """Return the amounts that settle in money only, on their days.
+
+    Parameters
+    ----------
+    cash : Sequence[tuple[int, float]]
+        Day and amount.
+    int_horizon : int
+        Last day.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais, the same in every scenario.
+    """
+    arr_cash = np.zeros(int_horizon)
+    np.add.at(
+        arr_cash,
+        np.array([int_day - 1 for int_day, _ in cash], dtype=np.int64),
+        np.array([float_amount for _, float_amount in cash], dtype=np.float64),
     )
     return arr_cash
 

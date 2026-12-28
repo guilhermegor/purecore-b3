@@ -65,7 +65,8 @@ class CollateralBalance(metaclass=TypeChecker):
         Row of :attr:`~purecore_b3.portfolio.Scenarios.levels` the balance comes from, counted
         from 0.
     left_out : tuple[str, ...]
-        Contracts near maturity left out of the worst portfolio; empty when it is the whole one.
+        Symbols of the contracts near maturity, and of the assets with a settlement on D+1, that
+        the worst portfolio leaves out; empty when it is the whole one.
     """
 
     balance: Decimal

@@ -6,9 +6,10 @@ Módulo `purecore_b3.core0`: margem de posições alocadas, com garantia deposit
 
 ---
 
-## `calculate_risk(positions, *, scenarios, liquidity=None)`
+## `calculate_risk(positions, *, scenarios, liquidity=None, asset_positions=())`
 
-Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um `RiskResult`.
+Calcula a margem de uma carteira antes de qualquer garantia e devolve um `RiskResult`. Os futuros vão em
+`positions`, que pode ser vazio, e as posições em ativos em `asset_positions`.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
@@ -22,7 +23,7 @@ resultado.
 Levanta `ValueError` para carteira vazia, contrato repetido ou fator de risco ausente, e
 `UncoveredPositionError` para uma posição que precisa de uma regra que esta versão não tem.
 
-## `calculate_balance(positions, *, scenarios, collateral, liquidity=None)`
+## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 `CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. Os outros parâmetros são os de
@@ -75,3 +76,55 @@ A B3 define os instrumentos elegíveis. O pacote não confere: veja [Decisões](
 | `transitory_loss` | `Decimal` | parte da chamada que é falta temporária de caixa |
 | `worst_scenario` | `int` | linha dos cenários de onde vem o saldo |
 | `left_out` | `tuple[str, ...]` | contratos perto do vencimento fora da pior carteira |
+
+## Posições em ativos
+
+`asset_positions` recebe `SpotTrade`, `Forward` e `Loan`. Deixe de fora as operações à vista que o
+participante colateraliza. O preço do ativo vem de `scenarios`, na coluna de hoje a D+T.
+
+```python
+from decimal import Decimal
+
+import numpy as np
+
+from purecore_b3 import Scenarios
+from purecore_b3.core0 import Asset, LiquidityResource, SpotTrade, calculate_risk
+
+stock = Asset(
+    symbol="BOVA11",
+    risk_factor="bova11",
+    settlement_days=2,
+    daily_liquidity_limit=Decimal(1000000),
+)
+purchase = SpotTrade(
+    asset=stock, quantity=1, settled=False, settlement_day=2, price=Decimal("164.69")
+)
+result = calculate_risk(
+    [],
+    scenarios=Scenarios({"bova11": np.array([[164.69] + [135.0458] * 10])}),
+    asset_positions=[purchase],
+    liquidity=LiquidityResource(limit=Decimal(1000), eligible=frozenset({"BOVA11"})),
+)
+print(result.risk)
+```
+
+| Tipo | Campos |
+|------|--------|
+| `Asset` | `symbol`, `risk_factor`, `settlement_days` (2 para ações, 1 para cotas de ETF de renda fixa), `daily_liquidity_limit` |
+| `SpotTrade` | `asset`, `quantity` (positiva na compra), `settled`, `settlement_day` e `price` (obrigatórios se não liquidada), `covered` |
+| `Forward` | `asset`, `quantity`, `price`, `maturity`, `covered`, `interest_factor` (venda sem cobertura depois de D+T) |
+| `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral` |
+
+Os prazos são dias úteis contados de hoje: D+1 é `1`. Nenhum número foi comparado com o simulador da B3.
+
+| Não coberto | O que acontece |
+|-------------|----------------|
+| renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
+| eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
+| posição de recompra do devedor | não há como informar |
+| garantia no próprio ativo, que tem prioridade no limite diário | só dinheiro é aceito como garantia |
+| empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
+| ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |
+| ativo que não fecha até D+T pelo limite diário ou pelo horizonte | levanta `UncoveredPositionError` |
+| venda e devolução de empréstimo no mesmo dia, entregues só em parte | levanta `UncoveredPositionError` |
+| termo vendido sem cobertura, depois de D+T, acima do limite diário | levanta `UncoveredPositionError` |

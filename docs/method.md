@@ -238,9 +238,9 @@ equações 7.18 a 7.20.
 
 ## 6. Posições que entregam um ativo
 
-Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). **Ainda não ligado a
-`calculate_risk`:** nenhuma função pública aceita ação, termo ou empréstimo
-([#9](https://github.com/guilhermegor/purecore-b3/issues/9)).
+Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). Os tipos públicos estão em
+[`core0/assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/assets.py).
+Nenhum número foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### 6.1 A projeção do que cada posição entrega e recebe
 
@@ -311,3 +311,18 @@ A ação já liquidada só traz dinheiro, e não exige margem. Se o recurso de l
 a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
 `test_settled_stock_requires_no_margin`. Ainda não conferido com o simulador da B3
 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### 6.7 A subcarteira sem o que liquida em D+1
+
+> "No segundo cálculo, são desconsideradas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+
+Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
+refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
+[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+
+### 6.8 Operações que o participante colateraliza ficam fora
+
+As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
+[Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.

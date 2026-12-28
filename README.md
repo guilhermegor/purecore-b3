@@ -27,6 +27,7 @@ nem chama sistema algum.
 ## Funcionalidades
 
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. A exceção são os fatores de risco
@@ -35,7 +36,8 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias em outros ativos que não dinheiro, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
+Garantias em outros ativos que não dinheiro, opções, renda fixa, compromissadas, eventos corporativos,
+recompra e balcão ainda não são cobertos, e o resultado ainda não foi
 comparado com o simulador da B3.
 
 <!-- slug: documentation -->
