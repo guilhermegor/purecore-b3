@@ -9,12 +9,16 @@ import pytest
 
 from purecore_b3 import UncoveredPositionError
 from purecore_b3._internal.closeout.otc import (
+    Barrier,
     FlexOption,
+    KnockMarket,
     SwapLeg,
+    adjust_barrier,
     flexible_option_values,
     fx_forward_values,
     fx_leg_values,
     index_leg_values,
+    knock_premiums,
     metal_forward_values,
     prefixed_leg_values,
     rate_leg_values,
@@ -581,3 +585,436 @@ def test_option_with_a_wrong_term_raises(
     """
     with pytest.raises(ValueError, match="otc:"):
         flexible_option_values(int_formula, cls_option=_option(**dict_change))
+
+
+_FLOAT_SPOT = 100.0
+_FLOAT_RATE = 0.11
+_FLOAT_YIELD = 0.04
+_FLOAT_VOLATILITY = 0.3
+_FLOAT_YEARS = 0.5
+_LIST_CASES = [
+    (bool_down, bool_call, float_strike)
+    for bool_down in (True, False)
+    for bool_call in (True, False)
+    for float_strike in ((95.0, 85.0) if bool_down else (115.0, 105.0))
+]
+
+
+def _normal(arr_x: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return a normal density.
+
+    Parameters
+    ----------
+    arr_x : NDArray[np.float64]
+        Standardised points.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The density.
+    """
+    return np.exp(-(arr_x**2) / 2) / math.sqrt(2 * math.pi)
+
+
+def _integrated(
+    *, bool_down: bool, bool_call: bool, float_strike: float, float_rebate: float
+) -> tuple[float, float]:
+    """Price both knock options by numerical integration, with none of B3's variables.
+
+    The chance that a Brownian bridge between today and the final price touches the barrier is
+    ``exp(-2 h (h - m) / (sigma^2 T))``; the knock-out rebate is paid on the first passage.
+
+    Parameters
+    ----------
+    bool_down : bool
+        Barrier at 90, otherwise at 110.
+    bool_call : bool
+        Call or put.
+    float_strike : float
+        Strike.
+    float_rebate : float
+        Rebate.
+
+    Returns
+    -------
+    tuple[float, float]
+        Knock-in and knock-out.
+    """
+    float_barrier = math.log((90.0 if bool_down else 110.0) / _FLOAT_SPOT)
+    arr_m, arr_weight, arr_hit = _bridge(float_barrier, bool_down=bool_down)
+    float_phi = 1.0 if bool_call else -1.0
+    arr_payoff = np.maximum(float_phi * (_FLOAT_SPOT * np.exp(arr_m) - float_strike), 0)
+    float_discount = math.exp(-_FLOAT_RATE * _FLOAT_YEARS)
+    float_in = float_discount * np.trapezoid(
+        arr_weight * (arr_payoff * arr_hit + float_rebate * (1 - arr_hit)), arr_m
+    )
+    float_out = float_discount * np.trapezoid(
+        arr_weight * arr_payoff * (1 - arr_hit), arr_m
+    ) + float_rebate * _paid_on_first_passage(float_barrier)
+    return float(float_in), float(float_out)
+
+
+def _bridge(
+    float_barrier: float, *, bool_down: bool
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Return final log returns, their density and the chance each path touched the barrier.
+
+    Parameters
+    ----------
+    float_barrier : float
+        ``ln(H / S)``.
+    bool_down : bool
+        Down barrier.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]
+        The three.
+    """
+    float_drift = (_FLOAT_RATE - _FLOAT_YIELD - _FLOAT_VOLATILITY**2 / 2) * _FLOAT_YEARS
+    float_deviation = _FLOAT_VOLATILITY * math.sqrt(_FLOAT_YEARS)
+    arr_m = np.linspace(-12, 12, 480001) * float_deviation + float_drift
+    arr_weight = _normal((arr_m - float_drift) / float_deviation) / float_deviation
+    arr_crossed = (arr_m <= float_barrier) if bool_down else (arr_m >= float_barrier)
+    with np.errstate(over="ignore"):
+        arr_bridge = np.exp(-2 * float_barrier * (float_barrier - arr_m) / float_deviation**2)
+    return arr_m, arr_weight, np.where(arr_crossed, 1.0, arr_bridge)
+
+
+def _paid_on_first_passage(float_barrier: float) -> float:
+    """Return the value of one paid when the barrier is first touched, before maturity.
+
+    Parameters
+    ----------
+    float_barrier : float
+        ``ln(H / S)``.
+
+    Returns
+    -------
+    float
+        The value.
+    """
+    float_drift = _FLOAT_RATE - _FLOAT_YIELD - _FLOAT_VOLATILITY**2 / 2
+    arr_time = np.linspace(0, _FLOAT_YEARS, 200001)[1:]
+    arr_spread = _FLOAT_VOLATILITY * np.sqrt(arr_time)
+    arr_passage = (
+        abs(float_barrier)
+        / (arr_spread * arr_time)
+        * _normal((float_barrier - float_drift * arr_time) / arr_spread)
+    )
+    return float(np.trapezoid(np.exp(-_FLOAT_RATE * arr_time) * arr_passage, arr_time))
+
+
+def _priced(
+    *, bool_down: bool, bool_call: bool, float_strike: float, float_rebate: float
+) -> tuple[float, float]:
+    """Return the module's two prices for the same case, with no adjustment of the barrier.
+
+    Parameters
+    ----------
+    bool_down : bool
+        Barrier at 90, otherwise at 110.
+    bool_call : bool
+        Call or put.
+    float_strike : float
+        Strike.
+    float_rebate : float
+        Rebate.
+
+    Returns
+    -------
+    tuple[float, float]
+        Knock-in and knock-out.
+    """
+    cls_market = KnockMarket(
+        spot=np.array([_FLOAT_SPOT]),
+        rate=np.array([_FLOAT_RATE]),
+        dividend=np.array([_FLOAT_YIELD]),
+        volatility=np.array([_FLOAT_VOLATILITY]),
+        years=_FLOAT_YEARS,
+    )
+    arr_in, arr_out = knock_premiums(
+        cls_market,
+        strike=float_strike,
+        level=np.array([90.0 if bool_down else 110.0]),
+        is_down=bool_down,
+        is_call=bool_call,
+        rebate=float_rebate,
+    )
+    return float(arr_in[0]), float(arr_out[0])
+
+
+@pytest.mark.parametrize("float_rebate", [0.0, 3.0])
+@pytest.mark.parametrize(("bool_down", "bool_call", "float_strike"), _LIST_CASES)
+def test_knock_prices_agree_with_numerical_integration(
+    *, bool_down: bool, bool_call: bool, float_strike: float, float_rebate: float
+) -> None:
+    """An independent method, for every row of B3's table, p. 57.
+
+    Parameters
+    ----------
+    bool_down : bool
+        Down barrier.
+    bool_call : bool
+        Call.
+    float_strike : float
+        Strike.
+    float_rebate : float
+        Rebate.
+    """
+    dict_case = {
+        "bool_down": bool_down,
+        "bool_call": bool_call,
+        "float_strike": float_strike,
+        "float_rebate": float_rebate,
+    }
+    assert _priced(**dict_case) == pytest.approx(_integrated(**dict_case), abs=2e-3)
+
+
+@pytest.mark.parametrize(("bool_down", "bool_call", "float_strike"), _LIST_CASES)
+def test_knock_in_plus_knock_out_is_the_plain_option(
+    *, bool_down: bool, bool_call: bool, float_strike: float
+) -> None:
+    """With no rebate one of the two always exists.
+
+    Parameters
+    ----------
+    bool_down : bool
+        Down barrier.
+    bool_call : bool
+        Call.
+    float_strike : float
+        Strike.
+    """
+    float_in, float_out = _priced(
+        bool_down=bool_down, bool_call=bool_call, float_strike=float_strike, float_rebate=0.0
+    )
+    cls_option = _option(
+        spot=_path(100),
+        rate=_path(0.11),
+        carry=_path(0.04),
+        volatility=_path(0.3),
+        strike=float_strike,
+        notional=1.0,
+        is_call=bool_call,
+    )
+    float_plain = flexible_option_values(181, cls_option=cls_option)[0, 0]
+    assert float_in + float_out == pytest.approx(float_plain, abs=1e-9)
+
+
+@pytest.mark.parametrize(("float_level", "int_sign"), [(110.0, 1), (90.0, -1)])
+def test_barrier_is_adjusted_away_from_the_spot(*, float_level: float, int_sign: int) -> None:
+    """Formula 6.5 a, p. 99-100.
+
+    Parameters
+    ----------
+    float_level : float
+        Barrier.
+    int_sign : int
+        Direction.
+    """
+    arr_level = adjust_barrier(float_level, spot=np.array([100.0]), volatility=np.array([0.3]))
+    assert arr_level[0] == pytest.approx(
+        float_level * math.exp(int_sign * 0.5826 * 0.3 / math.sqrt(252))
+    )
+
+
+def _knock(float_level: float, *, is_down: bool = True, was_breached: bool = False) -> Barrier:
+    """Return a barrier.
+
+    Parameters
+    ----------
+    float_level : float
+        Level.
+    is_down : bool
+        Down barrier.
+    was_breached : bool
+        Breached before today.
+
+    Returns
+    -------
+    Barrier
+        The barrier.
+    """
+    return Barrier(level=float_level, is_down=is_down, was_breached=was_breached)
+
+
+def _values(int_formula: int = 181, **dict_change: object) -> list[float]:
+    """Return the value on each day of one scenario whose spot falls from 100 to 80 and back.
+
+    Parameters
+    ----------
+    int_formula : int
+        Risk formula.
+    **dict_change : object
+        Fields of the option.
+
+    Returns
+    -------
+    list[float]
+        One value per day.
+    """
+    dict_fields: dict[str, object] = {
+        "spot": _path(100, 80, 100),
+        "rate": _path(0.11, 0.11, 0.11),
+        "carry": _path(0.04, 0.04, 0.04),
+        "volatility": _path(0.3, 0.3, 0.3),
+        "notional": 1.0,
+        **dict_change,
+    }
+    return flexible_option_values(int_formula, cls_option=_option(**dict_fields))[0].tolist()
+
+
+def test_knock_out_breached_in_the_closeout_is_worth_the_rebate_from_then_on() -> None:
+    """Page 57: a breach on day t holds afterwards, though the price comes back."""
+    assert _values(knock_out=_knock(90.0), rebate=3.0)[1:] == pytest.approx([3, 3])
+
+
+def test_knock_in_breached_in_the_closeout_is_the_plain_option_from_then_on() -> None:
+    """Page 56: after the breach, P_Kin is P_G."""
+    assert _values(knock_in=_knock(90.0))[1:] == pytest.approx(_values()[1:])
+
+
+def test_barrier_breached_before_today_needs_no_price_move() -> None:
+    """Page 56."""
+    assert _values(knock_out=_knock(50.0, was_breached=True)) == pytest.approx([0, 0, 0])
+
+
+@pytest.mark.parametrize(
+    ("dict_barriers", "float_expected"),
+    [({"knock_in": _knock(50.0)}, 3.0), ({"knock_out": _knock(50.0)}, 5.0)],
+)
+def test_knock_at_maturity(*, dict_barriers: dict[str, object], float_expected: float) -> None:
+    """Formula 3.5 h, p. 62: an unbreached knock-in pays R, an unbreached knock-out the payoff.
+
+    Parameters
+    ----------
+    dict_barriers : dict[str, object]
+        The barrier.
+    float_expected : float
+        Value on the maturity day.
+    """
+    assert _values(days_to_maturity=2, rebate=3.0, **dict_barriers)[2] == pytest.approx(
+        float_expected
+    )
+
+
+@pytest.mark.parametrize("float_limit", [None, 110.0])
+@pytest.mark.parametrize("is_call", [True, False])
+def test_knock_in_with_knock_out_below_is_the_difference_of_two_knock_ins(
+    *, float_limit: float | None, is_call: bool
+) -> None:
+    """Formulas 3.5 f and g, p. 60-61, with no rebate and both barriers below.
+
+    Parameters
+    ----------
+    float_limit : float | None
+        Limit barrier of a call; mirrored for a put.
+    is_call : bool
+        Call.
+    """
+    float_barrier = None if float_limit is None else (float_limit if is_call else 80.0)
+    dict_common = {"limit_barrier": float_barrier, "is_call": is_call, "spot": _path(100, 99, 98)}
+    list_both = _values(knock_in=_knock(90.0), knock_out=_knock(70.0), **dict_common)
+    arr_difference = np.subtract(
+        _values(knock_in=_knock(90.0), **dict_common),
+        _values(knock_in=_knock(70.0), **dict_common),
+    )
+    assert list_both == pytest.approx(arr_difference.tolist())
+
+
+def test_knock_out_on_the_other_side_is_left_out_of_a_waiting_knock_in() -> None:
+    """Formula 3.5 f, p. 60, when eta_in differs from eta_out."""
+    dict_common = {"spot": _path(100, 99, 98), "knock_in": _knock(90.0)}
+    list_both = _values(knock_out=_knock(130.0, is_down=False), **dict_common)
+    assert list_both == pytest.approx(_values(**dict_common))
+
+
+def test_rebate_of_a_double_barrier_after_the_knock_in_is_the_knock_out_one() -> None:
+    """Formula 3.5 f, p. 60: once in, the option is a knock-out."""
+    dict_common = {"spot": _path(100, 99, 98), "rebate": 3.0, "knock_out": _knock(70.0)}
+    list_both = _values(knock_in=_knock(90.0, was_breached=True), **dict_common)
+    assert list_both == pytest.approx(_values(**dict_common))
+
+
+def test_composed_barrier_is_on_the_composed_price() -> None:
+    """Page 24: formula 185 is on S x H, so an exchange rate of 0.8 breaches 90."""
+    list_values = _values(
+        185,
+        exchange_rate=_path(1, 0.8, 1),
+        spread=_path(0, 0, 0),
+        spot=_path(100, 100, 100),
+        knock_out=_knock(90.0),
+    )
+    assert list_values[1:] == pytest.approx([0, 0])
+
+
+def test_converted_barrier_option_is_in_reais() -> None:
+    """Page 26: formula 184 multiplies by the exchange rate."""
+    dict_common = {"knock_out": _knock(70.0)}
+    list_reais = _values(184, exchange_rate=_path(5, 5, 5), **dict_common)
+    assert list_reais == pytest.approx([5 * value for value in _values(183, **dict_common)])
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"knock_in": _knock(0.0)},
+        {"rebate": 3.0},
+        {"knock_in": _knock(90.0), "strike": 0.0},
+        {"knock_in": _knock(90.0), "rebate": -1.0},
+        {"knock_in": _knock(90.0), "volatility": _path(0.3, 0, 0.3)},
+    ],
+)
+def test_broken_barrier_raises(dict_change: dict[str, object]) -> None:
+    """A barrier that does not add up is refused.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The broken field.
+    """
+    with pytest.raises(ValueError, match="otc:"):
+        _values(**dict_change)
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"knock_in": _knock(90.0), "rebate": 3.0, "notional": 10.0},
+        {"knock_in": _knock(90.0), "rebate": 3.0, "limit_barrier": 110.0},
+        {"knock_in": _knock(70.0), "knock_out": _knock(90.0)},
+        {"knock_in": _knock(120.0, is_down=False), "knock_out": _knock(110.0, is_down=False)},
+    ],
+)
+def test_barrier_case_the_pages_do_not_settle_raises(dict_change: dict[str, object]) -> None:
+    """The documents disagree or say nothing.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The case.
+    """
+    with pytest.raises(UncoveredPositionError, match="not covered"):
+        _values(**dict_change)
+
+
+@pytest.mark.parametrize(("is_call", "float_limit"), [(True, 110.0), (False, 80.0)])
+def test_limit_knock_in_plus_limit_knock_out_is_the_limit_option(
+    *, is_call: bool, float_limit: float
+) -> None:
+    """Formulas 3.5 b, d and e, with no rebate.
+
+    Parameters
+    ----------
+    is_call : bool
+        Call.
+    float_limit : float
+        Limit barrier.
+    """
+    dict_common = {"is_call": is_call, "limit_barrier": float_limit, "spot": _path(100, 99, 98)}
+    arr_sum = np.add(
+        _values(knock_in=_knock(90.0), **dict_common),
+        _values(knock_out=_knock(90.0), **dict_common),
+    )
+    assert arr_sum.tolist() == pytest.approx(_values(**dict_common), abs=1e-9)

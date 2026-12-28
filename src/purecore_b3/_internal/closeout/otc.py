@@ -7,7 +7,7 @@ worth.
 References
 ----------
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Swap, forward and flexible
-   option risk formulas, p. 22-26; pricing, p. 43-62.
+   option risk formulas, p. 22-26; pricing, p. 43-62; barrier adjustment, p. 99-100.
 .. [2] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (c),
    p. 259-263. ``docs/method.md`` has the literal quote of each rule.
 """
@@ -15,12 +15,12 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import inf
+from math import inf, log
 
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.options import OptionTerms, option_premiums
+from purecore_b3._internal.closeout.options import OptionTerms, _normal_cdf, option_premiums
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 from purecore_b3.errors import UncoveredPositionError
@@ -33,11 +33,57 @@ _DICT_FLEXIBLE = {181: 60, 182: 61, 183: 62, 184: 62, 185: 60}
 _TUPLE_CONVERTED = (184, 185)
 _INT_COMPOSED = 185
 _INT_CALENDAR_BASE = 360
+_FLOAT_BETA = 0.5826
+_FLOAT_EXPONENT = 300 * log(10)
+
+
+@dataclass(frozen=True, kw_only=True)
+class Barrier(metaclass=TypeChecker):
+    """A knock-in or knock-out barrier.
+
+    Attributes
+    ----------
+    level : float
+        The barrier ``H``, as in the contract.
+    is_down : bool
+        Breached by a price at or below it (B3's ``eta = 1``), otherwise at or above.
+    was_breached : bool
+        Whether it was breached before today. It has no default, so that it is never forgotten.
+    """
+
+    level: float
+    is_down: bool
+    was_breached: bool
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class KnockMarket(metaclass=TypeChecker):
+    """What a barrier price depends on, apart from the contract.
+
+    Attributes
+    ----------
+    spot : NDArray[np.float64]
+        Price of the underlying.
+    rate : NDArray[np.float64]
+        Interest rate, annual and continuously compounded: B3's ``i``.
+    dividend : NDArray[np.float64]
+        Yield, continuously compounded: the ``c`` of B3's Garman formula, p. 38.
+    volatility : NDArray[np.float64]
+        Annual volatility.
+    years : float
+        Term to maturity, in years of 252 business days.
+    """
+
+    spot: NDArray[np.float64]
+    rate: NDArray[np.float64]
+    dividend: NDArray[np.float64]
+    volatility: NDArray[np.float64]
+    years: float
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
 class FlexOption(metaclass=TypeChecker):
-    """A flexible option with no knock barrier.
+    """A flexible option.
 
     Attributes
     ----------
@@ -63,6 +109,12 @@ class FlexOption(metaclass=TypeChecker):
         Spread between the two carry rates of formula ``185``, continuously compounded.
     limit_barrier : float | None
         The limit (simple) barrier ``B``: above the strike for a call, below it for a put.
+    knock_in : Barrier | None
+        The barrier that brings the option into being.
+    knock_out : Barrier | None
+        The barrier that ends it.
+    rebate : float
+        B3's ``R``, paid by a knock barrier; only accepted with a notional of ``1``.
     """
 
     spot: NDArray[np.float64]
@@ -76,6 +128,9 @@ class FlexOption(metaclass=TypeChecker):
     exchange_rate: NDArray[np.float64] | None = None
     spread: NDArray[np.float64] | None = None
     limit_barrier: float | None = None
+    knock_in: Barrier | None = None
+    knock_out: Barrier | None = None
+    rebate: float = 0.0
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -403,9 +458,16 @@ def flexible_option_values(int_formula: int, *, cls_option: FlexOption) -> NDArr
         }
     )
     _check_flex_inputs(int_formula, cls_option=cls_option)
+    _check_knock_inputs(int_formula, cls_option=cls_option)
     arr_premium = _plain_premiums(
         int_formula, cls_option=cls_option, strike=cls_option.strike
     ) - _barrier_premiums(int_formula, cls_option=cls_option)
+    if cls_option.knock_in is not None or cls_option.knock_out is not None:
+        arr_premium = cls_option.notional * _knock_values(
+            int_formula,
+            cls_option=cls_option,
+            arr_vanilla=arr_premium / cls_option.notional,
+        )
     arr_rate = None if int_formula == _INT_COMPOSED else cls_option.exchange_rate
     return arr_premium * _or_ones(arr_rate, like=cls_option.spot)
 
@@ -473,6 +535,713 @@ def _plain_premiums(
         for int_day in range(arr_spot.shape[1])
     ]
     return np.stack(list_days, axis=1)
+
+
+@type_checker
+def adjust_barrier(
+    level: float, *, spot: NDArray[np.float64], volatility: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Return B3's ``H'``: the barrier moved away from the spot, for daily observation.
+
+    Parameters
+    ----------
+    level : float
+        The barrier ``H``.
+    spot : NDArray[np.float64]
+        Price of the underlying.
+    volatility : NDArray[np.float64]
+        Annual volatility.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        ``H x e ^ (+-0.5826 x sigma x sqrt(1 / 252))``.
+    """
+    arr_shift = _FLOAT_BETA * volatility * np.sqrt(1 / _INT_YEAR)
+    return level * np.exp(np.where(level > spot, arr_shift, -arr_shift))
+
+
+@type_checker
+def knock_premiums(
+    cls_market: KnockMarket,
+    *,
+    strike: float,
+    level: NDArray[np.float64],
+    is_down: bool,
+    is_call: bool,
+    rebate: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the knock-in and knock-out premiums of one unit, with the barrier not breached.
+
+    The barrier is used as given: B3's adjustment is :func:`adjust_barrier`.
+
+    Parameters
+    ----------
+    cls_market : KnockMarket
+        The market on one day.
+    strike : float
+        Exercise price.
+    level : NDArray[np.float64]
+        The barrier in each scenario.
+    is_down : bool
+        A barrier below the spot.
+    is_call : bool
+        A call or a put.
+    rebate : float
+        B3's ``R``.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Knock-in and knock-out.
+    """
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore", under="ignore"):
+        dict_terms = _knock_terms(
+            cls_market,
+            strike=strike,
+            level=level,
+            float_eta=1.0 if is_down else -1.0,
+            float_phi=1.0 if is_call else -1.0,
+            rebate=rebate,
+        )
+        arr_beyond = (1.0 if is_down else -1.0) * (strike - level) > 0
+        return _select_knock(dict_terms, arr_beyond=arr_beyond, is_same=is_down == is_call)
+
+
+@type_checker
+def _select_knock(
+    dict_terms: dict[str, NDArray[np.float64]], *, arr_beyond: NDArray[np.bool_], is_same: bool
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the sums of B3's table, p. 57.
+
+    Parameters
+    ----------
+    dict_terms : dict[str, NDArray[np.float64]]
+        The variables ``A`` to ``F``.
+    arr_beyond : NDArray[np.bool_]
+        Whether ``eta x (K - H)`` is positive.
+    is_same : bool
+        Whether ``eta`` equals ``phi``.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Knock-in and knock-out.
+    """
+    arr_a, arr_b, arr_c, arr_d, arr_e, arr_f = (dict_terms[str_name] for str_name in "ABCDEF")
+    if is_same:
+        return (
+            np.where(arr_beyond, arr_c + arr_e, arr_a - arr_b + arr_d + arr_e),
+            np.where(arr_beyond, arr_a - arr_c + arr_f, arr_b - arr_d + arr_f),
+        )
+    return (
+        np.where(arr_beyond, arr_b - arr_c + arr_d + arr_e, arr_a + arr_e),
+        np.where(arr_beyond, arr_a - arr_b + arr_c - arr_d + arr_f, arr_f),
+    )
+
+
+@type_checker
+def _knock_terms(
+    cls_market: KnockMarket,
+    *,
+    strike: float,
+    level: NDArray[np.float64],
+    float_eta: float,
+    float_phi: float,
+    rebate: float,
+) -> dict[str, NDArray[np.float64]]:
+    """Return B3's auxiliary variables, p. 57-58, with ``c`` as the yield.
+
+    Parameters
+    ----------
+    cls_market : KnockMarket
+        The market on one day.
+    strike : float
+        Exercise price.
+    level : NDArray[np.float64]
+        The barrier.
+    float_eta : float
+        ``1`` down, ``-1`` up.
+    float_phi : float
+        ``1`` call, ``-1`` put.
+    rebate : float
+        B3's ``R``.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        ``A`` to ``F``.
+    """
+    arr_deviation = cls_market.volatility * np.sqrt(cls_market.years)
+    arr_mu = (cls_market.rate - cls_market.dividend - cls_market.volatility**2 / 2) / (
+        cls_market.volatility**2
+    )
+    dict_points = _knock_points(cls_market, strike=strike, level=level)
+    dict_points = {
+        str_name: arr_point + (1 + arr_mu) * arr_deviation
+        for str_name, arr_point in (
+            (str_name, arr_log / arr_deviation) for str_name, arr_log in dict_points.items()
+        )
+    }
+    arr_ratio = level / cls_market.spot
+    arr_mu_lim, arr_lambda_lim, arr_lambda = _limit_exponents(
+        cls_market, arr_mu=arr_mu, arr_log=np.log(arr_ratio), rebate=rebate
+    )
+    dict_values = {
+        "forward": float_phi * cls_market.spot * np.exp(-cls_market.dividend * cls_market.years),
+        "strike": float_phi * strike * np.exp(-cls_market.rate * cls_market.years),
+        "high": arr_ratio ** (2 * (arr_mu_lim + 1)),
+        "low": arr_ratio ** (2 * arr_mu_lim),
+        "deviation": arr_deviation,
+    }
+    arr_z = np.log(arr_ratio) / arr_deviation + arr_lambda * arr_deviation
+    arr_e = (
+        rebate
+        * np.exp(-cls_market.rate * cls_market.years)
+        * (
+            _normal_cdf(float_eta * (dict_points["x2"] - arr_deviation))
+            - dict_values["low"] * _normal_cdf(float_eta * (dict_points["y2"] - arr_deviation))
+        )
+    )
+    arr_f = rebate * (
+        arr_ratio ** (arr_mu_lim + arr_lambda_lim) * _normal_cdf(float_eta * arr_z)
+        + arr_ratio ** (arr_mu_lim - arr_lambda_lim)
+        * _normal_cdf(float_eta * (arr_z - 2 * arr_lambda * arr_deviation))
+    )
+    return {
+        **_premium_terms(dict_points, dict_values=dict_values, eta=float_eta, phi=float_phi),
+        "E": arr_e,
+        "F": arr_f,
+    }
+
+
+@type_checker
+def _knock_points(
+    cls_market: KnockMarket, *, strike: float, level: NDArray[np.float64]
+) -> dict[str, NDArray[np.float64]]:
+    """Return the logarithms of ``x1``, ``x2``, ``y1`` and ``y2``.
+
+    Parameters
+    ----------
+    cls_market : KnockMarket
+        The market on one day.
+    strike : float
+        Exercise price.
+    level : NDArray[np.float64]
+        The barrier.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        ``ln(S / K)``, ``ln(S / H)``, ``ln(H^2 / (S K))`` and ``ln(H / S)``.
+    """
+    arr_spot = cls_market.spot
+    return {
+        "x1": np.log(arr_spot / strike),
+        "x2": np.log(arr_spot / level),
+        "y1": np.log(level**2 / (arr_spot * strike)),
+        "y2": np.log(level / arr_spot),
+    }
+
+
+@type_checker
+def _premium_terms(
+    dict_points: dict[str, NDArray[np.float64]],
+    *,
+    dict_values: dict[str, NDArray[np.float64]],
+    eta: float,
+    phi: float,
+) -> dict[str, NDArray[np.float64]]:
+    """Return ``A`` and ``B``, at the price, and ``C`` and ``D``, reflected on the barrier.
+
+    Parameters
+    ----------
+    dict_points : dict[str, NDArray[np.float64]]
+        ``x1``, ``x2``, ``y1`` and ``y2``.
+    dict_values : dict[str, NDArray[np.float64]]
+        Discounted spot and strike, the two powers of ``H / S``, and ``sigma x sqrt(T)``.
+    eta : float
+        ``1`` down, ``-1`` up.
+    phi : float
+        ``1`` call, ``-1`` put.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        The four.
+    """
+    arr_deviation = dict_values["deviation"]
+    return {
+        str_name: dict_values["forward"] * arr_high * _normal_cdf(float_sign * dict_points[str_x])
+        - dict_values["strike"]
+        * arr_low
+        * _normal_cdf(float_sign * (dict_points[str_x] - arr_deviation))
+        for str_name, str_x, float_sign, arr_high, arr_low in (
+            ("A", "x1", phi, 1.0, 1.0),
+            ("B", "x2", phi, 1.0, 1.0),
+            ("C", "y1", eta, dict_values["high"], dict_values["low"]),
+            ("D", "y2", eta, dict_values["high"], dict_values["low"]),
+        )
+    }
+
+
+@type_checker
+def _limit_exponents(
+    cls_market: KnockMarket,
+    *,
+    arr_mu: NDArray[np.float64],
+    arr_log: NDArray[np.float64],
+    rebate: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Return ``mu_lim``, ``lambda_lim`` and ``lambda``, which keep the powers finite, p. 58.
+
+    Parameters
+    ----------
+    cls_market : KnockMarket
+        The market on one day.
+    arr_mu : NDArray[np.float64]
+        ``mu``.
+    arr_log : NDArray[np.float64]
+        ``ln(H / S)``.
+    rebate : float
+        B3's ``R``; only its terms use ``lambda``.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]
+        The three.
+    """
+    arr_square = arr_mu**2 + 2 * cls_market.rate / cls_market.volatility**2
+    _refuse_uncovered(
+        dict_problems={
+            "a rebate with a rate so negative that lambda has no value is not covered": (
+                rebate != 0 and bool((arr_square < 0).any())
+            )
+        }
+    )
+    arr_lambda = np.sqrt(np.maximum(arr_square, 0.0))
+    arr_up = (arr_log > 0) & (arr_mu > 0)
+    arr_down = (arr_log < 0) & (arr_mu < 0)
+    arr_cap = _FLOAT_EXPONENT / (2 * arr_log)
+    arr_mu_lim = np.where(arr_up, np.minimum(arr_mu, arr_cap), arr_mu)
+    arr_mu_lim = np.where(arr_down, np.maximum(arr_mu, arr_cap), arr_mu_lim)
+    arr_bound = np.abs(_FLOAT_EXPONENT / arr_log)
+    arr_lambda_lim = np.minimum(arr_lambda, arr_bound)
+    arr_tighter = np.minimum(arr_lambda_lim, np.abs(_FLOAT_EXPONENT / arr_log - arr_mu_lim))
+    return arr_mu_lim, np.where(arr_up | arr_down, arr_tighter, arr_lambda_lim), arr_lambda
+
+
+@type_checker
+def _knock_values(
+    int_formula: int, *, cls_option: FlexOption, arr_vanilla: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Return the value of one unit of an option with a knock barrier, on every day.
+
+    Once the knock-out is breached the value is the rebate. Before the knock-in is breached it
+    is the waiting value, and after it the active one.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option.
+    arr_vanilla : NDArray[np.float64]
+        Value of one unit with no knock barrier.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario and a column per day.
+    """
+    arr_spot = _underlying(int_formula, cls_option=cls_option)
+    arr_out = _breached(cls_option.knock_out, arr_spot=arr_spot, is_absent=False)
+    arr_in = _breached(cls_option.knock_in, arr_spot=arr_spot, is_absent=True)
+    list_days = [
+        _knock_day(
+            int_formula,
+            cls_option=cls_option,
+            arr_vanilla=arr_vanilla[:, int_day],
+            arr_spot=arr_spot[:, int_day],
+            int_day=int_day,
+        )
+        for int_day in range(arr_spot.shape[1])
+    ]
+    arr_active = np.stack([tuple_day[0] for tuple_day in list_days], axis=1)
+    arr_waiting = np.stack([tuple_day[1] for tuple_day in list_days], axis=1)
+    arr_values = np.where(arr_out, cls_option.rebate, np.where(arr_in, arr_active, arr_waiting))
+    require(bool(np.isfinite(arr_values).all()), message="otc: a barrier price is not finite")
+    return arr_values
+
+
+@type_checker
+def _underlying(int_formula: int, *, cls_option: FlexOption) -> NDArray[np.float64]:
+    """Return the price the option and its barriers are on: ``S x H`` in formula ``185``.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario and a column per day.
+    """
+    arr_helper = cls_option.exchange_rate if int_formula == _INT_COMPOSED else None
+    return cls_option.spot * _or_ones(arr_helper, like=cls_option.spot)
+
+
+@type_checker
+def _dividend(int_formula: int, *, cls_option: FlexOption) -> NDArray[np.float64]:
+    """Return the yield each formula passes to Garman's, p. 24-26.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        ``c``, zero, ``i``, or ``c + s``.
+    """
+    arr_spread = 0.0 if cls_option.spread is None else cls_option.spread
+    dict_yields = {
+        181: cls_option.carry,
+        182: np.zeros_like(cls_option.carry),
+        183: cls_option.rate,
+        184: cls_option.rate,
+        _INT_COMPOSED: cls_option.carry + arr_spread,
+    }
+    return dict_yields[int_formula]
+
+
+@type_checker
+def _breached(
+    cls_barrier: Barrier | None, *, arr_spot: NDArray[np.float64], is_absent: bool
+) -> NDArray[np.bool_]:
+    """Return whether the barrier has been breached by each day, p. 57.
+
+    Parameters
+    ----------
+    cls_barrier : Barrier | None
+        The barrier.
+    arr_spot : NDArray[np.float64]
+        Price of the underlying.
+    is_absent : bool
+        The answer when there is no such barrier.
+
+    Returns
+    -------
+    NDArray[np.bool_]
+        A row per scenario and a column per day.
+    """
+    if cls_barrier is None:
+        return np.full(arr_spot.shape, is_absent)
+    arr_beyond = (
+        arr_spot <= cls_barrier.level if cls_barrier.is_down else arr_spot >= cls_barrier.level
+    )
+    return np.logical_or.accumulate(arr_beyond, axis=1) | cls_barrier.was_breached
+
+
+@type_checker
+def _knock_day(
+    int_formula: int,
+    *,
+    cls_option: FlexOption,
+    arr_vanilla: NDArray[np.float64],
+    arr_spot: NDArray[np.float64],
+    int_day: int,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return the active and waiting values of one day.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option.
+    arr_vanilla : NDArray[np.float64]
+        Value of one unit with no knock barrier.
+    arr_spot : NDArray[np.float64]
+        Price of the underlying.
+    int_day : int
+        Column.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Active and waiting; at maturity the payoff and the rebate of an unbreached knock-in.
+    """
+    int_left = cls_option.days_to_maturity - int_day
+    if int_left <= 0:
+        return arr_vanilla, np.full_like(arr_vanilla, cls_option.rebate)
+    cls_market = KnockMarket(
+        spot=arr_spot,
+        rate=cls_option.rate[:, int_day],
+        dividend=_dividend(int_formula, cls_option=cls_option)[:, int_day],
+        volatility=cls_option.volatility[:, int_day],
+        years=int_left / _INT_YEAR,
+    )
+    return (
+        _active_value(cls_option, cls_market=cls_market, arr_vanilla=arr_vanilla),
+        _waiting_value(cls_option, cls_market=cls_market),
+    )
+
+
+@type_checker
+def _knock_quote(
+    cls_market: KnockMarket,
+    *,
+    cls_barrier: Barrier,
+    strike: float,
+    is_call: bool,
+    rebate: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return knock-in and knock-out at the adjusted barrier.
+
+    Parameters
+    ----------
+    cls_market : KnockMarket
+        The market on one day.
+    cls_barrier : Barrier
+        The barrier.
+    strike : float
+        Exercise price.
+    is_call : bool
+        A call or a put.
+    rebate : float
+        B3's ``R``.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Knock-in and knock-out.
+    """
+    return knock_premiums(
+        cls_market,
+        strike=strike,
+        level=adjust_barrier(
+            cls_barrier.level, spot=cls_market.spot, volatility=cls_market.volatility
+        ),
+        is_down=cls_barrier.is_down,
+        is_call=is_call,
+        rebate=rebate,
+    )
+
+
+@type_checker
+def _active_value(
+    cls_option: FlexOption, *, cls_market: KnockMarket, arr_vanilla: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Return the value once the knock-in no longer matters, formulas 3.5 c and e.
+
+    Parameters
+    ----------
+    cls_option : FlexOption
+        The option.
+    cls_market : KnockMarket
+        The market on one day.
+    arr_vanilla : NDArray[np.float64]
+        Value of one unit with no knock barrier.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The option with no knock barrier, or the knock-out less the one struck at the limit.
+    """
+    if cls_option.knock_out is None:
+        return arr_vanilla
+    return _knock_quote(
+        cls_market,
+        cls_barrier=cls_option.knock_out,
+        strike=cls_option.strike,
+        is_call=cls_option.is_call,
+        rebate=cls_option.rebate,
+    )[1] - _limit_part(cls_option, cls_market=cls_market, cls_barrier=cls_option.knock_out, side=1)
+
+
+@type_checker
+def _limit_part(
+    cls_option: FlexOption, *, cls_market: KnockMarket, cls_barrier: Barrier, side: int
+) -> NDArray[np.float64]:
+    """Return what the limit barrier takes away: the same option struck at it, with no rebate.
+
+    Parameters
+    ----------
+    cls_option : FlexOption
+        The option.
+    cls_market : KnockMarket
+        The market on one day.
+    cls_barrier : Barrier
+        The knock barrier.
+    side : int
+        ``0`` for knock-in, ``1`` for knock-out.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Zero with no limit barrier.
+    """
+    if cls_option.limit_barrier is None:
+        return np.zeros_like(cls_market.spot)
+    return _knock_quote(
+        cls_market,
+        cls_barrier=cls_barrier,
+        strike=cls_option.limit_barrier,
+        is_call=cls_option.is_call,
+        rebate=0.0,
+    )[side]
+
+
+@type_checker
+def _waiting_value(cls_option: FlexOption, *, cls_market: KnockMarket) -> NDArray[np.float64]:
+    """Return the value while the knock-in has not been breached, formulas 3.5 c, d, f and g.
+
+    With a knock-out on the other side of the knock-in, B3's formula leaves the knock-out out.
+
+    Parameters
+    ----------
+    cls_option : FlexOption
+        The option.
+    cls_market : KnockMarket
+        The market on one day.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The waiting value; zero when there is nothing to wait for.
+    """
+    cls_in = cls_option.knock_in
+    if cls_in is None or cls_in.was_breached:
+        return np.zeros_like(cls_market.spot)
+    arr_value = _knock_quote(
+        cls_market,
+        cls_barrier=cls_in,
+        strike=cls_option.strike,
+        is_call=cls_option.is_call,
+        rebate=cls_option.rebate,
+    )[0] - _limit_part(cls_option, cls_market=cls_market, cls_barrier=cls_in, side=0)
+    return arr_value - _knock_out_of_a_knock_in(cls_option, cls_market=cls_market, cls_in=cls_in)
+
+
+@type_checker
+def _knock_out_of_a_knock_in(
+    cls_option: FlexOption, *, cls_market: KnockMarket, cls_in: Barrier
+) -> NDArray[np.float64]:
+    """Return what a knock-out on the same side takes from a waiting knock-in, p. 60-61.
+
+    Parameters
+    ----------
+    cls_option : FlexOption
+        The option.
+    cls_market : KnockMarket
+        The market on one day.
+    cls_in : Barrier
+        The knock-in.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The three terms of B3's formula after the first; with no rebate, the last two cancel.
+        Zero with no knock-out on the side of the knock-in.
+    """
+    cls_out = cls_option.knock_out
+    if cls_out is None or cls_out.is_down != cls_in.is_down:
+        return np.zeros_like(cls_market.spot)
+    float_phi = 1.0 if cls_option.is_call else -1.0
+    float_shifted = cls_option.strike + cls_option.rebate * float_phi
+    require(float_shifted > 0, message="otc: the strike moved by the rebate is not positive")
+    dict_terms = {
+        str_name: _knock_quote(
+            cls_market, cls_barrier=cls_out, strike=strike, is_call=is_call, rebate=0.0
+        )[0]
+        for str_name, strike, is_call in (
+            ("first", float_shifted, cls_option.is_call),
+            ("second", float_shifted, not cls_option.is_call),
+            ("third", cls_option.strike, not cls_option.is_call),
+        )
+    }
+    return (
+        dict_terms["first"]
+        - _limit_part(cls_option, cls_market=cls_market, cls_barrier=cls_out, side=0)
+        - dict_terms["second"]
+        + dict_terms["third"]
+    )
+
+
+@type_checker
+def _check_knock_inputs(int_formula: int, *, cls_option: FlexOption) -> None:
+    """Refuse barriers that make no sense, and a rebate B3's pages do not agree on.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option.
+    """
+    cls_in, cls_out = cls_option.knock_in, cls_option.knock_out
+    list_barriers = [cls_barrier for cls_barrier in (cls_in, cls_out) if cls_barrier is not None]
+    bool_knock = bool(list_barriers)
+    dict_valid = {
+        "otc: a barrier level must be positive and finite": all(
+            0 < cls_barrier.level < inf for cls_barrier in list_barriers
+        ),
+        "otc: the rebate must be zero or more, and finite": 0 <= cls_option.rebate < inf,
+        "otc: a rebate needs a knock barrier": bool_knock or cls_option.rebate == 0,
+        "otc: a barrier price needs a positive volatility": (
+            not bool_knock or bool((cls_option.volatility > 0).all())
+        ),
+        "otc: a barrier price needs a positive strike": not bool_knock or cls_option.strike > 0,
+        "otc: the underlying must be positive": bool(
+            (_underlying(int_formula, cls_option=cls_option) > 0).all()
+        ),
+    }
+    for str_message, bool_valid in dict_valid.items():
+        require(bool_valid, message=str_message)
+    bool_waiting_limit = (
+        cls_option.limit_barrier is not None and cls_in is not None and not cls_in.was_breached
+    )
+    _refuse_uncovered(
+        dict_problems={
+            "a rebate with a notional other than 1 is not covered": (
+                cls_option.rebate != 0 and cls_option.notional != 1
+            ),
+            "a rebate with a limit barrier and a knock-in not yet breached is not covered": (
+                cls_option.rebate != 0 and bool_waiting_limit
+            ),
+            "a knock-out reached before the knock-in of the same side is not covered": (
+                _is_out_first(cls_in, cls_out=cls_out)
+            ),
+        }
+    )
+
+
+@type_checker
+def _is_out_first(cls_in: Barrier | None, *, cls_out: Barrier | None) -> bool:
+    """Return whether the price reaches the knock-out before the knock-in of the same side.
+
+    Parameters
+    ----------
+    cls_in : Barrier | None
+        Knock-in.
+    cls_out : Barrier | None
+        Knock-out.
+
+    Returns
+    -------
+    bool
+        ``False`` unless both exist, on the same side.
+    """
+    if cls_in is None or cls_out is None or cls_in.is_down != cls_out.is_down:
+        return False
+    return (1 if cls_in.is_down else -1) * (cls_in.level - cls_out.level) <= 0
 
 
 @type_checker

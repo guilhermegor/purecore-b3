@@ -37,6 +37,12 @@ O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas 
 **O que não fechou:** a mesma leitura não reproduz o preço do `INDG27` com a curva `FCYBR`. A causa ainda não
 é conhecida ([#12](https://github.com/guilhermegor/purecore-b3/issues/12)).
 
+## Opções flexíveis com barreira
+
+Nenhum preço com barreira knock-in ou knock-out foi comparado com a B3. A conferência é contra uma integração
+numérica própria, com a mesma leitura do custo de carregamento, então ela confere a conta, não a leitura.
+Veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
+
 ## Falta conferir
 
 O resultado completo ainda **não** foi comparado com o [simulador de margem](https://simulador.b3.com.br/)

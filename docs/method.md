@@ -92,7 +92,7 @@ Ainda não é usado por `calculate_risk`.
 | 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
 | 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
 | 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
-| 181 a 185 | opção flexível sem barreira ou com barreira simples | seção 3.5 a e b, p. 55-56 |
+| 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
 
 O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
 

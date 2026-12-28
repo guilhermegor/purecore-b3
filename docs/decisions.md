@@ -103,8 +103,8 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` ig
 
 ### Balcão: o que as fórmulas e o Manual definem por inteiro
 
-**Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, sem barreira ou
-com barreira simples, como funções que ainda não entram em `calculate_risk`.
+**Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, com as barreiras
+da seção 3.5, como funções que ainda não entram em `calculate_risk`.
 
 **Leituras que nenhum documento diz:**
 
@@ -125,12 +125,10 @@ com barreira simples, como funções que ainda não entram em `calculate_risk`.
 | termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
 | pontas 121 e 122 com data-base futura | ainda não implementado |
 | pontas 123 a 126 com data-base dentro do encerramento | depois dela o expoente impresso passa a contar de D+0, antes da data-base |
-| barreiras knock-in e knock-out (seção 3.5 c a g) | contradição da versão 1.22, descrita abaixo |
-
-**A contradição das barreiras:** a fórmula de Garman (p. 38) usa `S e^(−cT)`. As variáveis das barreiras (p. 57-58) usam
-`S e^((c−i)T)` e `μ = (c − σ²/2) / σ²`, em que `c` faz o papel de `i − c`. Com o mesmo `c`, knock-in mais
-knock-out sem rebate não dá a opção simples. A versão 1.19 imprimia `S e^(−cT)` e `μ = (i − c − σ²/2) / σ²`, que
-fechava. Nenhuma das leituras é escolhida.
+| rebate com nocional diferente de 1 | a p. 55 multiplica `R` por `N`, e a p. 62 paga `R` no vencimento sem `N` |
+| rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
+| knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
+| rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
 
 **Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
 (dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a
@@ -142,6 +140,43 @@ strike numa compra, ou abaixo dele numa venda, é recusada, porque daria prêmio
 **Como conferir:** [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py):
 paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
 acompanha o índice, e os dias dos fluxos das figuras 7.10 a 7.19.
+
+### Barreiras: o custo de carregamento das fórmulas 3.5 c
+
+Isto é uma **leitura do pacote**, não uma afirmação da B3.
+
+| Versão | Variáveis `A` a `D` | `μ` | Onde |
+|--------|---------------------|-----|------|
+| 1.19 | `S e^(−cT)` | `(i − c − σ²/2) / σ²` | [p. 56-57](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=56) |
+| 1.22 | `S e^((c−i)T)` | `(c − σ²/2) / σ²` | [p. 57-58](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57) |
+
+**Escolha:** a forma da 1.19, com um só `c` no pacote inteiro, o rendimento que entra na fórmula de Garman.
+As linhas da 1.22 viram exatamente as da 1.19 quando se troca o `c` delas por `i − c`. Elas estão certas se o
+`c` delas for o custo de carregamento, e erradas se for o rendimento.
+
+**Por que o rendimento:** a própria 1.22 diz que, atingida a barreira, `P_Kin(S;K;i;c;…) = P_G(S;K;i;c;…)`
+([p. 56](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=56)), com o mesmo `c`, e `P_G` usa `S e^(−cT)` ([p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38)). Com o
+rendimento, só a forma da 1.19 concorda com as duas páginas, e knock-in mais knock-out sem rebate volta a ser a
+opção simples.
+
+**Descartado:** as linhas da 1.22 como estão (a soma de knock-in e knock-out não dá a opção simples), passar um
+`c` diferente só para as barreiras (a p. 56 passa o mesmo) e continuar recusando.
+
+**Outras leituras das barreiras:**
+
+- a barreira é comparada sem o ajuste `H′`, a partir do nível de hoje (D+0), e uma vez atingida continua
+  atingida ([p. 57](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57));
+- `was_breached` não tem padrão, para nunca ser esquecido;
+- preço do ativo, strike, barreira ou volatilidade zero são recusados, em vez de trocados pelo valor mínimo;
+- o `λ` dentro de `N` em `F` é o sem limite, e o `λ_lim` só entra nos expoentes, como impresso
+  ([p. 57-58](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57)).
+
+**O que a B3 define e surpreende:** com as barreiras knock-in e knock-out em lados opostos, a fórmula enquanto a
+knock-in não é atingida ignora a knock-out ([p. 60-62](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=60)). O pacote segue o documento.
+
+**Como conferir:** em [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py),
+os preços sem o ajuste são comparados com uma integração numérica que não usa as variáveis da B3, nas oito
+combinações de `η`, `φ` e `K` contra `H`, com e sem rebate. `H′` é testado à parte.
 
 ## Escolhas do pacote
 
