@@ -213,7 +213,8 @@ Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
 ## Margem por unidade e deságio
 
 Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
-Nada daqui foi comparado com o simulador da B3 ainda ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+Só a compra não liquidada (M.3) foi comparada com o simulador da B3, em [Validação](validation.md#compra-nao-liquidada).
+O resto ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### M.1 O que é a margem teórica máxima
 
@@ -234,15 +235,19 @@ A margem requerida é o valor de liquidação inteiro no pior cenário, com o pr
 
 ### M.3 Compra à vista ainda não liquidada
 
-`max(preço de compra − venda no pior cenário, 0)`. O comprador ainda deve o preço, e a venda do
-encerramento recupera parte dele:
+Com recurso de liquidez, `max(preço de compra − venda no pior cenário, 0)`; sem ele, o preço de compra.
+O comprador ainda deve o preço, e a venda do encerramento recupera parte dele:
 
 > "a ser coberto pela garantia requerida"
 >
 > [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), onde o risco que sobra é `Q × (P − P2)`
 
-**O resultado pode ficar abaixo da margem da B3.** A fórmula supõe que o recurso de liquidez cobre todo o
-valor da venda. Quando não cobre, a B3 considera um risco maior ([Manual, seção 7.4.2.2 (a) e 7.6, p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)).
+**Sem recurso de liquidez, a B3 pede o preço inteiro pago.** Quem chama diz qual é o caso em
+`sale_covered_by_liquidity`. No exemplo da B3:
+
+> "Na indisponibilidade de recursos de liquidez, esse deveria ser o valor a garantia"
+>
+> [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304); o papel do recurso está em [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264) e [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)
 
 ### M.4 Operações à vista colateralizadas pela corretora
 

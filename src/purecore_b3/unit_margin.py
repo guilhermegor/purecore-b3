@@ -2,8 +2,9 @@
 
 The file mixes two conventions: futures and options carry a loss, zero or negative, and stocks,
 ETFs and BDRs carry the liquidation value in the worst scenario, zero or positive. This module
-turns both into amounts that are zero or positive. Nothing here was compared with B3's simulator
-yet.
+turns both into amounts that are zero or positive. Of these rules, only the required margin of a
+purchase not yet settled, and of a settled one, was compared with B3's simulator
+(``docs/validation.md``).
 
 References
 ----------
@@ -134,13 +135,18 @@ class UnitMargin(metaclass=TypeChecker):
 
 @type_checker
 def calculate_required_margin(
-    cls_margin: MaximumMargin, *, holding: Holding, purchase_price: Decimal | None = None
+    cls_margin: MaximumMargin,
+    *,
+    holding: Holding,
+    purchase_price: Decimal | None = None,
+    sale_covered_by_liquidity: bool | None = None,
 ) -> UnitMargin:
     """Return the margin one unit requires.
 
     A settled stock requires nothing and a borrowed one its whole liquidation value, principal
-    included. A purchase not yet settled requires ``max(purchase_price - long_value, 0)``, which
-    can be below B3's margin: it assumes that the liquidity resource covers the whole sale.
+    included. A purchase not yet settled requires ``max(purchase_price - long_value, 0)`` when
+    the liquidity resource covers the whole sale, and ``purchase_price`` when there is no
+    resource (manual, p. 264, 265 and 304). A resource that covers only a part is not accepted.
 
     Parameters
     ----------
@@ -150,6 +156,9 @@ def calculate_required_margin(
         ``long`` or ``short`` for a future or an option; the other three for an equity.
     purchase_price : Decimal, optional
         Price per unit of the purchase; required when ``holding`` is ``unsettled``, and only then.
+    sale_covered_by_liquidity : bool, optional
+        True if a liquidity resource covers the whole sale of the purchase, False if there is
+        none. Required when ``holding`` is ``unsettled``, and only then: there is no default.
 
     Returns
     -------
@@ -173,14 +182,18 @@ def calculate_required_margin(
         purchase_price is None or (purchase_price.is_finite() and purchase_price > 0),
         message="purchase_price must be positive and finite",
     )
+    require(
+        (sale_covered_by_liquidity is not None) == (holding == "unsettled"),
+        message="sale_covered_by_liquidity is required for an unsettled purchase, and only "
+        "for it: pass True if a liquidity resource covers the whole sale, False if there is none",
+    )
     decimal_price = Decimal(0) if purchase_price is None else purchase_price
+    decimal_recovered = cls_margin.long_value if sale_covered_by_liquidity else Decimal(0)
     dict_amounts = {
         "long": cls_margin.long_value,
         "short": cls_margin.short_value,
         "settled": Decimal(0),
-        "unsettled": _floor_difference(
-            decimal_from=decimal_price, decimal_take=cls_margin.long_value
-        ),
+        "unsettled": _floor_difference(decimal_from=decimal_price, decimal_take=decimal_recovered),
         "borrowed": cls_margin.short_value,
     }
     return _build(

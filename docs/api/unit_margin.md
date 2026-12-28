@@ -8,7 +8,9 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Nenhum número daqui foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+    Só a compra não liquidada e a liquidada foram comparadas com o simulador da B3
+    ([Validação](../validation.md#compra-nao-liquidada)). O resto ainda não
+    ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ## `MaximumMargin`
 
@@ -36,18 +38,28 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
 | `short` | futuro ou opção | `−short_value` | igual |
 | `settled` | ação | 0 | `max(referência − long_value, 0)` |
-| `unsettled` | ação | `max(preço de compra − long_value, 0)` | `max(referência − long_value, 0)` |
+| `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)` |
 | `borrowed` | ação | `short_value` | `max(short_value − referência, 0)` |
 
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
 
-`unsettled` exige `purchase_price` na margem requerida; nos outros casos ele é recusado.
+Com várias compras do mesmo ativo e da mesma data de liquidação, `purchase_price` é o preço médio pago,
+ponderado pela quantidade ([Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)). Datas de liquidação diferentes ficam
+em cálculos separados.
+
+`unsettled` exige, na margem requerida, `purchase_price` e `sale_covered_by_liquidity`; nos outros casos
+os dois são recusados. `sale_covered_by_liquidity=True` diz que um recurso de liquidez cobre toda a
+venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é aceito
+aqui: use o cálculo da carteira (`calculate_balance`, do
+[#6](https://github.com/guilhermegor/purecore-b3/issues/6), que ainda não está nesta versão).
 
 !!! warning "Compra não liquidada"
-    O resultado pode ficar **abaixo** da margem da B3: a fórmula supõe que o recurso de liquidez cobre todo
-    o valor da venda. E o participante pode colateralizar as operações à vista no lugar do comitente, e
-    então elas não entram na margem dele. Veja [Método](../method.md#m3-compra-a-vista-ainda-nao-liquidada).
+    O número depende do recurso de liquidez: com ele sobra o que a venda não paga, sem ele a B3 pede o
+    preço inteiro ([Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265) e
+    [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304)). E o participante pode colateralizar as operações à vista no lugar do
+    comitente, e então elas não entram na margem dele. Veja
+    [Método](../method.md#m3-compra-a-vista-ainda-nao-liquidada).
 
 ```python
 from decimal import Decimal
@@ -67,7 +79,12 @@ bova11 = MaximumMargin(
 print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342
 print(calculate_worst_scenario_loss(bova11, holding="borrowed").amount)  # 29.6442
 print(
-    calculate_required_margin(bova11, holding="unsettled", purchase_price=Decimal("170.00")).amount
+    calculate_required_margin(
+        bova11,
+        holding="unsettled",
+        purchase_price=Decimal("170.00"),
+        sale_covered_by_liquidity=True,
+    ).amount
 )  # 34.9542
 ```
 
