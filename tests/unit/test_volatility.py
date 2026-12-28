@@ -124,7 +124,7 @@ def test_volatility_agrees_with_the_surface_at_its_own_delta(*, strike: float) -
     """The answer of the search is a fixed point, within one step of the grid."""
     float_got = _read(strike)
     float_delta = float(
-        volatility._call_deltas(_terms(strike), arr_volatilities=np.array([float_got]))[0]
+        volatility._call_deltas(_terms(strike), arr_volatilities=np.array([[float_got]]))[0, 0]
     )
     float_want = _natural_spline(_CLS_DOLLAR.volatilities[1], float_point=float_delta)
     assert float_got == pytest.approx(float_want, abs=0.001)
@@ -134,9 +134,9 @@ def test_volatility_agrees_with_the_surface_at_its_own_delta(*, strike: float) -
 def test_spline_is_the_natural_cubic_spline(*, point: float) -> None:
     """Between vertices."""
     arr_got = volatility._spline(
-        _ARR_DELTAS, arr_values=_CLS_DOLLAR.volatilities[1], arr_points=np.array([point])
+        _ARR_DELTAS, arr_values=_CLS_DOLLAR.volatilities[1:2], arr_points=np.array([[point]])
     )
-    assert arr_got[0] == pytest.approx(
+    assert arr_got[0, 0] == pytest.approx(
         _natural_spline(_CLS_DOLLAR.volatilities[1], float_point=point)
     )
 
@@ -146,28 +146,28 @@ def test_spline_is_flat_beyond_the_ends(*, point: float, value: float) -> None:
     """Page 99. The ends are neither the smallest nor the largest value."""
     arr_got = volatility._spline(
         np.array([0.0, 1.0, 2.0, 3.0]),
-        arr_values=np.array([1.0, 0.0, 3.0, 2.0]),
-        arr_points=np.array([point]),
+        arr_values=np.array([[1.0, 0.0, 3.0, 2.0]]),
+        arr_points=np.array([[point]]),
     )
-    assert arr_got[0] == value
+    assert arr_got[0, 0] == value
 
 
 def test_spline_stays_within_the_vertex_values() -> None:
     """The cubic overshoots between the two highest vertices."""
     arr_got = volatility._spline(
         np.array([0.0, 1.0, 2.0, 3.0]),
-        arr_values=np.array([0.0, 1.0, 1.0, 0.0]),
-        arr_points=np.array([1.5]),
+        arr_values=np.array([[0.0, 1.0, 1.0, 0.0]]),
+        arr_points=np.array([[1.5]]),
     )
-    assert arr_got[0] == 1.0
+    assert arr_got[0, 0] == 1.0
 
 
 def test_delta_discounts_the_carry() -> None:
     """Page 70: ``exp(-c T) N(d1)``."""
     arr_got = volatility._call_deltas(
-        _terms(1.0, carry=0.1, years=1.0), arr_volatilities=np.array([0.2])
+        _terms(1.0, carry=0.1, years=1.0), arr_volatilities=np.array([[0.2]])
     )
-    assert arr_got[0] == pytest.approx(math.exp(-0.1))
+    assert arr_got[0, 0] == pytest.approx(math.exp(-0.1))
 
 
 def test_flat_surface_gives_its_value() -> None:
@@ -194,7 +194,7 @@ def test_term_beyond_the_surface_takes_the_end_row(*, business_days: int, vertex
 def test_two_volatilities_that_agree_equally_raise(monkeypatch: pytest.MonkeyPatch) -> None:
     """The document takes the smallest error and does not say which of two equal ones."""
     monkeypatch.setattr(
-        volatility, "_volatility_grid", lambda *args, **kwargs: np.array([0.125, 0.375])
+        volatility, "_volatility_grid", lambda *args, **kwargs: np.array([[0.125, 0.375]])
     )
     with pytest.raises(UncoveredPositionError, match="equally well"):
         _read(surface=_flat(0.25))
@@ -278,3 +278,91 @@ def test_bad_di_terms_raise(kwargs: dict[str, object]) -> None:
     """The future matures after the option."""
     with pytest.raises(ValueError, match="must"):
         _di_terms(**kwargs)
+
+
+def _random_surfaces(int_count: int) -> volatility.VolatilitySurface:
+    cls_random = np.random.default_rng(3)
+    arr_level = cls_random.uniform(0.05, 0.6, (int_count, 1, 1))
+    arr_shape = cls_random.uniform(0.8, 1.6, (int_count, 3, 9))
+    return replace(_CLS_DOLLAR, volatilities=arr_level * arr_shape)
+
+
+def _one_scenario(int_row: int, *, arr_spot: NDArray[np.float64]) -> float:
+    cls_surfaces = _random_surfaces(arr_spot.size)
+    return _read(
+        surface=replace(cls_surfaces, volatilities=cls_surfaces.volatilities[int_row]),
+        spot=float(arr_spot[int_row]),
+        business_days=30,
+    )
+
+
+def test_every_scenario_is_read_as_if_it_were_alone() -> None:
+    """Random surfaces and spot prices, in more than one block, with grids of different sizes."""
+    arr_spot = np.random.default_rng(4).uniform(4500.0, 6500.0, 600)
+    arr_got = volatility.implied_volatilities(
+        _random_surfaces(600), cls_terms=_terms(5600.0, spot=arr_spot), business_days=30
+    )
+    arr_want = [_one_scenario(int_row, arr_spot=arr_spot) for int_row in range(600)]
+    np.testing.assert_allclose(arr_got, arr_want, rtol=0, atol=1e-12)
+
+
+def test_one_surface_serves_every_scenario() -> None:
+    """Only the spot price changes."""
+    arr_got = volatility.implied_volatilities(
+        _CLS_DOLLAR, cls_terms=_terms(5600.0, spot=np.array([5400.0, 5800.0])), business_days=26
+    )
+    np.testing.assert_allclose(arr_got, [_read(spot=5400.0), _read(spot=5800.0)])
+
+
+def test_a_refused_smile_names_its_scenario() -> None:
+    """Scenario 700 is in the second block."""
+    arr_values = np.full((900, 3, 9), 0.2)
+    arr_values[700] = np.tile(np.linspace(0.1, 1.5, 9), (3, 1))
+    with pytest.raises(UncoveredPositionError, match="scenario 700: the smile is too wide"):
+        _read_all(replace(_CLS_DOLLAR, volatilities=arr_values))
+
+
+def test_a_tie_names_its_scenario(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the second scenario has two equal errors."""
+    arr_grid = np.array([[0.25, 0.25], [0.125, 0.375], [0.25, 0.25]])
+    monkeypatch.setattr(volatility, "_volatility_grid", lambda *args, **kwargs: arr_grid)
+    with pytest.raises(UncoveredPositionError, match="scenario 1: two volatilities"):
+        _read_all(replace(_CLS_DOLLAR, volatilities=np.full((3, 3, 9), 0.25)))
+
+
+def test_a_bad_volatility_names_its_scenario() -> None:
+    """One missing number among all the surfaces."""
+    arr_values = np.full((5, 3, 9), 0.2)
+    arr_values[3, 1, 4] = math.nan
+    with pytest.raises(ValueError, match="scenario 3: volatilities"):
+        _read_all(replace(_CLS_DOLLAR, volatilities=arr_values))
+
+
+def _read_all(surface: volatility.VolatilitySurface, **kwargs: object) -> NDArray[np.float64]:
+    return volatility.implied_volatilities(
+        surface, cls_terms=_terms(5600.0, **kwargs), business_days=26
+    )
+
+
+@pytest.mark.parametrize(
+    ("surface", "spot"),
+    [
+        (replace(_CLS_DOLLAR, volatilities=np.full((3, 3, 9), 0.2)), np.full(2, 5600.0)),
+        (_CLS_DOLLAR, np.full((2, 2), 5600.0)),
+        (_CLS_DOLLAR, np.array([])),
+        (replace(_CLS_DOLLAR, volatilities=np.full((0, 3, 9), 0.2)), 5600.0),
+    ],
+    ids=["counts_differ", "two_dimensions", "no_spot", "no_surface"],
+)
+def test_inputs_of_different_scenarios_raise(
+    *, surface: volatility.VolatilitySurface, spot: float | NDArray[np.float64]
+) -> None:
+    """Every input has one value, or one per scenario."""
+    with pytest.raises(ValueError, match="scenario|volatilities"):
+        _read_all(surface, spot=spot)
+
+
+def test_the_scalar_reader_refuses_several_scenarios() -> None:
+    """It returns one number."""
+    with pytest.raises(ValueError, match="one scenario"):
+        _read(spot=np.array([5400.0, 5800.0]))
