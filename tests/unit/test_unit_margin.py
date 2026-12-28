@@ -332,6 +332,69 @@ def test_holding_of_another_class_raises(
         calculate_required_margin(_row_of(tuple_row), holding=str_holding)
 
 
+@pytest.mark.parametrize(
+    ("str_class", "str_holding"),
+    [
+        ("future", "long"),
+        ("future", "short"),
+        ("option", "short"),
+        ("equity", "settled"),
+        ("equity", "borrowed"),
+    ],
+)
+def test_record_with_zero_on_both_sides_raises(
+    *, str_class: InstrumentClass, str_holding: Holding
+) -> None:
+    """Never take two zeros of the file for a margin of zero.
+
+    Parameters
+    ----------
+    str_class : InstrumentClass
+        Class of the instrument.
+    str_holding : Holding
+        Kind of position.
+    """
+    cls_margin = _row_of((str_class, "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_required_margin(cls_margin, holding=str_holding)
+
+
+def test_long_option_with_zero_on_both_sides_requires_nothing() -> None:
+    """A long option requires no margin, whatever the file has for the short side."""
+    cls_margin = _row_of(("option", "10", "0", "0"))
+
+    result = calculate_required_margin(cls_margin, holding="long")
+
+    assert result.amount == 0
+
+
+def test_loss_of_a_record_with_zero_on_both_sides_raises() -> None:
+    """Never answer a loss of zero from two zeros of the file."""
+    cls_margin = _row_of(("equity", "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_worst_scenario_loss(cls_margin, holding="borrowed")
+
+
+def test_option_with_a_long_value_raises() -> None:
+    """A long option column other than zero is not an option's."""
+    with pytest.raises(UncoveredPositionError, match="convention"):
+        _row_of(("option", "10", "-1", "-2"))
+
+
+def test_matches_the_simulator_of_petr4() -> None:
+    """Give B3's simulator amount for 100 ``PETR4`` bought at 50.00 and not settled."""
+    result = calculate_required_margin(
+        _row_of(("equity", "41.04", "28.728", "51.3")),
+        holding="unsettled",
+        purchase_price=Decimal("50.00"),
+        sale_covered_by_liquidity=True,
+    )
+
+    assert result.amount * 100 == Decimal("2127.20")
+
+
 def test_loss_of_a_long_option_raises() -> None:
     """Never answer 0 for a long option: the holder can lose the premium."""
     cls_margin = _row_of(_PETRA469W4)
@@ -377,7 +440,7 @@ def test_haircut_keeps_28_digits_of_a_small_discount() -> None:
         reference_price=Decimal("3"), minimum_value=Decimal("2.99")
     )
 
-    assert decimal_haircut == Decimal("0.003333333333333333333333333333")
+    assert decimal_haircut == Decimal("0.003333333333333333333333333334")
 
 
 @pytest.mark.parametrize(("str_reference", "str_minimum"), [("0", "1"), ("14.495", "57.3251")])

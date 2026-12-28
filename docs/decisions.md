@@ -94,7 +94,7 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` ig
 
 **O que nenhum documento diz:** o layout não explica o sinal das colunas.
 
-**Leitura:** em futuros e opções o número é uma perda, zero ou negativa; em ações, units, ETFs e BDRs é o
+**Leitura:** em futuros e opções o número é uma perda, zero ou negativa, e a coluna comprada de uma opção é sempre 0; em ações, units, ETFs e BDRs é o
 valor de liquidação no pior cenário, zero ou positivo, com a coluna comprada nunca acima da vendida. Sinais
 fora disso levantam `UncoveredPositionError`. A classe vem de quem chama, e nunca do sinal ou do código.
 
@@ -103,6 +103,27 @@ linha com os dois lados positivos e o comprado acima do vendido. Exemplos: `DI1F
 `PETRA469W4` 0 / −6,5292; `BOVA11` 135,0458 / 194,3342.
 
 **Como conferir:** `test_signs_of_another_convention_raise`, em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
+
+### Zero nos dois lados não é margem zero
+
+**Escolha:** um registro com 0 nas colunas comprada e vendida levanta `UncoveredPositionError`. A exceção é a
+margem requerida de uma opção comprada, que é 0 pela regra, qualquer que seja o arquivo.
+
+**Contagem**, no `MT261223`, prazo 2, com a classe tirada do cadastro de instrumentos da B3 pelo código:
+
+| Classe | Linhas com 0 e 0 |
+|---|---|
+| Ação, unit, ETF, BDR | nenhuma |
+| Futuro | 5, como `BITZ26`, `BTCZ26`, `GLDZ26` e `ETRZ26` |
+| Opção (e códigos de opção sem cadastro) | 7.976 |
+
+Somando todos os prazos, são 124.922 linhas no dia 23/12; em 18, 21 e 22/12 são 130.088, 136.432 e 144.365.
+
+**Por que o zero não é um valor calculado:** nas opções sobre futuro de dólar são 4.648 de 4.664 linhas, e há
+opções com preço de referência alto, como uma venda de `IBOV` a 5.921, com 0 dos dois lados. Vender uma opção
+assim tem risco. Em ações, onde o zero nunca aparece, ele só pode ser um registro sem valor.
+
+**Limite:** a leitura de que o zero significa "não calculado" não está em documento da B3.
 
 ### Duas medidas, sem padrão
 
@@ -148,8 +169,12 @@ chamador ver. Um recurso que cobre só uma parte também fica de fora.
 ### Deságio: `1 − valor mínimo / preço de referência`
 
 **Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. A diferença
-`preço − valor mínimo` é exata, e só a divisão arredonda: 28 dígitos significativos, com o meio indo para o
-par (`ROUND_HALF_EVEN`). Uma dízima, como preço 3 e valor 2,99, sai arredondada.
+`preço − valor mínimo` é exata, e só a divisão arredonda: 28 dígitos significativos, **para cima**
+(`ROUND_UP`). Uma dízima, como preço 3 e valor 2,99, sai arredondada.
+
+**Por que não truncar:** a regra de truncar vale para valores em reais, para não inflar um número. O deságio
+é uma razão, e quem corre o risco é quem recebe a garantia: para essa parte o prudente é nunca mostrar um
+deságio menor que o real, que é o que truncar faria.
 
 **`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No

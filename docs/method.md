@@ -213,7 +213,7 @@ Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
 ## Margem por unidade e deságio
 
 Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
-Só a compra não liquidada (M.3) foi comparada com o simulador da B3, em [Validação](validation.md#compra-nao-liquidada).
+Só a compra não liquidada (M.3) e a liquidada foram comparadas com o simulador da B3, em [Validação](validation.md#compra-nao-liquidada).
 O resto ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### M.1 O que é a margem teórica máxima

@@ -88,6 +88,12 @@ print(
 )  # 34.9542
 ```
 
+## Zero nos dois lados
+
+Um registro com 0 nas colunas comprada e vendida não é uma margem calculada, e levanta
+`UncoveredPositionError`. A exceção é a margem requerida de uma opção comprada, que é 0. Numa opção,
+`long_value` diferente de 0 também é recusado. Veja [Decisões](../decisions.md).
+
 ## `calculate_haircut`
 
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
