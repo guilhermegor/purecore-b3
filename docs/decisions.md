@@ -267,6 +267,21 @@ A transição de liquidez também é contada em "dias" sem calendário nomeado
 **Como conferir os contadores:** o arquivo de instrumentos da B3 traz os dois por vencimento, e o
 `purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
 
+## Transição de liquidez do 1º vencimento
+
+**Leitura (nenhum documento lido a escreve):** em 23/12/2026 o 1º vencimento é daqui a 4 sessões. O do
+`DDI`, com transição de 2 dias, perde a liquidez a partir de D+2. O do `DOL` e do `WDO`, com 1 dia, a
+partir de D+3, depois do encerramento em D+2. O `SCSF704` se comporta como o `DDIF27` mantido até o
+vencimento, embora a
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
+(itens 18 e 19) não dê transição para o `SCS`.
+
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. `DDI` e `SCS` ainda não estão na
+`main`; quando estiverem, o 1º vencimento dentro da transição precisa ser recusado enquanto não for
+reproduzido. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+
+**Como conferir:** a tabela em [Validação](validation.md).
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |
