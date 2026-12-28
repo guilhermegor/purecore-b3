@@ -169,23 +169,63 @@ dólar.
 no grupo do `SOFR` o `3` é o fator `NOSHOX1X`, que vale 1, e o `8` é o `DOLAR`; no do `ESTR` o `3` é o
 `DOLAR` e o `8` o `DOL_E`. Na 24 o `3` é o `DOLAR` (5,6478) e o `8` o `DOL_M` (19,8965 pesos por dólar).
 
-### As fórmulas 13, 14, 18 e 19 não são calculadas
+### O contrato diz se o swap já começou a valorizar
 
-As fórmulas 13, 18 e 19 são acompanhadas em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
+**O documento:** as fórmulas 13 e 18 têm um ramo para `T0 < 0` (já começou) e outro para `T0 >= 0` (ainda
+não), [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) e [Fórmulas 1.22, seção 2.2 n, p. 10-11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10).
 
-| Fórmula | O que a 1.22 define | O que impede | Contratos em 23/12/2026 |
-|---------|---------------------|--------------|--------------------------|
-| 13 (SCC) | completa, [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | `Future` não tem o prazo até o início da valorização (`T0`), o cupom `c_start` do leilão nem o cupom para o prazo de `T0` | nenhum |
-| 14 (índice S&P) | nada: não está nas fórmulas de risco, [Fórmulas 1.22, seção 2.2, p. 4-15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), nem nas de apreçamento | não há fórmula | nenhum |
-| 18 (SCS) | completa, [Fórmulas 1.22, seção 2.2 n, p. 10-11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10) | o mesmo que a 13, e o spread para o prazo de `T0` | 5 (`SCSF704` a `SCSK703`) |
-| 19 (termo de metais) | completa, [Fórmulas 1.22, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14), com o apreçamento em [Fórmulas 1.22, seção 3.4 a, p. 53](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=53) | `Future` não tem o preço negociado `S_start`, que é de cada posição e não do contrato | nenhum |
+**Escolha do pacote:** `Future.start` diz o ramo: `AccrualStarted()` ou `AccrualPending(...)`. Sem ele, o
+valor é `None` e a fórmula levanta `UncoveredPositionError`. **Descartado:** um ramo por omissão, que daria
+uma margem errada sem aviso.
 
-A lista de fórmulas é a do arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip),
-e os contratos, os do [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) com o
-cadastro dos grupos.
+**Como se conta `T0`:** o documento o conta em "dias de saque", dias úteis da taxa, **inclusive os dias sem
+pregão**. O dia `t` dos cenários é o `t`-ésimo **pregão** da B3. Os dois não se subtraem: o pacote nunca tira
+`t` de um prazo. Por isso `T0` não é um campo. Os cenários trazem, para cada dia, o fator para o prazo até o
+início (`risk_factors[-2]` e `[-3]`), calculado por quem chama, e `AccrualPending.sessions_to_start` conta em
+**pregões** quanto falta para o início.
 
-**Descartado:** calcular só o ramo `T0 < 0` da 18, que é a 17 com o sinal trocado. O contrato não diz em que
-ramo está, e o ramo errado daria uma margem errada sem aviso.
+**Início dentro dos dias dos cenários:** se `sessions_to_start` é menor que esse número de dias, o contrato
+muda de ramo no meio do encerramento, e nenhuma fórmula cobre o dia da troca. Levanta
+`UncoveredPositionError`.
+
+**Como conferir:** os testes `test_swap_*` e `test_accrual_that_starts_inside_the_scenarios_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+### O "primeiro dia do encerramento" da fórmula 18 é D+1
+
+**O documento:** com `T0 >= 0`, a 18 paga o valor inteiro "se Data-Atual = Primeiro dia do encerramento", e a
+variação do valor nos outros dias, [Fórmulas 1.22, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10).
+
+**Leitura:** o primeiro dia é D+1, o primeiro que tem fluxo no pacote. O valor de D+0 não é subtraído.
+
+### A fórmula 13 multiplica o índice mais uma vez
+
+**O documento:** com `T0 < 0`, o ajuste da 13 é a diferença entre parênteses **vezes `S_t / S_t−1`**, além do
+`S_t / S_t−1` que já corrige o dia anterior, [Fórmulas 1.22, seção 2.2 l, p. 8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8). A 18, ao lado, não tem o segundo.
+
+**Escolha:** calcular como está impresso. **Não se sabe** se é um erro do documento, e nenhum contrato usa a
+13 em 23/12/2026 para conferir.
+
+### Os qualificadores das fórmulas 13 e 18
+
+**O documento:** dá os termos, e não os números.
+
+**Escolha:** os da 18 vêm do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip):
+`0` cupom, `3` câmbio, `5` spread, `9` índice DI e `10` índice do spread. A 13 não tem grupo no arquivo: usa
+`0`, `3` e `9` (**inferidos**). Os fatores para o prazo até o início, `c_t0` e `s_t0`, não têm número da B3:
+o pacote usa `-2` e `-3`, negativos para não colidir.
+
+### O que fica sem cálculo entre as fórmulas 13, 14, 18 e 19
+
+Acompanhado em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
+
+| Fórmula | O que impede |
+|---------|--------------|
+| 13 com `T0 >= 0` | o documento dá só o **valor** do dia `t`, sem separar o primeiro dia dos outros como faz na 18, [Fórmulas 1.22, seção 2.2 l, p. 8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8). Pagar o valor todo dia somaria várias vezes o mesmo dinheiro |
+| 14 (índice S&P) | nenhuma fórmula na versão 1.22, [Fórmulas 1.22, seção 2.2, p. 4-15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4) |
+| 19 (termo de metais) | o documento dá o **valor** `P_M`, e não o fluxo de cada dia, [Fórmulas 1.22, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14). Nem ele nem o Manual dizem como o encerramento o transforma em fluxo |
+
+**Descartado:** supor para a 13 a mesma regra da 18. É provável, e nenhum documento diz.
 
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
@@ -223,7 +263,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 
 | Motivo | Por que não é calculado |
 |--------|-------------------------|
-| fórmula de risco 13, 18 ou 19 | pede dados que o contrato não tem |
+| fórmula de risco 13 ou 18 sem `Future.start`, 13 ainda sem valorizar, ou 19 | veja [o que fica sem cálculo](#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
 | fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |

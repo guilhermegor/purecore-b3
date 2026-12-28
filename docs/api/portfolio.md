@@ -16,7 +16,7 @@ publica o dado.
 | Campo | Descrição | Arquivo da B3 |
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
-| `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
+| `formula_id` | fórmula de risco: `1` a `12`, `13`, `15` a `18` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
 | `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3; veja a tabela abaixo | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
@@ -25,6 +25,7 @@ publica o dado.
 | `days_to_maturity` | dias úteis até o vencimento | |
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
+| `start` | só nas fórmulas 13 e 18: se o swap já começou a valorizar (opcional) | |
 
 O significado do qualificador **muda com a fórmula**. Leia a linha da fórmula do contrato.
 
@@ -57,12 +58,25 @@ não é percebida.
 | 21 ¹, 22 | `0` preço à vista; `1` fator de juro; `2` fator de carregamento; `7` valor da curva forward |
 | 23 | `1` fator de juro da moeda do contrato; `3` e `8` câmbios que se **multiplicam**; `-1` fator de um dia |
 | 24 | `1` fator de juro da moeda do contrato; `3` reais por dólar; `8` moeda do contrato por dólar; `-1` fator de um dia |
+| 13 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `9` índice DI ¹ |
+| 18, já valorizando | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `5` fator de spread; `9` índice DI; `10` índice do spread |
+| 18, antes | `0` e `5` os mesmos fatores; `3` câmbio auxiliar; `-2` e `-3` fatores do cupom e do spread para o prazo até o início |
 
 O `-1`, o fator de um dia (`1 + i_ov`), é um número do pacote: a B3 não dá qualificador a ele.
 
 ¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
 [Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a
 versão 1.19 do documento.
+
+## `AccrualStarted` e `AccrualPending`
+
+Dizem em que ramo está um swap das fórmulas 13 ou 18. `AccrualStarted()` não tem campos: o swap já
+valoriza (`T0 < 0`). `AccrualPending` é o swap que ainda não começou (`T0 >= 0`), só na 18:
+
+| Campo | Descrição |
+|-------|-----------|
+| `auction_factor` | o `c_start`: cupom negociado no leilão, em **fator** para o prazo do início ao vencimento, como `1.05` |
+| `sessions_to_start` | **pregões** da B3 até o início da valorização; não é o `T0`, que conta dias úteis |
 
 ## `Position`
 

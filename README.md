@@ -26,7 +26,7 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 24 da B3, como
+- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote

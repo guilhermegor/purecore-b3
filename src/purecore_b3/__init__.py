@@ -7,7 +7,14 @@ the one that counts. The calculation is in :mod:`purecore_b3.core0`.
 from importlib.metadata import PackageNotFoundError, version
 
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
-from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
+from purecore_b3.portfolio import (
+    AccrualPending,
+    AccrualStarted,
+    Future,
+    Position,
+    RiskResult,
+    Scenarios,
+)
 
 
 try:
@@ -18,6 +25,8 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "AccrualPending",
+    "AccrualStarted",
     "Future",
     "Position",
     "PurecoreB3Error",

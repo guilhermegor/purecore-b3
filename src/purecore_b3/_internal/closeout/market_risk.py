@@ -8,8 +8,8 @@ References
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
    formulas, p. 32-37.
    https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
-.. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas 23 and 24, p. 7;
-   pricing, p. 35.
+.. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas 23 and 24, p. 7,
+   13, p. 8, and 18, p. 10; pricing, p. 35-36.
    https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7
 
    ``docs/method.md`` has the literal quote and the link of each rule.
@@ -28,11 +28,11 @@ from numpy.typing import NDArray
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Future, Scenarios
+from purecore_b3.portfolio import AccrualPending, AccrualStarted, Future, Scenarios
 
 
 _TUPLE_RATES = (1, 2)
-_TUPLE_ALWAYS_POSITIVE = (*_TUPLE_RATES, 3, 5, 6, 8)
+_TUPLE_ALWAYS_POSITIVE = (*_TUPLE_RATES, 3, 5, 6, 8, -2, -3)
 _TUPLE_INDICES = (9, 10)
 _FLOAT_MINIMUM = 1e-7
 _INT_OVERNIGHT = -1
@@ -65,6 +65,10 @@ class _Formula(metaclass=TypeChecker):
         Terms that cannot be negative in this formula.
     has_unit : bool
         Whether the document multiplies by ``N``; without it the trading unit must be 1.
+    scale : int
+        ``-1`` when the document prices the contract with the opposite sign.
+    outer : tuple[int, ...]
+        Indices whose change of the day also multiplies the whole adjustment.
     """
 
     numerator: tuple[int, ...] = ()
@@ -76,6 +80,8 @@ class _Formula(metaclass=TypeChecker):
     positive: tuple[int, ...] = ()
     nonnegative: tuple[int, ...] = ()
     has_unit: bool = True
+    scale: int = 1
+    outer: tuple[int, ...] = ()
 
 
 _CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,))
@@ -101,6 +107,21 @@ _DICT_FORMULAS: dict[int, _Formula] = {
     23: _Formula(denominator=(1,), converter=(3, 8), powers=(1, 1), accrual=(_INT_OVERNIGHT,)),
     24: _Formula(denominator=(1,), converter=(3, 8), accrual=(_INT_OVERNIGHT,)),
 }
+_DICT_BRANCHES: dict[type, dict[int, _Formula]] = {
+    type(None): _DICT_FORMULAS,
+    AccrualStarted: {
+        13: _Formula(
+            numerator=(3,),
+            denominator=(0,),
+            indices=(9,),
+            positive=(0,),
+            scale=-1,
+            outer=(9,),
+        ),
+        18: _Formula(numerator=(3,), denominator=(0, 5), indices=(9, 10), positive=(0,), scale=-1),
+    },
+    AccrualPending: {18: _Formula(numerator=(3,), denominator=(0, 5, -2, -3), positive=(0,))},
+}
 
 
 @type_checker
@@ -124,18 +145,22 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     UncoveredPositionError
         If this version does not have the contract's risk formula.
     """
-    if cls_future.formula_id not in _DICT_FORMULAS:
+    dict_formulas = _DICT_BRANCHES[type(cls_future.start)]
+    if cls_future.formula_id not in dict_formulas:
         raise UncoveredPositionError(
             f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
         )
-    cls_formula = _DICT_FORMULAS[cls_future.formula_id]
+    cls_formula = dict_formulas[cls_future.formula_id]
     require(
         cls_formula.has_unit or cls_future.trading_unit == 1,
         message=f"{cls_future.symbol}: formula {cls_future.formula_id}: trading_unit must be 1",
     )
     dict_levels = {
         int_qualifier: _factor_levels(
-            cls_future, int_qualifier=int_qualifier, cls_scenarios=cls_scenarios
+            cls_future,
+            int_qualifier=int_qualifier,
+            cls_formula=cls_formula,
+            cls_scenarios=cls_scenarios,
         )
         for int_qualifier in (
             *cls_formula.numerator,
@@ -143,11 +168,12 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
             *cls_formula.converter,
             *cls_formula.indices,
             *cls_formula.accrual,
+            *cls_formula.outer,
         )
     }
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         arr_adjustments = (
-            _adjust_price(cls_formula, dict_levels=dict_levels)
+            _adjust_branch(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
             * float(cls_future.multiplier)
             * float(cls_future.trading_unit)
         )
@@ -160,7 +186,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
 
 @type_checker
 def _factor_levels(
-    cls_future: Future, *, int_qualifier: int, cls_scenarios: Scenarios
+    cls_future: Future, *, int_qualifier: int, cls_formula: _Formula, cls_scenarios: Scenarios
 ) -> NDArray[np.float64]:
     """Return the path of one term of the contract's formula.
 
@@ -170,6 +196,8 @@ def _factor_levels(
         The contract.
     int_qualifier : int
         B3's qualifier of the term.
+    cls_formula : _Formula
+        The formula that reads the term.
     cls_scenarios : Scenarios
         The scenarios.
 
@@ -192,7 +220,7 @@ def _factor_levels(
     _check_sign(
         arr_levels,
         int_qualifier=int_qualifier,
-        cls_formula=_DICT_FORMULAS[cls_future.formula_id],
+        cls_formula=cls_formula,
         str_name=f"{str_symbol}: {str_factor}",
     )
     return arr_levels
@@ -238,6 +266,71 @@ def _check_sign(
 
 
 @type_checker
+def _adjust_branch(
+    cls_future: Future, *, cls_formula: _Formula, dict_levels: _Levels
+) -> NDArray[np.float64]:
+    """Return the daily flow of the branch the contract is in.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+    cls_formula : _Formula
+        The formula.
+    dict_levels : _Levels
+        The path of each of its terms, by qualifier.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A column per day from D+1.
+    """
+    if isinstance(cls_future.start, AccrualPending):
+        return _adjust_pending(
+            cls_future.start, dict_levels=dict_levels, str_symbol=cls_future.symbol
+        )
+    return _adjust_price(cls_formula, dict_levels=dict_levels)
+
+
+@type_checker
+def _adjust_pending(
+    cls_start: AccrualPending, *, dict_levels: _Levels, str_symbol: str
+) -> NDArray[np.float64]:
+    """Return the flow of formula 18 before accrual starts.
+
+    The first day pays the value of the day, and each later day its change.
+
+    Parameters
+    ----------
+    cls_start : AccrualPending
+        The auction factor and the sessions until accrual starts.
+    dict_levels : _Levels
+        Qualifiers 0, 3, 5, -2 and -3.
+    str_symbol : str
+        Contract, for the message.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A column per day from D+1.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If accrual starts within the scenarios' days.
+    """
+    if cls_start.sessions_to_start < dict_levels[0].shape[1] - 1:
+        raise UncoveredPositionError(f"{str_symbol}: accrual starts within the scenarios' days")
+    arr_coupon, arr_spread = dict_levels[0] / dict_levels[-2], dict_levels[5] / dict_levels[-3]
+    arr_value = (
+        (1 / float(cls_start.auction_factor) - 1 / (arr_coupon * arr_spread))
+        * dict_levels[3]
+        / (dict_levels[-2] * dict_levels[-3])
+    )
+    return np.diff(arr_value[:, 1:], axis=1, prepend=0)
+
+
+@type_checker
 def _adjust_price(cls_formula: _Formula, *, dict_levels: _Levels) -> NDArray[np.float64]:
     """Return the daily change of the price, before the multiplier and the trading unit.
 
@@ -259,14 +352,9 @@ def _adjust_price(cls_formula: _Formula, *, dict_levels: _Levels) -> NDArray[np.
     ) / reduce(
         mul, [_replace_zero(dict_levels[int_term]) for int_term in cls_formula.denominator], 1.0
     )
-    arr_growth = reduce(
-        mul,
-        [
-            dict_levels[int_term][:, 1:] / _replace_zero(dict_levels[int_term][:, :-1])
-            for int_term in cls_formula.indices
-        ],
-        1.0,
-    ) * reduce(mul, [dict_levels[int_term][:, 1:] for int_term in cls_formula.accrual], 1.0)
+    arr_growth = _compound_growth(cls_formula.indices, dict_levels=dict_levels) * reduce(
+        mul, [dict_levels[int_term][:, 1:] for int_term in cls_formula.accrual], 1.0
+    )
     arr_rate = reduce(
         mul,
         [
@@ -275,7 +363,36 @@ def _adjust_price(cls_formula: _Formula, *, dict_levels: _Levels) -> NDArray[np.
         ],
         1.0,
     )
-    return (arr_price[:, 1:] - arr_growth * arr_price[:, :-1]) * arr_rate
+    arr_outer = _compound_growth(cls_formula.outer, dict_levels=dict_levels) * cls_formula.scale
+    return (arr_price[:, 1:] - arr_growth * arr_price[:, :-1]) * arr_rate * arr_outer
+
+
+@type_checker
+def _compound_growth(
+    tuple_terms: tuple[int, ...], *, dict_levels: _Levels
+) -> NDArray[np.float64] | float:
+    """Return the product of the day's change of each index.
+
+    Parameters
+    ----------
+    tuple_terms : tuple[int, ...]
+        Qualifiers of the indices.
+    dict_levels : _Levels
+        The path of each term, by qualifier.
+
+    Returns
+    -------
+    NDArray[np.float64] | float
+        A column per day from D+1, or ``1.0`` with no index.
+    """
+    return reduce(
+        mul,
+        [
+            dict_levels[int_term][:, 1:] / _replace_zero(dict_levels[int_term][:, :-1])
+            for int_term in tuple_terms
+        ],
+        1.0,
+    )
 
 
 @type_checker

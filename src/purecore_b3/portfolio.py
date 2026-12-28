@@ -33,6 +33,38 @@ from purecore_b3._internal.validation import (
 )
 
 
+@dataclass(frozen=True)
+class AccrualStarted(metaclass=TypeChecker):
+    """A swap future of risk formula ``13`` or ``18`` already accruing, B3's ``T0 < 0``."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class AccrualPending(metaclass=TypeChecker):
+    """A swap future of risk formula ``18`` not yet accruing, B3's ``T0 >= 0``.
+
+    Attributes
+    ----------
+    auction_factor : Decimal
+        B3's ``c_start``: the coupon traded at the auction, as the factor for the term from the
+        start of accrual to maturity, such as ``1.05``.
+    sessions_to_start : int
+        B3 trading sessions until accrual starts, counted like the days of the scenarios. It is
+        not ``T0``, which counts business days.
+    """
+
+    auction_factor: Decimal
+    sessions_to_start: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a factor that is not positive."""
+        validate_fields(self)
+        store_fields(self, dict_values={"sessions_to_start": int(self.sessions_to_start)})
+        require(
+            self.auction_factor.is_finite() and self.auction_factor > 0,
+            message="auction_factor must be positive and finite",
+        )
+
+
 @dataclass(frozen=True, kw_only=True)
 class Future(metaclass=TypeChecker):
     """A listed futures contract, with the parameters B3 publishes for it.
@@ -61,6 +93,9 @@ class Future(metaclass=TypeChecker):
         A contract this close to maturity, or closer, is also left out in a second calculation.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
+    start : AccrualStarted | AccrualPending | None
+        Only for risk formulas ``13`` and ``18``: whether accrual has started. ``None`` says
+        nothing, and those formulas are then not covered.
     """
 
     symbol: str
@@ -73,6 +108,7 @@ class Future(metaclass=TypeChecker):
     days_to_maturity: int
     near_maturity_days: int
     optimized_closeout: bool
+    start: AccrualStarted | AccrualPending | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
