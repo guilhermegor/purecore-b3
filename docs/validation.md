@@ -122,10 +122,11 @@ Os 10 mil cenários são públicos, um arquivo por fator dentro dos ZIP
 instrumentos vieram dos leitores públicos do `opendata-b3` (0.6.0), o CDI publicado do `opendata-bcb`
 (série SGS 12) e os calendários do `purecalendars`. Para os cenários não há leitor público
 (`opendata-b3#435`): foram lidos por um módulo privado do `opendata-b3` (`_internal.utils.remote_zip`),
-que baixa só o fator pedido. O simulador foi chamado pelo `integrations-b3`.
+que baixa só o fator pedido, e para esta
+conferência só os fatores `PRE` e CDI de cada sessão de dezembro. O simulador foi chamado pelo `integrations-b3`.
 
 O `core0` da `main` rodou fora do pacote, com os fatores de prazo do
-[#12](https://github.com/guilhermegor/purecore-b3/issues/12), ainda fora da `main`, o prazo de cada dia
+[#12](https://github.com/guilhermegor/purecore-b3/issues/12), o prazo de cada dia
 pelo calendário (ver [Decisões](decisions.md)) e encerramento a partir de D+2.
 
 | Carteira | `core0` | Simulador | Diferença | Cenário `core0` / B3 (a partir de 0) |
@@ -172,20 +173,51 @@ preciso mudar a fórmula.
 o mesmo que `t + 1`. A partir de D+4 o calendário dá um dia a mais (6, e não 5). Nas margens de 4 a 10
 dias de encerramento, o calendário reproduz 574 de 574, e `n - t - 1`, 139 de 576.
 
-### Segunda sessão: 18/12/2026
+### Todas as sessões de dezembro de 2026
 
-O fim de 18/12 não tem feriado logo depois, e os prazos foram escritos antes da comparação: de D+1 a
-D+10, 1, 2, 3, 5, 6, 7, 9, 10, 11 e 12 dias úteis. Só a curva `PRE` dessa data foi baixada, então a
-correção usa o CDI publicado, igual em todos os cenários.
+As 17 sessões de 01 a 23/12, cada uma com o `PRE`, o índice de CDI dos cenários e o `MT` do próprio
+dia, dias 2 a 10 de encerramento. Os prazos vêm do `purecalendars`: `DatesBRB3().is_working_day` diz
+se há sessão e `DatesBRAnbima().is_working_day`, se o dia conta para a taxa. O prazo de cada contrato
+hoje é o número de dias úteis até a primeira sessão do mês do vencimento. Cada célula traz quantas
+margens cabem no arredondamento e, entre parênteses, a diferença mediana e a pior, em reais. A de
+28/12 ainda não estava no servidor da B3.
 
-| Margens reproduzidas | Dia 2 | Dia 3 | Dias 4 a 10 |
-|----------------------|-------|-------|-------------|
-| calendário | 75 de 84 | 64 de 84 | 347 de 580 |
-| `n - t` | 75 de 84 | 64 de 84 | 93 de 584 |
-| `n - t - 1` | 18 de 84 | 17 de 84 | 254 de 582 |
-| 23/12, calendário, com o CDI publicado no lugar do dos cenários | 75 de 84 | 72 de 84 | 342 de 574 |
+Sem dia útil sem sessão no horizonte, o calendário e `n - t` são a mesma leitura:
 
-A última linha mostra que o que falta em 18/12 é o custo de usar um CDI constante.
+| Sessão | 1º dia útil sem sessão no horizonte | Margens | calendário | `n - t` | `n - t - 1` |
+|--------|-------------------------------------|---------|------------|---------|-------------|
+| 01/12 | nenhum | 756 | 756 (2,62 / 23,91) | 756 (2,62 / 23,91) | 144 (36,66 / 66,28) |
+| 02/12 | nenhum | 756 | 756 (2,81 / 23,31) | 756 (2,81 / 23,31) | 136 (37,27 / 66,45) |
+| 03/12 | nenhum | 756 | 756 (2,85 / 22,71) | 756 (2,85 / 22,71) | 158 (36,58 / 67,33) |
+| 04/12 | nenhum | 756 | 756 (2,78 / 20,03) | 756 (2,78 / 20,03) | 178 (36,73 / 65,51) |
+| 07/12 | nenhum | 756 | 756 (3,01 / 20,38) | 756 (3,01 / 20,38) | 154 (36,91 / 67,14) |
+| 08/12 | nenhum | 756 | 756 (2,86 / 22,46) | 756 (2,86 / 22,46) | 159 (36,94 / 67,08) |
+| 09/12 | nenhum | 756 | 756 (2,83 / 23,30) | 756 (2,83 / 23,30) | 148 (36,77 / 65,36) |
+
+Com um dia útil sem sessão no horizonte:
+
+| Sessão | 1º dia útil sem sessão no horizonte | Margens | calendário | `n - t` | `n - t - 1` |
+|--------|-------------------------------------|---------|------------|---------|-------------|
+| 10/12 | D+10 | 756 | 756 (3,03 / 23,43) | 693 (3,83 / 69,12) | 196 (35,23 / 65,02) |
+| 11/12 | D+9 | 756 | 756 (2,63 / 20,64) | 624 (4,19 / 68,74) | 284 (31,78 / 62,90) |
+| 14/12 | D+8 | 756 | 755 (2,79 / 19,12) | 568 (5,20 / 64,05) | 334 (27,50 / 62,89) |
+| 15/12 | D+7 | 754 | 754 (2,95 / 23,28) | 488 (9,97 / 126,02) | 330 (26,91 / 63,29) |
+| 16/12 | D+6 | 752 | 752 (3,05 / 22,00) | 404 (16,29 / 129,66) | 341 (26,41 / 66,63) |
+| 17/12 | D+5 | 750 | 750 (2,73 / 23,27) | 341 (27,93 / 126,78) | 346 (25,43 / 64,42) |
+| 18/12 | D+4 | 748 | 748 (3,18 / 22,74) | 266 (38,80 / 126,27) | 353 (23,04 / 64,11) |
+| 21/12 | D+3 | 746 | 746 (2,95 / 23,28) | 170 (45,71 / 129,13) | 362 (22,32 / 66,43) |
+| 22/12 | D+2 | 744 | 741 (2,90 / 25,03) | 109 (53,31 / 129,54) | 362 (22,07 / 66,49) |
+| 23/12 | D+1 | 742 | 742 (3,10 / 24,30) | 76 (57,80 / 127,15) | 306 (28,41 / 65,07) |
+
+No total, o calendário reproduz 12792 de 12796 margens, `n - t`
+9031 e `n - t - 1` 4291. As quatro margens que o calendário não reproduz
+(uma em 14/12 e três em 22/12) passam do arredondamento em no máximo R$ 0,05.
+
+**De onde vem o nível de hoje do CDI.** O dia 0 do índice de CDI dos cenários (fator 2924) é, nas 17
+sessões, o `IDIDI2009` que a B3 publica para a sessão, lido com o `BdiEconomicIndicatorsReader` do
+`opendata-b3`. Os dias seguintes mudam de um cenário para o outro. Por isso um CDI constante não
+reproduz todas as margens: em 18/12, com o CDI publicado repetido em todos os dias, o calendário
+reproduzia 486 de 748.
 
 ### Conferência do dólar com o `MT`
 
@@ -226,7 +258,7 @@ vencimentos curtos o envelope não separa os dois lados.
 
 ## Falta conferir
 
-A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o índice (#12), o futuro de fórmula 10 no
+A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o índice, o futuro de fórmula 10 no
 `core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
