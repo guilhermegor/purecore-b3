@@ -195,5 +195,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Imagem de capa: [foto no Pexels](https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/).</sub>
+<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Imagem de capa: [Rafael Minguet Delgado no Pexels](https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/).</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->
