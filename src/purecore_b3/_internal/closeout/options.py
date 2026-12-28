@@ -47,6 +47,7 @@ _TUPLE_B = (
 )
 _FLOAT_C1 = 2.506628274631
 _FLOAT_Z = 7.07106781186547
+_FLOAT_CUTOFF = 37.0
 _ARR_NODES, _ARR_WEIGHTS = np.polynomial.legendre.leggauss(20)
 
 
@@ -964,7 +965,7 @@ def _normal_cdf(arr_x: NDArray[np.float64]) -> NDArray[np.float64]:
         arr_exp * np.polyval(_TUPLE_A, arr_y) / np.polyval(_TUPLE_B, arr_y),
         arr_exp / (arr_fraction * _FLOAT_C1),
     )
-    arr_tail = np.where(arr_y > 37, 0.0, arr_tail)  # noqa: PLR2004
+    arr_tail = np.where(arr_y > _FLOAT_CUTOFF, 0.0, arr_tail)
     return np.where(arr_x > 0, 1 - arr_tail, arr_tail)
 
 
