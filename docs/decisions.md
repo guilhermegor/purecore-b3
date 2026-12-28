@@ -103,8 +103,8 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` ig
 
 ### Balcão: o que as fórmulas e o Manual definem por inteiro
 
-**Escolha:** começar pelos termos 151 e 152, pelas pontas de swap 121 e 122 e pela opção flexível sem
-barreira (181 a 184), como funções que ainda não entram em `calculate_risk`.
+**Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, sem barreira ou
+com barreira simples, como funções que ainda não entram em `calculate_risk`.
 
 **Leituras que nenhum documento diz:**
 
@@ -123,8 +123,19 @@ barreira (181 a 184), como funções que ainda não entram em `calculate_risk`.
 | swap ou termo que vence depois do dia da transferência e até D+T | o Manual só mostra a transferência em D+T. No `PG` de 23/12/2026, grupos de balcão permitem D+5 |
 | termos 153 e 154 | a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada |
 | termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
-| swap com data-base futura | `T − T0 + H` mistura o prazo antes da data-base |
-| pontas 123 a 126, opção 185 e barreiras | definidas, ainda não implementadas |
+| pontas 121 e 122 com data-base futura | ainda não implementado |
+| pontas 123 a 126 com data-base dentro do encerramento | depois dela o expoente impresso passa a contar de D+0, antes da data-base |
+| barreiras knock-in e knock-out (seção 3.5 c a g) | contradição da versão 1.22, descrita abaixo |
+
+**A contradição das barreiras:** a fórmula de Garman (p. 38) usa `S e^(−cT)`. As variáveis das barreiras (p. 57-58) usam
+`S e^((c−i)T)` e `μ = (c − σ²/2) / σ²`, em que `c` faz o papel de `i − c`. Com o mesmo `c`, knock-in mais
+knock-out sem rebate não dá a opção simples. A versão 1.19 imprimia `S e^(−cT)` e `μ = (i − c − σ²/2) / σ²`, que
+fechava. Nenhuma das leituras é escolhida.
+
+**Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
+(dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a
+taxa pelo acréscimo desde a data-base, porque a p. 49 não imprime essa condição; a taxa de câmbio zero é
+recusada, em vez de trocada pelo valor mínimo.
 
 **Como conferir:** [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py):
 paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
