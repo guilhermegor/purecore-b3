@@ -22,8 +22,8 @@ publica o dado.
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); `1` se a fórmula não tem | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
 | `minimum_closeout_day` | primeiro dia em que o contrato pode ser encerrado | `PG`, `PRAZO_MINIMO_PARA_ENCERRAMENTO` |
-| `days_to_maturity` | dias úteis até o vencimento | |
-| `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
+| `days_to_maturity` | sessões de negociação até o vencimento: [`closeout_terms`](calendar.md) conta | |
+| `near_maturity_days` | a partir de quantas sessões o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 
 Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `7` curva forward e
@@ -53,7 +53,8 @@ coluna 0 é o nível de hoje, e a coluna `t` é o nível em D+t. A mesma linha �
 todas as matrizes.
 
 Os valores são **níveis**, não choques. Juro e custo de carregamento são fatores para o prazo que
-falta até o vencimento, como `1.0133`, e não taxas anuais. `horizon` devolve o último dia.
+falta até o vencimento, como `1.0133`, e não taxas anuais. O prazo de cada coluna vem de
+[`closeout_terms`](calendar.md), e não de `prazo de hoje - t`. `horizon` devolve o último dia.
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
 carregamento zero ou negativo levanta `ValueError`. Se ele já venceu, repita o último valor, que não entra na conta.

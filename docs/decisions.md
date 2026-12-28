@@ -209,6 +209,34 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
 
+### O prazo de cada dia vem de datas
+
+**Decisão do dono, 28/12/2026:** `closeout_terms` recebe a data do cálculo, o vencimento e o último dia
+do encerramento, e conta os prazos. O `purecalendars` é dependência **obrigatória**, e só
+`_internal/utils/dates.py` o importa. Contar à mão é fácil de errar: com o prazo caindo um dia útil
+por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, as 742
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+**Leitura, nenhum documento a escreve:** o dia `t` dos cenários é a `t`-ésima sessão de negociação, e
+`days_to_maturity` e `near_maturity_days` contam **sessões** (`WRKG_DAYS`), porque o cálculo os compara
+com as colunas dos cenários. As curvas contam dias úteis da taxa (`WDRWL_DAYS`). O Manual não diz qual
+calendário: [seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253) e [seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
+
+**Como conferir:** no arquivo de instrumentos de 23/12/2026, o `DOLG27` tem `WDRWL_DAYS` 26 e
+`WRKG_DAYS` 24, o `DI1F27` 6 e 4, e o `DI1F28` 257 e 253. São os casos de
+[`test_calendar.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_calendar.py).
+
+**Limites:** o calendário é calculado por regra (feriados nacionais, 24/12 e o último dia útil do ano),
+não é o publicado pela B3. Um fechamento extraordinário não aparece. Até 2021 a B3 também fechava em
+feriados de São Paulo, que ele não tira: datas de cálculo antigas não foram conferidas.
+
+**Rejeitado:** dependência opcional; receber o prazo já contado; um campo novo em `Scenarios`.
+
+**Custo:** o `purecalendars` traz o `pandas`. Numa instalação limpa do Python 3.11 no Linux, o
+`site-packages` passou de 109 MB para 210 MB. `import purecore_b3.core0` continua sem carregar o
+`pandas`; importar `purecore_b3.calendar` custa perto de um segundo, medido numa máquina de
+desenvolvimento.
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |

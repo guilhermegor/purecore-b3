@@ -31,6 +31,8 @@ nem chama sistema algum.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
   ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja
   [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
+- **Prazos a partir de datas:** `closeout_terms` conta sessões, dias úteis e dias corridos de cada
+  dia do encerramento.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
@@ -78,25 +80,15 @@ no lugar, rode o `init` por `bash bin/poe_exec.sh init`, para que o bundle de CA
 ### Uso
 
 ```python
+from datetime import date
 from decimal import Decimal
 
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.calendar import closeout_terms
 from purecore_b3.core0 import calculate_risk
 
-corn = Future(
-    symbol="CCMH27",
-    formula_id=10,  # futuro baseado em curva forward
-    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
-    multiplier=Decimal(450),
-    trading_unit=Decimal(1),
-    daily_liquidity_limit=Decimal(2000),
-    minimum_closeout_day=2,
-    days_to_maturity=54,
-    near_maturity_days=3,
-    optimized_closeout=False,
-)
 scenarios = Scenarios(
     {
         "milho": np.array(
@@ -108,6 +100,23 @@ scenarios = Scenarios(
     }
 )
 
+terms = closeout_terms(
+    date(2026, 12, 23),  # data do cálculo
+    maturity=date(2027, 3, 15),
+    last_day=scenarios.horizon,
+)
+corn = Future(
+    symbol="CCMH27",
+    formula_id=10,  # futuro baseado em curva forward
+    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(2000),
+    minimum_closeout_day=2,
+    days_to_maturity=terms.trading_sessions[0],  # em sessões de negociação
+    near_maturity_days=3,
+    optimized_closeout=False,
+)
 result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
 print(result.risk)  # 24660.00
 print(result.worst_scenario)  # 0
