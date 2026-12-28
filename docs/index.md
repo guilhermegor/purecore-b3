@@ -38,22 +38,29 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuro de taxa de câmbio (fórmula 1), DI1 (6), índice (8) e curva forward (10) | coberto |
+| Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 | coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
-| Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
+| Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
+
+O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
+[Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+
+A versão 1.19 não define as fórmulas 14, 23 e 24. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, define a 23 e a
+24, que ainda não são cobertas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não
+lista mais a fórmula 4.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
 !!! warning "Duas exceções que o pacote não percebe"
     Nos dois casos abaixo o resultado pode sair errado sem aviso.
 
-    **DOL e WDO a 3 dias úteis ou menos do vencimento:** a B3 passa a liquidez para o vencimento seguinte, e
-    o pacote usa o mesmo limite todos os dias. Veja
+    **DOL e WDO a 3 sessões ou menos do vencimento, e DDI a 4 ou menos:** a B3 passa a liquidez para o
+    vencimento seguinte, e o pacote usa o mesmo limite todos os dias. Veja
     [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
 
     **Fator de risco independente:** o contrato é calculado como os outros. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)

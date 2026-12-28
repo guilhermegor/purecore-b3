@@ -265,9 +265,16 @@ def test_amount_stored_just_below_the_cent_keeps_it() -> None:
 
 def test_adjustment_too_large_for_a_float_raises() -> None:
     """An infinite adjustment would end as a margin that is not a number."""
-    cls_future = replace(FORWARD, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_future = replace(DOLLAR, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_scenarios = Scenarios(
+        {
+            "dollar": _path(70, 69, 68, 68),
+            "rate": _path(1, 1, 1, 1),
+            "coupon": _path(1, 1, 1, 1),
+        }
+    )
     with pytest.raises(ValueError, match="amount is too large"):
-        daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
+        daily_adjustments(cls_future, cls_scenarios=cls_scenarios)
 
 
 def test_precision_of_the_caller_does_not_change_the_margin() -> None:
@@ -295,7 +302,7 @@ def test_amount_is_truncated_to_cents() -> None:
 @pytest.mark.parametrize(
     ("dict_change", "str_message"),
     [
-        ({"formula_id": 2}, "risk formula 2 is not covered"),
+        ({"formula_id": 13}, "risk formula 13 is not covered"),
         ({"daily_liquidity_limit": Decimal(0)}, "does not close and settle"),
         ({"daily_liquidity_limit": Decimal(5)}, "does not close and settle"),
         ({"days_to_maturity": 1}, "matures before the closeout ends"),
