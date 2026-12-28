@@ -391,14 +391,75 @@ def test_set_the_rule_disregards(legs: tuple[options.OptionLeg, ...]) -> None:
     assert _minimum(*legs) == {}
 
 
+@pytest.mark.parametrize(
+    ("is_call", "strikes"),
+    [(True, (60.0, 125.0, 130.0)), (False, (140.0, 75.0, 70.0))],
+    ids=["call", "put"],
+)
+def test_net_short_share_applies_to_what_is_left_of_each_short(
+    *, is_call: bool, strikes: tuple[float, float, float]
+) -> None:
+    """The long covers the far short; only the near one is net short, and all of it."""
+    float_near, float_long, float_far = strikes
+    dict_got = _minimum(
+        _leg(
+            float_near,
+            int_quantity=-3,
+            is_call=is_call,
+            scenario_premium=0.13479,
+            market_premium=0.95204,
+        ),
+        _leg(
+            float_long,
+            int_quantity=3,
+            is_call=is_call,
+            scenario_premium=1.39752,
+            market_premium=0.61174,
+        ),
+        _leg(
+            float_far,
+            int_quantity=-1,
+            is_call=is_call,
+            scenario_premium=2.96104,
+            market_premium=0.24974,
+        ),
+        envelope_down=-0.15,
+        envelope_up=0.15,
+        minimum_delta=0.05,
+    )
+    assert dict_got == {is_call: pytest.approx(-(3 * (0.75 + 0.95204) + 2.96104))}
+
+
 def test_covering_choice_the_document_does_not_state_raises() -> None:
-    """Five long contracts, two different short positions beyond them."""
+    """Five long contracts, two short positions beyond them that the rule values differently."""
     with pytest.raises(UncoveredPositionError, match="not stated"):
         _minimum(
             _leg(120.0, int_quantity=5),
             _leg(130.0, int_quantity=-10),
-            _leg(140.0, int_quantity=-10),
+            _leg(140.0, int_quantity=-10, market_premium=2.0),
         )
+
+
+def test_covering_choice_among_overlapping_longs_raises() -> None:
+    """The farther long reaches two shorts, and which one it removes changes the margin."""
+    with pytest.raises(UncoveredPositionError, match="not stated"):
+        _minimum(
+            _leg(120.0, int_quantity=1),
+            _leg(135.0, int_quantity=1),
+            _leg(130.0, int_quantity=-1),
+            _leg(140.0, int_quantity=-1),
+            _leg(150.0, int_quantity=-2, market_premium=2.0),
+        )
+
+
+def test_covering_choice_with_the_same_margin_is_not_refused() -> None:
+    """Both shorts gain the same from the rule, so the choice does not matter."""
+    dict_got = _minimum(
+        _leg(120.0, int_quantity=5),
+        _leg(130.0, int_quantity=-10),
+        _leg(140.0, int_quantity=-10),
+    )
+    assert dict_got == {True: pytest.approx(-27.5)}
 
 
 def test_long_that_covers_every_short_beyond_it_is_not_a_choice() -> None:

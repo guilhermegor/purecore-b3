@@ -219,7 +219,7 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
    `K_max`, somando compras e vendas do mesmo ativo-objeto e vencimento. Só segue se ele for negativo e sair
    além de um limite ([p. 86 a 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=86)).
 4. Saem as opções compradas além do limite, e a mesma quantidade das lançadas ainda mais longe. Da sobra,
-   cada lançada tem a fração `1 − titulares / lançadoras` liquidamente vendida ([p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)).
+   cada lançada tem a fração `1 − titulares / lançadoras` do que restou nela liquidamente vendida ([p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)).
 5. Prêmio mínimo: `S × δ_min × |Env| + P_p` ([p. 90](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=90)).
 6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
    ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).

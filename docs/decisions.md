@@ -188,7 +188,9 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | passo 2.a, p. 86 | "`S_i > K^LimiteSup`" para compra, com `S_i` definido como o preço do ativo-objeto | compara o **preço de exercício**. Como está impresso, nunca seria verdade, e o título do passo e o passo 4.b falam do exercício |
 | conjuntos, p. 86 a 89 | o passo 3 agrupa por ativo-objeto e vencimento; os passos 2 e 4, também por mercado | o payoff soma compras e vendas; a seleção e a quantidade líquida separam as duas |
 | passo 3.e, p. 88 | não diz o que fazer quando vários preços dão o mesmo pior payoff | basta um deles estar além do limite, o que só pode aumentar a margem |
-| passo 4.c, p. 89 | não diz **quais** lançadas saem quando há mais de uma ao alcance | levanta `UncoveredPositionError` se a escolha mudar o resultado |
+| passo 4.c, p. 89 | não diz **quais** lançadas saem, nem em que ordem as titulares excluídas as alcançam | saem tantas quantas for possível. A margem é calculada com as duas escolhas extremas, e levanta `UncoveredPositionError` se elas diferirem |
+| passo 4.e, p. 89 | "quantidade total" das lançadas do conjunto selecionado | `P` e `Q_liq` usam a quantidade que **sobra** depois dos passos 4.b e 4.c, em cada posição |
+| passo 6, p. 91 | não diz como vale a quantidade excluída no passo 4.c | continua no prêmio do cenário `P_cen`: ela não entra em `Q_liq` |
 | payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
 | fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
 | preço neutro | "cenário neutro do CORE" | entra como argumento |

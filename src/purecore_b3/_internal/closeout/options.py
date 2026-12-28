@@ -1109,6 +1109,9 @@ def _set_value(
 ) -> float | None:
     """Return ``M*`` of the calls or of the puts.
 
+    The document does not say which short positions a long one covers. The margin is linear in
+    what is covered, so the two extreme choices bound every other one.
+
     Parameters
     ----------
     legs : Sequence[OptionLeg]
@@ -1124,13 +1127,129 @@ def _set_value(
     -------
     float | None
         Reais, or ``None`` when the rule disregards the set.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the choice of covered short positions changes the result.
     """
-    float_share = _net_short_share(legs, float_limit=float_limit)
-    if float_share == 0:
+    if not _is_net_short(legs, float_limit=float_limit):
         return None
     float_return = cls_underlying.envelope_up if legs[0].is_call else cls_underlying.envelope_down
     float_floor = cls_underlying.price * cls_underlying.minimum_delta * abs(float_return)
-    return max(_short_value(legs, float_share=float_share, float_floor=float_floor), float_payoff)
+    list_values = [
+        max(
+            _value_covering(
+                legs,
+                float_limit=float_limit,
+                float_floor=float_floor,
+                float_preference=float_preference,
+            ),
+            float(float_payoff),
+        )
+        for float_preference in (1.0, -1.0)
+    ]
+    _require_one_result(list_values)
+    return list_values[0]
+
+
+@type_checker
+def _require_one_result(list_values: list[float]) -> None:
+    """Raise when the choice of covered short positions changes the margin.
+
+    Parameters
+    ----------
+    list_values : list[float]
+        ``M*`` of the two extreme choices.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If they differ.
+    """
+    if not np.isclose(list_values[0], list_values[1], rtol=1e-12, atol=1e-9):
+        raise UncoveredPositionError(
+            "minimum margin: which short options a long one covers is not stated"
+        )
+
+
+@type_checker
+def _is_net_short(legs: Sequence[OptionLeg], *, float_limit: float) -> bool:
+    """Return whether the minimum margin applies to the calls or to the puts, steps 2 and 4.
+
+    How many contracts are covered does not depend on which ones are chosen.
+
+    Parameters
+    ----------
+    legs : Sequence[OptionLeg]
+        Calls only, or puts only, of one underlying and maturity.
+    float_limit : float
+        Limit strike of the set.
+
+    Returns
+    -------
+    bool
+        Whether a short is beyond the limit and more is left short than long.
+    """
+    dict_used = _covered_contracts(
+        legs, float_limit=float_limit, float_floor=0.0, float_preference=1.0
+    )
+    is_beyond = any(
+        cls_leg.quantity < 0 and _distance_beyond(cls_leg, strike=float_limit) > 0
+        for cls_leg in legs
+    )
+    int_left = sum(int_quantity for _, int_quantity in _shorts_left(legs, dict_used=dict_used))
+    return is_beyond and int_left > _long_within(legs, float_limit=float_limit)
+
+
+@type_checker
+def _shorts_left(
+    legs: Sequence[OptionLeg], *, dict_used: dict[int, int]
+) -> list[tuple[OptionLeg, int]]:
+    """Return each short position and the contracts left in it after step 4.c.
+
+    Parameters
+    ----------
+    legs : Sequence[OptionLeg]
+        Calls only, or puts only.
+    dict_used : dict[int, int]
+        Contracts removed, by the index of the position.
+
+    Returns
+    -------
+    list[tuple[OptionLeg, int]]
+        Positions and positive quantities.
+    """
+    return [
+        (cls_leg, int(-cls_leg.quantity - dict_used.get(int_index, 0)))
+        for int_index, cls_leg in enumerate(legs)
+        if cls_leg.quantity < 0
+    ]
+
+
+@type_checker
+def _long_within(legs: Sequence[OptionLeg], *, float_limit: float) -> int:
+    """Return the long contracts that are not beyond the limit, what step 4.b keeps.
+
+    Parameters
+    ----------
+    legs : Sequence[OptionLeg]
+        Calls only, or puts only.
+    float_limit : float
+        Limit strike of the set.
+
+    Returns
+    -------
+    int
+        Contracts.
+    """
+    return int(
+        sum(
+            cls_leg.quantity
+            for cls_leg in legs
+            if cls_leg.quantity > 0 and _distance_beyond(cls_leg, strike=float_limit) <= 0
+        )
+    )
 
 
 @type_checker
@@ -1211,35 +1330,6 @@ def _worst_payoff(
 
 
 @type_checker
-def _net_short_share(legs: Sequence[OptionLeg], *, float_limit: float) -> float:
-    """Return the share of each short position of a set that is net short, B3's ``P`` applied.
-
-    Parameters
-    ----------
-    legs : Sequence[OptionLeg]
-        Calls only, or puts only, of one underlying and maturity.
-    float_limit : float
-        Limit strike of the set.
-
-    Returns
-    -------
-    float
-        Net short quantity over the whole short quantity; zero when the set is disregarded.
-    """
-    list_shorts = [cls_leg for cls_leg in legs if cls_leg.quantity < 0]
-    if not any(_distance_beyond(cls_leg, strike=float_limit) > 0 for cls_leg in list_shorts):
-        return 0.0
-    int_short = -sum(cls_leg.quantity for cls_leg in list_shorts)
-    int_long = sum(
-        cls_leg.quantity
-        for cls_leg in legs
-        if cls_leg.quantity > 0 and _distance_beyond(cls_leg, strike=float_limit) <= 0
-    )
-    int_left = int_short - _covered_quantity(legs, float_limit=float_limit)
-    return max(int_left - int_long, 0) / int_short
-
-
-@type_checker
 def _distance_beyond(cls_leg: OptionLeg, *, strike: float) -> float:
     """Return how far out of the money a strike is from another: up for a call, down for a put.
 
@@ -1259,8 +1349,63 @@ def _distance_beyond(cls_leg: OptionLeg, *, strike: float) -> float:
 
 
 @type_checker
-def _covered_quantity(legs: Sequence[OptionLeg], *, float_limit: float) -> int:
-    """Return how many short contracts the disregarded long ones remove, step 4.c.
+def _value_covering(
+    legs: Sequence[OptionLeg],
+    *,
+    float_limit: float,
+    float_floor: float,
+    float_preference: float,
+) -> float:
+    """Return the value of the shorts of a set for one choice of covered contracts.
+
+    The covered contracts keep the scenario premium. The net short share, ``P``, is that of what
+    is left, and applies to what is left of each short position.
+
+    Parameters
+    ----------
+    legs : Sequence[OptionLeg]
+        Calls only, or puts only, of one underlying and maturity, net short.
+    float_limit : float
+        Limit strike of the set.
+    float_floor : float
+        ``S × delta × |envelope|``, per unit of the underlying.
+    float_preference : float
+        ``1`` covers first the shorts the rule raises most, ``-1`` those it raises least.
+
+    Returns
+    -------
+    float
+        Reais, negative.
+    """
+    dict_used = _covered_contracts(
+        legs,
+        float_limit=float_limit,
+        float_floor=float_floor,
+        float_preference=float_preference,
+    )
+    list_left = _shorts_left(legs, dict_used=dict_used)
+    int_left = sum(int_quantity for _, int_quantity in list_left)
+    float_share = (int_left - _long_within(legs, float_limit=float_limit)) / int_left
+    return float(
+        sum(
+            _short_value(cls_leg, float_net=int_quantity * float_share, float_floor=float_floor)
+            for cls_leg, int_quantity in list_left
+        )
+    )
+
+
+@type_checker
+def _covered_contracts(
+    legs: Sequence[OptionLeg],
+    *,
+    float_limit: float,
+    float_floor: float,
+    float_preference: float,
+) -> dict[int, int]:
+    """Return the short contracts the disregarded long ones remove, step 4.c.
+
+    The farthest long one reaches the fewest shorts, so it chooses first and as many contracts
+    as possible are removed.
 
     Parameters
     ----------
@@ -1268,67 +1413,55 @@ def _covered_quantity(legs: Sequence[OptionLeg], *, float_limit: float) -> int:
         Calls only, or puts only, of one underlying and maturity.
     float_limit : float
         Limit strike of the set.
+    float_floor : float
+        ``S × delta × |envelope|``, per unit of the underlying.
+    float_preference : float
+        ``1`` covers first the shorts the rule raises most, ``-1`` those it raises least.
 
     Returns
     -------
-    int
-        Short contracts removed.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If only part of the short positions can be removed and more than one could be chosen.
+    dict[int, int]
+        Contracts removed, by the index of the position.
     """
     list_far = [
         cls_leg
         for cls_leg in legs
         if cls_leg.quantity > 0 and _distance_beyond(cls_leg, strike=float_limit) > 0
     ]
-    int_covered = 0
     dict_used: dict[int, int] = {}
     for cls_long in sorted(list_far, key=lambda cls_leg: -_distance_beyond(cls_leg, strike=0.0)):
-        int_left = cls_long.quantity
         list_beyond = [
             (int_index, cls_leg)
             for int_index, cls_leg in enumerate(legs)
             if cls_leg.quantity < 0 and _distance_beyond(cls_leg, strike=cls_long.strike) > 0
         ]
-        int_open = sum(-cls_leg.quantity - dict_used.get(i, 0) for i, cls_leg in list_beyond)
-        int_taken = min(int_left, int_open)
-        _require_one_choice(list_beyond, int_taken=int_taken, int_open=int_open)
-        _take(dict_used, list_beyond=list_beyond, int_taken=int_taken)
-        int_covered += int_taken
-    return int_covered
+        list_beyond.sort(
+            key=lambda tuple_short: (
+                -float_preference * _raise_per_contract(tuple_short[1], float_floor=float_floor)
+            )
+        )
+        _take(dict_used, list_beyond=list_beyond, int_taken=cls_long.quantity)
+    return dict_used
 
 
 @type_checker
-def _require_one_choice(
-    list_beyond: list[tuple[int, OptionLeg]], *, int_taken: int, int_open: int
-) -> None:
-    """Raise when the document leaves open which short contracts are removed.
+def _raise_per_contract(cls_leg: OptionLeg, *, float_floor: float) -> float:
+    """Return how much the minimum premium adds to one short contract.
 
     Parameters
     ----------
-    list_beyond : list[tuple[int, OptionLeg]]
-        Short positions a long one reaches.
-    int_taken : int
-        Contracts to remove.
-    int_open : int
-        Contracts that could be removed.
+    cls_leg : OptionLeg
+        The position.
+    float_floor : float
+        ``S × delta × |envelope|``, per unit of the underlying.
 
-    Raises
-    ------
-    UncoveredPositionError
-        If there is a choice between different positions.
+    Returns
+    -------
+    float
+        Reais, zero when the scenario premium is already above the minimum.
     """
-    set_kinds = {
-        (cls_leg.strike, cls_leg.multiplier, cls_leg.scenario_premium, cls_leg.market_premium)
-        for _, cls_leg in list_beyond
-    }
-    if 0 < int_taken < int_open and len(set_kinds) > 1:
-        raise UncoveredPositionError(
-            "minimum margin: which short options a long one covers is not stated"
-        )
+    float_minimum = float_floor * cls_leg.multiplier + cls_leg.market_premium
+    return float(max(float_minimum - cls_leg.scenario_premium, 0.0))
 
 
 @type_checker
@@ -1353,15 +1486,15 @@ def _take(
 
 
 @type_checker
-def _short_value(legs: Sequence[OptionLeg], *, float_share: float, float_floor: float) -> float:
-    """Return the value of the short positions of a set with the minimum premium.
+def _short_value(cls_leg: OptionLeg, *, float_net: float, float_floor: float) -> float:
+    """Return the value of one short position with the minimum premium.
 
     Parameters
     ----------
-    legs : Sequence[OptionLeg]
-        Calls only, or puts only, of one underlying and maturity.
-    float_share : float
-        Net short share of each short position.
+    cls_leg : OptionLeg
+        The position.
+    float_net : float
+        Its net short contracts, positive.
     float_floor : float
         ``S × delta × |envelope|``, per unit of the underlying.
 
@@ -1370,12 +1503,10 @@ def _short_value(legs: Sequence[OptionLeg], *, float_share: float, float_floor: 
     float
         Reais, negative.
     """
-    float_value = 0.0
-    for cls_leg in (cls_leg for cls_leg in legs if cls_leg.quantity < 0):
-        float_minimum = float_floor * cls_leg.multiplier + cls_leg.market_premium
-        float_net = cls_leg.quantity * float_share
-        float_value += min(
+    float_minimum = float_floor * cls_leg.multiplier + cls_leg.market_premium
+    return float(
+        min(
             cls_leg.quantity * cls_leg.scenario_premium,
-            (cls_leg.quantity - float_net) * cls_leg.scenario_premium + float_net * float_minimum,
+            (cls_leg.quantity + float_net) * cls_leg.scenario_premium - float_net * float_minimum,
         )
-    return float_value
+    )
