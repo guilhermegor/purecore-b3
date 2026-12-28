@@ -222,10 +222,9 @@ por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, a
 com as colunas dos cenários. As curvas contam dias úteis da taxa (`WDRWL_DAYS`). O Manual não diz qual
 calendário: [seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253) e [seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
 
-**Vencimento sem sessão levanta erro:** no arquivo de instrumentos de 23/12/2026, os 624 futuros com
-vencimento de hoje em diante vencem num dia com sessão. Um vencimento em 24/12 ou num sábado é, então,
-uma data errada, e contá-la daria um prazo sem aviso. **Rejeitado:** contar até o dia útil anterior ou
-seguinte.
+**Vencimento:** um que não é dia útil da taxa, como 25/12 ou um sábado, levanta `ValueError`: quase
+sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado. No arquivo de
+instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de hoje em diante vence num dia assim.
 
 **Conferência com o mesmo arquivo:** os dias úteis da taxa batem com `WDRWL_DAYS` nos 624 futuros. As
 sessões batem com `WRKG_DAYS` em 622: no `DAPK55` e no `DAPQ60`, que vencem em 2055 e 2060, a B3 conta 2

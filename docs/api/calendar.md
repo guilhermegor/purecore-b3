@@ -12,7 +12,7 @@ encerramento, a partir de datas. Não baixa nada: o calendário é calculado.
 | Argumento | Descrição |
 |-----------|-----------|
 | `session_date` | data do cálculo (`datetime.date`), um dia com sessão de negociação |
-| `maturity` | data de vencimento do contrato (`datetime.date`), um dia com sessão de negociação |
+| `maturity` | data de vencimento do contrato (`datetime.date`), um dia útil da taxa; pode ser um dia sem sessão |
 | `last_day` | último dia do encerramento, o `T` da B3: `Scenarios.horizon` |
 
 Devolve um `CloseoutTerms`.
@@ -31,7 +31,12 @@ D+t. Um prazo conta os dias depois de uma data, até o vencimento, inclusive.
 
 No dia do vencimento e depois dele, os três prazos são `0`, nunca negativos.
 
+Num vencimento sem sessão, como 24/12, `trading_sessions` chega a `0` antes do dia do vencimento.
+
 ### Prazo zero e as curvas
+
+Vale para o contrato que vence dentro do encerramento. O `core0` recusa de qualquer modo a posição cujo
+encerramento passa do vencimento.
 
 [`interpolate_curve`](curves.md) **recusa** o prazo `0`, que está fora de qualquer curva. Interpole só as
 colunas antes do vencimento e complete o fator de juro ou de custo de carregamento com `1`:
@@ -54,7 +59,7 @@ Um preço forward no vencimento não é `1`: veja [Curvas](curves.md#prazo-fora-
 | Erro | Quando |
 |------|--------|
 | `TypeError` | uma data com hora (`datetime`) ou um argumento de outro tipo |
-| `ValueError` | data do cálculo ou vencimento sem sessão, vencimento antes da data do cálculo, `last_day` não positivo, ou data fora de 2001 a 2099 |
+| `ValueError` | data do cálculo sem sessão, vencimento que não é dia útil da taxa ou é anterior a ela, `last_day` não positivo, ou data fora de 2001 a 2099 |
 
 ## Custo
 

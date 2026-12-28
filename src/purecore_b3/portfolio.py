@@ -61,7 +61,8 @@ class Future(metaclass=TypeChecker):
         as ``trading_sessions[0]``. A reading no document states, see ``docs/decisions.md``.
     near_maturity_days : int
         A contract this many sessions from maturity, or fewer, is also left out in a second
-        calculation. The same scale as ``days_to_maturity``, and the same reading.
+        calculation. The same scale as ``days_to_maturity``. B3 names no calendar, and sessions
+        are the side that never lowers the margin.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
     """

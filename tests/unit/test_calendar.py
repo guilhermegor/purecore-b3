@@ -98,6 +98,12 @@ def test_nothing_is_left_from_the_maturity_on() -> None:
     )
 
 
+def test_a_maturity_on_a_business_day_without_a_session_is_counted() -> None:
+    """24 December counts for the rate and has no session."""
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 24), last_day=1)
+    assert (cls_terms.rate_business_days, cls_terms.trading_sessions) == ((1, 0), (0, 0))
+
+
 def test_a_closeout_crosses_into_the_next_year() -> None:
     """The sessions after the maturity's year are still counted."""
     cls_terms = count_closeout_terms(date(2026, 12, 30), maturity=date(2026, 12, 30), last_day=1)
@@ -107,14 +113,14 @@ def test_a_closeout_crosses_into_the_next_year() -> None:
 @pytest.mark.parametrize(
     ("date_session", "date_maturity", "int_last_day", "str_message"),
     [
-        (date(2026, 12, 24), date(2027, 2, 1), 10, "calculation date has no trading session"),
+        (date(2026, 12, 24), date(2027, 2, 1), 10, "no trading session on the calculation date"),
         (DATE_SESSION, date(2026, 12, 22), 10, "maturity is before"),
         (date(2000, 12, 28), date(2027, 2, 1), 10, "2001 to 2099"),
         (DATE_SESSION, date(2100, 1, 4), 10, "2001 to 2099"),
         (date(2099, 12, 30), date(2099, 12, 30), 10, "2001 to 2099"),
         (DATE_SESSION, date(2027, 2, 1), 0, "last_day must be positive"),
-        (DATE_SESSION, date(2026, 12, 24), 10, "maturity has no trading session"),
-        (DATE_SESSION, date(2027, 1, 30), 10, "maturity has no trading session"),
+        (DATE_SESSION, date(2026, 12, 25), 10, "2026-12-25: the maturity is not a business day"),
+        (DATE_SESSION, date(2027, 1, 30), 10, "2027-01-30: the maturity is not a business day"),
     ],
 )
 def test_a_wrong_input_raises(
