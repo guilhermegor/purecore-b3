@@ -527,3 +527,27 @@ def test_each_independent_set_picks_its_own_worst_scenario(*, tuple_case: tuple)
         for str_symbol, str_set, quantity in list_contracts
     ]
     assert calculate_risk(positions, scenarios=_SETS).risk == Decimal(str_margin)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [(DI1, 1), (DI1, 9), (DOLLAR, 2)],
+    ids=["di1-rate", "di1-index", "carry"],
+)
+def test_independent_factor_that_divides_the_price_raises(*, tuple_case: tuple) -> None:
+    """The inferior end would be a gain for a long position.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A contract, and the qualifier declared independent.
+    """
+    cls_base, int_qualifier = tuple_case
+    cls_future = replace(cls_base, independent_factors=frozenset({int_qualifier}))
+    arr_flat = _path(1, 1, 1, 1)
+    cls_scenarios = Scenarios(
+        {name: arr_flat for name in cls_future.risk_factors.values()},
+        envelopes={name: (np.ones(3), np.ones(3)) for name in cls_future.risk_factors.values()},
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)

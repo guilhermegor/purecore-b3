@@ -58,12 +58,14 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     Raises
     ------
     UncoveredPositionError
-        If this version does not have the contract's risk formula.
+        If this version does not have the contract's risk formula, or the contract declares
+        independent a term that does not multiply the price.
     """
     if cls_future.formula_id not in _DICT_FORMULAS:
         raise UncoveredPositionError(
             f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
         )
+    _check_independent_terms(cls_future)
     tuple_qualifiers, fn_adjust = _DICT_FORMULAS[cls_future.formula_id]
     dict_levels = {
         int_qualifier: _factor_levels(
@@ -80,6 +82,33 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
+
+
+@type_checker
+def _check_independent_terms(cls_future: Future) -> None:
+    """Refuse an independent factor in a term that does not multiply the price.
+
+    Equation 7.45 gives a long position the inferior envelope, which is its losing side only when
+    the price rises with the factor.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a declared qualifier divides the price, or its effect is not known.
+    """
+    set_others = cls_future.independent_factors - _DICT_MULTIPLYING.get(
+        cls_future.formula_id, frozenset()
+    )
+    if set_others:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: an independent factor in a term that does not multiply the "
+            f"price is not covered: qualifiers {sorted(set_others)}"
+        )
 
 
 @type_checker
@@ -178,6 +207,11 @@ def _adjust_di1(dict_levels: _Levels) -> NDArray[np.float64]:
 
 
 _TUPLE_CARRIED = (_INT_UNDERLYING, _INT_RATE, _INT_CARRY)
+_DICT_MULTIPLYING = {
+    1: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    8: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    10: frozenset({_INT_FORWARD}),
+}
 _DICT_FORMULAS: dict[int, tuple[tuple[int, ...], Callable[[_Levels], NDArray[np.float64]]]] = {
     1: (_TUPLE_CARRIED, _adjust_carried_price),
     6: ((_INT_RATE, _INT_SPOT_INDEX), _adjust_di1),
