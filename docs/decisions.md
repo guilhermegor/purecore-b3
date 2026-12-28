@@ -152,18 +152,21 @@ informada, como diz "A transição de liquidez é informada no contrato".
 perde "também pode ter" o seu atualizado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). O arquivo
 `LD` de 23/12/2026 traz um limite por instrumento, sem a mudança.
 
-**Escolha:** dois campos opcionais, o dia D+t a partir do qual o limite muda e o limite novo. O dia vale
+**Escolha:** dois campos, o dia D+t a partir do qual o limite muda e o limite novo. O dia não tem padrão:
+`None` é a afirmação de que o limite vale em todos os dias. O dia vale
 para os dois contratos, o que perde e o que recebe. Sem o limite novo, o encerramento que chega a esse dia
 levanta `UncoveredPositionError`: o Manual não diz o valor, e o zero do exemplo é "neste exemplo"
-([p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)). Sem o dia, o cálculo é o mesmo de antes.
+([p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)). Com o dia `None`, o limite dado vale sempre.
 
-**Descartado:** deduzir a transição do código de negociação, supor zero ou o limite antigo, e somar o limite
+**Descartado:** um padrão `None` no dia (quem o esquecesse perto do vencimento receberia uma margem errada
+sem aviso), deduzir a transição do código de negociação, supor zero ou o limite antigo, e somar o limite
 transferido ao que o contrato já tinha (o exemplo troca 5.000 por 50.000).
 
-**Leitura que nenhum documento diz:** para o DDI, de prazo 2, o dia é o prazo do primeiro vencimento menos
-2. O exemplo só mostra o DOL, de prazo 1.
+**O DDI, de prazo 2:** na tabela 7.4, a ponta curta da FRC, o DDI 1º vencimento de 5 dias, muda "dois dias
+antes de seu vencimento (D+3)", [Manual, seção 7.4.2.7, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321). Ela mostra o dia da
+troca do instrumento, e não imprime o limite depois dele.
 
-**Limite:** o pacote não confere se quem chama informou a transição num contrato que a tem. Se ela já
+**Limite:** o pacote não confere se um `None` está certo para o contrato. Se ela já
 aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1.
 
 **Como conferir:** os testes com `liquidity_transition_day` em

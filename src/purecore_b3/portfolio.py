@@ -85,7 +85,8 @@ class Future(metaclass=TypeChecker):
     liquidity_transition_day : int | None
         Day of the closeout, D+t, from which ``daily_liquidity_limit`` no longer holds: the
         days to the first maturity minus B3's liquidity transition. ``1`` when it has already
-        happened and the limit is not updated. ``None`` when the limit holds on every day.
+        happened and the limit is not updated. ``None`` states that the limit holds on every
+        day; it has no default, so that it is never forgotten.
     daily_liquidity_limit_after_transition : Decimal | None
         The limit from that day on. ``None`` when unknown, and then a closeout that reaches
         the day is refused.
@@ -101,8 +102,8 @@ class Future(metaclass=TypeChecker):
     days_to_maturity: int
     near_maturity_days: int
     optimized_closeout: bool
+    liquidity_transition_day: int | None
     closeout_group: str | None = None
-    liquidity_transition_day: int | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
 
     def __post_init__(self) -> None:

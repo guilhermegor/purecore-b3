@@ -30,6 +30,7 @@ def dict_future() -> dict[str, object]:
         "days_to_maturity": 54,
         "near_maturity_days": 3,
         "optimized_closeout": False,
+        "liquidity_transition_day": None,
     }
 
 
@@ -106,6 +107,21 @@ def test_future_refuses_a_broken_limit_after_the_transition(
     }
     with pytest.raises(ValueError, match="after_transition must be zero or more"):
         Future(**dict_fields)  # type: ignore[arg-type]
+
+
+def test_future_needs_a_statement_on_the_liquidity_transition(
+    dict_future: dict[str, object],
+) -> None:
+    """A forgotten transition near maturity would give a wrong margin with no error.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    del dict_future["liquidity_transition_day"]
+    with pytest.raises(TypeError, match="liquidity_transition_day"):
+        Future(**dict_future)  # type: ignore[arg-type]
 
 
 def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> None:

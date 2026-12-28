@@ -25,6 +25,7 @@ FORWARD = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
 )
 DOLLAR = replace(
     FORWARD,

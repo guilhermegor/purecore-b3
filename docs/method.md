@@ -106,6 +106,15 @@ No exemplo, o primeiro vencimento do DOL vence em 5 dias e a transição é de 1
 >
 > [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)
 
+O DDI, de prazo 2, muda a ponta curta da operação estruturada FRC, o DDI 1º vencimento de 5 dias, em D+3, que é 5 menos 2:
+
+> "a ponta curta das operações estruturadas FRC é alterada dois dias antes de seu vencimento (D+3) devido
+> às características do contrato."
+>
+> [Manual, seção 7.4.2.7, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321), tabela 7.4
+
+A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o limite depois dela.
+
 A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
 contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
 

@@ -22,6 +22,7 @@ DDI4 = Future(
     near_maturity_days=3,
     optimized_closeout=True,
     closeout_group="USD",
+    liquidity_transition_day=None,
 )
 DDI5 = replace(DDI4, symbol="DDI5", days_to_maturity=91)
 DOL2 = replace(DDI4, symbol="DOL2", days_to_maturity=26, daily_liquidity_limit=Decimal(5000))
