@@ -166,6 +166,35 @@ def test_future_refuses_a_broken_statement_on_independence(
         Future(**{**dict_future, str_field: obj_value})  # type: ignore[arg-type]
 
 
+def test_future_refuses_one_factor_both_independent_and_not(
+    dict_future: dict[str, object],
+) -> None:
+    """The levels are replaced by name, so the name cannot serve a dependent term too.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    dict_fields = {
+        **dict_future,
+        "risk_factors": {0: "corn", 7: "corn"},
+        "independent_factors": frozenset({7}),
+    }
+    with pytest.raises(ValueError, match="cannot share a factor"):
+        Future(**dict_fields)  # type: ignore[arg-type]
+
+
+def test_scenarios_keep_their_own_envelopes() -> None:
+    """A matrix reused by the caller does not reach the object."""
+    arr_envelope = np.array([1.0])
+    cls_scenarios = Scenarios(
+        {"corn": np.ones((1, 2))}, envelopes={"corn": (arr_envelope, arr_envelope)}
+    )
+    arr_envelope[0] = 9.0
+    assert cls_scenarios.envelopes["corn"][0][0] == 1.0
+
+
 def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> None:
     """The multiplier is exact.
 

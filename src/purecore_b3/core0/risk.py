@@ -1,6 +1,7 @@
 """Margin of a customer's portfolio by CORE0.
 
-Covers listed futures of risk formulas 1, 6, 8 and 10, with no collateral. Every other position
+Covers listed futures of risk formulas 1, 6, 8 and 10, with independent risk factors and no
+collateral. Every other position
 raises :class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
@@ -24,6 +25,7 @@ from decimal import ROUND_DOWN, Context, Decimal
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.independent import fix_scenarios
 from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
@@ -90,22 +92,17 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
-    _check_dependent(tuple_positions)
-    dict_flows = {
-        cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=scenarios)
-        for cls_position in tuple_positions
-    }
+    _check_no_set(tuple_positions)
     require(
-        len(dict_flows) == len(tuple_positions),
+        len({p.future.symbol for p in tuple_positions}) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",
     )
     list_cases = [
         _find_worst_case(
-            [
-                arr_flows
-                for str_symbol, arr_flows in dict_flows.items()
-                if str_symbol not in tuple_out
-            ],
+            _portfolio_flows(
+                [p for p in tuple_positions if p.future.symbol not in tuple_out],
+                cls_scenarios=scenarios,
+            ),
             tuple_left_out=tuple_out,
         )
         for tuple_out in _portfolios_to_measure(tuple_positions)
@@ -121,8 +118,8 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
 
 
 @type_checker
-def _check_dependent(positions: Sequence[Position]) -> None:
-    """Refuse independent factors and sets, which would be calculated as the other factors.
+def _check_no_set(positions: Sequence[Position]) -> None:
+    """Refuse independent sets, which would be calculated as the other factors.
 
     Parameters
     ----------
@@ -137,12 +134,10 @@ def _check_dependent(positions: Sequence[Position]) -> None:
     list_found = [
         cls_position.future.symbol
         for cls_position in positions
-        if cls_position.future.independent_factors or cls_position.future.independent_set
+        if cls_position.future.independent_set
     ]
     if list_found:
-        raise UncoveredPositionError(
-            f"independent risk factors and sets are not covered: {', '.join(list_found)}"
-        )
+        raise UncoveredPositionError(f"independent sets are not covered: {', '.join(list_found)}")
 
 
 @type_checker
@@ -183,6 +178,34 @@ def _is_near_maturity(cls_position: Position) -> bool:
         Whether it is near maturity.
     """
     return cls_position.future.days_to_maturity <= cls_position.future.near_maturity_days
+
+
+@type_checker
+def _portfolio_flows(
+    positions: Sequence[Position], *, cls_scenarios: Scenarios
+) -> list[NDArray[np.float64]]:
+    """Return the cash flow of each position of one portfolio.
+
+    Independent factors are fixed by the exposure of this portfolio, so a portfolio that leaves
+    contracts out is calculated again.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        Reais: a row per scenario, and a column per day from D+1, for each position.
+    """
+    list_scenarios = fix_scenarios(positions, cls_scenarios=cls_scenarios)
+    return [
+        _cash_flows(cls_position, cls_scenarios=cls_own)
+        for cls_position, cls_own in zip(positions, list_scenarios, strict=True)
+    ]
 
 
 @type_checker

@@ -126,4 +126,25 @@ grupo de instrumentos do contrato:
 O décimo e o décimo primeiro campo não estão no leiaute da B3. O significado deles é uma leitura dos dados
 e das margens do simulador em 28/12/2026. Para o `BIT`, essa foi a única marca encontrada.
 
-Por enquanto, um fator ou um conjunto declarado levanta `UncoveredPositionError`.
+Um fator declarado precisa dos envelopes em `Scenarios`, com o mesmo nome que tem em `levels`: o
+nível inferior e o superior de cada dia, a partir de D+1.
+
+```python
+scenarios = Scenarios(
+    {"XFIG27": np.full((1, 4), 3726.7)},
+    envelopes={
+        "XFIG27": (
+            np.array([2714.71, 2711.83, 2708.96]),  # inferior: D+1, D+2, D+3
+            np.array([4722.86, 4717.86, 4712.86]),  # superior
+        )
+    },
+)
+```
+
+Para o `XFI`, são os cenários 10000 (inferior) e 9999 (superior) do arquivo `CenariosTipoCurva`, no
+prazo que o contrato tem em cada dia. O dia `t` dos cenários é o `t`-ésimo pregão da B3, e o prazo da
+curva conta dias úteis de juros: depois de 23/12/2026 ele cai 2 no primeiro pregão, porque 24/12 é dia
+útil sem pregão. Que o envelope do Manual é esse par de cenários é uma leitura confirmada no simulador em
+28/12/2026.
+
+Um conjunto declarado ainda levanta `UncoveredPositionError`.

@@ -306,8 +306,7 @@ def test_amount_is_truncated_to_cents() -> None:
             {"daily_liquidity_limit": Decimal(5), "optimized_closeout": True},
             "needs the optimised closeout",
         ),
-        ({"independent_factors": frozenset({7})}, "independent risk factors and sets"),
-        ({"independent_set": "BIT"}, "independent risk factors and sets"),
+        ({"independent_set": "BIT"}, "independent sets are not covered"),
     ],
 )
 def test_position_outside_the_scope_raises(
@@ -391,3 +390,95 @@ def test_portfolio_that_cannot_be_calculated_raises(
     """
     with pytest.raises(ValueError, match=str_message):
         calculate_risk(list_positions, scenarios=Scenarios(dict_levels))
+
+
+XFIG = replace(
+    FORWARD,
+    symbol="XFIG27",
+    risk_factors={7: "XFIG27"},
+    multiplier=Decimal(10),
+    daily_liquidity_limit=Decimal(999999999),
+    days_to_maturity=36,
+    independent_factors=frozenset({7}),
+)
+XFIJ = replace(XFIG, symbol="XFIJ27", risk_factors={7: "XFIJ27"}, days_to_maturity=75)
+_XFI_ENVELOPES = {
+    "XFIG27": (
+        np.array([2716.5009677353, 2714.5081466457, 2712.5167874867]),
+        np.array([4725.9674370189, 4722.5004743014, 4719.0360549427]),
+    ),
+    "XFIJ27": (np.full(3, 2720.491), np.full(3, 4732.909)),
+}
+_XFI = Scenarios(
+    {name: np.full((1, 4), 3726.7) for name in _XFI_ENVELOPES}, envelopes=_XFI_ENVELOPES
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(XFIG, 1)], "10121.91"),
+        ([(XFIG, -1)], "9992.67"),
+        ([(XFIJ, 1)], "10062.09"),
+        ([(XFIG, 1), (XFIJ, -1)], "20184.00"),
+        ([(XFIG, 2), (XFIJ, -1)], "30305.92"),
+    ],
+)
+def test_independent_factor_matches_the_simulator(*, tuple_case: tuple) -> None:
+    """B3's simulator on 28/12/2026, with the envelopes of the curve files of 23/12/2026.
+
+    The dependent scenarios are flat, as in B3's files for these factors.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Contracts with their quantities, and the simulator's margin truncated to cents.
+    """
+    list_positions, str_margin = tuple_case
+    positions = [Position(cls_future, quantity) for cls_future, quantity in list_positions]
+    assert calculate_risk(positions, scenarios=_XFI).risk == Decimal(str_margin)
+
+
+INDEPENDENT = replace(FORWARD, independent_factors=frozenset({7}))
+
+
+def _independent_corn(*floats: float) -> Scenarios:
+    """Return one scenario of an independent factor that may lose 10 or gain 5 in a day."""
+    return Scenarios(
+        {"corn": _path(*floats)},
+        envelopes={"corn": (np.full(3, 60.0), np.full(3, 75.0))},
+    )
+
+
+def test_contracts_on_the_same_independent_factor_net_their_exposure() -> None:
+    """One exposure per factor chooses one end for both contracts, equation 7.45."""
+    cls_other = replace(INDEPENDENT, symbol="CCMK27")
+    positions = [Position(INDEPENDENT, 3), Position(cls_other, -1)]
+    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+    assert cls_result.risk == Decimal("9000.00")
+
+
+def test_dependent_contract_on_the_same_factor_keeps_its_scenario() -> None:
+    """Independence belongs to the contract's mapping, not to the factor."""
+    cls_other = replace(FORWARD, symbol="CCMK27")
+    positions = [Position(INDEPENDENT, 1), Position(cls_other, 1)]
+    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 69, 69, 69))
+    assert cls_result.risk == Decimal("4950.00")
+
+
+def test_each_portfolio_chooses_the_end_by_its_own_exposure() -> None:
+    """Without the near contract the net exposure changes side, p. 363."""
+    cls_near = replace(INDEPENDENT, symbol="CCMF27", days_to_maturity=3)
+    positions = [Position(INDEPENDENT, -1), Position(cls_near, 3)]
+    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+    assert cls_result.risk == Decimal("9000.00")
+
+
+@pytest.mark.parametrize(
+    "cls_scenarios",
+    [_corn(70, 69, 69, 69), Scenarios({"corn": _path(70, 69, 69, 69)}, envelopes={})],
+)
+def test_declared_factor_without_envelope_raises(cls_scenarios: Scenarios) -> None:
+    """The dependent scenarios are never taken as the envelope."""
+    with pytest.raises(ValueError, match="needs a scenario and an envelope"):
+        calculate_risk([Position(INDEPENDENT, 1)], scenarios=cls_scenarios)

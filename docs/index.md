@@ -48,8 +48,8 @@ se o investidor é pessoa física ou instituição.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
-!!! warning "Fatores e conjuntos independentes ainda não são calculados"
-    Todo `Future` declara `independent_factors` e `independent_set`, e quem declara um deles recebe
-    `UncoveredPositionError`. Uma declaração errada dá uma margem errada sem aviso: o futuro `XFI` (como
-    `XFIG27`) tem fator independente, e o futuro `BIT` (como `BITF27`) está em um conjunto. Veja
+!!! warning "Fatores e conjuntos independentes são declarados por quem chama"
+    Todo `Future` declara `independent_factors` e `independent_set`. Uma declaração errada dá uma margem
+    errada sem aviso: o futuro `XFI` (como `XFIG27`) tem fator independente, e o futuro `BIT` (como
+    `BITF27`) está em um conjunto, que ainda levanta `UncoveredPositionError`. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).

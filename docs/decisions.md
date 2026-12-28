@@ -189,11 +189,13 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
 
-### Fatores e conjuntos independentes são declarados, e por ora recusados
+### Fatores e conjuntos independentes são declarados por quem chama
 
 Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
 [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362). O pacote não lê arquivo, então `Future` exige `independent_factors` e `independent_set`,
-sem valor padrão, e um contrato que declare um deles levanta `UncoveredPositionError`. Rejeitado: valor
+sem valor padrão. Um fator declarado é calculado pelos envelopes, e um conjunto declarado ainda levanta
+`UncoveredPositionError`. Só o contrato que declara o fator recebe o envelope, porque a marca é do
+mapeamento do grupo de instrumentos, e o mesmo fator é dependente em outros grupos. Rejeitado: valor
 padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro `XFI`
 (`XFIG27`, `XFIJ27`), e o de conjunto, o futuro `BIT`. Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
@@ -201,7 +203,8 @@ padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conheci
 
 ### Como o fator independente é calculado
 
-As funções de `independent.py` seguem a equação 7.45, ainda sem ligação com a margem. O que o Manual não
+O cálculo segue a equação 7.45, em `independent.py`. Cada subcarteira calcula a própria exposição, porque
+o Manual a define "para cada portfólio". O que o Manual não
 diz foi lido assim:
 
 | Leitura | Evidência | Rejeitado |
@@ -253,7 +256,8 @@ O que se lê disso, sem que o Manual diga:
 
 A conta que refaz as margens de `XFIG27`, `BITF27` e `BITG27` usa os arquivos de curva, com interpolação
 exponencial entre os vértices, o preço de referência do arquivo `MT`, multiplicador 10 (`XFI`) e 0,01
-(`BIT`) e um prazo de hoje por contrato (37, 24 e 42 dias úteis), ajustado aos valores medidos.
+(`BIT`). O prazo hoje é de 38 (`XFIG27`), 25 (`BITF27`) e 43 (`BITG27`) dias úteis de juros, e em D+1 e
+D+2 caem 2 e 3 dias, porque 24/12 é dia útil sem pregão.
 
 ### Os dados entram como argumento
 

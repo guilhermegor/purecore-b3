@@ -1,5 +1,8 @@
 """Levels of a risk factor that does not move with the others.
 
+A contract takes these levels only for the factors it declares: another contract may use the
+same factor with the others.
+
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
@@ -16,8 +19,10 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
+from purecore_b3.portfolio import Future, Position, Scenarios
 
 
 @type_checker
@@ -101,3 +106,125 @@ def fix_levels(
         message="each envelope needs a finite level per day of the exposure, inferior first",
     )
     return np.where(arr_exposure > 0, arr_inferior, arr_superior)
+
+
+@type_checker
+def fix_scenarios(positions: Sequence[Position], *, cls_scenarios: Scenarios) -> list[Scenarios]:
+    """Return the scenarios each position of one portfolio is calculated in.
+
+    The exposure to an independent factor is netted over the positions of this portfolio that
+    declare it, under the factor's name in the scenarios.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+    cls_scenarios : Scenarios
+        The scenarios, with the envelopes of the independent factors.
+
+    Returns
+    -------
+    list[Scenarios]
+        One per position: the independent factors of its contract take the envelope level of the
+        day in every scenario.
+
+    Raises
+    ------
+    ValueError
+        If a declared factor has no scenario or no envelope for every day.
+    """
+    set_factors = set().union(*(_independent_names(p.future) for p in positions))
+    dict_fixed = {
+        str_factor: _fix_factor(str_factor, positions=positions, cls_scenarios=cls_scenarios)
+        for str_factor in sorted(set_factors)
+    }
+    return [
+        _replace_levels(p.future, cls_scenarios=cls_scenarios, dict_fixed=dict_fixed)
+        for p in positions
+    ]
+
+
+@type_checker
+def _independent_names(cls_future: Future) -> set[str]:
+    """Return the names, in the scenarios, of the factors a contract declares independent.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+
+    Returns
+    -------
+    set[str]
+        The names.
+    """
+    return {cls_future.risk_factors[q] for q in cls_future.independent_factors}
+
+
+@type_checker
+def _fix_factor(
+    str_factor: str, *, positions: Sequence[Position], cls_scenarios: Scenarios
+) -> NDArray[np.float64]:
+    """Return the levels of one independent factor for a portfolio.
+
+    Parameters
+    ----------
+    str_factor : str
+        Name of the factor in the scenarios.
+    positions : Sequence[Position]
+        The portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Today's level of each scenario, and the same envelope level in all of them from D+1.
+    """
+    require(
+        str_factor in cls_scenarios.levels and str_factor in cls_scenarios.envelopes,
+        message=f"{str_factor}: an independent factor needs a scenario and an envelope",
+    )
+    list_quantities = [
+        open_quantities(p, int_horizon=cls_scenarios.horizon)
+        for p in positions
+        if str_factor in _independent_names(p.future)
+    ]
+    arr_inferior, arr_superior = cls_scenarios.envelopes[str_factor]
+    arr_levels = cls_scenarios.levels[str_factor].copy()
+    arr_levels[:, 1:] = fix_levels(
+        measure_exposure(list_quantities),
+        arr_inferior=arr_inferior,
+        arr_superior=arr_superior,
+    )
+    return arr_levels
+
+
+@type_checker
+def _replace_levels(
+    cls_future: Future,
+    *,
+    cls_scenarios: Scenarios,
+    dict_fixed: dict[str, NDArray[np.float64]],
+) -> Scenarios:
+    """Return the scenarios with the contract's independent factors fixed.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+    cls_scenarios : Scenarios
+        The scenarios.
+    dict_fixed : dict[str, NDArray[np.float64]]
+        The fixed levels of every independent factor of the portfolio.
+
+    Returns
+    -------
+    Scenarios
+        The same object when the contract has no independent factor.
+    """
+    set_names = _independent_names(cls_future)
+    if not set_names:
+        return cls_scenarios
+    dict_own = {str_name: dict_fixed[str_name] for str_name in set_names}
+    return Scenarios({**cls_scenarios.levels, **dict_own})

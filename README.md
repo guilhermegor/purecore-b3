@@ -29,7 +29,7 @@ nem chama sistema algum.
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
-  independentes são declarados em cada contrato e ainda não são calculados.
+  independentes são declarados em cada contrato; os conjuntos ainda não são calculados.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
