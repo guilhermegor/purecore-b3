@@ -145,10 +145,11 @@ da última casa (4 casas), com o nível de hoje no sentido contrário ao dos dia
 As oito diferenças cabem no limite da conta.
 
 **As linhas 9999 e 10000.** Com os 10 mil registros em `levels`, o `GBPG27` sai 55.250,71 e 60.767,40, e o
-`T10M27`, 22.006,95 e 29.187,13. No `CHFG27` e no `DDIG27` o resultado não muda.
+`T10M27`, 22.006,95 e 29.187,13. No `CHFG27` e no `DDIG27` o resultado não muda. São posições simples: com um
+conjunto independente, incluir as duas linhas também pode **baixar** a margem.
 
-**Os dias do vértice.** A tabela usa os dias corridos que o arquivo de curva dá a cada vértice, iguais em
-todos os dias do encerramento. Recontá-los a partir de cada sessão não reproduz a B3: o `DDIG27` comprado
+**Os dias do vértice.** A tabela usa os dias que o arquivo de curva dá a cada vértice, iguais em todos os
+dias do encerramento: corridos no `SGP`, no `SCF` e na `CUPOM`, e de saque na `PRE`. Recontar os corridos a partir de cada sessão não reproduz a B3: o `DDIG27` comprado
 sairia 34.711,97, o `CHFG27` comprado 42.452,90 e o `T10M27` vendido 25.320,98, todos fora do limite da
 conta.
 

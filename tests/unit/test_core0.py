@@ -564,10 +564,14 @@ def test_an_independent_factor_inside_a_set_counts_with_the_set() -> None:
         Position(_set_contract("B", str_set=None), 1),
     ]
     cls_scenarios = Scenarios(
-        {**_SETS.levels, "corn": _two_rows(70, float_second=70)},
+        {
+            **_SETS.levels,
+            "C": _two_rows(71, float_second=72),
+            "corn": _two_rows(70, float_second=70),
+        },
         envelopes={"corn": (np.full(3, 60.0), np.full(3, 75.0))},
     )
-    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("6750.00")
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("5400.00")
 
 
 def test_a_set_picks_again_without_the_contract_near_maturity() -> None:
