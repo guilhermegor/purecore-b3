@@ -172,3 +172,54 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
+
+## Opções: apreçamento e margem mínima
+
+Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
+
+**Estas funções ainda não entram em `calculate_risk`.** Uma carteira com opções não é calculada
+([#8](https://github.com/guilhermegor/purecore-b3/issues/8)).
+
+Esta seção cita a versão **1.22** das Fórmulas, de dezembro de 2026:
+[CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf).
+
+| Fórmula | Prêmio de um contrato | Fórmulas 1.22 |
+|---------|-----------------------|---------------|
+| `60` Garman | `P_G(S×N; K; i; c) × M` | [seção 2.3 a, p. 15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=15) |
+| `61` Black & Scholes | `P_G(S; K; i; 0) × M` | [seção 2.3 c, p. 16](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16) |
+| `62` Black sobre futuro | `P_G(F; K; i; i) × M` | [seção 2.3 e, p. 17](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=17) |
+| `63` Black modificado (DI1) | `P_DI(F; K; i_k; σ; prazos)` | [seção 2.3 f, p. 17](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=17), e [seção 3.2 b, p. 39](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=39) |
+| `64` americana sobre disponível | `P_A(S; K; i; c) × M`; na venda, `P_A(K; S; c; i) × M` | [seção 2.3 g, p. 18](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=18) |
+| `65` americana sobre futuro de curva forward | a `64` com `c = i` | [seção 2.3 h, p. 19](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19) |
+| `67` Garman com ajuste | `P_G(S×N; K; 0; c−i) × M` | [seção 2.3 b, p. 16](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16) |
+| `69` americana em moeda estrangeira | a `65` vezes a taxa de câmbio `H` | [seção 2.3 i, p. 19](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19) |
+| `70` Black & Scholes com spread | `P_G(S×I; K; i; 0) × M` | [seção 2.3 d, p. 16](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16) |
+
+`P_G` é a [seção 3.2 a, p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38); `P_A` (Bjerksund e Stensland, chamada de `Haug`) é a [seção 3.2 c, p. 40](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=40) a
+43; o valor intrínseco no vencimento é a [seção 3.2 d, p. 43](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=43). A normal acumulada é a da [seção 6.2 a, p. 92](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=92),
+e a bivariada é o código `CBND` da [seção 6.2 c, p. 93](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=93) a 95. As taxas `i` e `c` são anuais e de
+capitalização contínua, e o prazo é `dias de saque / 252`.
+
+Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo:
+
+> "valor_mínimo = (10)−7"
+>
+> [Fórmulas 1.22, seção 3.2 a, p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38)
+
+### Margem mínima das opções lançadas
+
+> "O cálculo do Prêmio Mínimo de opções deve ocorrer considerando-se apenas a carteira de opções do
+> participante, e apenas o pior cenário de risco obtido pelo CORE."
+>
+> [Fórmulas 1.22, seção 6.1, p. 85](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85)
+
+1. Preços de exercício limite: `S × (1 + Env_inf)` e `S × (1 + Env_sup)` ([p. 85](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85)).
+2. Só segue o conjunto (compra ou venda, ativo-objeto e vencimento) com opção lançada além do limite ([p. 86](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=86)).
+3. O pior payoff é o menor entre os preços `K_min`, todos os exercícios, o preço do cenário neutro e
+   `K_max`, somando compras e vendas do mesmo ativo-objeto e vencimento. Só segue se ele for negativo e sair
+   além de um limite ([p. 86 a 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=86)).
+4. Saem as opções compradas além do limite, e a mesma quantidade das lançadas ainda mais longe. Da sobra,
+   cada lançada tem a fração `1 − titulares / lançadoras` liquidamente vendida ([p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)).
+5. Prêmio mínimo: `S × δ_min × |Env| + P_p` ([p. 90](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=90)).
+6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
+   ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).

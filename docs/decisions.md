@@ -165,6 +165,66 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
 
+## Opções
+
+As funções de [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py)
+ainda não entram no cálculo da margem. Os testes estão em
+[`test_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py).
+As páginas abaixo são da [versão 1.22 das Fórmulas](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85), que o
+[Método](method.md) cita com link.
+
+### A margem mínima é a da versão 1.22, não a do Manual
+
+O [Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342),
+de 06/07/2026, ainda descreve o procedimento por delta. As Fórmulas 1.22, seção 6.1, p. 85 a 91, de
+dezembro de 2026, o substituem pelo procedimento por preço de exercício limite e payoff.
+
+**Escolha:** seguir o documento mais novo. **Descartado:** o procedimento por delta, e o maior dos dois.
+
+### Leituras da margem mínima
+
+| Ponto | O que está impresso | O que o pacote faz, e por quê |
+|-------|---------------------|-------------------------------|
+| passo 2.a, p. 86 | "`S_i > K^LimiteSup`" para compra, com `S_i` definido como o preço do ativo-objeto | compara o **preço de exercício**. Como está impresso, nunca seria verdade, e o título do passo e o passo 4.b falam do exercício |
+| conjuntos, p. 86 a 89 | o passo 3 agrupa por ativo-objeto e vencimento; os passos 2 e 4, também por mercado | o payoff soma compras e vendas; a seleção e a quantidade líquida separam as duas |
+| passo 3.e, p. 88 | não diz o que fazer quando vários preços dão o mesmo pior payoff | basta um deles estar além do limite, o que só pode aumentar a margem |
+| passo 4.c, p. 89 | não diz **quais** lançadas saem quando há mais de uma ao alcance | levanta `UncoveredPositionError` se a escolha mudar o resultado |
+| payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
+| fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
+| preço neutro | "cenário neutro do CORE" | entra como argumento |
+
+**O que falta para ligar:** com o encerramento em vários dias, `P_cen` muda de dia para dia, e o documento
+não diz qual usar.
+
+### Leituras do apreçamento
+
+- **Normal acumulada, p. 92:** a fórmula impressa dá a cauda à esquerda de `−|x|`. Para `x > 0` o pacote usa
+  `1 − N`. Conferido contra `math.erfc`.
+- **Limites `lim` da fórmula americana, p. 40 a 42:** `min(γ; 300/log(S))` só é aplicado quando a base é
+  maior que 1. Com base menor ou igual a 1 o limite impresso ficaria negativo ou indefinido, e a potência não
+  estoura. `log` é lido como logaritmo natural.
+- **Aproximação americana sem valor confiável:** o pacote levanta `UncoveredPositionError` se o resultado não
+  for finito, passar do preço do ativo, ficar abaixo do valor intrínseco ou abaixo do europeu por mais de
+  0,1% do maior entre preço e exercício. A aproximação fica um pouco abaixo do europeu em alguns casos, e a
+  folga de 0,1% é escolha do pacote.
+- **`float64` no lugar de `Decimal`:** prêmio é resultado de modelo aproximado.
+- **Sem cobertura:** fórmula `68`, porque a seção 2.3 j, p. 19, define `F = F(S; i; c)` e usa `S` na fórmula;
+  a `71` (digital do COPOM), que é calculada em conjunto por posição; e as opções flexíveis
+  ([#10](https://github.com/guilhermegor/purecore-b3/issues/10)).
+
+### Conferência com os prêmios de referência da B3
+
+No arquivo de [prêmios de referência de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_),
+`compra − venda` não depende da volatilidade, e confere as convenções:
+
+- **Dólar (60) e IDI (61):** o mesmo fator de desconto sai dos dois, e o IDI dá o mesmo preço à vista em todos
+  os vencimentos.
+- **DI1 (63):** `compra − venda` é linear em `(1 + i_k)^(−Δds/252)`, e os dois coeficientes são os PUs do DI1.
+  Isso confirma que a "compra" é uma compra de **taxa**.
+
+Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
+contra uma árvore binomial.
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |
