@@ -1,5 +1,6 @@
 """Risk formulas of CORE0 futures: B3's document, and its numbers of 2026-12-23."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 import numpy as np
@@ -98,12 +99,14 @@ def _adjust(
         (20, {7: (10, 12), 3: (5, 6), 8: (2, 3)}, 6 / 3 * 2),
         (21, {7: (2, 3), 0: (5, 6), 1: (4, 8), 2: (2, 4)}, 3 * 6 * 8 / 4 - 2 * 5 * 4 / 2),
         (22, {7: (2, 4), 0: (5, 6), 1: (4, 8), 2: (2, 4)}, 6 * 8 / 4 / 4 - 5 * 4 / 2 / 2),
+        (23, {1: (2, 4), 3: (5, 6), 8: (2, 3), -1: (1, 1.001)}, (1 / 4 - 1.001 / 2) * 18),
+        (24, {1: (2, 4), 3: (5, 6), 8: (2, 3), -1: (1, 1.001)}, (1 / 4 - 1.001 / 2) * 2),
     ],
 )
 def test_adjustment_follows_the_document(
     *, int_formula: int, dict_paths: _Paths, float_expected: float
 ) -> None:
-    """Each formula of p. 4-14, with the pricing of p. 32-37, worked by hand.
+    """Each formula of v1.19, and 23 and 24 of v1.22, worked by hand.
 
     Parameters
     ----------
@@ -211,9 +214,9 @@ def test_level_that_would_hide_an_error_raises(
         _adjust(int_formula, dict_paths=dict_paths)
 
 
-@pytest.mark.parametrize("int_formula", [13, 14, 18, 19, 23, 24])
+@pytest.mark.parametrize("int_formula", [13, 14, 18, 19])
 def test_formula_without_coverage_raises(int_formula: int) -> None:
-    """13, 18 and 19 need data a contract does not carry; v1.19 does not define the others.
+    """13, 18 and 19 need data a contract does not carry; B3 does not define 14.
 
     Parameters
     ----------
@@ -306,3 +309,103 @@ def test_margin_with_a_trading_unit_goes_through_the_whole_calculation() -> None
     )
     cls_result = calculate_risk([Position(cls_future, 2)], scenarios=cls_scenarios)
     assert cls_result.risk == Decimal("20000.00")
+
+
+@pytest.mark.parametrize(
+    ("dict_paths", "float_price"),
+    [
+        ({1: (1, 1 + 0.0288 * 266 / 360)}, 97914.215),
+        ({1: (1, 1 + 0.0664 * 266 / 360)}, 95320.545),
+    ],
+)
+def test_international_rate_price_is_close_to_the_settlement_of_b3(
+    *, dict_paths: _Paths, float_price: float
+) -> None:
+    """ESTU27 and TIEU27 on 2026-12-23: 100,000 over the factor of 266 days.
+
+    Parameters
+    ----------
+    dict_paths : _Paths
+        Factor of the contract's rate, built to be 1 today.
+    float_price : float
+        Reference price of B3's ``MT`` file.
+    """
+    dict_all = {**dict_paths, 3: (1, 1), 8: (1, 1), -1: (1, 1)}
+    float_adjustment = _adjust(23, dict_paths=dict_all, int_unit=100000)
+    assert float_adjustment + 100000 == pytest.approx(float_price, rel=0.0001)
+
+
+@pytest.mark.parametrize("float_factor", [0.0244 / 360, 0.0244, 1.0244, -1.0])
+def test_overnight_that_is_not_a_factor_of_one_day_raises(float_factor: float) -> None:
+    """A rate, or the factor of a year, would change the margin with no error.
+
+    Parameters
+    ----------
+    float_factor : float
+        What was passed as the overnight factor.
+    """
+    dict_paths: _Paths = {1: (1, 1), 3: (1, 1), 8: (1, 1), -1: (1, float_factor)}
+    with pytest.raises(ValueError, match="not the factor of one day"):
+        _adjust(23, dict_paths=dict_paths)
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths", "int_unit", "tuple_expected"),
+    [
+        (
+            5,
+            {
+                0: [[100, 101, 102, 103, 104, 104], [100, 90, 80, 90, 100, 100]],
+                2: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]],
+                3: [[1, 1, 1, 1, 1, 1], [5, 2, 3, 4, 5, 5]],
+            },
+            1,
+            (1, Decimal(150), Decimal(20), Decimal(130)),
+        ),
+        (
+            16,
+            {
+                1: [[4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 8, 8]],
+                5: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]],
+                9: [[10, 10, 10, 10, 10, 10], [10, 10, 20, 20, 20, 20]],
+                10: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 2, 2, 2]],
+            },
+            1000,
+            (1, Decimal(1375), Decimal(1375), Decimal(0)),
+        ),
+    ],
+)
+def test_margin_of_several_days_and_scenarios(
+    *,
+    int_formula: int,
+    dict_paths: dict[int, list[list[int]]],
+    int_unit: int,
+    tuple_expected: tuple[int, Decimal, Decimal, Decimal],
+) -> None:
+    """Three contracts at one a day are open 3, 3, 2 and 1 on D+1 to D+4, and none on D+5.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : dict[int, list[list[int]]]
+        Level of each qualifier, a row per scenario and a column per day.
+    int_unit : int
+        Trading unit.
+    tuple_expected : tuple[int, Decimal, Decimal, Decimal]
+        Worst scenario, risk, permanent and transitory loss.
+    """
+    cls_future = replace(
+        _future(int_formula, list_qualifiers=list(dict_paths), int_unit=int_unit),
+        daily_liquidity_limit=Decimal(1),
+    )
+    cls_scenarios = Scenarios(
+        {f"q{key}": np.array(value, dtype=np.float64) for key, value in dict_paths.items()}
+    )
+    cls_result = calculate_risk([Position(cls_future, 3)], scenarios=cls_scenarios)
+    assert (
+        cls_result.worst_scenario,
+        cls_result.risk,
+        cls_result.permanent_loss,
+        cls_result.transitory_loss,
+    ) == tuple_expected

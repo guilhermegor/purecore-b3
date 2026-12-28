@@ -8,6 +8,9 @@ References
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
    formulas, p. 32-37.
    https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
+.. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas 23 and 24, p. 7;
+   pricing, p. 35.
+   https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
@@ -32,6 +35,8 @@ _TUPLE_RATES = (1, 2)
 _TUPLE_ALWAYS_POSITIVE = (*_TUPLE_RATES, 3, 5, 6, 8)
 _TUPLE_INDICES = (9, 10)
 _FLOAT_MINIMUM = 1e-7
+_INT_OVERNIGHT = -1
+_TUPLE_ONE_DAY = (0.99, 1.01)
 
 _Levels = Mapping[int, NDArray[np.float64]]
 
@@ -47,8 +52,11 @@ class _Formula(metaclass=TypeChecker):
     denominator : tuple[int, ...]
         Terms that divide the price.
     converter : tuple[int, ...]
-        Exchange rate of the day applied to the whole adjustment: none, ``H``, or ``H_BRL``
-        followed by ``H_M1``, which divides.
+        Exchange rates of the day applied to the whole adjustment, one or two.
+    powers : tuple[int, ...]
+        Whether each of the converters multiplies (``1``) or divides (``-1``).
+    accrual : tuple[int, ...]
+        One-day factors of the day that correct yesterday's price before it is subtracted.
     indices : tuple[int, ...]
         Indices that correct yesterday's price before it is subtracted.
     positive : tuple[int, ...]
@@ -62,6 +70,8 @@ class _Formula(metaclass=TypeChecker):
     numerator: tuple[int, ...] = ()
     denominator: tuple[int, ...] = ()
     converter: tuple[int, ...] = ()
+    powers: tuple[int, ...] = (1, -1)
+    accrual: tuple[int, ...] = ()
     indices: tuple[int, ...] = ()
     positive: tuple[int, ...] = ()
     nonnegative: tuple[int, ...] = ()
@@ -88,6 +98,8 @@ _DICT_FORMULAS: dict[int, _Formula] = {
     20: _Formula(numerator=(7,), converter=(3, 8)),
     21: _Formula(numerator=(7, 0, 1), denominator=(2,), positive=(0, 7)),
     22: _Formula(numerator=(0, 1), denominator=(2, 7), positive=(0,), nonnegative=(7,)),
+    23: _Formula(denominator=(1,), converter=(3, 8), powers=(1, 1), accrual=(_INT_OVERNIGHT,)),
+    24: _Formula(denominator=(1,), converter=(3, 8), accrual=(_INT_OVERNIGHT,)),
 }
 
 
@@ -130,6 +142,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
             *cls_formula.denominator,
             *cls_formula.converter,
             *cls_formula.indices,
+            *cls_formula.accrual,
         )
     }
     with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
@@ -217,6 +230,11 @@ def _check_sign(
         or bool((arr_levels[:, 0] >= 0).all() and (arr_levels[:, 1:] > 0).all()),
         message=f"{str_name}: an index is negative, or zero after today",
     )
+    require(
+        int_qualifier != _INT_OVERNIGHT
+        or bool(((arr_levels > _TUPLE_ONE_DAY[0]) & (arr_levels < _TUPLE_ONE_DAY[1])).all()),
+        message=f"{str_name}: the level is not the factor of one day, such as 1.00007",
+    )
 
 
 @type_checker
@@ -248,12 +266,12 @@ def _adjust_price(cls_formula: _Formula, *, dict_levels: _Levels) -> NDArray[np.
             for int_term in cls_formula.indices
         ],
         1.0,
-    )
+    ) * reduce(mul, [dict_levels[int_term][:, 1:] for int_term in cls_formula.accrual], 1.0)
     arr_rate = reduce(
         mul,
         [
             dict_levels[int_term][:, 1:] ** int_power
-            for int_term, int_power in zip(cls_formula.converter, (1, -1), strict=False)
+            for int_term, int_power in zip(cls_formula.converter, cls_formula.powers, strict=False)
         ],
         1.0,
     )
