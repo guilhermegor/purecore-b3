@@ -45,7 +45,7 @@ razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
 ## Simulador de margem da B3
 
-Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC, no [simulador de margem](https://simulador.b3.com.br/)
+Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC (carteiras de `XFI` e `BIT` depois das 10h15), no [simulador de margem](https://simulador.b3.com.br/)
 por meio do cliente `integrations_b3.margin_simulator` (`integrations-b3` 0.1.3), só com posições
 sintéticas. O simulador não informa a data da sessão. Fora o dólar, os valores são os do arquivo
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2 (o de 24/12 tem as mesmas
@@ -127,9 +127,61 @@ Os cenários são contados a partir de 0, como o `core0` e o simulador os contam
 **Não há tolerância a declarar: o `core0` fica abaixo da B3 em vários casos.** No par de dólar o
 valor do pacote é menos da metade do da B3.
 
-No DI1 a diferença é próxima de um dia de CDI sobre o PU. Uma hipótese, ainda não confirmada, é que a
-B3 não corrige pelo CDI o primeiro ajuste do encerramento: assim as diferenças nos três casos
-testados caem para 4,38, −0,18 e 2,96.
+### Causas encontradas
+
+**DI1.** A fórmula 6 aplica `S[t] / S[t-1]` em todos os dias
+([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6)), e o
+`core0` faz isso. A B3 se comporta como se o **primeiro ajuste do encerramento não fosse corrigido**.
+Conferido com o máximo dos 10 mil cenários contra as 84 margens de DI1 do `MT` de 23/12, comprada e
+vendida, aceitando só o que o arredondamento das taxas (4 casas) permite:
+
+| Leitura | Margens reproduzidas | Mediana da diferença |
+|---------|----------------------|----------------------|
+| correção em todos os dias (documento) | 17 de 84 | R$ 36,84 |
+| sem correção no primeiro dia | 69 de 84 | R$ 4,49 |
+| sem correção no segundo dia | 68 de 84 | R$ 5,09 |
+| sem correção em nenhum dia | 21 de 84 | R$ 36,15 |
+
+A terceira leitura, com 68, quase empata na contagem, mas tem diferença máxima maior (R$ 36,67
+contra R$ 23,81). Usar no segundo dia o CDI do primeiro dá 71 de 84 e é indistinguível da segunda
+linha. As 15 margens fora do arredondamento ficam até 3,7 vezes acima dele, por causa não conhecida. Nenhum
+documento lido diz isto: o
+[Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
+só diz que o primeiro ajuste usa o preço `P1` simulado. No par `DI1F28` × `DI1F29` as duas leituras
+ficam a menos de R$ 13 da B3 e não se separam. Os cenários de número diferente (16 e 1231) dão o mesmo
+valor: são cenários repetidos.
+
+**Dólar.** `DOLG27` e `DOLH27` têm limite de liquidez 0, e o `core0` não tem os dois passos que o
+Manual descreve para a estratégia otimizada do `core0`
+([seção 7.4.2, p. 317-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)):
+imunizar a exposição direcional com o DOL de 1º vencimento (item 21 da tabela de parâmetros) e
+encerrar o que sobrar na data máxima, D+10 (item 17). Com a posição mantida até D+10:
+
+| Carteira | `core0` atual | Até D+10, imunizado com `DOLF27` desde D+2 (só posição simples) | Simulador |
+|----------|---------------|-----------------------------------------------------------------|-----------|
+| `DOLG27` comprado / vendido | 35.558,77 / 35.589,33 | 36.460,23 / 35.649,99 | 35.800,85 / 35.901,99 |
+| `DOLH27` comprado / vendido | 36.224,26 / 36.386,90 | 37.548,72 / 36.866,27 | 36.804,61 / 37.708,37 |
+| `DOLG27` comprado + `DOLH27` vendido | 1.008,44 | 2.456,38 (sem imunização) | 2.326,00 |
+
+A estrutura se aproxima, mas não fecha (diferenças de até R$ 842). Faltam conferir a construção do
+cupom cambial nos prazos intermediários, a quantidade do instrumento de imunização e o vencimento do
+`DOLF27` dentro do prazo. A transição de liquidez
+([#26](https://github.com/guilhermegor/purecore-b3/issues/26)) não é a causa: só vale perto do 1º
+vencimento. O `WDOG27` é igual ao `MT` do dia 3, e nenhuma das duas leituras explica isso.
+
+### Fatores independentes (`XFI`) e `BIT`
+
+| Carteira | Simulador | Soma das pernas |
+|----------|-----------|-----------------|
+| `XFIG27` comprado / vendido | 10.121,92 / 9.992,67 | — |
+| `XFIG27` comprado + `XFIJ27` vendido | 20.184,01 | 20.184,01 |
+| 2 `XFIG27` comprados + `XFIJ27` vendido | 30.305,93 | 30.305,93 |
+| `BITF27` comprado + `BITG27` vendido | 7,59 | 2.695,63 |
+| `WING27` comprado + `XFIG27` comprado | 16.312,83 | 16.312,83 |
+| `WING27` comprado + `XFIG27` vendido | 16.148,92 | 16.183,59 |
+| `WING27` comprado + `BITF27` vendido | 7.531,44 | 7.533,84 |
+
+Os dois vencimentos de `XFI` não se compensam; os de `BIT` se compensam quase por inteiro.
 
 ### Sinal do DI1
 
@@ -140,7 +192,7 @@ vencimentos curtos o envelope não separa os dois lados.
 
 ## Falta conferir
 
-A causa das diferenças do `core0` no DI1 e no dólar, o índice (#12), o futuro de fórmula 10 no
+O que resta das diferenças no DI1 e no dólar, o índice (#12), o futuro de fórmula 10 no
 `core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
