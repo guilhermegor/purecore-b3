@@ -301,6 +301,21 @@ num índice que vence no último dia do encerramento, com fator de 1,005 na vés
 
 **Limite:** um preço forward não tem valor definido por essa conta.
 
+### O que a conta não consegue distinguir levanta erro
+
+**Taxa simples perto do limite:** o documento dá o valor mínimo para `i ≤ −T / t`, e só então o pacote o usa.
+Logo acima do limite, `i × t / T + 1` se cancela: o que sobra é ruído binário, ou zero. Um fator abaixo de
+`1e-7` com a taxa acima do limite levanta `ValueError`. **Descartado:** trocar pelo mínimo, que seria um
+número cerca de um bilhão de vezes maior que o verdadeiro.
+
+**Vértices muito distantes:** entre dois vértices, uma razão `Vj+1 / Vj` que não é um número normal do
+`float64` perdeu precisão, e levanta `ValueError`. **Descartado:** interpolar em logaritmos, que mudaria o
+último dígito dos resultados comuns. No prazo exato de um vértice vale o valor guardado, sem a razão.
+
+**Como conferir:** `test_a_simple_rate_just_above_the_limit_is_refused` e
+`test_vertices_too_far_apart_are_refused`, em
+[`test_curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py).
+
 ### Fora dos vértices levanta erro
 
 **O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo

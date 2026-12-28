@@ -67,8 +67,9 @@ def convert_rates(
     ------
     ValueError
         If a rate is missing or not finite, the sizes do not match, a number of days is not
-        positive, the year base is another one, there is no vertex, or a factor does not fit
-        a float.
+        positive, the year base is another one, there is no vertex, a factor does not fit a
+        float, or a simple rate is so close to its limit that the factor is under the
+        minimum value.
     TypeError
         If ``compounding`` is another word, a day is not an integer, or ``days`` is not a
         sequence. A NumPy array is not one: pass ``array.tolist()``.
@@ -103,7 +104,8 @@ def interpolate_curve(
     ------
     ValueError
         If a value is missing, not finite or not positive, the sizes do not match, or the vertex
-        days are not positive and increasing.
+        days are not positive and increasing, or two vertices around a target are so far
+        apart that their ratio loses precision.
     TypeError
         If a day is not an integer, or a list of days is not a sequence. A NumPy array is not
         one: pass ``array.tolist()``.

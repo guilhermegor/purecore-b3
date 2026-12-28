@@ -296,24 +296,51 @@ def test_conversion_refuses_a_curve_with_no_vertex() -> None:
 
 
 @pytest.mark.parametrize("float_ulps", [1, 2, 3])
+@pytest.mark.parametrize("int_days", [1, 5, 23, 126])
 @pytest.mark.parametrize("int_base", [252, 360])
-def test_a_simple_rate_just_above_the_limit_never_gives_zero(
-    *, int_base: int, float_ulps: int
+def test_a_simple_rate_just_above_the_limit_is_refused(
+    *, int_base: int, int_days: int, float_ulps: int
 ) -> None:
-    """Rounding can give a factor of zero there, which becomes the minimum.
+    """Inside the domain the factor cancels to noise, which is not B3's minimum value.
 
     Parameters
     ----------
     int_base : int
         Days of the year.
+    int_days : int
+        Days of the vertex.
     float_ulps : int
         How many binary steps above the limit.
     """
-    list_days = list(range(1, 2001))
-    arr_rates = -int_base / np.array(list_days)
-    arr_rates += float_ulps * np.abs(np.spacing(arr_rates))
-    arr_factor = convert_rates(arr_rates, days=list_days, year_base=int_base, compounding="simple")
-    assert (arr_factor > 0).all()
+    float_rate = -int_base / int_days
+    float_rate += float_ulps * np.abs(np.spacing(float_rate))
+    with pytest.raises(ValueError, match="too close to the limit"):
+        convert_rates(
+            np.array([float_rate]), days=[int_days], year_base=int_base, compounding="simple"
+        )
+
+
+def test_a_small_simple_factor_above_the_minimum_is_kept() -> None:
+    """A factor the arithmetic can still tell apart is returned."""
+    arr_factor = convert_rates(
+        np.array([-1.999998]), days=[126], year_base=252, compounding="simple"
+    )
+    assert arr_factor[0] == pytest.approx(1e-6)
+
+
+@pytest.mark.parametrize(("float_low", "float_high"), [(1e300, 1e-10), (1e-10, 1e300)])
+def test_vertices_too_far_apart_are_refused(*, float_low: float, float_high: float) -> None:
+    """Their ratio is not a normal number, and the result would be far off with no error.
+
+    Parameters
+    ----------
+    float_low : float
+        Value at the first vertex.
+    float_high : float
+        Value at the last vertex.
+    """
+    with pytest.raises(ValueError, match="ratio of two vertices"):
+        interpolate_curve(_curve(float_low, float_high), vertex_days=[1, 3], target_days=[2])
 
 
 @pytest.mark.parametrize("type_int", [np.uint16, np.uint64, np.int64])

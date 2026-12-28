@@ -14,6 +14,7 @@ from purecore_b3.errors import UncoveredPositionError
 
 
 _FLOAT_MINIMUM = 1e-7
+_FLOAT_TINY = float(np.finfo(np.float64).tiny)
 _INT_LIMIT = 2**63
 
 
@@ -75,10 +76,15 @@ def _convert_simple(
     Returns
     -------
     NDArray[np.float64]
-        Factors, with the minimum value at and below the limit of the rate.
+        Factors, with the minimum value at and below the limit of the rate. A rate above the
+        limit whose factor is under the minimum is refused.
     """
     arr_factors = arr_rates * (arr_days / int_base) + 1
-    arr_above = (arr_rates > -int_base / arr_days) & (arr_factors > 0)
+    arr_above = arr_rates > -int_base / arr_days
+    require(
+        bool((~arr_above | (arr_factors >= _FLOAT_MINIMUM)).all()),
+        message="a rate is too close to the limit of its formula to give a factor",
+    )
     return np.where(arr_above, arr_factors, _FLOAT_MINIMUM)
 
 
@@ -145,9 +151,45 @@ def interpolate_forward(
     arr_day = np.arange(len(arr_target))
     arr_low = arr_copy[:, arr_day, arr_before]
     arr_high = arr_copy[:, arr_day, arr_before + 1]
-    with np.errstate(divide="ignore", invalid="ignore", over="ignore", under="ignore"):
-        arr_result = arr_low * (arr_high / arr_low) ** arr_weight
+    arr_between = (arr_weight != 0) & (arr_weight != 1)
+    arr_ratio = _divide_vertices(arr_high, arr_low=arr_low, arr_between=arr_between)
+    with np.errstate(over="ignore", under="ignore"):
+        arr_result = arr_low * arr_ratio**arr_weight
     return _check_range(np.where(arr_target == arr_vertex[arr_before + 1], arr_high, arr_result))
+
+
+@type_checker
+def _divide_vertices(
+    arr_high: NDArray[np.float64],
+    *,
+    arr_low: NDArray[np.float64],
+    arr_between: NDArray[np.bool_],
+) -> NDArray[np.float64]:
+    """Return the ratio of the two vertices around each target.
+
+    A ratio that is not a normal number has lost precision, or all of it.
+
+    Parameters
+    ----------
+    arr_high : NDArray[np.float64]
+        Value at the vertex after the target.
+    arr_low : NDArray[np.float64]
+        Value at the vertex before the target.
+    arr_between : NDArray[np.bool_]
+        Days whose target is not on a vertex, the only ones that use the ratio.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The ratio, and 1 where the target is on a vertex.
+    """
+    with np.errstate(over="ignore", under="ignore"):
+        arr_ratio = np.where(arr_between, arr_high / arr_low, 1.0)
+    require(
+        bool((np.isfinite(arr_ratio) & (arr_ratio >= _FLOAT_TINY)).all()),
+        message="the ratio of two vertices is too large or too small",
+    )
+    return arr_ratio
 
 
 @type_checker

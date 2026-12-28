@@ -59,10 +59,12 @@ sempre fora.
   )
   ```
 
-- **Depois do vencimento:** repita o `1`. O `core0` não usa essas colunas, como em
-  [`Scenarios`](portfolio.md#scenarios).
+- **Depois do vencimento:** repita o `1`. O `core0` lê essas colunas e exige que sejam finitas, e positivas
+  para juro e carregamento, mas elas não somam ao risco, como em [`Scenarios`](portfolio.md#scenarios).
 - **Preço forward (fórmula 10):** não há regra parecida. O preço no vencimento não é 1, a curva não o
   cobre, e o pacote não diz qual usar.
+- **Preço forward igual a zero:** `interpolate_curve` só aceita valores positivos, mesmo no prazo de um
+  vértice. Uma curva com preço zero vai direto para `Scenarios`, sem passar pela função.
 
 ## Dias que mudam de um dia para o outro
 
