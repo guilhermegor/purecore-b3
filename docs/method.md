@@ -209,3 +209,41 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
+
+## 5. Fatores de risco independentes
+
+Código: [`independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py).
+**Ainda não ligado ao cálculo da margem** ([#11](https://github.com/guilhermegor/purecore-b3/issues/11)).
+
+Um fator independente tem o mesmo nível em todos os cenários. Os fluxos dos instrumentos dele continuam
+somados aos outros dentro de cada cenário e dia (seção 2.1), com o mesmo valor em todos.
+
+> "Um FPR é definido como independente dos demais FPRs quando sua realização é invariante ao estado da
+> natureza"
+>
+> [Manual, seção 7.10.2.1, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362)
+
+O nível de cada dia é uma das pontas do envelope daquele dia, pelo sinal da exposição líquida da
+carteira naquele dia (equação 7.45): exposição positiva leva a ponta inferior, e zero ou negativa, a
+superior.
+
+> "é definido, para cada portfólio, com base na exposição comprada ou vendida de todos os instrumentos
+> mapeados no f-ésimo FPR independente"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+A exposição soma os instrumentos do fator: nos futuros, a quantidade em aberto, e nos demais
+instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (negativa).
+
+> "quantidade remanescente dos instrumentos (valor positivo de exposição para posição comprada e valor
+> negativo para posição vendida) em cada data"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
+pior cenário é escolhido só para eles, separado do resto da carteira. O pacote ainda não faz isso.
+
+> "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
+> medidas independentes daquelas calculadas para outros FPRs do portfólio."
+>
+> [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364)

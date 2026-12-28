@@ -196,6 +196,25 @@ O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resul
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
 [de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
+### Como o fator independente é calculado
+
+As funções de `independent.py` seguem a equação 7.45, ainda sem ligação com a margem. O que o Manual não
+diz foi lido assim:
+
+| Leitura | Evidência | Rejeitado |
+|---------|-----------|-----------|
+| a exposição de um futuro é a quantidade que recebe o ajuste do dia, antes do que se encerra no dia | com o que sobra depois, a exposição é zero no último dia e uma posição comprada passaria à ponta superior, ganhando ao encerrar | o que sobra no fim do dia |
+| a exposição dos demais instrumentos é a quantidade negociada em cada dia, e não o que falta negociar | o texto diz "quantidade a ser liquidamente comprada [...] ou vendida [...] em cada data", e o preço do dia só afeta o que se negocia nele | o acumulado a negociar |
+| os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
+| a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
+
+Os contratos de um fator independente se compensam, porque a exposição é de "todos os instrumentos
+mapeados" nele. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
+
+**Como conferir:** [`test_independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py). A B3 não imprime um exemplo numérico. A coluna
+`INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` de 23/12/2026 marca 638 grupos: 637 de renda
+variável (ETFs e fundos) e o do futuro `XFI`.
+
 ### Os dados entram como argumento
 
 O pacote não baixa nem lê arquivo. Assim um teste pode usar cenários sintéticos, e uma mudança de layout da
