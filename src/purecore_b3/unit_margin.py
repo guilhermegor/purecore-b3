@@ -165,6 +165,12 @@ def calculate_required_margin(
     the liquidity resource covers the whole sale, and ``purchase_price`` when there is no
     resource (manual, p. 264, 265 and 304). A resource that covers only a part is not accepted.
 
+    A long option requires 0 only while it is an option. Once exercised, report the stock and not
+    the option: an exercised call is an ``unsettled`` purchase at the strike, which calls margin,
+    and an exercised put is an unsettled sale, which this package does not cover. The manual
+    (p. 281-283) says nothing on the early exercise of American options. B3's simulator answered
+    0 for five of them on 2026-12-28; exercise on the same day was not tried.
+
     Parameters
     ----------
     margin : MaximumMargin

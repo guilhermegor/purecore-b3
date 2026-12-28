@@ -205,7 +205,11 @@ atualizado em 02/04/2026). Foi descartado deduzir o mercado do código de negoci
 **Os dois casos:** a opção americana, exercível em qualquer dia, e a europeia que vence em 10 pregões ou menos.
 Depois do exercício, a posição passa a ser uma compra (call) ou uma venda (put) de ações a liquidar.
 
-**Escolha:** a margem requerida da opção comprada continua 0. **Depois de exercida, informe a ação**, e não a opção.
+**Escolha:** a margem requerida da opção comprada continua 0, enquanto ela for opção.
+
+**Depois de exercida, ela não é mais uma opção.** Uma call exercida deve ser informada como **compra da ação
+não liquidada, ao preço de exercício** (`holding="unsettled"`), e essa posição é chamada em margem. Uma put
+exercida é uma **venda** não liquidada, que o pacote **não cobre**.
 
 **O documento:** a posição titular é encerrada vendendo a mesma opção, e o exercício até o prazo mínimo de
 encerramento gera só o crédito do valor intrínseco ([Manual, seção 7.4.2.4 (a), p. 282-283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282)):
@@ -215,7 +219,7 @@ encerramento gera só o crédito do valor intrínseco ([Manual, seção 7.4.2.4 
 > [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283)
 
 A operação à vista que vem do exercício é garantida pelo comitente ([Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)).
-O Manual não fala de exercício antecipado pelo titular.
+As páginas 281 a 283 **não dizem nada sobre o exercício antecipado de opções americanas**.
 
 **Evidência:** simulador da B3 em 28/12/2026, sem recurso de liquidez, 100 unidades. Todas as compradas deram 0:
 
@@ -228,8 +232,10 @@ O Manual não fala de exercício antecipado pelo titular.
 Já a ação que sobra do exercício é chamada: 100 `PETR4` compradas a 34,66 pedem 3.466,00, e vendidas a 47,16
 pedem 414,00.
 
-**Limites:** o simulador não tem como receber "exercida"; o vencimento mais próximo testado foi 30/12, e não o
-mesmo dia; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
+Entre as compradas, cinco são americanas, e o simulador respondeu 0 para as cinco.
+
+**Limites:** o simulador não tem como receber "exercida"; **o exercício no mesmo dia não foi testado**, e o
+vencimento mais próximo foi 30/12; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
 
 ### Zero em um lado só
 
