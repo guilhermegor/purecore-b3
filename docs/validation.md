@@ -95,6 +95,19 @@ Isto confirma o aviso de que a regra pode ficar abaixo da B3.
 | `BOVA11` a 170,00 | 3.495,42 | 3.495,42 | 17.000,00 |
 | `PETR4` a 50,00 | 2.127,20 | 2.127,20 | 5.000,00 |
 
+Os dois campos da resposta, o risco antes do recurso (`riskWithoutCollateral`) e o que falta depositar
+(o negativo de `totalDeficitSurplus`):
+
+| Carteira | Recurso pedido | Antes do recurso | A depositar |
+|----------|----------------|------------------|-------------|
+| 100 `BOVA11` a 170,00 | 5.000 | 17.000,00 | 12.000,00 |
+| 1 `WING27` comprado | 1.000.000 | 6.190,91 | 6.190,91 |
+| as duas juntas | 1.000.000 | 23.190,91 | 9.686,33 |
+| as duas juntas | 0 | 23.190,91 | 23.190,91 |
+
+O recurso cobre no máximo o valor de venda da ação no pior cenário (13.504,58), e o pagamento soma à
+perda do futuro sem compensação.
+
 Uma **venda** com preço reduz a margem para `max(valor do lado vendido no `MT` − quantidade × preço, 0)`.
 O pacote não cobre esse caso. O preço informado num futuro (`DI1F29`, `DOLG27`, `INDG27`) não muda o
 resultado.
