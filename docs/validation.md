@@ -57,3 +57,9 @@ cenários completos.
 `unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
 com o exemplo de `USIM5` da Nota técnica (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
 de nocional como unidade). **Nada foi comparado com o simulador da B3.**
+
+## Margem teórica bruta
+
+Testada com posições sintéticas e com o `USIM5` da Nota técnica. **A conferência com o simulador de margem da
+B3 ainda não foi feita**: um instrumento sozinho, comprado e vendido, para um futuro, uma opção, uma ação e um
+ETF, em dia útil. Acompanhe em [#23](https://github.com/guilhermegor/purecore-b3/issues/23).

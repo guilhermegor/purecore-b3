@@ -20,5 +20,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `Holding`, `InstrumentClass`, `Measure` | valores aceitos de posição, classe e medida | [Margem por unidade](unit_margin.md) |
 | `MaximumMargin` | um registro do arquivo `MT` | [Margem por unidade](unit_margin.md) |
 | `UnitMargin` | margem por unidade | [Margem por unidade](unit_margin.md) |
+| `calculate_theoretical_margin` | soma da margem de cada posição sozinha | [Margem teórica bruta](theoretical_margin.md) |
+| `MarginPosition`, `MarginLine`, `GrossTheoreticalMargin` | entrada e saída da soma | [Margem teórica bruta](theoretical_margin.md) |
 | `PurecoreB3Error` | base dos erros | [Erros](errors.md) |
 | `UncoveredPositionError` | posição que esta versão não cobre | [Erros](errors.md) |

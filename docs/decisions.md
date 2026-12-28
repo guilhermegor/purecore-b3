@@ -131,6 +131,24 @@ layout, o que separa os dois valores mínimos. Por isso a função recebe o valo
 **Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
 segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
 
+### O total não compensa posições e usa o prazo de 2 dias
+
+**Para que serve:** uma referência por cima para conferir uma chamada de margem, só como teste de sanidade.
+Não é um teto rigoroso: a margem por unidade é de uma carteira com uma unidade, então uma posição acima do
+limite de liquidez diária, ou com adicional de concentração, pode exigir mais.
+
+**Prazo padrão:** `holding_day=2`, em dias úteis, é escolha do pacote (dono, 27/12/2026), não regra da B3.
+Um prazo maior muda o número. Cada posição pode informar o seu, porque um ativo emprestado pode precisar de
+um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta `ValueError`.
+
+**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada.
+
+**Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro. Foi descartado
+levantar erro, que jogaria fora o total das outras posições.
+
+**Limite:** uma margem negativa de futuro tirada direto do `MT` é recusada. Uma margem de ação tirada direto
+do arquivo é positiva e **não tem como ser distinguida**: use sempre `calculate_required_margin`.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

@@ -28,6 +28,7 @@ nem chama sistema algum.
 
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
 - **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal.
+- **Margem teórica bruta** de uma lista de posições: referência por cima, sem compensação.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
   ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja

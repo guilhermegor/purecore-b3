@@ -14,6 +14,7 @@ nav:
       - Visão geral: api/index.md
       - core0: api/core0.md
       - Margem por unidade: api/unit_margin.md
+      - Margem teórica bruta: api/theoretical_margin.md
       - Tipos: api/portfolio.md
       - Erros: api/errors.md
       - Índice de nomes: api/reference.md

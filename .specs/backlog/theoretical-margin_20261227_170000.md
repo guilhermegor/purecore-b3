@@ -1,0 +1,4 @@
+# Theoretical margin of a list of positions
+
+- [x] Sum of the required margin of each position alone (#23)
+- [ ] Check against B3's margin simulator, on a business day (#23)

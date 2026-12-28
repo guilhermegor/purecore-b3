@@ -219,3 +219,25 @@ saem da margem do comitente, e a função não sabe disso: quem chama decide se 
 > "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
 >
 > [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)
+
+## Margem teórica bruta de uma lista de posições
+
+Código: [`theoretical_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/theoretical_margin.py).
+Nada daqui foi comparado com o simulador da B3 ainda ([#23](https://github.com/guilhermegor/purecore-b3/issues/23)).
+
+### T.1 A margem de uma unidade é a de uma carteira com uma unidade
+
+Por isso o total, quantidade vezes margem por unidade somada posição a posição, não compensa posições e
+não vê o tamanho delas.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151)
+
+### T.2 O que a margem da carteira tem a mais
+
+A margem da B3 para a carteira (`core0`) compensa posições e usa o recurso de liquidez
+([Manual, seção 7.6, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337)). Posições acima dos limites de concentração pagam
+margem adicional ([Manual, seção 5.3, p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147)). Nenhuma das três coisas entra no total.
+
+A ação tomada em empréstimo entra com o principal, como em [M.2](#m2-acao-tomada-em-emprestimo).
