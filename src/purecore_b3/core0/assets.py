@@ -410,6 +410,9 @@ def _project_long_sale(cls_forward: Forward) -> _Projection:
 class Loan(metaclass=TypeChecker):
     """A securities lending contract.
 
+    Corporate events of a borrowed asset cannot be informed, and the package cannot notice them:
+    the borrower pays them, so the margin comes out below B3's (Manual, section 7.4.2.4, p. 294).
+
     Attributes
     ----------
     asset : Asset

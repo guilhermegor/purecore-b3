@@ -50,8 +50,13 @@ se o investidor é pessoa física ou instituição.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
-!!! warning "Uma exceção que o pacote não percebe"
-    Um contrato mapeado em fator de risco independente é calculado como os outros, e o resultado sai
-    errado sem aviso. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
+!!! warning "Duas exceções que o pacote não percebe"
+    Nos dois casos abaixo o resultado pode sair errado sem aviso.
+
+    **Evento corporativo de um ativo tomado emprestado:** o tomador paga o provento, e não há como
+    informá-lo. A margem sai **menor** que a da B3. Veja
+    [Decisões](decisions.md#o-que-falta-nas-posicoes-em-ativos).
+
+    **Fator de risco independente:** o contrato é calculado como os outros. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
     da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
     [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).
