@@ -33,8 +33,10 @@ soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que es
 **O documento:** exclui as posições "a X dias dos respectivos vencimentos", sem dizer se o próprio X
 entra, [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342).
 
-**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). É a leitura que pode aumentar a margem, e
-nunca a que pode diminuí-la, porque fica o pior dos dois resultados.
+**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). Incluir põe mais contratos perto do
+vencimento, o que pode aumentar ou diminuir a margem em relação a não incluir, porque muda quais contratos
+a segunda carteira deixa de fora. A carteira inteira é sempre calculada, e o resultado nunca fica abaixo
+dela.
 
 **Caso sem segunda carteira:** quando todos os contratos estão perto do vencimento, retirar todos deixa a
 carteira vazia, de risco zero. Só a carteira inteira é calculada.
@@ -218,13 +220,15 @@ por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, a
 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 **Leitura, nenhum documento a escreve:** o dia `t` dos cenários é a `t`-ésima sessão de negociação, e
-`days_to_maturity` e `near_maturity_days` contam **sessões** (`WRKG_DAYS`), porque o cálculo os compara
-com as colunas dos cenários. As curvas contam dias úteis da taxa (`WDRWL_DAYS`). O Manual não diz qual
-calendário: [seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253) e [seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
+o prazo de uma taxa em D+t conta os dias úteis a partir da data dessa sessão. Por que `days_to_maturity`
+conta sessões, e o que não se sabe de `near_maturity_days`, está
+[abaixo](#days_to_maturity-conta-sessoes).
 
 **Vencimento:** um que não é dia útil da taxa, como 25/12 ou um sábado, levanta `ValueError`: quase
-sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado. No arquivo de
-instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de hoje em diante vence num dia assim.
+sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado: os prazos de uma
+curva existem nessa data, e um contrato sem sessão pela frente não passa calado, porque `Future` recusa
+`days_to_maturity=0`. No arquivo de instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de
+hoje em diante vence num dia assim.
 
 **Conferência com o mesmo arquivo:** os dias úteis da taxa batem com `WDRWL_DAYS` nos 624 futuros. As
 sessões batem com `WRKG_DAYS` em 622: no `DAPK55` e no `DAPQ60`, que vencem em 2055 e 2060, a B3 conta 2
@@ -238,12 +242,64 @@ e 3 sessões a mais.
 não é o publicado pela B3. Um fechamento extraordinário não aparece. Até 2021 a B3 também fechava em
 feriados de São Paulo, que ele não tira: datas de cálculo antigas não foram conferidas.
 
-**Rejeitado:** dependência opcional; receber o prazo já contado; um campo novo em `Scenarios`.
+**Rejeitado:** dependência opcional; receber o prazo já contado; um campo novo em `Scenarios`; o prazo
+`n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias depois de 23/12; e
+deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
+Os resultados contra o `MT` estão em [Validação](validation.md).
 
 **Custo:** o `purecalendars` traz o `pandas`. Numa instalação limpa do Python 3.11 no Linux, o
 `site-packages` passou de 109 MB para 210 MB. `import purecore_b3.core0` continua sem carregar o
 `pandas`; importar `purecore_b3.calendar` custa perto de um segundo, medido numa máquina de
 desenvolvimento.
+
+## `days_to_maturity` conta sessões
+
+**Decisão (leitura, nenhum documento lido a escreve):** `days_to_maturity` é o número de sessões de
+negociação até o vencimento (`WRKG_DAYS`), e não o de dias úteis da taxa (`WDRWL_DAYS`). Em 23/12/2026
+o `DOLG27` tem 24 sessões e 26 dias úteis.
+
+São dois usos do número, e a evidência vale só para o primeiro.
+
+**1. Checagem do vencimento no encerramento: sessões.** O `core0` compara o número com o último dia do
+encerramento, que é contado nas colunas dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24
+faz um contrato parecer mais longe do vencimento do que está: perto de um feriado, a checagem pode passar
+quando deveria recusar.
+
+**2. Subcarteira de vencimento próximo (`near_maturity_days`): não se sabe.** O Manual conta "dias" sem
+nomear o calendário
+([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)),
+e nada lido diz em que calendário está o `PRAZO_PARA_SUBCARTEIRA`. O pacote usa o mesmo
+`days_to_maturity`, em sessões. Como toda sessão é um dia útil da taxa, a contagem em sessões nunca é
+maior, e pode pôr **mais** contratos perto do vencimento. Isso pode aumentar ou diminuir a margem: a
+segunda carteira do máximo passa a deixar de fora também esses contratos, no lugar da carteira que a B3
+mediria, e some quando todos ficam perto.
+
+**Teste em aberto:** na sessão de 28/12/2026, o `DI1F27` tem 3 sessões e 4 dias úteis até o vencimento, e o
+limite dele é 3. A carteira de `DI1F27` contra `DI1F28` então difere entre os dois calendários. Quando o
+simulador passar a essa sessão, enviar o par e comparar com o `DI1F28` sozinho
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+A transição de liquidez também é contada em "dias" sem calendário nomeado
+([seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+**Como conferir os contadores:** o arquivo de instrumentos da B3 traz os dois por vencimento, e o
+`purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
+
+## Transição de liquidez do 1º vencimento
+
+**Leitura (nenhum documento lido a escreve):** em 23/12/2026 o 1º vencimento é daqui a 4 sessões. O do
+`DDI`, com transição de 2 dias, perde a liquidez a partir de D+2. O do `DOL` e do `WDO`, com 1 dia, a
+partir de D+3, depois do encerramento em D+2. O `SCSF704` se comporta como o `DDIF27` mantido até o
+vencimento, embora a
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
+(itens 18 e 19) não dê transição para o `SCS`.
+
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. `DDI` e `SCS` ainda não estão na
+`main`; quando estiverem, o 1º vencimento dentro da transição precisa ser recusado enquanto não for
+reproduzido. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+
+**Como conferir:** a tabela em [Validação](validation.md).
 
 ## Problemas encontrados nos documentos
 

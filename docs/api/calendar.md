@@ -31,7 +31,9 @@ D+t. Um prazo conta os dias depois de uma data, até o vencimento, inclusive.
 
 No dia do vencimento e depois dele, os três prazos são `0`, nunca negativos.
 
-Num vencimento sem sessão, como 24/12, `trading_sessions` chega a `0` antes do dia do vencimento.
+Um vencimento num dia útil sem sessão, como 24/12, é aceito: as curvas têm prazo nessa data. Nele,
+`trading_sessions` chega a `0` antes do dia do vencimento. Se já for `0` hoje, [`Future`](portfolio.md)
+recusa o contrato, e nada passa calado.
 
 ### Prazo zero e as curvas
 
