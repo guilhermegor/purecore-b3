@@ -189,14 +189,15 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
 
-### Fatores de risco independentes não são detectados
+### Fatores e conjuntos independentes são declarados, e por ora recusados
 
-Alguns instrumentos usam o pior extremo do próprio fator, sem relação com os outros, [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
-O pacote ainda não faz isso e **não tem como perceber**. O caso conhecido que hoje sai errado é o
-futuro `XFI` (`XFIG27`, `XFIJ27`): a fórmula 10 é coberta, e o contrato é calculado como dependente. O futuro `BIT` também sai errado junto de outros contratos,
-como mostra a medida abaixo. Antes de usar o resultado, confira a coluna
-`INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
-[de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
+Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
+[Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362). O pacote não lê arquivo, então `Future` exige `independent_factors` e `independent_set`,
+sem valor padrão, e um contrato que declare um deles levanta `UncoveredPositionError`. Rejeitado: valor
+padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro `XFI`
+(`XFIG27`, `XFIJ27`), e o de conjunto, o futuro `BIT`. Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
+
+**Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
 ### Como o fator independente é calculado
 

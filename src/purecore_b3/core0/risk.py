@@ -29,6 +29,7 @@ from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
+from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
 
@@ -89,6 +90,7 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
+    _check_dependent(tuple_positions)
     dict_flows = {
         cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=scenarios)
         for cls_position in tuple_positions
@@ -116,6 +118,31 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
         worst_scenario=cls_worst.scenario,
         left_out=cls_worst.left_out,
     )
+
+
+@type_checker
+def _check_dependent(positions: Sequence[Position]) -> None:
+    """Refuse independent factors and sets, which would be calculated as the other factors.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If some contract declares one.
+    """
+    list_found = [
+        cls_position.future.symbol
+        for cls_position in positions
+        if cls_position.future.independent_factors or cls_position.future.independent_set
+    ]
+    if list_found:
+        raise UncoveredPositionError(
+            f"independent risk factors and sets are not covered: {', '.join(list_found)}"
+        )
 
 
 @type_checker

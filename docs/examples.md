@@ -28,6 +28,8 @@ corn = Future(
     near_maturity_days=3,
     optimized_closeout=False,
     liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 scenarios = Scenarios(
     {

@@ -90,6 +90,16 @@ class Future(metaclass=TypeChecker):
     daily_liquidity_limit_after_transition : Decimal | None
         The limit from that day on. ``None`` when unknown, and then a closeout that reaches
         the day is refused.
+    independent_factors : frozenset[int]
+        Qualifiers of ``risk_factors`` whose factor B3 marks as independent: the rows of the
+        session's ``MP`` file with ``INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO`` (ninth field)
+        equal to ``1``. ``frozenset()`` states there is none; it has no default, so that it is
+        never forgotten. A declared factor is refused by this version.
+    independent_set : str | None
+        Label of the independent set of factors the contract belongs to, the same for the
+        contracts of one set: the eleventh field of ``MP`` where the tenth is ``2``. B3's layout
+        does not describe these two fields. ``None`` states there is none; it has no default. A
+        declared set is refused by this version.
     """
 
     symbol: str
@@ -103,6 +113,8 @@ class Future(metaclass=TypeChecker):
     near_maturity_days: int
     optimized_closeout: bool
     liquidity_transition_day: int | None
+    independent_factors: frozenset[int]
+    independent_set: str | None
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
 
@@ -123,6 +135,7 @@ class Future(metaclass=TypeChecker):
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
                 "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
+                "independent_factors": frozenset(self.independent_factors),
             },
         )
         dict_valid = {
@@ -150,6 +163,12 @@ class Future(metaclass=TypeChecker):
             "daily_liquidity_limit_after_transition must be zero or more, and finite": (
                 0 <= float(self.daily_liquidity_limit_after_transition or 0) < inf
                 and (self.daily_liquidity_limit_after_transition or 0) >= 0
+            ),
+            "independent_factors must be qualifiers of risk_factors": (
+                self.independent_factors <= set(self.risk_factors)
+            ),
+            "independent_set cannot be blank": (
+                self.independent_set is None or bool(self.independent_set.strip())
             ),
         }
         for str_message, bool_valid in dict_valid.items():

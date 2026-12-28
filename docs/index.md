@@ -48,8 +48,8 @@ se o investidor é pessoa física ou instituição.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
-!!! warning "Uma exceção que o pacote não percebe"
-    Um contrato mapeado em fator de risco independente é calculado como os outros, e o resultado sai
-    errado sem aviso. Os casos conhecidos são o futuro `XFI` (como `XFIG27` e `XFIJ27`) e o futuro `BIT` (como `BITF27`), que não é marcado por esse indicador. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
-    da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
-    [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).
+!!! warning "Fatores e conjuntos independentes ainda não são calculados"
+    Todo `Future` declara `independent_factors` e `independent_set`, e quem declara um deles recebe
+    `UncoveredPositionError`. Uma declaração errada dá uma margem errada sem aviso: o futuro `XFI` (como
+    `XFIG27`) tem fator independente, e o futuro `BIT` (como `BITF27`) está em um conjunto. Veja
+    [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).

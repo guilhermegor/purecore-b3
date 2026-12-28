@@ -46,6 +46,8 @@ corn = Future(
     near_maturity_days=3,
     optimized_closeout=False,
     liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 scenarios = Scenarios(
     {
@@ -109,3 +111,19 @@ Configure uma única vez, em cada índice (pypi.org e test.pypi.org), um pending
 
 Depois que a primeira execução de `release-pypi.yaml` criar a branch `gh-pages`, rode
 `poe enable_pages` uma vez para publicar a documentação.
+
+## Fatores e conjuntos independentes
+
+`Future` exige os dois campos, sem valor padrão. Os dois vêm do arquivo
+[`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) da sessão, nas linhas do
+grupo de instrumentos do contrato:
+
+| Campo | Onde ler | Sem nenhum |
+|-------|----------|------------|
+| `independent_factors` | qualificadores das linhas em que o nono campo, `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO`, é 1 | `frozenset()` |
+| `independent_set` | o décimo primeiro campo das linhas em que o décimo é 2 | `None` |
+
+O décimo e o décimo primeiro campo não estão no leiaute da B3. O significado deles é uma leitura dos dados
+e das margens do simulador em 28/12/2026. Para o `BIT`, essa foi a única marca encontrada.
+
+Por enquanto, um fator ou um conjunto declarado levanta `UncoveredPositionError`.

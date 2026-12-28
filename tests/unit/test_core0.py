@@ -26,6 +26,8 @@ FORWARD = Future(
     near_maturity_days=3,
     optimized_closeout=False,
     liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 DOLLAR = replace(
     FORWARD,
@@ -304,6 +306,8 @@ def test_amount_is_truncated_to_cents() -> None:
             {"daily_liquidity_limit": Decimal(5), "optimized_closeout": True},
             "needs the optimised closeout",
         ),
+        ({"independent_factors": frozenset({7})}, "independent risk factors and sets"),
+        ({"independent_set": "BIT"}, "independent risk factors and sets"),
     ],
 )
 def test_position_outside_the_scope_raises(

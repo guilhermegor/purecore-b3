@@ -31,6 +31,8 @@ def dict_future() -> dict[str, object]:
         "near_maturity_days": 3,
         "optimized_closeout": False,
         "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
     }
 
 
@@ -122,6 +124,46 @@ def test_future_needs_a_statement_on_the_liquidity_transition(
     del dict_future["liquidity_transition_day"]
     with pytest.raises(TypeError, match="liquidity_transition_day"):
         Future(**dict_future)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("str_field", ["independent_factors", "independent_set"])
+def test_future_needs_a_statement_on_independence(
+    *, dict_future: dict[str, object], str_field: str
+) -> None:
+    """A forgotten independent factor would give a wrong margin with no error.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field left out.
+    """
+    del dict_future[str_field]
+    with pytest.raises(TypeError, match=str_field):
+        Future(**dict_future)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("str_field", "obj_value"),
+    [("independent_factors", frozenset({99})), ("independent_set", " ")],
+)
+def test_future_refuses_a_broken_statement_on_independence(
+    *, dict_future: dict[str, object], str_field: str, obj_value: object
+) -> None:
+    """A qualifier the contract lacks, or a blank set, states nothing.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field to change.
+    obj_value : object
+        A broken value.
+    """
+    with pytest.raises(ValueError, match=str_field):
+        Future(**{**dict_future, str_field: obj_value})  # type: ignore[arg-type]
 
 
 def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> None:
