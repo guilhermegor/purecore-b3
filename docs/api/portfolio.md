@@ -16,7 +16,7 @@ publica o dado.
 | Campo | Descrição | Arquivo da B3 |
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
-| `formula_id` | fórmula de risco: `1` a `12`, `13`, `15` a `18` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
+| `formula_id` | fórmula de risco: `1` a `3`, `5` a `12`, `13`, `15` a `18` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
 | `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3; veja a tabela abaixo | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
@@ -42,7 +42,6 @@ não é percebida.
 |---------|-----------------------------------|
 | 1 | `0` preço à vista; `1` fator de juro; `2` fator de custo de carregamento |
 | 2, 3 | `0` preço à vista da moeda; `1` fator de juro; `2` fator de carregamento; `3` câmbio auxiliar; `5` fator de spread |
-| 4 ¹ | `0` preço à vista do ouro; `1` fator de juro |
 | 5 | `0` preço à vista do título; `2` fator de carregamento; `3` câmbio auxiliar |
 | 6 | `1` fator de juro; `9` índice DI |
 | 7 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `9` índice DI |
@@ -65,8 +64,7 @@ não é percebida.
 O `-1`, o fator de um dia (`1 + i_ov`), é um número do pacote: a B3 não dá qualificador a ele.
 
 ¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
-[Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a
-versão 1.19 do documento.
+[Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp).
 
 ## `AccrualStarted` e `AccrualPending`
 

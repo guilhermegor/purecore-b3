@@ -94,7 +94,6 @@ def _adjust(
     [
         (2, {3: (5, 6), 0: (2, 3), 1: (4, 8), 2: (2, 2), 5: (4, 6)}, 6 * 3 * 8 / 12 - 5),
         (3, {3: (8, 9), 0: (2, 3), 1: (4, 6), 2: (2, 3), 5: (2, 3)}, 9 * 6 / 27 - 8 * 4 / 8),
-        (4, {0: (300, 310), 1: (2, 3)}, 310 * 3 - 300 * 2),
         (5, {0: (100, 110), 2: (2, 3), 3: (5, 6)}, 6 * (330 - 200)),
         (7, {3: (8, 9), 0: (2, 3), 9: (10, 20)}, 9 / 3 - 2 * 8 / 2),
         (9, {6: (8, 9), 0: (2, 3), 9: (10, 20)}, 9 / 3 - 2 * 8 / 2),
@@ -190,7 +189,6 @@ def test_zero_index_of_yesterday_is_replaced_by_the_minimum() -> None:
 @pytest.mark.parametrize(
     ("int_formula", "dict_paths", "str_message"),
     [
-        (4, {0: (0, 1), 1: (1, 1)}, "q0: the level is zero or negative"),
         (11, {7: (1, 1), 3: (1, 0)}, "q3: the level is zero or negative"),
         (12, {7: (1, 1), 5: (1, -1)}, "q5: the level is zero or negative"),
         (15, {7: (1, 0), 5: (1, 1), 3: (1, 1)}, "q7: the level is zero or negative"),
@@ -221,9 +219,9 @@ def test_level_that_would_hide_an_error_raises(
         _adjust(int_formula, dict_paths=dict_paths)
 
 
-@pytest.mark.parametrize("int_formula", [13, 14, 18, 19])
+@pytest.mark.parametrize("int_formula", [4, 13, 14, 18, 19])
 def test_formula_without_coverage_raises(int_formula: int) -> None:
-    """13, 18 and 19 need data a contract does not carry; B3 does not define 14.
+    """13, 18 and 19 need data a contract does not carry; v1.22 does not define 4 and 14.
 
     Parameters
     ----------

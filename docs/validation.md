@@ -88,9 +88,39 @@ passar. Os testes das fórmulas
 
 | Fórmulas | Conferidas só contra o documento, porque |
 |----------|------------------------------------------|
-| 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
+| 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
 | 17 | o arquivo `MT` não tem contrato dela |
 | 9, 11 e 20 | o preço é `I × N / c` ou o próprio `v`, e nada além disso foi comparado |
+
+## Fórmula 18 e o simulador: `SCSF704`
+
+O simulador de margem foi consultado em 28/12/2026, 11:15 UTC, sem recurso de liquidez, e comparado com o
+arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), por
+contrato. **Nenhuma linha compara o pacote com a B3.**
+
+| Posição | Simulador (10 contratos ÷ 10) | `MT`, dia 2 | `MT`, dia 3 | `MT`, dia 4 |
+|---------|-------------------------------|-------------|-------------|-------------|
+| comprado | 49.432,94 | 34.374,62 | 43.938,70 | 49.432,94 |
+| vendido | 38.066,90 | 33.791,56 | 36.511,58 | 38.066,90 |
+
+**O que isso mostra:** o simulador encerra o `SCSF704` como o dia 4 do `MT`, ao centavo, e não como o dia 2.
+
+**Não é o limite de liquidez:** o arquivo [`LD`](https://www.b3.com.br/pesquisapregao/download?filelist=LD261223.zip)
+dá 280 contratos por dia ao `SCSF704` (15.180 ao `SCSG701`, 6.090 ao `SCSH701`, 5.880 ao `SCSJ701` e 4.910
+ao `SCSK703`), e 10 sairiam em um dia. O SCS está no grupo do encerramento otimizado do dólar, com DOL, WDO,
+DDI e DCO (item 21 da tabela de parâmetros), que o pacote não implementa
+([#5](https://github.com/guilhermegor/purecore-b3/issues/5)). Por que o dia é o 4, não se sabe.
+
+**Consequência:** o pacote aceita um contrato de encerramento otimizado que sai no primeiro dia possível, e
+calcula o fechamento em D+2. Para o `SCSF704` a B3 cobra mais que o dia 2: 44% a mais no comprado e 13% no
+vendido, entre os dias 4 e 2 do `MT`.
+
+**A fórmula contra o `MT`, dia 2: não conferida.** O dia 2 é a conferência limpa, um contrato encerrado
+sozinho. Ela pede os cenários do spread (`SLT`) e do índice dele (`ISPSC`), que não temos, e as curvas não
+têm leitor público ([opendata-b3#435](https://github.com/guilhermegor/opendata-b3/issues/435)).
+
+**Início da valorização:** a negociação do `SCSF704` começou em 26/08/2026, o que sugere que já valoriza.
+Nenhum arquivo lido diz, então o ramo de `T0` fica **desconhecido**.
 
 ## Falta conferir
 

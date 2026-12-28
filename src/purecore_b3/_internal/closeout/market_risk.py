@@ -89,7 +89,6 @@ _DICT_FORMULAS: dict[int, _Formula] = {
     1: _CLS_CARRIED,
     2: _Formula(numerator=(3, 0, 1), denominator=(2, 5), positive=(0,)),
     3: _Formula(numerator=(3, 1), denominator=(0, 2, 5), positive=(0,)),
-    4: _Formula(numerator=(0, 1), positive=(0,)),
     5: _Formula(numerator=(0, 2), converter=(3,), positive=(0,)),
     6: _Formula(denominator=(1,), indices=(9,)),
     7: _Formula(numerator=(3,), denominator=(0,), indices=(9,), positive=(0,)),

@@ -110,8 +110,8 @@ os 116 grupos das fórmulas cobertas têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual
 | 20 | `3` `H_BRL`, `7` `v`, `8` `H_M1` |
 | 22 | `0` `S`, `1` `i`, `2` `c`, `7` `v` |
 
-**Sem evidência:** o arquivo não tem grupo nas fórmulas 4, 12 e 21. O pacote usa o mesmo número que o
-termo tem nas outras: ouro `0` e `1`, forward com spread `7` e `5`, e a 21 como a 22.
+**Sem evidência:** o arquivo não tem grupo nas fórmulas 12 e 21. O pacote usa o mesmo número que o
+termo tem nas outras: forward com spread `7` e `5`, e a 21 como a 22.
 
 ### Na fórmula 15, `v` é o fator de carrego e `s` é o índice à vista
 
@@ -130,7 +130,7 @@ Um termo zero ou negativo pode dar uma margem zero ou de sinal errado, sem aviso
 | Termo | Regra |
 |-------|-------|
 | `1`, `2`, `3`, `5`, `6`, `8` | sempre positivo |
-| `0` | positivo nas fórmulas 2 a 5, 7, 9, 17, 21 e 22 |
+| `0` | positivo nas fórmulas 2, 3, 5, 7, 9, 17, 21 e 22 |
 | `7` | positivo nas fórmulas 12, 15 e 21; na 22 não pode ser negativo, e zero vira o valor mínimo |
 | `9` e `10` (índices) | não negativo hoje e positivo de D+1 em diante |
 
@@ -252,7 +252,17 @@ documento define por inteiro.
 **Resultado:** 1, 2, 3, 5 a 12, 15 a 17 e 20 a 22 não mudaram. A fórmula 4 (ouro) saiu, na parte de
 risco e na de apreçamento.
 
-**Escolha:** manter a 4. Ela segue **só a versão 1.19**.
+**Escolha:** retirar a 4. Um contrato com ela levanta `UncoveredPositionError`.
+
+**Por quê:** a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), a atual, não a define, e os arquivos `MP` de 18, 21, 22 e 23
+de dezembro de 2026 não têm contrato com ela. Os futuros de ouro usam a fórmula 11. Nenhuma versão do
+pacote tinha sido publicada, então ninguém depende dela.
+
+**Descartado:** manter a fórmula da 1.19, que calcularia um contrato que a B3 não mapeia mais.
+
+**Como conferir:** `test_formula_without_coverage_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py),
+e a coluna da fórmula do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip).
 
 ## Escolhas do pacote
 

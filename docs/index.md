@@ -38,7 +38,8 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto |
+| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto |
+| Futuro da fórmula 4 (ouro), retirada da versão 1.22 | não coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
@@ -50,8 +51,7 @@ se o investidor é pessoa física ou instituição.
 O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
 [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
-As fórmulas 13 e 18 pedem `Future.start`, e seguem a versão 1.22. As 23 e 24 seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, e as outras, a 1.19. A 4
-não está mais na 1.22. Veja [Decisões](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) para as
+As fórmulas 13 e 18 pedem `Future.start`, e seguem a versão 1.22. As 23 e 24 seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, e as outras, a 1.19. Veja [Decisões](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) para as
 que faltam.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
