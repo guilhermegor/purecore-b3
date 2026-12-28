@@ -156,7 +156,8 @@ antes de seu vencimento (D+3)", [Manual, seção 7.4.2.7, p. 321](https://www.b3
 troca do instrumento, e não imprime o limite depois dele.
 
 **Limite:** o pacote não confere se um `None` está certo para o contrato. Se ela já
-aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1.
+aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1. Dois contratos de DOL com dias de transição
+diferentes também não são detectados: nada no contrato diz que são da mesma mercadoria.
 
 **Como conferir:** os testes com `liquidity_transition_day` em
 [`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
