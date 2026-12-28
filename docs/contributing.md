@@ -164,13 +164,13 @@ prioridade explícita contra confusão de dependências (`priority = "explicit"`
 
 ## Aplicando a identidade visual ao site de documentação
 
-O scaffold traz uma imagem de marca **provisória** em `docs/assets/logo.png`, ligada como
-logo/favicon do cabeçalho (`theme.logo` / `theme.favicon` no `mkdocs.yml`) e como imagem de
-destaque em `docs/index.md`. Para aplicar a sua marca:
+A imagem de capa é `assets/hero.jpg`, com uma cópia igual em `docs/assets/hero.jpg`. Ela aparece no
+`README.md`, em `docs/index.md` e como logo/favicon do cabeçalho (`theme.logo` / `theme.favicon` no
+`mkdocs.yml`), e o `bin/check_logo_sync.sh` exige que as quatro sejam iguais. Para trocá-la:
 
-1. Troque `docs/assets/logo.png` pelo seu próprio arquivo (mantenha o nome do arquivo ou atualize
-   os dois caminhos no `mkdocs.yml` e a tag `<img>` em `docs/index.md`).
-2. Ajuste tamanho, posição e borda diretamente na tag `<img>` — `width="200"` (escala),
+1. Troque os dois arquivos (mantenha o nome, ou atualize os dois caminhos no `mkdocs.yml` e a tag
+   `<img>` em `docs/index.md` e no `README.md`) e o crédito no rodapé do `README.md` e no `mkdocs.yml`.
+2. Ajuste tamanho, posição e borda diretamente na tag `<img>` — `width="300"` (escala),
    `align="right"` (posição) e `style="border-radius: 15px;"` (arredondamento) — em
    `docs/index.md`.
 3. Defina a cor do cabeçalho em `docs/stylesheets/brand.css` (`--md-primary-fg-color`, mais a
