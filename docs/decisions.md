@@ -256,7 +256,8 @@ risco e na de apreçamento.
 
 **Por quê:** a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), a atual, não a define, e os arquivos `MP` de 18, 21, 22 e 23
 de dezembro de 2026 não têm contrato com ela. Os futuros de ouro usam a fórmula 11. Nenhuma versão do
-pacote tinha sido publicada, então ninguém depende dela.
+pacote tinha sido publicada, então ninguém depende dela. A conferência, com os números, está no
+[#27](https://github.com/guilhermegor/purecore-b3/issues/27#issuecomment-8148586527).
 
 **Descartado:** manter a fórmula da 1.19, que calcularia um contrato que a B3 não mapeia mais.
 

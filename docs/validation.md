@@ -68,6 +68,54 @@ Nas fórmulas 23 e 24 o preço é `100.000 / (1 + r × dias / 360)`, com a taxa 
 (`ESTR`, `SFR` ou `FTIE`) cujo prazo dá o preço mais perto do publicado. O prazo não foi calculado pelo
 vencimento, então isto confere o nocional e a forma da taxa, não o calendário.
 
+### Como repetir as linhas das fórmulas 2, 3, 5 e 7
+
+Valores do cenário 9998 do `CN` e os prazos a partir de 23/12/2026. A conversão segue a coluna
+`CRITERIO_DE_CAPITALIZACAO` do arquivo [`FP`](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip):
+composta em 252 dias úteis (`PRE`) ou simples em 360 dias corridos (`CUPOM` e `SGP`). O `SCF` já vem como
+fator. O vértice da `PRE`, do `SGP` e do `SCF` é contado em dias úteis, e o da `CUPOM`, em corridos.
+
+| Termo | Fator da B3 | Vértice | Valor no `CN` |
+|-------|-------------|---------|---------------|
+| reais por dólar | `DOLAR` | à vista | 5,6478 |
+| dólares por libra | `DOL_G` | à vista | 1,2738 |
+| francos por dólar | `DOL_F` | à vista | 0,8668 |
+| juro em reais | `PRE` | 26 dias úteis (40 corridos, até 01/02/2027) | 13,66% |
+| cupom cambial | `CUPOM` | 40 corridos | 5,62% |
+| spread da libra | `SGP` | 26 dias úteis (40 corridos) | −0,20% |
+| spread do franco | `SCF` | 26 dias úteis | 0,9968 |
+| cupom do `DDIF28` | `CUPOM` | 376 corridos (até 03/01/2028) | 6,05% |
+| título de 5 anos | `T05Y` | à vista | 104,1946 |
+| cupom do `T05H27` | `CUPOM` | 68 ou 99 corridos | 5,60% ou 5,64% |
+
+O vencimento do `T05H27` não foi lido, por isso a linha usa os dois vértices vizinhos e dá uma faixa.
+
+```python
+def compound(rate, business_days):
+    return (1 + rate) ** (business_days / 252)
+
+
+def simple(rate, calendar_days):
+    return 1 + rate * calendar_days / 360
+
+
+rate = compound(0.1366, 26)
+coupon = simple(0.0562, 40)
+
+gbpg27 = 1000 * 5.6478 * 1.2738 * rate / coupon / simple(-0.0020, 40)  # H x S x i / c / s
+chfg27 = 1000 * 5.6478 * (1 / 0.8668) * rate / coupon / 0.9968         # H x (1/S) x i / c / s
+ddif28 = 100000 / simple(0.0605, 376)                                  # N / c
+t05h27 = [104.1946 * simple(r, n) for r, n in ((0.0560, 68), (0.0564, 99))]  # S x c
+
+for name, price, b3 in (("GBPG27", gbpg27, 7268.113), ("CHFG27", chfg27, 6629.105),
+                        ("DDIF28", ddif28, 93795.9), ("T05H27", t05h27[0], 104.2243),
+                        ("T05H27", t05h27[1], 104.2243)):
+    print(name, round(price, 4), f"{100 * (price / b3 - 1):+.2f}%")
+```
+
+O preço em reais dos contratos de câmbio é por 1.000 unidades da moeda. O do `DDIF28` é em pontos: a taxa
+`H` só entra no ajuste diário.
+
 As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**.
 
 O que se tentou na fórmula 5, sem achar a causa:
