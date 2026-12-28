@@ -184,7 +184,8 @@ class Scenarios(metaclass=TypeChecker):
 class RiskResult(metaclass=TypeChecker):
     """Margin of a portfolio, in reais. Every amount is zero or positive.
 
-    Amounts are truncated to cents, so the two losses can add up to one cent less than the risk.
+    Amounts are truncated to cents, so the two losses can add up to one cent less than the risk or,
+    at the edge of a cent, one more.
 
     Attributes
     ----------
