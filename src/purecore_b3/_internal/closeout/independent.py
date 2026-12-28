@@ -14,6 +14,7 @@ References
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 
 import numpy as np
@@ -111,6 +112,39 @@ def fix_levels(
         message="each envelope needs a finite level per day of the exposure, inferior first",
     )
     return np.where(arr_exposure > 0, arr_inferior, arr_superior)
+
+
+@type_checker
+def check_same_statements(positions: Sequence[Position]) -> None:
+    """Refuse contracts that say different things about a factor they share.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The whole portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a factor is independent for one contract and not for another, or the contracts that
+        use it are not all in the same independent set, or all in none.
+    """
+    set_statements = {
+        (
+            str_factor,
+            str_factor in _independent_names(p.future),
+            p.future.independent_set,
+        )
+        for p in positions
+        for str_factor in p.future.risk_factors.values()
+    }
+    dict_count = Counter(str_factor for str_factor, _, _ in set_statements)
+    list_found = sorted(str_factor for str_factor, count in dict_count.items() if count > 1)
+    if list_found:
+        raise UncoveredPositionError(
+            "contracts disagree on whether these factors are independent or in a set: "
+            f"{', '.join(list_found)}"
+        )
 
 
 @type_checker
@@ -344,5 +378,5 @@ def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
     arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[
         arr_total <= float_worst + _FLOAT_CENT
     ]
-    arr_path = np.where(float_worst < -_FLOAT_CENT, np.min(arr_tied, axis=0), 0.0)
+    arr_path = np.where(round(float_worst, 8) <= -_FLOAT_CENT, np.min(arr_tied, axis=0), 0.0)
     return np.tile(np.diff(arr_path, prepend=0.0), (len(arr_total), 1))

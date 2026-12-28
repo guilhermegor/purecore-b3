@@ -457,12 +457,29 @@ def test_contracts_on_the_same_independent_factor_net_their_exposure() -> None:
     assert cls_result.risk == Decimal("9000.00")
 
 
-def test_dependent_contract_on_the_same_factor_keeps_its_scenario() -> None:
-    """Independence belongs to the contract's mapping, not to the factor."""
-    cls_other = replace(FORWARD, symbol="CCMK27")
-    positions = [Position(INDEPENDENT, 1), Position(cls_other, 1)]
-    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 69, 69, 69))
-    assert cls_result.risk == Decimal("4950.00")
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (INDEPENDENT, {"independent_factors": frozenset()}),
+        (INDEPENDENT, {"independent_factors": frozenset(), "multiplier": Decimal(90)}),
+        (FORWARD, {"independent_set": "one"}),
+        (replace(FORWARD, independent_set="one"), {"independent_set": "two"}),
+    ],
+    ids=["independent-or-not", "and-another-size", "set-or-none", "two-sets"],
+)
+def test_contracts_that_disagree_on_a_shared_factor_raise(*, tuple_case: tuple) -> None:
+    """One of the two statements may be a mistake of the caller.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A contract, and what the other one states differently.
+    """
+    cls_first, dict_change = tuple_case
+    cls_other = replace(cls_first, symbol="CCMK27", **dict_change)
+    positions = [Position(cls_first, 1), Position(cls_other, 1)]
+    with pytest.raises(UncoveredPositionError, match="contracts disagree"):
+        calculate_risk(positions, scenarios=_independent_corn(70, 69, 69, 69))
 
 
 def test_each_portfolio_chooses_the_end_by_its_own_exposure() -> None:
@@ -760,10 +777,14 @@ WIN = replace(
     ],
     ids=["set-pair", "index-and-set"],
 )
-def test_independent_set_matches_the_simulator(*, tuple_case: tuple) -> None:
-    """The simulator gave 7.5863 and 7531.4360 on 28/12/2026; see docs/validation.md.
+def test_independent_set_is_as_close_to_the_simulator_as_published_decimals_allow(
+    *, tuple_case: tuple
+) -> None:
+    """On 28/12/2026 the simulator gave 7.5863 and 7531.4360; see docs/validation.md.
 
-    The second is 2.40 below the sum of the two margins, because the flows add day by day.
+    The pair is equal, truncated to cents. With the index it is 0.12 below, because B3 publishes
+    the index rates with 4 decimals. Both show the netting inside the set, and the second the
+    day-by-day sum: it is below the two margins added.
 
     Parameters
     ----------
@@ -773,3 +794,11 @@ def test_independent_set_matches_the_simulator(*, tuple_case: tuple) -> None:
     list_positions, str_margin = tuple_case
     positions = [Position(cls_future, quantity) for cls_future, quantity in list_positions]
     assert calculate_risk(positions, scenarios=_public_rows()).risk == Decimal(str_margin)
+
+
+def test_a_set_that_loses_one_cent_counts_it() -> None:
+    """The margin is in cents, so a cent is a loss."""
+    cls_set = replace(_set_contract("A", str_set="one"), multiplier=Decimal(1))
+    positions = [Position(cls_set, 1), Position(_set_contract("B", str_set=None), 1)]
+    cls_scenarios = Scenarios({"A": _path(70, 69.99, 69.99, 69.99), "B": _path(70, 68, 68, 68)})
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("900.01")

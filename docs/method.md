@@ -252,8 +252,9 @@ Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
 Código: [`independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py).
 Ligado ao cálculo em [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py).
 
-Um fator independente tem o mesmo nível em todos os cenários. Os fluxos dos instrumentos dele continuam
-somados aos outros dentro de cada cenário e dia (seção 2.1), com o mesmo valor em todos.
+Um fator independente tem o mesmo nível em todos os cenários. Os outros fatores do contrato seguem cada
+cenário, então o fluxo de um contrato de fórmula 1 ou 8 com um só termo independente ainda varia. Os
+fluxos se somam aos outros dentro de cada cenário e dia (seção 2.1).
 
 > "Um FPR é definido como independente dos demais FPRs quando sua realização é invariante ao estado da
 > natureza"

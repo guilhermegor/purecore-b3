@@ -26,6 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.independent import (
+    check_same_statements,
     fix_scenarios,
     fix_set_flows,
 )
@@ -96,6 +97,7 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     check_common_first_day(tuple_positions)
     for cls_position in tuple_positions:
         check_coverage(cls_position.future)
+    check_same_statements(tuple_positions)
     require(
         len({p.future.symbol for p in tuple_positions}) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",
