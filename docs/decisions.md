@@ -192,7 +192,8 @@ para cada motivo.
 ### Fatores de risco independentes não são detectados
 
 Alguns instrumentos usam o pior extremo do próprio fator, sem relação com os outros, [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
-O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resultado, confira a coluna
+O pacote ainda não faz isso e **não tem como perceber**. O caso conhecido que hoje sai errado é o
+futuro `XFI` (`XFIG27`, `XFIJ27`): a fórmula 10 é coberta, e o contrato é calculado como dependente. Antes de usar o resultado, confira a coluna
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
 [de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
@@ -214,6 +215,19 @@ mapeados" nele. A ponta é escolhida a cada dia, porque a exposição e o fator 
 **Como conferir:** [`test_independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py). A B3 não imprime um exemplo numérico. A coluna
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` de 23/12/2026 marca 638 grupos: 637 de renda
 variável (ETFs e fundos) e o do futuro `XFI`.
+
+#### Valores esperados, não confirmados
+
+Calculados à mão com a equação 7.45 e os arquivos da sessão de 23/12/2026, para comparar com o simulador
+da B3. **Nenhum foi confirmado.** O multiplicador 10 foi inferido do arquivo `MT`, e a conta ignora a
+perda transitória em D+1.
+
+| Carteira | Margem esperada (R$) | O que testa |
+|----------|----------------------|-------------|
+| +1 `XFIG27` | 10.121,91 | ponta inferior |
+| -1 `XFIG27` | 9.992,67 | ponta superior |
+| +1 `XFIG27`, -1 `XFIJ27` | 69,41 (59,83 com a ponta inferior) | exposição zero leva a ponta superior |
+| +2 `XFIG27`, -1 `XFIJ27` | cerca de 10.181,75 | exposição comprada líquida |
 
 ### Os dados entram como argumento
 

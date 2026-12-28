@@ -50,6 +50,6 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
 
 !!! warning "Uma exceção que o pacote não percebe"
     Um contrato mapeado em fator de risco independente é calculado como os outros, e o resultado sai
-    errado sem aviso. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
+    errado sem aviso. O caso conhecido é o futuro `XFI` (como `XFIG27` e `XFIJ27`). Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
     da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
     [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).
