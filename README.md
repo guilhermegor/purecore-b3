@@ -60,8 +60,6 @@ pip install purecore-b3
 poetry add purecore-b3
 ```
 
-Estes comandos funcionam depois que a primeira versão for publicada no PyPI.
-
 #### Para desenvolver
 
 ```bash
