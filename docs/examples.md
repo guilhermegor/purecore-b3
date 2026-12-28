@@ -143,6 +143,9 @@ print(result.risk)  # 30821.03
 
 ## Dias do vértice em cada data
 
+Este exemplo só interpola em dias de saque dados. **Não é a entrada de `Scenarios`**: lá a coluna `t` é a
+`t`-ésima sessão, e depois de 23/12/2026 o D+1 é 28/12, com prazo 23, e não 24.
+
 `convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
 o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de
 hoje (23/12/2026) e dos três dias de saque seguintes. A B3 não diz se é assim: veja

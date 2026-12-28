@@ -19,10 +19,12 @@ simulator = pytest.importorskip("integrations_b3.margin_simulator")
 pytestmark = pytest.mark.allow_network
 
 _RESOURCE = 1_000_000
-_PRICE = Decimal(200)
+_PRICE = Decimal(10_000)
 
 
-def _calculate(symbol: str, *, resource: int = 0, **quantities: object) -> object:
+def _calculate(
+    symbol: str, *, resource: int = 0, reference_data: object = None, **quantities: object
+) -> object:
     """Send one position to the simulator, a few seconds after the last one.
 
     Parameters
@@ -31,6 +33,8 @@ def _calculate(symbol: str, *, resource: int = 0, **quantities: object) -> objec
         Trading code.
     resource : int, optional
         Liquidity resource, in reais.
+    reference_data : object, optional
+        One ``ReferenceData`` for both sides of a comparison; ``None`` fetches one.
     **quantities : object
         Other fields of ``RiskPosition``.
 
@@ -41,7 +45,9 @@ def _calculate(symbol: str, *, resource: int = 0, **quantities: object) -> objec
     """
     time.sleep(3)
     return simulator.calculate_risk(
-        [simulator.RiskPosition(symbol, **quantities)], liquidity_resource=resource
+        [simulator.RiskPosition(symbol, **quantities)],
+        liquidity_resource=resource,
+        reference_data=reference_data,
     )
 
 
@@ -59,9 +65,14 @@ def test_unsettled_purchase_without_resource_requires_the_whole_payment() -> Non
 
 def test_resource_leaves_only_the_loss_of_an_unsettled_purchase() -> None:
     """With enough resource, the price difference alone stays: it grows one for one."""
+    cls_reference = simulator.fetch_reference_data()
     list_deficits = [
         _calculate(
-            "BOVA11", resource=_RESOURCE, long_quantity=100, long_price=decimal_price
+            "BOVA11",
+            resource=_RESOURCE,
+            reference_data=cls_reference,
+            long_quantity=100,
+            long_price=decimal_price,
         ).total_deficit_surplus
         for decimal_price in (_PRICE, _PRICE + 10)
     ]
@@ -70,9 +81,16 @@ def test_resource_leaves_only_the_loss_of_an_unsettled_purchase() -> None:
 
 
 def test_resource_removes_the_part_of_the_payment_it_covers() -> None:
-    """At one price, the resource lowers the amount to deposit by what it reports covering."""
+    """At a price above any sale value, the resource lowers the deposit by what it covers."""
+    cls_reference = simulator.fetch_reference_data()
     cls_without, cls_with = (
-        _calculate("BOVA11", resource=int_resource, long_quantity=100, long_price=_PRICE)
+        _calculate(
+            "BOVA11",
+            resource=int_resource,
+            reference_data=cls_reference,
+            long_quantity=100,
+            long_price=_PRICE,
+        )
         for int_resource in (0, _RESOURCE)
     )
     decimal_covered = cls_with.total_deficit_surplus - cls_without.total_deficit_surplus

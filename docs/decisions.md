@@ -33,8 +33,10 @@ soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que es
 **O documento:** exclui as posições "a X dias dos respectivos vencimentos", sem dizer se o próprio X
 entra, [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342).
 
-**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). É a leitura que pode aumentar a margem, e
-nunca a que pode diminuí-la, porque fica o pior dos dois resultados.
+**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). Incluir põe mais contratos perto do
+vencimento, o que pode aumentar ou diminuir a margem em relação a não incluir, porque muda quais contratos
+a segunda carteira deixa de fora. A carteira inteira é sempre calculada, e o resultado nunca fica abaixo
+dela.
 
 **Caso sem segunda carteira:** quando todos os contratos estão perto do vencimento, retirar todos deixa a
 carteira vazia, de risco zero. Só a carteira inteira é calculada.
@@ -248,13 +250,10 @@ quando deveria recusar.
 nomear o calendário
 ([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)),
 e nada lido diz em que calendário está o `PRAZO_PARA_SUBCARTEIRA`. O pacote usa o mesmo
-`days_to_maturity`, em sessões, pelo lado seguro: como toda sessão é um dia útil da taxa, a contagem em
-sessões nunca é maior, e o contrato conta como perto do vencimento no mesmo dia ou antes. Em geral isso
-só acrescenta uma carteira a um máximo, e a margem pode ficar acima da B3, não abaixo.
-
-**Exceção:** quando a contagem menor torna **todos** os contratos próximos do vencimento, o pacote calcula
-só a carteira inteira. Se em dias úteis apenas parte deles seria próxima, a carteira sem essa parte deixa
-de ser calculada, e a margem pode ficar abaixo.
+`days_to_maturity`, em sessões. Como toda sessão é um dia útil da taxa, a contagem em sessões nunca é
+maior, e pode pôr **mais** contratos perto do vencimento. Isso pode aumentar ou diminuir a margem: a
+segunda carteira do máximo passa a deixar de fora também esses contratos, no lugar da carteira que a B3
+mediria, e some quando todos ficam perto.
 
 **Teste em aberto:** na sessão de 28/12/2026, o `DI1F27` tem 3 sessões e 4 dias úteis até o vencimento, e o
 limite dele é 3. A carteira de `DI1F27` contra `DI1F28` então difere entre os dois calendários. Quando o
