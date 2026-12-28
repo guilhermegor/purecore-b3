@@ -123,7 +123,7 @@ def test_dollar_price_matches_the_settlement_of_b3() -> None:
     """The neutral levels of 2026-12-23 give the reference price of DOLG27, 5,687.41."""
     cls_scenarios = Scenarios(
         {
-            "dollar": _path(0, 5.6478),
+            "dollar": _path(1e-12, 5.6478),
             "rate": _path(1, 1.1366 ** (26 / 252)),
             "coupon": _path(1, 1 + 0.0562 * 40 / 360),
         }
@@ -588,7 +588,7 @@ def test_independent_rate_on_a_negative_underlying_raises() -> None:
         },
         envelopes={"rate": (np.full(3, 0.9), np.full(3, 1.1))},
     )
-    with pytest.raises(UncoveredPositionError, match="with a negative underlying"):
+    with pytest.raises(ValueError, match="the level is zero or negative"):
         calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
 
 

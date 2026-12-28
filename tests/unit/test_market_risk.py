@@ -331,3 +331,39 @@ def test_product_outside_the_float_range_raises(*, int_formula: int, dict_paths:
     """
     with pytest.raises(ValueError, match="too large or too small"):
         _adjust(int_formula, dict_paths=dict_paths)
+
+
+@pytest.mark.parametrize("int_formula", [1, 8])
+@pytest.mark.parametrize("float_spot", [0.0, -5.0])
+def test_spot_of_a_carried_price_at_or_below_zero_raises(
+    *, int_formula: int, float_spot: float
+) -> None:
+    """A price of zero or less would give no adjustment or one of the wrong sign.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    float_spot : float
+        Spot on both days.
+    """
+    with pytest.raises(ValueError, match="the level is zero or negative"):
+        _adjust(int_formula, dict_paths={0: (float_spot, float_spot), 1: (1, 1), 2: (1, 1)})
+
+
+@pytest.mark.parametrize("int_formula", [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22])
+def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
+    """``N`` scales every formula that has it.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    """
+    dict_paths = {
+        int_qualifier: (2.0 + int_qualifier, 2.5 + 2 * int_qualifier)
+        for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
+    }
+    float_one = _adjust(int_formula, dict_paths=dict_paths)
+    float_ten = _adjust(int_formula, dict_paths=dict_paths, int_unit=10)
+    np.testing.assert_allclose(float_ten / float_one, 10.0)

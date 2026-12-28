@@ -79,7 +79,7 @@ class _Formula(metaclass=TypeChecker):
     has_unit: bool = True
 
 
-_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,))
+_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,), positive=(0,))
 _DICT_FORMULAS: dict[int, _Formula] = {
     1: _CLS_CARRIED,
     2: _Formula(numerator=(3, 0, 1), denominator=(2, 5), positive=(0,)),
@@ -141,7 +141,6 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
             *cls_formula.indices,
         )
     }
-    _check_underlying_sign(cls_future, dict_levels=dict_levels)
     arr_adjustments = _scale_price(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
     require(
         bool(np.isfinite(arr_adjustments).all()),
@@ -215,32 +214,6 @@ def _check_independent_terms(cls_future: Future) -> None:
         raise UncoveredPositionError(
             f"{cls_future.symbol}: an independent factor in a term that does not multiply the "
             f"price is not covered: qualifiers {sorted(set_others)}"
-        )
-
-
-@type_checker
-def _check_underlying_sign(cls_future: Future, *, dict_levels: _Levels) -> None:
-    """Refuse an independent rate on a negative underlying level.
-
-    The rate then multiplies a negative price, and the price falls when the rate rises.
-
-    Parameters
-    ----------
-    cls_future : Future
-        The contract.
-    dict_levels : _Levels
-        The path of each term of its formula.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If the rate is independent and some underlying level is below zero.
-    """
-    if _INT_RATE in cls_future.independent_factors and bool(
-        (dict_levels.get(_INT_UNDERLYING, np.zeros(1)) < 0).any()
-    ):
-        raise UncoveredPositionError(
-            f"{cls_future.symbol}: independent rate with a negative underlying is not covered"
         )
 
 

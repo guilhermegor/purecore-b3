@@ -37,9 +37,13 @@ nem chama sistema algum.
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
-comparado com o simulador da B3 em parte: veja
-[Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/). Nas fórmulas 2, 3, 5 e 7, o preço difere do da B3
-sem causa conhecida.
+comparado com o simulador da B3 em parte:
+
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`);
+- **não comparadas:** as fórmulas 1, 2, 3, 4, 5, 7, 9, 11, 12, 15, 16, 17, 20, 21 e 22. Nas 2, 3, 5 e 7, o
+  preço também difere do da B3 sem causa conhecida.
+
+Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação

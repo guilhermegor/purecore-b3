@@ -204,14 +204,17 @@ Um termo zero ou negativo pode dar uma margem zero ou de sinal errado, sem aviso
 | Termo | Regra |
 |-------|-------|
 | `1`, `2`, `3`, `5`, `6`, `8` | sempre positivo |
-| `0` | positivo nas fórmulas 2 a 5, 7, 9, 17, 21 e 22 |
+| `0` | positivo nas fórmulas 1 a 5, 7, 8, 9, 17, 21 e 22 |
 | `7` | positivo nas fórmulas 12, 15 e 21; na 22 não pode ser negativo, e zero vira o valor mínimo |
 | `9` e `10` (índices) | não negativo hoje e positivo de D+1 em diante |
 
 **O que nenhum documento diz:** quais termos recusar. O documento só trata o índice e o `v` iguais a
 zero. Um índice zero depois de hoje apagaria a correção do dia, por isso é recusado.
 
-**Limite:** o `S` das fórmulas 1 e 8 e o `v` das fórmulas 10, 11 e 20 aceitam qualquer sinal.
+**Limite:** o `v` das fórmulas 10, 11 e 20 aceita qualquer sinal.
+
+**O `S` das fórmulas 1 e 8:** é o preço de um ativo ou o nível de um índice. No arquivo `CN` de 23/12/2026,
+os 49 fatores que o `MP` usa nelas (o dólar na 1, índices e ações na 8) têm todos o menor nível positivo.
 
 **Como conferir:** `test_level_that_would_hide_an_error_raises`, em
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
@@ -297,7 +300,6 @@ diz foi lido assim:
 | os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
 | o pior cenário do conjunto é o de maior perda agregada dos fluxos dele, e esses fluxos se somam aos outros dia a dia | o Manual usa os preços desse cenário nas posições do conjunto, [seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364), e o simulador deu 2,40 a menos que a soma dos riscos | somar o risco do conjunto ao do resto |
 | só um termo que multiplica o preço pode ser independente (preço à vista e juro nas fórmulas 1 e 8, curva forward na 10); os demais, e todas as outras fórmulas, levantam `UncoveredPositionError` | a equação 7.45 dá a ponta inferior à posição comprada, que é a ponta que perde só quando o preço sobe com o fator. Na taxa do DI1, ela daria ganho e uma margem menor sem aviso. O único futuro marcado no `MP` é o `XFI` | aplicar a equação a qualquer termo, ou inverter as pontas por conta própria. Nas outras fórmulas, nenhum contrato está marcado, e o efeito do termo não é sempre do mesmo sinal: o câmbio que converte o ajuste (5, 11, 15 e 20) multiplica um ajuste positivo ou negativo, o índice corrige o preço de ontem (6, 7, 9, 16 e 17), e nas demais (2, 3, 4, 12, 21 e 22) não há medida |
-| nas fórmulas 1 e 8, a taxa independente com algum preço à vista negativo levanta `UncoveredPositionError` | o preço é `S × i / c`: com `S` negativo, ele cai quando a taxa sobe, e a ponta escolhida seria a de ganho | escolher a ponta pelo sinal do preço |
 | o documento soma "quantidade" ([seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)); o pacote só soma contratos de mesma fórmula, mesmo tamanho (`multiplier × trading_unit`) e mesmos fatores, e senão levanta `UncoveredPositionError` | com contratos diferentes, o sinal da contagem pode ser o contrário do sinal da exposição em dinheiro, e a margem sairia menor sem aviso. O `MP` de 23/12/2026 não tem um par de futuros de tamanhos diferentes no mesmo fator para o simulador decidir | somar as quantidades como estão, ou somar em dinheiro sem documento que o diga |
 | têm a maior perda os cenários do conjunto a até R$ 0,01 dela, e vale em cada dia o menor saldo acumulado entre eles; o conjunto que perde menos de um centavo não soma fluxo nenhum, e o que perde um centavo conta. A soma em `float64` de perdas iguais no papel difere por muito menos que isso, a margem é publicada em centavos, e um cenário a mais no empate só pode aumentar a margem | o Manual não diz como desempatar. Sem perda, todos os cenários empatam em zero, e o ganho de um deles pagaria perda de outra posição | pegar a primeira linha, o que faz a margem depender da ordem dos cenários |
 | `Scenarios` recusa um envelope de tamanho errado, invertido, ou com algum cenário do fator fora dele | o Manual corta os cenários no envelope, e nos 8 arquivos de curva e de preço conferidos, de 23/12/2026 (`XFI`, `BIT`, `PRE`, `CUPOM`, `FCYBR`, dólar, IDI e Ibovespa), nenhum valor dos 9.998 outros cenários fica fora das linhas 9999 e 10000. Um envelope estreito demais, de outro prazo ou outra unidade, daria uma margem menor sem aviso | aceitar o envelope como vier |
