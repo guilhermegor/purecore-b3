@@ -332,3 +332,57 @@ def test_result_refuses_a_text_amount() -> None:
     """The result is checked like the other types."""
     with pytest.raises(TypeError, match="(?i)risk"):
         RiskResult("bad", Decimal(0), Decimal(0), 0, ())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([4.0], [6.0, 6.0]),
+        ([6.0, 6.0], [4.0, 4.0]),
+        ([4.0, np.nan], [6.0, 6.0]),
+        ([4.0, 4.0], [6.0, 4.5]),
+        ([5.5, 4.0], [6.0, 6.0]),
+    ],
+    ids=["length", "inverted", "missing", "below-superior", "above-inferior"],
+)
+def test_scenarios_refuse_an_envelope_that_is_not_the_factor_s(*, tuple_case: tuple) -> None:
+    """A wrong term or unit would lower the margin with no error.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Inferior and superior ends for a factor that stays at 5.
+    """
+    list_inferior, list_superior = tuple_case
+    with pytest.raises(ValueError, match="corn:"):
+        Scenarios(
+            {"corn": np.full((1, 3), 5.0)},
+            envelopes={"corn": (np.array(list_inferior), np.array(list_superior))},
+        )
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ({"independent_set": "BIT "}, "independent_set cannot have surrounding spaces"),
+        (
+            {"optimized_closeout": True, "closeout_group": " USD"},
+            "closeout_group cannot have surrounding spaces",
+        ),
+    ],
+)
+def test_future_refuses_a_padded_label(
+    *, dict_future: dict[str, object], tuple_case: tuple
+) -> None:
+    """A typo would put the contract in another group or set.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    tuple_case : tuple
+        The fields and the message.
+    """
+    dict_change, str_message = tuple_case
+    with pytest.raises(ValueError, match=str_message):
+        Future(**{**dict_future, **dict_change})  # type: ignore[arg-type]

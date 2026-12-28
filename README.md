@@ -30,7 +30,8 @@ nem chama sistema algum.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
-  independentes são declarados em cada contrato e calculados.
+  independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
+  transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 

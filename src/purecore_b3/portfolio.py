@@ -23,7 +23,7 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.levels import copy_levels
+from purecore_b3._internal.closeout.levels import check_envelopes, copy_levels
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import (
     copy_risk_factor,
@@ -161,6 +161,10 @@ def _check_ranges(cls_future: Future) -> None:
         "closeout_group cannot be blank": (
             cls_future.closeout_group is None or bool(cls_future.closeout_group.strip())
         ),
+        "closeout_group cannot have surrounding spaces": (
+            cls_future.closeout_group is None
+            or cls_future.closeout_group == cls_future.closeout_group.strip()
+        ),
         "closeout_group needs optimized_closeout": (
             cls_future.closeout_group is None or cls_future.optimized_closeout
         ),
@@ -186,6 +190,10 @@ def _check_ranges(cls_future: Future) -> None:
                 }
             )
             == len(set(cls_future.risk_factors.values()))
+        ),
+        "independent_set cannot have surrounding spaces": (
+            cls_future.independent_set is None
+            or cls_future.independent_set == cls_future.independent_set.strip()
         ),
         "independent_set cannot be blank": (
             cls_future.independent_set is None or bool(cls_future.independent_set.strip())
@@ -233,8 +241,8 @@ class Scenarios(metaclass=TypeChecker):
         read-only copy.
     envelopes : Mapping[str, tuple[NDArray[np.float64], NDArray[np.float64]]]
         For each independent risk factor, by the name it has in ``levels``: the inferior and the
-        superior envelope, each with one level per day from D+1. Only the factors some contract
-        declares independent are read.
+        superior envelope, each with one level per day from D+1. Every scenario of the factor
+        has to lie between them. Only the factors some contract declares independent are used.
     """
 
     levels: Mapping[str, NDArray[np.float64]]
@@ -276,6 +284,9 @@ class Scenarios(metaclass=TypeChecker):
                 bool((abs(arr_level) < inf).all()),
                 message=f"{str_name}: every level must be a finite number",
             )
+        check_envelopes(
+            dict(self.envelopes), int_horizon=self.horizon, dict_levels=dict(self.levels)
+        )
 
     @property
     def horizon(self) -> int:
@@ -311,8 +322,8 @@ class RiskResult(metaclass=TypeChecker):
         brings the flows of its own worst row, which is not reported. A portfolio made only of
         sets and independent factors loses the same in every row, and then the row is 0.
     left_out : tuple[str, ...]
-        What the worst portfolio leaves out, such as contracts near maturity or assets that
-        settle on D+1; empty when it is the whole one.
+        Contracts near maturity that the worst portfolio leaves out; empty when it is the
+        whole one.
     """
 
     risk: Decimal

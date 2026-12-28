@@ -646,3 +646,130 @@ def test_coverage_is_checked_before_the_envelope() -> None:
     cls_scenarios = Scenarios({"rate": _path(1, 1, 1, 1), "index": _path(1, 1, 1, 1)})
     with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
         calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (
+            [(70, 70, 69.6, 69.6), (70, 69.7, 69.7, 69.7)],
+            [(70, 70, 69.8, 69.8), (70, 69.7, 69.7, 69.7)],
+            (70, 68, 70, 70),
+            "1170.00",
+        ),
+        (
+            [(70, 70.1, 70.6, 70.6), (70, 70.2, 70.2, 70.2)],
+            [(70, 69.9, 69.9, 69.9), (70, 70, 70, 70)],
+            (70, 70, 68, 68),
+            "900.00",
+        ),
+    ],
+    ids=["equal-losses", "never-loses"],
+)
+def test_rounding_noise_does_not_lower_the_margin_of_a_set(*, tuple_case: tuple) -> None:
+    """Losses equal on paper differ in binary fractions, and a gain of noise is not a loss.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Paths of the two contracts of the set, path of the other contract, and the margin.
+    """
+    list_first, list_second, tuple_rest, str_margin = tuple_case
+    positions = [
+        Position(_set_contract("A", str_set="one"), 1),
+        Position(_set_contract("C", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            "A": np.vstack([_path(*floats) for floats in list_first]),
+            "C": np.vstack([_path(*floats) for floats in list_second]),
+            "B": np.vstack([_path(*tuple_rest)] * 2),
+        }
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal(str_margin)
+
+
+def _public_rows() -> Scenarios:
+    """Return the rows of B3's curve and spot files of 23/12/2026 that give these margins.
+
+    Days 0 to 3, at the term of each contract: rows 1 and 2 for BIT, rows 1 and 5234 for the
+    index and its factors.
+    """
+    return Scenarios(
+        {
+            "BITF27": np.array(
+                [
+                    [269545.35, 403837.730631, 403597.797444, 470584.341277],
+                    [269545.35, 134612.576877, 134532.599148, 67226.3344681],
+                ]
+            ),
+            "BITG27": np.array(
+                [
+                    [268656.22, 403132.300815, 403206.306596, 470493.713623],
+                    [268656.22, 134377.433605, 134402.102199, 67213.3876605],
+                ]
+            ),
+            "IBOV": np.array(
+                [
+                    [166987.0, 177507.181, 182015.83, 185021.596],
+                    [166987.0, 145946.638, 136929.34, 150292.463],
+                ]
+            ),
+            "PRE": np.array(
+                [
+                    [1.01845993781, 1.0179855164, 1.01771193201, 1.01738943517],
+                    [1.01845993781, 1.01757911855, 1.01724416734, 1.01643658764],
+                ]
+            ),
+            "FCY": np.array(
+                [
+                    [1.00027120781, 1.00028473045, 1.00029149184, 1.00029825327],
+                    [1.00027120781, 1.00122323431, 1.00158989453, 0.998991191626],
+                ]
+            ),
+        }
+    )
+
+
+def _bit(str_symbol: str) -> Future:
+    """Return a bitcoin future: 0.01 of the price, in the independent set."""
+    return replace(
+        FORWARD,
+        symbol=str_symbol,
+        risk_factors={7: str_symbol},
+        multiplier=Decimal("0.01"),
+        independent_set="BIT",
+    )
+
+
+WIN = replace(
+    FORWARD,
+    symbol="WING27",
+    formula_id=8,
+    risk_factors={0: "IBOV", 1: "PRE", 2: "FCY"},
+    multiplier=Decimal("0.2"),
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(_bit("BITF27"), 1), (_bit("BITG27"), -1)], "7.58"),
+        ([(WIN, 1), (_bit("BITF27"), -1)], "7531.32"),
+    ],
+    ids=["set-pair", "index-and-set"],
+)
+def test_independent_set_matches_the_simulator(*, tuple_case: tuple) -> None:
+    """The simulator gave 7.5863 and 7531.4360 on 28/12/2026; see docs/validation.md.
+
+    The second is 2.40 below the sum of the two margins, because the flows add day by day.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Contracts with their quantities, and the package's margin.
+    """
+    list_positions, str_margin = tuple_case
+    positions = [Position(cls_future, quantity) for cls_future, quantity in list_positions]
+    assert calculate_risk(positions, scenarios=_public_rows()).risk == Decimal(str_margin)

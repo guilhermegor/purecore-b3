@@ -27,6 +27,9 @@ from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Future, Position, Scenarios
 
 
+_FLOAT_CENT = 0.01
+
+
 @type_checker
 def measure_exposure(list_quantities: Sequence[NDArray[np.float64]]) -> NDArray[np.float64]:
     """Return the net exposure of a portfolio to one independent factor on each day.
@@ -319,9 +322,11 @@ def fix_set_flows(
 def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64]:
     """Return the flows of one set at its largest loss, in every scenario.
 
-    When several scenarios have that loss, the lowest accumulated amount of each day among them
-    is taken, so that the order of the scenarios cannot change the margin. A set that never loses
-    adds nothing: a gain picked among equal losses of zero would pay for losses elsewhere.
+    Scenarios whose loss is within a cent of the largest one have that loss: sums of binary
+    fractions that are equal on paper differ by far less. The lowest accumulated amount of each
+    day among them is taken, so that neither rounding nor order can lower the margin. A set that
+    never loses a cent adds nothing: a gain picked among equal losses of zero would pay for
+    losses elsewhere.
 
     Parameters
     ----------
@@ -335,6 +340,9 @@ def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
     """
     cls_losses = measure_losses(list_flows)
     arr_total = cls_losses.permanent + cls_losses.transitory
-    arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[arr_total == arr_total.min()]
-    arr_path = np.where(arr_total.min() < 0, arr_tied.min(axis=0), 0.0)
+    float_worst = float(np.min(arr_total))
+    arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[
+        arr_total <= float_worst + _FLOAT_CENT
+    ]
+    arr_path = np.where(float_worst < -_FLOAT_CENT, np.min(arr_tied, axis=0), 0.0)
     return np.tile(np.diff(arr_path, prepend=0.0), (len(arr_total), 1))
