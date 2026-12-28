@@ -101,6 +101,35 @@ encerramento otimizado da carteira, e recusa também dois grupos que tenham prim
 **Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
 os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
 
+### Balcão: o que as fórmulas e o Manual definem por inteiro
+
+**Escolha:** começar pelos termos 151 e 152, pelas pontas de swap 121 e 122 e pela opção flexível sem
+barreira (181 a 184), como funções que ainda não entram em `calculate_risk`.
+
+**Leituras que nenhum documento diz:**
+
+- o valor de um termo é o de quem ganha quando o ativo-objeto sobe;
+- a data de referência do valor base de um swap é D+0, então o prazo decorrido no dia `t` é `t`, e o índice
+  de referência é o nível de hoje;
+- no dia do vencimento e depois, os fatores de juro e de carrego valem 1, porque o contrato paga o que define,
+  sem desconto ([Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259));
+- o prazo entre a transferência e o pagamento é o `PRAZO_DE_LIQUIDACAO` do arquivo `PG`, informado por quem
+  chama.
+
+**Fica fora, levantando erro ou sem função:**
+
+| O que | Por quê |
+|-------|---------|
+| swap ou termo que vence depois do dia da transferência e até D+T | o Manual só mostra a transferência em D+T. No `PG` de 23/12/2026, grupos de balcão permitem D+5 |
+| termos 153 e 154 | a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada |
+| termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
+| swap com data-base futura | `T − T0 + H` mistura o prazo antes da data-base |
+| pontas 123 a 126, opção 185 e barreiras | definidas, ainda não implementadas |
+
+**Como conferir:** [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py):
+paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
+acompanha o índice, e os dias dos fluxos das figuras 7.10 a 7.19.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

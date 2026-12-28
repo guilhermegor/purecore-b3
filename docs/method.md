@@ -81,6 +81,43 @@ quando tudo encerra no dia:
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
 levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
+## Balcão: valor de mercado e encerramento
+
+Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
+Ainda não é usado por `calculate_risk`.
+
+| Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
+|------------------|----------|------------------------|
+| 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
+| 181 a 184 | opção flexível sem barreira | seção 3.5 a, p. 55 |
+
+O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
+
+A posição é transferida a valor de mercado no prazo mínimo de execução:
+
+> "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
+> troca de fluxo financeiro equivalente ao seu respectivo valor de mercado (MtM) calculado sob os cenários de
+> risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Um swap ou termo que vence antes paga no próprio dia:
+
+> "O encerramento da posição equivale ao vencimento do contrato, que gera um fluxo financeiro para liquidação
+> no mesmo dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Uma opção flexível que vence até D+T paga o valor intrínseco no dia seguinte:
+
+> "é gerado um fluxo financeiro para liquidação em um dia após o vencimento, no valor intrínseco da opção
+> calculado no cenário de risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+
+Um pagamento posterior a D+T fica em D+T ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
 ## 2. Fluxos de caixa
 
 Código: [`market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/market_risk.py).
