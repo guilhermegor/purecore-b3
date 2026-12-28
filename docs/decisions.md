@@ -146,6 +146,58 @@ imunização e a transição de liquidez. A transição muda o limite diário pe
 **Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
 `test_position_of_the_manual_that_outlasts_the_first_day_raises`.
 
+### O encerramento otimizado continua em aberto
+
+Em 28/12/2026 um protótipo, fora do pacote, seguiu o [Manual, seção 7.4.2.7](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317), e foi
+comparado com o [simulador de margem](https://simulador.b3.com.br/) da B3 sobre os cenários de 23/12/2026.
+Nada disso entrou no código: um contrato com limite zero, como o `DOLG27`, continua levantando erro.
+
+**O que fechou**
+
+- O exemplo do Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320): as 60 células impressas da tabela 7.22. A regra que decide
+  quanto de operação estruturada fazer em D+2 e em D+3 foi escrita para caber no exemplo.
+- `WDOG27` comprado e vendido, a menos de R$ 0,41: o hedge arredonda para zero contratos, e a posição sai em
+  D+3, o dia da transição.
+- `DOLG27` comprado com `DOLH27` vendido, e o inverso: a perda no **fim** do encerramento bate a menos de
+  R$ 0,37, no mesmo cenário.
+
+**O que não fechou**
+
+| Carteira | B3 | Diferença do protótipo |
+|----------|----|------------------------|
+| `DOLG27` comprado | 35.800,85 | −1,71, mas só numa das leituras, e outro caminho não documentado dá o mesmo número |
+| `DOLG27` vendido | 35.901,99 | −421,89 (abaixo da B3) |
+| `DOLH27` comprado | 36.804,61 | +341,99 na melhor leitura |
+| `DOLH27` vendido | 37.708,37 | −588,25 na melhor leitura |
+
+**Leituras testadas e não adotadas**
+
+| Leitura | `WDOG27` | `DOLG27` | `DOLH27` |
+|---------|----------|----------|----------|
+| transição em D+3, o 1º vencimento fica sem limite | fecha | +5.518,78 / +7.900,28 | +6.157,89 / +6.860,10 |
+| transição em D+3, o 1º vencimento mantém o limite | fecha | −1,71 / −421,89 | +6.157,89 / +6.860,10 |
+| transição um dia útil antes (31/12, sem pregão), portanto em D+4 | +305,47 / +1.143,36 | não fecha | não fecha |
+| como a anterior, e o vencimento de D+4 sai antes dos passos do Manual | +305,47 / +1.143,36 | +225,92 / −421,89 | +341,99 / −588,25 |
+
+Os dois números de cada célula são a posição comprada e a vendida.
+
+**O que os documentos não dizem:** em que dias a transição é contada (a
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf), itens 18 e 19, e a [p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253) dizem só "dias"); o limite do 1º
+vencimento depois dela; o que acontece com um hedge que vence antes da posição; a fórmula da exposição
+unitária ([p. 318-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318)); a ordem entre instrumentos e o arredondamento, que o exemplo só mostra em
+parte.
+
+**A necessidade temporária de caixa:** no par, o cenário 2406 precisa de 2.779,57 em D+9 e termina em
+1.320,82, e a B3 devolve 2.326,00. O Manual diz que essas posições "podem" ser elegíveis a recurso de liquidez
+([p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318)), que cobre a necessidade até o limite do comitente ([p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339) e
+[p. 345](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=345)). O simulador devolve zero em `liquidityResource` e em `potentialLiquidityResource`, com
+recurso pedido de 0 e de 1.000.000. A tabela de elegibilidade do `DOL` não foi localizada, então isto não é
+uma regra do pacote.
+
+**Limite da conferência:** o preço do 1º vencimento no seu último dia não foi reconstruído (até R$ 626 num
+contrato), e os arquivos de curva e de spot ainda não têm leitor público em `opendata-b3`
+([opendata-b3#435](https://github.com/guilhermegor/opendata-b3/issues/435)).
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
