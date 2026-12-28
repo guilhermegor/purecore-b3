@@ -34,6 +34,14 @@ Lê a curva de cada cenário e dia no prazo que resta, e devolve a matriz `(cen�
 | `vertex_days` | sequência de `int` | dias de cada vértice na base de interpolação, crescentes |
 | `target_days` | sequência de `int` | prazo que resta em cada dia de `values`, na mesma base |
 
+!!! warning "`target_days` segue o calendário"
+    É uma leitura, que nenhum documento da B3 escreve. A coluna `t` é a `t`-ésima sessão de negociação da B3 depois da data do cálculo, e o prazo dela é
+    contado a partir da data dessa sessão. Por isso um dia útil sem sessão também conta: depois de
+    23/12/2026, um contrato a 26 dias úteis do vencimento usa `[26, 24, 23, 22, 20]`, e não
+    `[26, 25, 24, 23, 22]`. `DatesBRB3().is_working_day` e `DatesBRAnbima().is_working_day`, do
+    `purecalendars`, dizem se há sessão e se o dia conta para a taxa. Ver
+    [Decisões](../decisions.md) e [Validação](../validation.md).
+
 As duas levantam `ValueError` para um valor errado e `TypeError` para um tipo errado: um dia que não é
 inteiro, outra palavra em `compounding`, ou dias que não são uma sequência. Um array do NumPy não é uma
 sequência: passe `dias.tolist()`.
