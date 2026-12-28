@@ -42,6 +42,10 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
 
+Com várias compras do mesmo ativo e da mesma data de liquidação, `purchase_price` é o preço médio pago,
+ponderado pela quantidade ([Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)). Datas de liquidação diferentes ficam
+em cálculos separados. Exemplo em [Margem teórica bruta](theoretical_margin.md).
+
 `unsettled` exige `purchase_price` na margem requerida; nos outros casos ele é recusado.
 
 !!! warning "Compra não liquidada"

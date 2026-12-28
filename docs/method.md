@@ -241,3 +241,14 @@ A margem da B3 para a carteira (`core0`) compensa posições e usa o recurso de 
 margem adicional ([Manual, seção 5.3, p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147)). Nenhuma das três coisas entra no total.
 
 A ação tomada em empréstimo entra com o principal, como em [M.2](#m2-acao-tomada-em-emprestimo).
+
+### T.3 Várias compras não liquidadas do mesmo ativo
+
+O preço médio é um por data de liquidação:
+
+> "A atribuição de um preço médio para a soma das posições compradas e de um preço médio para a soma das
+> posições vendidas, em cada data de liquidação"
+>
+> [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)
+
+A página não prevê um preço médio que junte compras de datas de liquidação diferentes.

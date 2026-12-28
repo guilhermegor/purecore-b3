@@ -189,6 +189,12 @@ def test_two_margins_for_one_key_raise() -> None:
         calculate_theoretical_margin([_held()], unit_margins=[_unit("1"), _unit("2")])
 
 
+def test_two_margins_say_what_to_do() -> None:
+    """Point two purchases at two prices to the average price."""
+    with pytest.raises(ValueError, match="average price paid"):
+        calculate_theoretical_margin([_held()], unit_margins=[_unit("1"), _unit("2")])
+
+
 def test_negative_margin_per_unit_is_refused() -> None:
     """Refuse a short future taken straight from the ``MT`` file."""
     with pytest.raises(ValueError, match="zero or more"):

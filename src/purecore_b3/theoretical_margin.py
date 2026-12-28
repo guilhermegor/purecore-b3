@@ -263,7 +263,8 @@ def _add_margin(
     require(
         tuple_key not in dict_margins,
         message=f"{cls_margin.instrument_id}: two margins per unit for {cls_margin.holding} on "
-        f"holding day {cls_margin.holding_day}",
+        f"holding day {cls_margin.holding_day}; for unsettled purchases of one settlement date, "
+        "pass one at the average price paid, weighted by quantity; call again for another date",
     )
     dict_margins[tuple_key] = cls_margin
 
