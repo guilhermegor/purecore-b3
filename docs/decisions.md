@@ -339,13 +339,16 @@ Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?fi
 | Contratos | Curvas | Resultado |
 |-----------|--------|-----------|
 | dólar, até 1.258 dias úteis | `PRE` composta 252 e `CUPOM` simples 360 | `DOLG27` dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto |
-| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; é o que se espera se o `CN` corta a taxa na quarta casa |
-| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN` |
+| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima, porque o `CN` corta a taxa na quarta casa |
+| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN`, que é o fechamento |
 
-**O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
-desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
-A leitura mais provável é que a curva `FCYBR` está certa e que o preço à vista é outro: o desvio é o mesmo
-em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
-([Validação](validation.md)). **O que falta:** um documento
-ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
-arquivos conferidos, e o pacote não o calcula.
+**O índice:** o preço de ajuste usa o valor de liquidação do Ibovespa, e não o fechamento que o `CN` traz
+([Validação](validation.md#preco-de-ajuste-do-futuro-de-ibovespa)). Com o valor de liquidação e as taxas do
+arquivo [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), a equação 3.7 do Manual de Apreçamento reproduz os 13 vencimentos de `IND`.
+
+**As 4 casas do `CN`:** nas quatro sessões de 18 a 23/12/2026, a `PRE` do cenário 9998 nunca fica acima da
+`PRE` do `TS`, e fica no máximo 0,0001 abaixo: é um corte na quarta casa, e não um arredondamento. A `FCYBR`
+está na mesma relação com a curva `CYI`. Com a `PRE` do `TS`, o PU dos 42 vencimentos de DI1 sai a no máximo
+0,005 do preço de ajuste, nas quatro sessões. Nenhum documento lido diz que o `CN` corta.
+
+**O que isto muda no pacote:** nada. Ele calcula com os cenários que recebe.

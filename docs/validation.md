@@ -34,8 +34,47 @@ O preço sai da fórmula 1, `S × i / c`, com os fatores neutros do arquivo
 
 O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas dos fatores publicados.
 
-**O que não fechou:** a mesma leitura não reproduz o preço do `INDG27` com a curva `FCYBR`. A causa ainda não
-é conhecida ([#12](https://github.com/guilhermegor/purecore-b3/issues/12)).
+## Preço de ajuste do futuro de Ibovespa
+
+A leitura do dólar não reproduz o `INDG27`, porque o preço à vista é outro. O arquivo `CN` traz no cenário
+9998 o **fechamento** do Ibovespa (166.987 em 23/12/2026). O preço de ajuste do índice futuro usa o **valor de
+liquidação** (166.675). A B3 escreve a relação:
+
+> "A partir da curva de Convenience Yield disponível é possível encontrar os preços dos futuros de IND, como
+> segue:"
+>
+> [Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)
+
+A equação 3.7 é `PA = IBVliq × (1 + TPre)^(DU/252) / (1 + CYI)^(DU/252)`, onde `IBVliq` é o "preço de
+liquidação do Ibovespa". No vencimento, o Ibovespa de liquidação é a média dos valores do índice a cada 30
+segundos nas últimas três horas, sem o call de fechamento ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 71](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=71)).
+
+| Número | De onde vem, em 23/12/2026 |
+|--------|----------------------------|
+| valor de liquidação, 166.675 | [`IR`](https://www.b3.com.br/pesquisapregao/download?filelist=IR261223.zip), `SttlmVal` do `IBOV` |
+| o mesmo, 166.675, e o preço de ajuste de cada vencimento | [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), curva `INP`: vértice de 1 dia e vértices dos vencimentos |
+| `TPre` e `CYI` com 7 casas | [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), curvas `PRE` e `CYI`, em percentual |
+| preço de ajuste | [`PR`](https://www.b3.com.br/pesquisapregao/download?filelist=PR261223.zip), `AdjstdQt`; é o preço de referência do arquivo `MT` |
+
+A conta foi repetida em quatro sessões, com os 13 vencimentos de `IND` de cada uma:
+
+| Sessão | Liquidação | Fechamento | Diferença | Equação 3.7 menos o preço de ajuste |
+|--------|------------|------------|-----------|--------------------------------------|
+| 18/12/2026 | 164.913 | 165.061,41 | 0,090% | −0,08 a 0,20 ponto |
+| 21/12/2026 | 167.060 | 167.388,40 | 0,197% | −0,17 a 0,15 ponto |
+| 22/12/2026 | 165.524 | 165.944,87 | 0,254% | −0,22 a 0,18 ponto |
+| 23/12/2026 | 166.675 | 166.987,43 | 0,187% | −0,10 a 0,06 ponto |
+
+O preço de ajuste é inteiro, então as sobras são arredondamento. A diferença em relação ao fechamento muda a
+cada sessão, em pontos e em percentual: ela não é uma constante que se possa aplicar.
+
+**Descartados como preço à vista**, em 23/12/2026: o fechamento (166.987,43), a média do dia (166.370,10), a
+abertura (165.946,42), a máxima (167.098,37), a mínima (165.299,13) e o fechamento anterior (165.944,87), todos
+do arquivo `IR`.
+
+**O que não foi conferido:** que 166.675 é a média das três últimas horas, porque os arquivos lidos não trazem
+os valores a cada 30 segundos. O Manual citado é a versão V59; não se verificou se há uma mais nova. Acompanhe
+em [#35](https://github.com/guilhermegor/purecore-b3/issues/35).
 
 ## Multiplicador do futuro de índice
 
