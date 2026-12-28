@@ -156,8 +156,9 @@ Este exemplo só interpola em dias de saque dados. **Não é a entrada de `Scena
 
 `convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
 o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de
-hoje (23/12/2026) e dos três dias de saque seguintes. A B3 não diz se é assim: veja
-[Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-em-aberto).
+hoje (23/12/2026) e dos três dias de saque seguintes. Nos cenários da B3 não é assim:
+use os dias do arquivo, os mesmos em todos os dias. Veja
+[Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo).
 
 ```python
 import numpy as np

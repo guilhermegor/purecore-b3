@@ -39,9 +39,9 @@ nem chama sistema algum.
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
-- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`);
-- **não comparadas:** as fórmulas 1, 2, 3, 4, 5, 7, 9, 11, 12, 15, 16, 17, 20, 21 e 22. Nas 2, 3, 5 e 7, o
-  preço também difere do da B3 sem causa conhecida.
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
+  de cada;
+- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
 
 Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 

@@ -232,19 +232,17 @@ Elas pedem dados que `Future` não tem, e por isso levantam `UncoveredPositionEr
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
 **O que se viu:** o preço calculado com os níveis do arquivo `CN` difere do preço de referência do
-arquivo `MT`, de 0,28% a 1,5%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+arquivo `MT`, de 0,08% a 1,0%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
-**Escolha:** calcular, porque a fórmula é a do documento.
+**Escolha:** calcular, porque a fórmula é a do documento e a margem confere.
 
-**Por quê:** a diferença pode vir de como os níveis foram lidos do `CN`, e os níveis são entrada de quem
-chama o pacote. Nada prova que a fórmula esteja errada, e nada prova que esteja certa: a margem dessas
-quatro fórmulas não foi comparada com a B3.
+**Por quê:** em um contrato de cada fórmula, comprado e vendido, a margem do pacote fica a no máximo 0,047%
+da B3, dentro do que as casas publicadas explicam, [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+A diferença de preço continua sem causa conhecida, e não muda essa conta.
 
-**Descartado:** levantar `UncoveredPositionError`. Deixaria sem cálculo nenhum posições cuja fórmula o
-documento define por inteiro.
+**Descartado:** levantar `UncoveredPositionError`.
 
-**Como conferir:** repetir a tabela de [Validação](validation.md) e comparar a margem com o simulador
-([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+**Como conferir:** a tabela e os passos em [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
 ### As fórmulas cobertas são iguais nas versões 1.19 e 1.22
 
@@ -555,19 +553,22 @@ e na curva toda é 0,12%.
 
 **O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
 
-### Os dias de um vértice em D+1, D+2 e seguintes: em aberto
+### Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo
 
-**O que se sabe:** o arquivo `CN` traz um valor por vértice, sem a data de cada dia do encerramento. O vértice
-da `CUPOM` é contado em dias corridos, e o da `PRE`, em dias de saque. Se o vértice guarda a contagem de dias
-de saque, a contagem de dias corridos muda com a data: os vértices de 6 e 26 dias de saque ficam a 12 e 40
-dias corridos de 23/12/2026, e a 9 e 37 de 28/12/2026.
+**O que se sabe:** o arquivo de curva dos cenários dá a cada vértice os dias corridos e os dias de saque, os
+mesmos em todos os dias do encerramento. Nenhum documento lido diz se, em D+t, o vértice é um prazo fixo ou
+uma data fixa (Manual de 06/07/2026, Fórmulas 1.22 e arquivos `CN` e `FP` de 23/12/2026).
 
-**O que nenhuma fonte lida diz:** se, em D+t, o vértice é um prazo fixo ou uma data fixa. Foram consultados o
-Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
+**Evidência:** com os dias do arquivo, as margens de `GBPG27`, `CHFG27`, `T10M27` e `DDIG27` conferem com a B3.
+Recontando os dias corridos a partir de cada sessão, não conferem: `DDIG27` comprado 34.711,97 contra
+34.925,51, `CHFG27` comprado 42.452,90 contra 42.590,74, `T10M27` vendido 25.320,98 contra 25.780,78. Veja
+[Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
-**Escolha:** o pacote não supõe nenhuma das duas. Cada chamada usa uma lista de dias, e quem chama converte
-cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
-Passar uma lista só para todos os dias é afirmar que a contagem não muda.
+**Leitura:** com os cenários da B3, use os dias do arquivo em todos os dias. É uma leitura medida em uma sessão
+e quatro contratos.
+
+**O pacote não supõe nada:** cada chamada usa a lista de dias que recebe, e quem tem uma curva cujos dias
+mudam chama uma vez por dia, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
 
 ### No dia do vencimento o fator é 1
 

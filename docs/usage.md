@@ -72,6 +72,12 @@ print(result.worst_scenario)  # 0
     sessão. É uma leitura, que nenhum documento da B3 escreve, e o pacote não conhece o
     calendário. Ver [Decisões](decisions.md).
 
+!!! warning "As linhas 9999 e 10000 dos arquivos de cenários não são cenários"
+    São as pontas do envelope, com cada fator no maior e no menor valor. **Não as passe em `levels`.**
+    Com elas, a margem de um `GBPG27` saiu 57% (comprado) e 73% (vendido) acima da B3, e a de um
+    `T10M27`, 23% e 13%. O erro é sempre para cima. Veja
+    [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+
 Os parâmetros do contrato e os cenários são de quem chama. A B3 publica os dois todo dia, e a página
 de [tipos](api/portfolio.md) diz em que arquivo está cada campo.
 

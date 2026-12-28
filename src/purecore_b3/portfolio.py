@@ -239,8 +239,9 @@ class Scenarios(metaclass=TypeChecker):
         One matrix per risk factor, all with the same shape: a row per scenario and a column per
         day. Column 0 is today's level and column ``t`` is the level on D+t, also after a contract
         matures: a rate or carry factor is always positive. These are levels,
-        not shocks. The same row is the same scenario in every matrix. The object keeps its own
-        read-only copy.
+        not shocks. The same row is the same scenario in every matrix. Scenarios 9999 and 10000 of
+        B3's files are the ends of the envelope, not scenarios: left in, they only raise the
+        margin, by up to 73% in the cases measured. The object keeps its own read-only copy.
     envelopes : Mapping[str, tuple[NDArray[np.float64], NDArray[np.float64]]]
         For each independent risk factor, by the name it has in ``levels``: the inferior and the
         superior envelope, each with one level per day from D+1. Every scenario of the factor
