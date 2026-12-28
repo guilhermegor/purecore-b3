@@ -107,7 +107,8 @@ linha com os dois lados positivos e o comprado acima do vendido. Exemplos: `DI1F
 ### Zero nos dois lados não é margem zero
 
 **Escolha:** um registro com 0 nas colunas comprada e vendida levanta `UncoveredPositionError`. A exceção é a
-margem requerida de uma opção comprada, que é 0 pela regra, qualquer que seja o arquivo.
+margem requerida que não lê o arquivo: opção comprada (0), ação liquidada (0) e compra não liquidada sem
+recurso de liquidez (o preço de compra).
 
 **Contagem**, no `MT261223`, prazo 2, com a classe tirada do cadastro de instrumentos da B3 pelo código:
 
@@ -124,6 +125,37 @@ opções com preço de referência alto, como uma venda de `IBOV` a 5.921, com 0
 assim tem risco. Em ações, onde o zero nunca aparece, ele só pode ser um registro sem valor.
 
 **Limite:** a leitura de que o zero significa "não calculado" não está em documento da B3.
+
+### Valor no pior cenário além do preço de referência
+
+**Escolha:** na perda, levanta `UncoveredPositionError` a ação comprada com `long_value` acima do preço de
+referência, e a tomada em empréstimo com `short_value` abaixo dele. Antes o resultado era 0, sem aviso.
+
+**Contagem**, ações e ETFs, prazo 2, classe do cadastro da B3:
+
+| Sessão | Comprada acima da referência | Vendida abaixo da referência |
+|---|---|---|
+| 18/12/2026 | 126 | 380 |
+| 21/12/2026 | 127 | 363 |
+| 22/12/2026 | 125 | 370 |
+| 23/12/2026 | 126 | 354 |
+
+**A causa**, vista no [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip): os códigos do mercado fracionário (sufixo `F`) e do mercado
+21 do cadastro (sufixos `M` e `Q`) trazem as margens do código principal (425 de 425 e 2.532 de 2.532), mas um
+preço de referência próprio, que não anda entre as sessões. Exemplo: `TECK11` tem referência 131,20 e
+`TECK11Q`, com as mesmas margens, tem 50,00. Das linhas além da referência, 471 são desses códigos; as outras
+9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`).
+
+**Limite importante:** a mesma referência velha pode ficar **dentro** da faixa, e aí a perda sai errada sem
+aviso: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. O pacote não
+recebe o código, então não tem como recusar. **Para a perda no pior cenário, use o registro do código do
+mercado principal.** A margem requerida não usa o preço de referência.
+
+### Zero em um lado só
+
+Nos futuros do `MT261223` há 6 linhas com um lado 0 e o outro negativo: `DI1F27` e `OC1F27`, prazos 2 a 4,
+comprado 0. Nas sessões de 18, 21 e 22/12 não há nenhuma. São contratos a poucos dias do vencimento, e o outro
+lado foi calculado, então o 0 é lido como valor: **é uma leitura**, sem documento que a diga.
 
 ### Duas medidas, sem padrão
 
@@ -179,6 +211,10 @@ deságio menor que o real, que é o que truncar faria.
 **`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
+
+**Valor mínimo 0:** dá deságio 1, o ativo não vale nada como garantia. No `MT261223` são 1.980 das 19.190
+linhas com valor mínimo, nenhuma no prazo 2. Ler como "não publicado" foi descartado: um deságio inteiro é o
+lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valor.
 
 **Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
 segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.

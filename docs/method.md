@@ -223,7 +223,7 @@ com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/
 
 > "portfólio hipotético que contém apenas uma quantidade"
 >
-> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
 
 ### M.2 Ação tomada em empréstimo
 

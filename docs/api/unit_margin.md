@@ -42,7 +42,14 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 | `borrowed` | ação | `short_value` | `max(short_value − referência, 0)`; com referência 0, levanta `UncoveredPositionError` |
 
 Em todas as linhas, levantam `UncoveredPositionError`: um `holding` que não é da classe, e um registro com 0
-nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem requerida da opção comprada.
+nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem requerida que não lê o
+arquivo. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
+`long_value` acima dele, ou `short_value` abaixo, na tomada em empréstimo.
+
+!!! warning "Use o registro do mercado principal para a perda"
+    Os códigos com sufixo `F`, `M` ou `Q` trazem as margens do código principal com um preço de referência
+    próprio e antigo. Quando ele fica dentro da faixa, a perda sai errada sem aviso. Veja
+    [Decisões](../decisions.md#valor-no-pior-cenario-alem-do-preco-de-referencia).
 
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
@@ -94,11 +101,12 @@ print(
 ## Zero nos dois lados
 
 Um registro com 0 nas colunas comprada e vendida não é uma margem calculada, e levanta
-`UncoveredPositionError`. A exceção é a margem requerida de uma opção comprada, que é 0. Numa opção,
-`long_value` diferente de 0 também é recusado. Veja [Decisões](../decisions.md).
+`UncoveredPositionError`. A exceção é a margem requerida que não lê o arquivo: opção comprada, ação
+liquidada e compra não liquidada sem recurso. Numa opção, `long_value` diferente de 0 também é recusado. Veja [Decisões](../decisions.md).
 
 ## `calculate_haircut`
 
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
-Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`.
+Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
+não vale nada como garantia.

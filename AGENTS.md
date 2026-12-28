@@ -65,7 +65,8 @@ margin and is not one.
 
 ## Architecture
 
-- **Data classes live in `portfolio.py`**, since the three modules share them.
+- **The data classes of the calculation live in `portfolio.py`**, since the three modules share them.
+  A module with inputs of its own, such as `unit_margin.py`, keeps its data classes.
 - **Separate I/O from logic**: pure functions in the core, side effects at the edges.
 - Reach for a class only when there is **state + lifecycle**, **interface conformance**, or
   **dependency injection** — otherwise a module of functions is the right shape.

@@ -105,8 +105,8 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
         (_BOVA11, "settled", "29.6442"),
         (_BOVA11, "unsettled", "29.6442"),
         (_BOVA11, "borrowed", "29.6442"),
-        (("equity", "100", "137.9915", "183.1968"), "settled", "0"),
-        (("equity", "100", "9.702", "66.15"), "borrowed", "0"),
+        (("equity", "100", "100", "183.1968"), "settled", "0"),
+        (("equity", "100", "9.702", "100"), "borrowed", "0"),
     ],
 )
 def test_worst_scenario_loss(
@@ -338,7 +338,6 @@ def test_holding_of_another_class_raises(
         ("future", "long"),
         ("future", "short"),
         ("option", "short"),
-        ("equity", "settled"),
         ("equity", "borrowed"),
     ],
 )
@@ -393,6 +392,86 @@ def test_matches_the_simulator_of_petr4() -> None:
     )
 
     assert result.amount * 100 == Decimal("2127.20")
+
+
+@pytest.mark.parametrize(
+    ("tuple_row", "str_holding"),
+    [
+        (("equity", "100", "137.9915", "183.1968"), "settled"),
+        (("equity", "100", "137.9915", "183.1968"), "unsettled"),
+        (("equity", "100", "9.702", "66.15"), "borrowed"),
+    ],
+)
+def test_loss_with_a_value_beyond_the_reference_price_raises(
+    *, tuple_row: tuple[InstrumentClass, str, str, str], str_holding: Holding
+) -> None:
+    """Never answer zero when the reference price does not match the worst scenario.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class and amounts of the record.
+    str_holding : Holding
+        Kind of position.
+    """
+    cls_margin = _row_of(tuple_row)
+
+    with pytest.raises(UncoveredPositionError, match="beyond the reference price"):
+        calculate_worst_scenario_loss(cls_margin, holding=str_holding)
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "obj_price", "obj_covered", "str_expected"),
+    [("settled", None, None, "0"), ("unsettled", Decimal(50), False, "50")],
+)
+def test_amount_that_reads_no_value_ignores_the_two_zeros(
+    *,
+    str_holding: Holding,
+    obj_price: Decimal | None,
+    obj_covered: bool | None,
+    str_expected: str,
+) -> None:
+    """Answer what does not depend on the file, as for a long option.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    obj_price : Decimal or None
+        Purchase price.
+    obj_covered : bool or None
+        Whether the resource covers the sale.
+    str_expected : str
+        Margin per unit.
+    """
+    result = calculate_required_margin(
+        _row_of(("equity", "10", "0", "0")),
+        holding=str_holding,
+        purchase_price=obj_price,
+        sale_covered_by_liquidity=obj_covered,
+    )
+
+    assert result.amount == Decimal(str_expected)
+
+
+def test_covered_purchase_with_two_zeros_raises() -> None:
+    """The covered purchase reads the value of the sale."""
+    cls_margin = _row_of(("equity", "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_required_margin(
+            cls_margin,
+            holding="unsettled",
+            purchase_price=Decimal(50),
+            sale_covered_by_liquidity=True,
+        )
+
+
+def test_minimum_value_of_zero_is_a_whole_haircut() -> None:
+    """An asset with no collateral value is discounted whole."""
+    decimal_haircut = calculate_haircut(reference_price=Decimal(10), minimum_value=Decimal(0))
+
+    assert decimal_haircut == 1
 
 
 def test_loss_of_a_long_option_raises() -> None:

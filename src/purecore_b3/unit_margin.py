@@ -9,7 +9,8 @@ purchase not yet settled, and of a settled one, was compared with B3's simulator
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3, p. 147-148
-   (maximum theoretical margin) and section 7.4.2.2, p. 263-265 (purchase not yet settled).
+   (maximum theoretical margin), section 7.4.2.2, p. 263-265 (purchase not yet settled), and
+   section 7.4.2, p. 304 (no liquidity resource).
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
 .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16 (borrowed stock).
    https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
@@ -168,8 +169,8 @@ def calculate_required_margin(
     Raises
     ------
     UncoveredPositionError
-        If the holding does not fit the class, or the record has 0 on both sides, except for a
-        long option.
+        If the holding does not fit the class, or the amount depends on a record with 0 on both
+        sides. A long option, a settled stock and a purchase with no resource do not.
     ValueError
         If ``purchase_price`` or ``sale_covered_by_liquidity`` is missing for an unsettled
         purchase, given for another holding, or the price is not positive and finite.
@@ -177,13 +178,12 @@ def calculate_required_margin(
     References
     ----------
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 5.3 and
-       7.4.2.2, p. 147, 264 and 265, and section 7.4.2, p. 304 (no liquidity resource).
+       7.4.2.2, p. 147-148, 264 and 265, and section 7.4.2, p. 304 (no liquidity resource).
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264
     .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
        https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
     """
     _require_holding(margin, holding=holding)
-    _require_computed_value(margin, holding=holding)
     require(
         (purchase_price is not None) == (holding == "unsettled"),
         message="purchase_price is required for an unsettled purchase, and only for it",
@@ -197,6 +197,8 @@ def calculate_required_margin(
         message="sale_covered_by_liquidity is required for an unsettled purchase, and only "
         "for it: pass True if a liquidity resource covers the whole sale, False if there is none",
     )
+    tuple_reads_nothing = (holding == "settled", sale_covered_by_liquidity is False)
+    _require_computed_value(margin, holding=holding, reads_file=not any(tuple_reads_nothing))
     decimal_price = Decimal(0) if purchase_price is None else purchase_price
     decimal_recovered = margin.long_value if sale_covered_by_liquidity else Decimal(0)
     dict_amounts = {
@@ -234,19 +236,21 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     ------
     UncoveredPositionError
         If the holding is a long option or does not fit the class, the record has 0 on both
-        sides, or an equity has a reference price of zero.
+        sides, or an equity has a reference price of zero or a worst-case value beyond it.
 
     References
     ----------
-    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3, p. 147.
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3,
+       p. 147-148.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
     .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
        https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
     """
     _require_holding(margin, holding=holding)
     _require_loss_in_file(margin, holding=holding)
-    _require_computed_value(margin, holding=holding)
+    _require_computed_value(margin, holding=holding, reads_file=True)
     _require_reference_price(margin)
+    _require_within_reference(margin, holding=holding)
     decimal_bought = _floor_difference(
         decimal_from=margin.reference_price, decimal_take=margin.long_value
     )
@@ -336,10 +340,40 @@ def _require_holding(cls_margin: MaximumMargin, *, holding: str) -> None:
 
 
 @type_checker
-def _require_computed_value(cls_margin: MaximumMargin, *, holding: str) -> None:
+def _require_computed_value(cls_margin: MaximumMargin, *, holding: str, reads_file: bool) -> None:
     """Refuse a record with 0 on both sides, which is not a computed margin of zero.
 
-    A long option requires no margin whatever the file says, so it is not refused.
+    What does not depend on the file is not refused: a long option, a settled stock and a
+    purchase with no liquidity resource.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    holding : str
+        The kind of position.
+    reads_file : bool
+        Whether the amount depends on the two columns.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If both columns are 0, the amount depends on them and it is not a long option.
+    """
+    tuple_values = (cls_margin.long_value, cls_margin.short_value)
+    tuple_exempt = (not reads_file, (cls_margin.instrument_class, holding) == ("option", "long"))
+    if tuple_values == (0, 0) and not any(tuple_exempt):
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the file has 0 on both sides, which is not a computed "
+            "margin"
+        )
+
+
+@type_checker
+def _require_within_reference(cls_margin: MaximumMargin, *, holding: str) -> None:
+    """Refuse a stock whose worst-case value is better than its reference price.
+
+    The loss would be floored at zero with no sign that the two numbers do not match.
 
     Parameters
     ----------
@@ -351,13 +385,17 @@ def _require_computed_value(cls_margin: MaximumMargin, *, holding: str) -> None:
     Raises
     ------
     UncoveredPositionError
-        If both columns are 0 and the position is not a long option.
+        If a bought stock is worth more, or a borrowed one less, than the reference price.
     """
-    tuple_values = (cls_margin.long_value, cls_margin.short_value)
-    if tuple_values == (0, 0) and (cls_margin.instrument_class, holding) != ("option", "long"):
+    dict_beyond = {
+        "settled": cls_margin.long_value > cls_margin.reference_price,
+        "unsettled": cls_margin.long_value > cls_margin.reference_price,
+        "borrowed": cls_margin.short_value < cls_margin.reference_price,
+    }
+    if dict_beyond.get(holding, False):
         raise UncoveredPositionError(
-            f"{cls_margin.instrument_id}: the file has 0 on both sides, which is not a computed "
-            "margin"
+            f"{cls_margin.instrument_id}: the value in the worst scenario is beyond the reference "
+            f"price of {cls_margin.reference_price}; use the record of the main market"
         )
 
 
