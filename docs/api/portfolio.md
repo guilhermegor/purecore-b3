@@ -79,4 +79,4 @@ Valores em reais, positivos ou zero, truncados em centavos.
 | `permanent_loss` | parte do risco que continua perdida no fim do encerramento |
 | `transitory_loss` | parte do risco que é só falta temporária de caixa |
 | `worst_scenario` | linha do cenário que dá esse risco, contada a partir de 0 |
-| `left_out` | contratos perto do vencimento que ficaram fora da pior carteira |
+| `left_out` | o que ficou fora da pior carteira, como contratos perto do vencimento ou ativos que liquidam em D+1 |

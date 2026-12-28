@@ -246,7 +246,8 @@ class RiskResult(metaclass=TypeChecker):
     worst_scenario : int
         Row of :attr:`Scenarios.levels` that gives this risk, counted from 0.
     left_out : tuple[str, ...]
-        Contracts near maturity left out of the worst portfolio; empty when it is the whole one.
+        What the worst portfolio leaves out, such as contracts near maturity or assets that
+        settle on D+1; empty when it is the whole one.
     """
 
     risk: Decimal
