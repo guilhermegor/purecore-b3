@@ -80,3 +80,102 @@ try:
 except UncoveredPositionError as err:
     print(err)  # OZ1G27: risk formula 4 is not covered
 ```
+
+## Do vértice à margem
+
+Os cenários da B3 vêm por vértice, e cada curva tem os seus. Aqui são dois cenários, quatro dias (hoje a D+3).
+O índice futuro vence em 36 dias úteis, e cada dia do encerramento encurta o prazo em um.
+
+```python
+from decimal import Decimal
+
+import numpy as np
+
+from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.core0 import calculate_risk
+from purecore_b3.curves import convert_rates, interpolate_curve
+
+pre_days = [26, 44]
+carry_days = [1, 36]
+pre_today, pre_up = [0.1366, 0.1366], [0.1427, 0.1441]
+carry_today, carry_up = [0.1365, 0.0018], [0.1465, 0.0118]
+
+rate = convert_rates(
+    np.array([[pre_today] * 4, [pre_today, pre_up, pre_up, pre_up]]),
+    days=pre_days,
+    year_base=252,
+    compounding="compound",
+)
+carry = convert_rates(
+    np.array([[carry_today] * 4, [carry_today, carry_up, carry_up, carry_up]]),
+    days=carry_days,
+    year_base=252,
+    compounding="compound",
+)
+remaining = [36, 35, 34, 33]
+scenarios = Scenarios(
+    {
+        "ibovespa": np.array([[166987.0] * 4, [166987.0, 136929.34, 136929.34, 136929.34]]),
+        "juro": interpolate_curve(rate, vertex_days=pre_days, target_days=remaining),
+        "custo": interpolate_curve(carry, vertex_days=carry_days, target_days=remaining),
+    }
+)
+index = Future(
+    symbol="INDG27",
+    formula_id=8,
+    risk_factors={0: "ibovespa", 1: "juro", 2: "custo"},
+    multiplier=Decimal(1),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(10000),
+    minimum_closeout_day=2,
+    days_to_maturity=36,
+    near_maturity_days=1,
+    optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
+)
+
+result = calculate_risk([Position(index, 1)], scenarios=scenarios)
+print(result.risk)  # 30821.03
+```
+
+## Dias do vértice em cada data
+
+`convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
+o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de
+hoje (23/12/2026) e dos três dias de saque seguintes. A B3 não diz se é assim: veja
+[Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-em-aberto).
+
+```python
+import numpy as np
+
+from purecore_b3.curves import convert_rates, interpolate_curve
+
+calendar_days = [[12, 40], [12, 40], [9, 37], [9, 37]]  # hoje, D+1, D+2, D+3
+rates = np.array([[[0.0655, 0.0562]] * 4])  # (cenários, dias, vértices)
+
+factors = np.stack(
+    [
+        convert_rates(rates[:, day], days=days, year_base=360, compounding="simple")
+        for day, days in enumerate(calendar_days)
+    ],
+    axis=1,
+)
+coupon = interpolate_curve(factors, vertex_days=[6, 26], target_days=[25, 24, 23, 22])
+print(coupon.round(6))  # [[1.006041 1.005838 1.005154 1.004947]]
+```
+
+Se a base de interpolação da curva também muda de um dia para o outro, como numa curva interpolada em dias
+corridos, a interpolação também é uma chamada por dia:
+
+```python
+targets = [37, 36, 33, 32]
+joined = np.column_stack(
+    [
+        interpolate_curve(factors[:, [day]], vertex_days=days, target_days=[targets[day]])
+        for day, days in enumerate(calendar_days)
+    ]
+)
+print(joined.shape)  # (1, 4)
+```

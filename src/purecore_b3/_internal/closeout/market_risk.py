@@ -1,11 +1,5 @@
 """Daily adjustment of a futures contract in every scenario.
 
-Notes
------
-B3 prints formula 8 without ``M`` and ``N`` and still defines both under it. They apply: in the
-maximum theoretical margin file of 2026-12-23, ``WING27`` is one fifth of ``INDG27``, which is
-the ratio of their multipliers.
-
 References
 ----------
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas 1 (p. 4), 6 (p. 6),

@@ -12,17 +12,6 @@ as letras.
 
 Cada uma pode estar errada, e a comparação com o simulador da B3 é o que vai decidir ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-### A fórmula 8 usa `M × N`
-
-**O documento:** a fórmula de futuros de índice sai sem multiplicador, mas `M` e `N` são definidos logo
-abaixo dela, [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10).
-
-**Escolha:** aplicar os dois, como nas demais fórmulas.
-
-**Evidência:** no arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, a margem teórica máxima de um
-contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
-razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
-
 ### O resultado é truncado em centavos
 
 **Escolha:** cortar as casas que sobram, sem arredondar. Foi descartado arredondar para o centavo mais
@@ -31,7 +20,7 @@ próximo, que pode publicar um valor maior que o calculado.
 **O que nenhum documento diz:** com quantas casas a B3 fecha a margem. As duas casas são escolha do
 pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que a B3 faz com quatro casas.
 
-**Evidência do corte em quatro casas:** no mesmo arquivo `MT`, o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
+**Evidência do corte em quatro casas:** no arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
 quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.
 
 **Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
@@ -273,6 +262,32 @@ engano, e não quem reativa a escrita de propósito pelo NumPy.
 **Como conferir:** `test_scenarios_keep_their_own_levels` e `test_levels_refuse_a_write`, em
 [`test_portfolio.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_portfolio.py). Nenhum módulo de `src/` importa rede ou abre arquivo.
 
+### O preço vem do documento da B3, e não de outra biblioteca
+
+**O documento:** define o preço de cada instrumento, [Fórmulas, seção 3, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) a 68, e até a
+matemática auxiliar: a normal acumulada com os coeficientes, [Fórmulas, seção 7.1 a, p. 88](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=88), e o
+código da bivariada, [Fórmulas, seção 7.1 c, p. 89](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=89).
+
+**Escolha:** implementar aqui essas fórmulas. Foram descartadas duas alternativas:
+
+- **Depender de uma biblioteca de preços**, como as planejadas `purepricing`
+  ([greenfield#50](https://github.com/guilhermegor/greenfield/issues/50)) e `purepricing-br`
+  ([greenfield#51](https://github.com/guilhermegor/greenfield/issues/51)). Elas dizem quanto vale o
+  instrumento, e este pacote diz quanto a B3 pede de margem. Um método melhor lá afastaria a margem daqui.
+- **Receber a função de preço como argumento.** Só a do documento é válida, e outra daria uma margem errada
+  sem aviso.
+
+**Custo:** uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
+cópia segue um dono diferente.
+
+**Uso previsto:** quando houver opções ([#8](https://github.com/guilhermegor/purecore-b3/issues/8)), uma
+biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
+desenvolvimento.
+
+**Como conferir:** as dependências de execução em
+[`pyproject.toml`](https://github.com/guilhermegor/purecore-b3/blob/main/pyproject.toml) não têm nenhuma
+biblioteca de preços.
+
 ### Os cenários são níveis, não choques
 
 É o que a equação 7.4 define: a realização do fator em cada dia, [Manual, seção 7.5.1, p. 336](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336). Choques obrigariam o
@@ -309,5 +324,137 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
-| [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | fórmula 8 impressa sem `M × N` | aplica os dois |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define | levanta `UncoveredPositionError` |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas 1, 6, 8 e 10 são iguais nas duas, pelo texto dos PDFs ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
+
+## Curvas por vértice
+
+### Duas funções, e os dias vêm de quem chama
+
+**Escolha:** `convert_rates` transforma a taxa de cada vértice em fator, e `interpolate_curve` lê a curva no
+prazo do contrato em cada cenário e dia. A entrada é `(cenários, dias, vértices)` e a saída é a matriz
+`(cenários, dias)` que `Scenarios` guarda. Uma curva forward de preços usa só a segunda função.
+
+**Por quê:** o pacote não tem calendário. Quem chama dá os dias de cada vértice e o prazo que resta em cada
+coluna, e por isso o pacote não supõe que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
+[`FP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip) traz a curva `CUPOM` com base 360 e base de interpolação 252.
+
+**Descartado:** uma função única, que receberia as duas contagens de dias de uma vez e não serviria à curva
+de preços.
+
+**Como conferir:** o [exemplo](examples.md#do-vertice-a-margem).
+
+### A interpolação é a forward, sobre o fator
+
+**O documento:** a versão 1.22 define quatro interpolações ([Fórmulas 1.22, seção 6.4, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)) e não diz qual vale para cada curva.
+
+**Leitura:** a forward (a) é a que o documento escreve para "preço ou fator ao período". A (b) entrega uma
+taxa contínua, a (c), linear, é nova e está na seção seguinte, e a (d), spline, é a das curvas de
+volatilidade.
+
+**Evidência que falta:** os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
+não distinguem um método do outro. Entre vértices ficam os dias do encerramento.
+
+### Curvas de taxa simples em base 360: o método está em aberto
+
+**O documento:** a versão 1.22 acrescenta a interpolação "Linear (360)", para taxa de juros linear em base
+360 ([Fórmulas 1.22, seção 6.4 c, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)). Ela não diz quais curvas a usam. A conversão de taxas e a forward não mudaram em
+relação à 1.19.
+
+**A curva afetada:** `CUPOM` é uma taxa simples em base 360. Mas o arquivo `FP` de 23/12/2026 traz para ela
+`BASE_DE_INTERPOLACAO` 252, em dias de saque, e a fórmula linear conta dias corridos. Nenhuma curva de taxa
+simples dos cenários tem base de interpolação 360.
+
+**A fórmula impressa:** o último fator é `(n − DCa) / 360`. Uma interpolação linear dividiria por
+`DCp − DCa`. Como está impressa, o valor quase não sai do vértice anterior.
+
+**Escolha:** manter a forward e não implementar a linear. Descartado: implementar a fórmula impressa, ou
+corrigir o denominador por conta própria.
+
+**Quanto muda**, no cenário 9998 de 23/12/2026, para o prazo de 25 dias úteis (37 corridos), entre os
+vértices de 12 e 40 dias corridos, com a curva `PRE` e o dólar do mesmo cenário:
+
+| Leitura | Fator do cupom | Preço do dólar futuro |
+|---------|----------------|-----------------------|
+| forward, em dias úteis | 1,006041 | 5.685,65 |
+| linear com o denominador corrigido | 1,005809 | 5.686,96 |
+| linear como impressa | 1,002465 | 5.705,93 |
+
+Entre a forward e a linear corrigida, a maior diferença de fator no primeiro ano é 0,054% (5 dias corridos),
+e na curva toda é 0,12%.
+
+**O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
+
+### Os dias de um vértice em D+1, D+2 e seguintes: em aberto
+
+**O que se sabe:** o arquivo `CN` traz um valor por vértice, sem a data de cada dia do encerramento. O vértice
+da `CUPOM` é contado em dias corridos, e o da `PRE`, em dias de saque. Se o vértice guarda a contagem de dias
+de saque, a contagem de dias corridos muda com a data: os vértices de 6 e 26 dias de saque ficam a 12 e 40
+dias corridos de 23/12/2026, e a 9 e 37 de 28/12/2026.
+
+**O que nenhuma fonte lida diz:** se, em D+t, o vértice é um prazo fixo ou uma data fixa. Foram consultados o
+Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
+
+**Escolha:** o pacote não supõe nenhuma das duas. Cada chamada usa uma lista de dias, e quem chama converte
+cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
+Passar uma lista só para todos os dias é afirmar que a contagem não muda.
+
+### No dia do vencimento o fator é 1
+
+**O que o documento diz:** o fator é `i × t / T + 1` ou `(1 + i)^(t / T)`
+([Fórmulas 1.22, seção 6.3 b e c, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)), e os dois valem 1 com `t = 0`.
+
+**Escolha do pacote:** nenhum documento lido diz o que pôr na coluna do dia do vencimento. A nossa leitura é
+que o fator de juro e o de custo de carregamento são 1. Repetir a coluna anterior muda a margem sem aviso:
+num índice que vence no último dia do encerramento, com fator de 1,005 na véspera, ela sai pela metade.
+`interpolate_curve` continua a recusar o prazo zero, e quem chama preenche a coluna.
+
+**Limite:** um preço forward não tem valor definido por essa conta.
+
+### O que a conta não consegue distinguir levanta erro
+
+**Taxa simples perto do limite:** o documento dá o valor mínimo para `i ≤ −T / t`, e só então o pacote o usa.
+Logo acima do limite, `i × t / T + 1` se cancela: o que sobra é ruído binário, ou zero. Um fator abaixo de
+`1e-7` com a taxa acima do limite levanta `ValueError`. **Descartado:** trocar pelo mínimo, que seria um
+número cerca de um bilhão de vezes maior que o verdadeiro.
+
+**Vértices muito distantes:** entre dois vértices, uma razão `Vj+1 / Vj` que não é um número normal do
+`float64` perdeu precisão, e levanta `ValueError`. **Descartado:** interpolar em logaritmos, que mudaria o
+último dígito dos resultados comuns. No prazo exato de um vértice vale o valor guardado, sem a razão.
+
+**Como conferir:** `test_a_simple_rate_just_above_the_limit_is_refused` e
+`test_vertices_too_far_apart_are_refused`, em
+[`test_curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py).
+
+### Fora dos vértices levanta erro
+
+**O documento:** a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo
+([Fórmulas 1.22, seção 6.4 a, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)), e não diz o que fazer quando falta um deles. A regra de repetir o primeiro ou o último
+valor aparece só na spline ([Fórmulas 1.22, seção 6.4 d, p. 99](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99)).
+
+**Escolha:** `UncoveredPositionError`. **Descartado:** repetir a ponta, que daria um fator de outro prazo sem
+aviso.
+
+### A taxa entra em fração
+
+O documento fala em taxa "em percentual", e a função recebe `0,1366` para 13,66%, como o arquivo
+[`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip). Passar `13.66` não levanta erro e dá um fator errado.
+
+### Conferência com os preços de referência de 23/12/2026
+
+Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip), contra o preço de referência do arquivo
+[`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip). Os códigos de capitalização do
+`FP` (0 composta, 1 simples) são leitura deste confronto.
+
+| Contratos | Curvas | Resultado |
+|-----------|--------|-----------|
+| dólar, até 1.258 dias úteis | `PRE` composta 252 e `CUPOM` simples 360 | `DOLG27` dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto |
+| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; é o que se espera se o `CN` corta a taxa na quarta casa |
+| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN` |
+
+**O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
+desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
+A leitura mais provável é que a curva `FCYBR` está certa e que o preço à vista é outro: o desvio é o mesmo
+em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
+([Validação](validation.md)). **O que falta:** um documento
+ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
+arquivos conferidos, e o pacote não o calcula.
