@@ -25,7 +25,7 @@ from decimal import ROUND_DOWN, Context, Decimal
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
+from purecore_b3._internal.closeout.losses import Losses, find_worst_scenario, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -55,6 +55,8 @@ class _WorstCase(metaclass=TypeChecker):
         Contracts the portfolio leaves out.
     balance : Decimal
         Collateral balance, negative for a deficit.
+    loss : Decimal
+        Aggregate loss, not truncated.
     """
 
     permanent: Decimal
@@ -62,6 +64,7 @@ class _WorstCase(metaclass=TypeChecker):
     scenario: int
     left_out: tuple[str, ...]
     balance: Decimal
+    loss: Decimal
 
 
 @type_checker
@@ -107,7 +110,7 @@ def calculate_risk(
         cls_liquidity=liquidity,
     )
     return RiskResult(
-        risk=_truncate_to_cents(_add_losses(cls_worst)),
+        risk=_truncate_to_cents(cls_worst.loss),
         permanent_loss=_truncate_to_cents(cls_worst.permanent),
         transitory_loss=_truncate_to_cents(cls_worst.transitory),
         worst_scenario=cls_worst.scenario,
@@ -329,9 +332,8 @@ def _find_worst_case(
         limit=float_limit,
     )
     int_worst = find_worst_scenario(cls_losses)
-    decimal_deficit = _CLS_CONTEXT.subtract(
-        _to_decimal(cls_losses.worst_positions[int_worst]),
-        _to_decimal(cls_losses.resource[int_worst]),
+    decimal_deficit = _to_decimal(
+        cls_losses.worst_positions[int_worst] + cls_losses.resource[int_worst]
     )
     return _WorstCase(
         permanent=_to_decimal(cls_losses.permanent[int_worst]),
@@ -339,6 +341,7 @@ def _find_worst_case(
         scenario=int_worst,
         left_out=tuple_left_out,
         balance=_CLS_CONTEXT.subtract(decimal_collateral, decimal_deficit),
+        loss=_add_once(cls_losses, int_scenario=int_worst),
     )
 
 
@@ -356,7 +359,7 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
     tuple[Decimal, Decimal]
         The larger the worse.
     """
-    decimal_loss = _add_losses(cls_case)
+    decimal_loss = cls_case.loss
     decimal_tie = _DECIMAL_ZERO
     if decimal_loss == 0:
         decimal_tie = _CLS_CONTEXT.minus(cls_case.balance)
@@ -364,20 +367,22 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
 
 
 @type_checker
-def _add_losses(cls_case: _WorstCase) -> Decimal:
-    """Return the aggregate loss of a portfolio, not truncated.
+def _add_once(cls_losses: Losses, *, int_scenario: int) -> Decimal:
+    """Return the aggregate loss of one scenario, read as a decimal after the two are added.
 
     Parameters
     ----------
-    cls_case : _WorstCase
-        The worst case of the portfolio.
+    cls_losses : Losses
+        The losses per scenario.
+    int_scenario : int
+        The row.
 
     Returns
     -------
     Decimal
-        Reais.
+        Reais, zero or positive.
     """
-    return _CLS_CONTEXT.add(cls_case.permanent, cls_case.transitory)
+    return _to_decimal(cls_losses.permanent[int_scenario] + cls_losses.transitory[int_scenario])
 
 
 @type_checker
