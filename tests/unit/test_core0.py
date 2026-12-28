@@ -566,3 +566,83 @@ def test_independent_rate_on_a_negative_underlying_raises() -> None:
     )
     with pytest.raises(UncoveredPositionError, match="with a negative underlying"):
         calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+def test_contracts_of_different_sizes_on_one_independent_factor_raise() -> None:
+    """One long of 450 a point and two shorts of 90 count short and are long in money."""
+    cls_small = replace(INDEPENDENT, symbol="CCMK27", multiplier=Decimal(90))
+    positions = [Position(INDEPENDENT, 1), Position(cls_small, -2)]
+    with pytest.raises(UncoveredPositionError, match="different sizes or terms"):
+        calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (0, 1, "25000.00"),
+        (0, -1, "50000.00"),
+        (1, 1, "25000.00"),
+        (1, -1, "50000.00"),
+    ],
+    ids=["spot-long", "spot-short", "rate-long", "rate-short"],
+)
+def test_independent_spot_and_rate_of_a_carried_price(*, tuple_case: tuple) -> None:
+    """50,000 per unit of price; each end of the envelope moves it by 0.5 down or 1 up.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Independent qualifier, quantity and margin.
+    """
+    int_qualifier, quantity, str_margin = tuple_case
+    cls_future = replace(DOLLAR, independent_factors=frozenset({int_qualifier}))
+    tuple_ends = [(4.5, 6.0), (0.9, 1.2)][int_qualifier]
+    str_factor = cls_future.risk_factors[int_qualifier]
+    cls_scenarios = Scenarios(
+        {"dollar": _path(5, 5, 5, 5), "rate": _path(1, 1, 1, 1), "coupon": _path(1, 1, 1, 1)},
+        envelopes={str_factor: tuple(np.full(3, float_end) for float_end in tuple_ends)},
+    )
+    cls_result = calculate_risk([Position(cls_future, quantity)], scenarios=cls_scenarios)
+    assert cls_result.risk == Decimal(str_margin)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(70, 71, 71, 71), (70, 72, 72, 72)], "900.00"),
+        ([(70, 72, 72, 72), (70, 71, 71, 71)], "900.00"),
+        ([(70, 69, 70, 70), (70, 70, 69, 70)], "1350.00"),
+        ([(70, 70, 69, 70), (70, 69, 70, 70)], "1350.00"),
+    ],
+    ids=["gains", "gains-swapped", "tie", "tie-swapped"],
+)
+def test_the_order_of_a_set_scenarios_does_not_change_the_margin(*, tuple_case: tuple) -> None:
+    """A set that never loses pays for nothing, and tied losses count on every day.
+
+    The other contract loses 900 on D+1 in both scenarios.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        The two paths of the set's factor, and the margin.
+    """
+    list_paths, str_margin = tuple_case
+    positions = [
+        Position(_set_contract("A", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            "A": np.vstack([_path(*floats) for floats in list_paths]),
+            "B": _two_rows(68, float_second=68),
+        }
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal(str_margin)
+
+
+def test_coverage_is_checked_before_the_envelope() -> None:
+    """A term that is never covered does not ask for an envelope first."""
+    cls_future = replace(DI1, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios({"rate": _path(1, 1, 1, 1), "index": _path(1, 1, 1, 1)})
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)

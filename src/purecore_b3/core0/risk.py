@@ -30,7 +30,7 @@ from purecore_b3._internal.closeout.independent import (
     fix_set_flows,
 )
 from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
-from purecore_b3._internal.closeout.market_risk import daily_adjustments
+from purecore_b3._internal.closeout.market_risk import check_coverage, daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
@@ -94,6 +94,8 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
+    for cls_position in tuple_positions:
+        check_coverage(cls_position.future)
     require(
         len({p.future.symbol for p in tuple_positions}) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",

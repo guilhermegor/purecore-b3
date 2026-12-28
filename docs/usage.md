@@ -134,8 +134,8 @@ scenarios = Scenarios(
     {"XFIG27": np.full((1, 4), 3726.7)},
     envelopes={
         "XFIG27": (
-            np.array([2714.71, 2711.83, 2708.96]),  # inferior: D+1, D+2, D+3
-            np.array([4722.86, 4717.86, 4712.86]),  # superior
+            np.array([2716.501, 2714.508, 2712.517]),  # inferior: D+1, D+2, D+3
+            np.array([4725.967, 4722.500, 4719.036]),  # superior
         )
     },
 )

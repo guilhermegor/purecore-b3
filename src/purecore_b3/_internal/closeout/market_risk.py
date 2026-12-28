@@ -55,11 +55,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         If this version does not have the contract's risk formula, or the contract declares
         independent a term that does not multiply the price.
     """
-    if cls_future.formula_id not in _DICT_FORMULAS:
-        raise UncoveredPositionError(
-            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
-        )
-    _check_independent_terms(cls_future)
+    check_coverage(cls_future)
     tuple_qualifiers, fn_adjust = _DICT_FORMULAS[cls_future.formula_id]
     dict_levels = {
         int_qualifier: _factor_levels(
@@ -77,6 +73,27 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
+
+
+@type_checker
+def check_coverage(cls_future: Future) -> None:
+    """Refuse a risk formula or an independent term this version does not have.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the formula is not covered, or an independent term does not multiply the price.
+    """
+    if cls_future.formula_id not in _DICT_FORMULAS:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
+        )
+    _check_independent_terms(cls_future)
 
 
 @type_checker

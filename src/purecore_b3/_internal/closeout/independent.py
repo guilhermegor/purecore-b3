@@ -19,10 +19,11 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
+from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
+from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Future, Position, Scenarios
 
 
@@ -182,6 +183,7 @@ def _fix_factor(
     NDArray[np.float64]
         Today's level of each scenario, and the same envelope level in all of them from D+1.
     """
+    _check_same_sensitivity(str_factor, positions=positions)
     require(
         str_factor in cls_scenarios.levels and str_factor in cls_scenarios.envelopes,
         message=f"{str_factor}: an independent factor needs a scenario and an envelope",
@@ -199,6 +201,42 @@ def _fix_factor(
         arr_superior=arr_superior,
     )
     return arr_levels
+
+
+@type_checker
+def _check_same_sensitivity(str_factor: str, *, positions: Sequence[Position]) -> None:
+    """Refuse to net contracts that gain or lose different amounts with the same factor.
+
+    Equation 7.45 nets quantities. With unequal contracts the sign of the count can be the
+    opposite of the sign of the money exposure, and the end chosen would be the gaining one.
+
+    Parameters
+    ----------
+    str_factor : str
+        Name of the factor in the scenarios.
+    positions : Sequence[Position]
+        The portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the contracts that declare the factor do not have the same formula, size and other
+        terms.
+    """
+    list_futures = [p.future for p in positions if str_factor in _independent_names(p.future)]
+    set_kinds = {
+        (
+            cls_future.formula_id,
+            cls_future.multiplier * cls_future.trading_unit,
+            frozenset(cls_future.risk_factors.items()),
+        )
+        for cls_future in list_futures
+    }
+    if len(set_kinds) > 1:
+        raise UncoveredPositionError(
+            f"{str_factor}: contracts of different sizes or terms on one independent factor are "
+            "not covered"
+        )
 
 
 @type_checker
@@ -256,24 +294,47 @@ def fix_set_flows(
     Returns
     -------
     list[NDArray[np.float64]]
-        The flows, with every row of a set's contract equal to the set's worst row.
+        The flows of the contracts in no set, and one array per set, with its worst path in
+        every row.
     """
-    set_labels = {p.future.independent_set for p in positions} - {None}
-    dict_worst = {
-        str_set: find_worst_scenario(
-            measure_losses(
-                [
-                    arr_flows
-                    for p, arr_flows in zip(positions, list_flows, strict=True)
-                    if p.future.independent_set == str_set
-                ]
-            )
+    set_labels = {p.future.independent_set for p in positions if p.future.independent_set}
+    list_sets = [
+        _worst_path(
+            [
+                arr_flows
+                for p, arr_flows in zip(positions, list_flows, strict=True)
+                if p.future.independent_set == str_set
+            ]
         )
-        for str_set in set_labels
-    }
+        for str_set in sorted(set_labels)
+    ]
     return [
         arr_flows
-        if p.future.independent_set is None
-        else np.tile(arr_flows[dict_worst[p.future.independent_set]], (len(arr_flows), 1))
         for p, arr_flows in zip(positions, list_flows, strict=True)
-    ]
+        if p.future.independent_set is None
+    ] + list_sets
+
+
+@type_checker
+def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64]:
+    """Return the flows of one set at its largest loss, in every scenario.
+
+    When several scenarios have that loss, the lowest accumulated amount of each day among them
+    is taken, so that the order of the scenarios cannot change the margin. A set that never loses
+    adds nothing: a gain picked among equal losses of zero would pay for losses elsewhere.
+
+    Parameters
+    ----------
+    list_flows : Sequence[NDArray[np.float64]]
+        Cash flow of each contract of the set.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario, all equal, and a column per day.
+    """
+    cls_losses = measure_losses(list_flows)
+    arr_total = cls_losses.permanent + cls_losses.transitory
+    arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[arr_total == arr_total.min()]
+    arr_path = np.where(arr_total.min() < 0, arr_tied.min(axis=0), 0.0)
+    return np.tile(np.diff(arr_path, prepend=0.0), (len(arr_total), 1))
