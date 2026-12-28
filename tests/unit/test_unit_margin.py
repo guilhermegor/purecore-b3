@@ -267,6 +267,14 @@ def test_holding_of_another_class_raises(
         calculate_required_margin(_row_of(tuple_row), holding=str_holding)
 
 
+def test_loss_of_a_long_option_raises() -> None:
+    """Never answer 0 for a long option: the holder can lose the premium."""
+    cls_margin = _row_of(_PETRA469W4)
+
+    with pytest.raises(UncoveredPositionError, match="premium"):
+        calculate_worst_scenario_loss(cls_margin, holding="long")
+
+
 def test_loss_without_reference_price_raises() -> None:
     """Never compare a stock with a price of zero."""
     cls_margin = _row_of(("equity", "0", "100.6795", "144.8804"))

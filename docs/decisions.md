@@ -107,12 +107,20 @@ linha com os dois lados positivos e o comprado acima do vendido. Exemplos: `DI1F
 ### Duas medidas, sem padrão
 
 **Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
-`calculate_worst_scenario_loss` com o RCF. Só mudam as ações. Ação liquidada exige 0, porque quem pagou não
+`calculate_worst_scenario_loss` com o RCF. Em futuro e em opção vendida as duas são iguais. Ação liquidada exige 0, porque quem pagou não
 deve nada à câmara; essa é uma leitura, e não uma frase dos documentos. Foi descartado um parâmetro com
 valor padrão, que escolheria a medida sem o chamador ver.
 
 **Leitura na perda:** a compra não liquidada perde o mesmo que a liquidada, `referência − valor comprado`,
 porque o preço pago não muda o quanto o ativo cai.
+
+**Opção comprada (27/12/2026):** a margem requerida é 0, e a perda levanta `UncoveredPositionError`. O 0 do
+arquivo diz que não se exige margem, e não que nada se perde: o titular pode perder o prêmio. Pela mesma
+regra da ação comprada, a perda seria o preço de referência menos o valor no pior cenário, que o arquivo não
+traz. Foi descartado devolver 0 e devolver o prêmio inteiro, que não é o resultado do pior cenário.
+Conferido em 27/12/2026 no `MT261223`: nas 588.960 linhas com código de opção, de todos os prazos, a coluna
+comprada é sempre 0. O arquivo não tem coluna de classe, então essa conferência reconhece a opção pelo
+formato do código.
 
 **Sem preço de referência:** há instrumentos com preço 0 no arquivo. A perda de uma ação não tem como ser
 calculada, e levanta `UncoveredPositionError`.

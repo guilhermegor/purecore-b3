@@ -192,9 +192,10 @@ def calculate_required_margin(
 def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
     """Return what one unit loses in the worst scenario.
 
-    For a future or an option it is the same number as the required margin. A stock that was
-    bought, settled or not, loses ``max(reference_price - long_value, 0)``, and a borrowed one
-    ``max(short_value - reference_price, 0)``.
+    For a future or a short option it is the same number as the required margin. A stock that
+    was bought, settled or not, loses ``max(reference_price - long_value, 0)``, and a borrowed
+    one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
+    0, but the holder can lose the premium, and the file has no value in the worst scenario.
 
     Parameters
     ----------
@@ -211,7 +212,8 @@ def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding
     Raises
     ------
     UncoveredPositionError
-        If an equity has a reference price of zero, or the holding does not fit its class.
+        If the holding is a long option or does not fit the class, or an equity has a reference
+        price of zero.
 
     References
     ----------
@@ -221,10 +223,8 @@ def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding
        https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
     """
     _require_holding(cls_margin, holding=holding)
-    if cls_margin.instrument_class == "equity" and cls_margin.reference_price == 0:
-        raise UncoveredPositionError(
-            f"{cls_margin.instrument_id}: the loss is undefined with a reference price of zero"
-        )
+    _require_loss_in_file(cls_margin, holding=holding)
+    _require_reference_price(cls_margin)
     decimal_bought = _floor_difference(
         decimal_from=cls_margin.reference_price, decimal_take=cls_margin.long_value
     )
@@ -308,6 +308,49 @@ def _require_holding(cls_margin: MaximumMargin, *, holding: str) -> None:
         raise UncoveredPositionError(
             f"{cls_margin.instrument_id}: no holding {holding!r} for the class "
             f"{cls_margin.instrument_class}"
+        )
+
+
+@type_checker
+def _require_loss_in_file(cls_margin: MaximumMargin, *, holding: str) -> None:
+    """Refuse the loss of a long option, which the file does not give.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    holding : str
+        The kind of position.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is a long option.
+    """
+    if (cls_margin.instrument_class, holding) == ("option", "long"):
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the holder of a long option can lose the premium, and "
+            "the file gives no value of the option in the worst scenario"
+        )
+
+
+@type_checker
+def _require_reference_price(cls_margin: MaximumMargin) -> None:
+    """Refuse an equity whose loss has nothing to be compared with.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is an equity with a reference price of zero.
+    """
+    if cls_margin.instrument_class == "equity" and cls_margin.reference_price == 0:
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the loss is undefined with a reference price of zero"
         )
 
 

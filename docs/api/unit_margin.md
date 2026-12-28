@@ -32,11 +32,15 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 
 | `holding` | Classe | Margem requerida | Perda no pior cenário |
 |-----------|--------|------------------|-----------------------|
-| `long` | futuro ou opção | `−long_value` | igual |
+| `long` | futuro | `−long_value` | igual |
+| `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
 | `short` | futuro ou opção | `−short_value` | igual |
 | `settled` | ação | 0 | `max(referência − long_value, 0)` |
 | `unsettled` | ação | `max(preço de compra − long_value, 0)` | `max(referência − long_value, 0)` |
 | `borrowed` | ação | `short_value` | `max(short_value − referência, 0)` |
+
+A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
+menos o valor no pior cenário, e o arquivo não traz esse valor.
 
 `unsettled` exige `purchase_price` na margem requerida; nos outros casos ele é recusado.
 
