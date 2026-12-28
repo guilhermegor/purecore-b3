@@ -166,7 +166,7 @@ def calculate_balance(
         Cash in reais the customer has deposited.
     liquidity : LiquidityLimit | None
         The liquidity resource: a ``LiquidityResource`` when some position is eligible for it.
-        Required by illiquid collateral.
+        Without one the resource is zero, and illiquid collateral is worth nothing.
     asset_positions : Sequence[AssetPosition]
         Spot trades, forwards and loans.
     collateral_assets : Sequence[CollateralAsset]
@@ -328,10 +328,6 @@ def _prepare_collateral(
     require(
         len(set_symbols) == len(set_assets) and not set_symbols & set_futures,
         message="a symbol stands for two different contracts or assets",
-    )
-    require(
-        cls_liquidity is not None or all(cls_deposit.liquid for cls_deposit in collateral_assets),
-        message="illiquid collateral needs the liquidity limit: pass liquidity",
     )
     dict_sold, list_values = _sell_deposits(collateral_assets, cls_scenarios=cls_scenarios)
     arr_assets, arr_limit = cap_illiquid(

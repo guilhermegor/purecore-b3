@@ -137,5 +137,8 @@ Os prazos são dias úteis contados de hoje: D+1 é `1`. Nenhum número foi comp
 | `quantity` | `int` | a quantidade aceita pela B3 |
 | `liquid` | `bool` | se a B3 a lista como garantia líquida; sem valor padrão |
 
-Garantia ilíquida exige `liquidity`: um `LiquidityResource`, ou um `LiquidityLimit` quando nenhuma posição é
-elegível.
+Garantia ilíquida só vale até o `VRL`, informado em `liquidity`: um `LiquidityResource`, ou um
+`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, não dá benefício.
+
+Informe só a quantidade que a B3 aceitou. A lista de instrumentos elegíveis ao recurso de liquidez não está nos
+documentos públicos lidos, e não há como informar mais de um grupo: veja [Decisões](../decisions.md).

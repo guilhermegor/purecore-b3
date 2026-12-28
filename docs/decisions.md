@@ -113,8 +113,15 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` ig
 ativo entra pela quantidade em `collateral_assets`, com o preço dos cenários. Não há argumento para o valor de
 um ativo.
 
-**Ilíquida sem `liquidity`:** levanta `ValueError`. Ler a falta como `VRL` zero daria valor nulo à garantia
-sem aviso. `LiquidityLimit` informa o `VRL` quando nenhuma posição é elegível.
+**Ilíquida sem `liquidity`:** o `VRL` é zero, então o valor todo é excesso e a garantia não dá benefício. É o
+mesmo que o pacote faz para as posições sem recurso, e nunca reduz a margem. `LiquidityLimit` informa o `VRL`
+quando nenhuma posição é elegível.
+
+**Venda coberta e empréstimo coberto:** o ativo separado como cobertura não é garantia. Não o conte de novo em
+`collateral_assets`, ou ele reduz a margem duas vezes, sem aviso.
+
+**Qual ativo é ilíquido:** `liquid` não tem valor padrão. A B3 divulga a lista das garantias líquidas e
+ilíquidas, [Manual, seção 6.3.5, p. 200](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200).
 
 **Mesmo ativo com entrega:** se alguma posição no ativo depositado tem que entregá-lo (venda, empréstimo
 tomado, termo vendido), o pacote levanta `UncoveredPositionError`. O trecho sobre o limite comum só fala de
@@ -146,8 +153,9 @@ menor por causa dessa dúvida. No exemplo as duas dão RL de 30.000.
 grupo por conjunto de posições, sem compensação entre grupos, [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339). A equação 7.14
 mostra um grupo, e não diz como somar o recurso de vários. A
 [tabela publicada](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf),
-conferida em 27 e 28/12/2026, não traz a lista de grupos. O Manual diz que ela está nessa tabela
-([Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) e [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339)). O documento de fórmulas 1.22 também não a traz.
+criada em 25/04/2025 e conferida em 27 e 28/12/2026, não traz a lista de grupos. O Manual diz que ela está nessa tabela
+([Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) e [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339)). O documento de fórmulas 1.22, de dezembro de 2026, também não a traz.
+Foram lidos o Manual de 06/07/2026 e esses dois documentos.
 
 A equação 7.14 é escrita para um grupo `GN`, e nenhuma página procurada diz como repartir o `VRL` entre
 vários, ou se os recursos se somam.

@@ -113,8 +113,8 @@ def test_collateral_pays_on_the_first_day_what_is_due_later() -> None:
 
 @pytest.mark.parametrize(
     ("int_limit", "str_balance"),
-    [(5000, "1160.00"), (500, "460.00"), (0, "-40.00")],
-    ids=["all_counts", "capped", "none_counts"],
+    [(1201, "1160.00"), (1200, "1160.00"), (1199, "1159.00"), (0, "-40.00")],
+    ids=["above_the_value", "the_value", "below_the_value", "none_counts"],
 )
 def test_illiquid_collateral_counts_up_to_the_resource(
     *, int_limit: int, str_balance: str
@@ -219,10 +219,53 @@ def test_collateral_that_cannot_be_sold_in_time_raises(
         _balance(cls_deposit)
 
 
-def test_illiquid_collateral_without_a_resource_raises() -> None:
-    """A missing limit is not read as zero."""
-    with pytest.raises(ValueError, match="needs the liquidity limit"):
-        _balance(CollateralAsset(asset=STOCK, quantity=1, liquid=False))
+def test_illiquid_collateral_without_a_resource_gives_no_benefit() -> None:
+    """With no resource, VRL is zero and the whole value is excess."""
+    cls_result = _balance(CollateralAsset(asset=STOCK, quantity=100, liquid=False))
+    assert cls_result.balance == _balance().balance
+
+
+def test_collateral_takes_the_whole_resource_before_the_positions() -> None:
+    """Equation 7.14: VRL of 400 against illiquid collateral of 1,200 leaves nothing."""
+    cls_purchase = SpotTrade(
+        asset=OTHER, quantity=100, settled=False, settlement_day=2, price=Decimal(5)
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=PRICES,
+        collateral=Decimal(0),
+        asset_positions=[cls_purchase],
+        collateral_assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)],
+        liquidity=LiquidityResource(limit=Decimal(400), eligible=frozenset({"VALE3"})),
+    )
+    assert (cls_result.margin_call, cls_result.transitory_loss) == (100, 100)
+
+
+@pytest.mark.parametrize(
+    "int_day", [1, 2], ids=["left_out_of_a_sub_portfolio", "in_every_portfolio"]
+)
+def test_delivery_raises_whatever_the_sub_portfolio(int_day: int) -> None:
+    """The whole portfolio holds every delivery, so no sub-portfolio can hide one.
+
+    Parameters
+    ----------
+    int_day : int
+        Settlement day of the sale.
+    """
+    list_positions = [
+        SpotTrade(
+            asset=STOCK, quantity=-1, settled=False, settlement_day=int_day, price=Decimal(1)
+        ),
+        SpotTrade(asset=OTHER, quantity=1, settled=False, settlement_day=2, price=Decimal(1)),
+    ]
+    with pytest.raises(UncoveredPositionError, match="deposited as collateral"):
+        calculate_balance(
+            [],
+            scenarios=PRICES,
+            collateral=Decimal(0),
+            asset_positions=list_positions,
+            collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=True)],
+        )
 
 
 @pytest.mark.parametrize(
