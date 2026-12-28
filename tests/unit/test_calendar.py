@@ -215,7 +215,7 @@ def test_a_public_module_cannot_import_the_calendar_library(
 def test_the_curve_refuses_the_days_from_the_maturity_on() -> None:
     """A term of zero is outside every curve, so those days are not interpolated."""
     cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 29), last_day=3)
-    with pytest.raises(UncoveredPositionError):
+    with pytest.raises(UncoveredPositionError, match="a term of 0 days"):
         interpolate_curve(
             np.ones((1, 4, 2)), vertex_days=[1, 10], target_days=cls_terms.rate_business_days
         )
@@ -235,4 +235,4 @@ def test_a_factor_is_one_from_the_maturity_on() -> None:
             np.ones((len(arr_values), len(tuple_days) - int_alive)),
         ]
     )
-    assert arr_factors[0, int_alive - 1 :].tolist() == [pytest.approx(arr_factors[0, 1]), 1, 1]
+    assert arr_factors[0].tolist() == pytest.approx([1.5, 1.5, 1, 1])

@@ -1,7 +1,9 @@
 # **Calendário**
 
 Módulo `purecore_b3.calendar`: o prazo que falta até um vencimento, hoje e em cada dia do
-encerramento, a partir de datas. Não baixa nada: o calendário é calculado.
+encerramento, a partir de datas. Não baixa nada: o calendário é calculado. Que cada dia do encerramento
+é uma sessão de negociação é uma [leitura](../decisions.md#o-prazo-de-cada-dia-vem-de-datas), que nenhum
+documento da B3 escreve.
 
 > **Veja também:** [Exemplos](../examples.md) · [Decisões](../decisions.md)
 

@@ -1,6 +1,6 @@
 # **Exemplos**
 
-Receitas por tarefa. A segunda continua a primeira, e a terceira continua a segunda: rode na ordem.
+Receitas por tarefa. As quatro primeiras usam o que as anteriores definiram: rode na ordem.
 
 > **Veja também:** [Uso](usage.md) · [Referência da API](api/index.md)
 
@@ -55,7 +55,9 @@ print(result.worst_scenario)  # 0
 
 A coluna `t` dos cenários é a `t`-ésima sessão de negociação depois da data do cálculo, e há dias
 úteis sem sessão, como 24/12 e 31/12. Por isso o prazo de uma taxa em D+t **não** é o prazo de hoje
-menos `t`. `count_closeout_terms` conta os três prazos, com a posição 0 para hoje:
+menos `t`. Contar as colunas em sessões é uma
+[leitura](decisions.md#o-prazo-de-cada-dia-vem-de-datas), que nenhum documento da B3 escreve.
+`count_closeout_terms` conta os três prazos, com a posição 0 para hoje:
 
 ```python
 terms = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 2, 1), last_day=3)
