@@ -180,7 +180,7 @@ pelo calendário (ver [Decisões](decisions.md)) e encerramento a partir de D+2.
 | `DI1F28` vendido, 1 | 1.440,50 | 1.441,49 | +0,99 | 16 / 1231 |
 | `DI1F28` comprado + `DI1F29` vendido | 1.659,79 | 1.670,04 | +10,25 | 8834 / 8834 |
 | `DOLG27` e `DOLH27`, sozinhos ou em par | recusado | ver acima e abaixo | — | — |
-| `XFI` e `BIT` | em aberto (ver abaixo) | — | — | — |
+| `XFI`, `BIT` e `WING27` | tabela própria abaixo | — | — | — |
 
 As diferenças do DI1 cabem no arredondamento das taxas dos cenários, que têm 4 casas. Cenários de
 número diferente (16 e 1231, por exemplo) dão o mesmo valor: são cenários repetidos.
@@ -306,9 +306,11 @@ então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse di
 dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
 vencimento, e o valor intermediário do `DDIF27` não tem explicação.
 
-O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado **sem** a transição
-de liquidez: para o `DDIF27` o pacote supõe o encerramento em D+2, que a leitura acima diz que a B3 não
-faz. Veja [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
+O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado com a transição que
+quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+ao dia da transição e levanta `UncoveredPositionError`; com `None`, o pacote aceita a afirmação de que o
+limite vale em todos os dias. Veja
+[Decisões](decisions.md#a-transicao-de-liquidez-e-informada-no-contrato).
 
 ### Fatores independentes (`XFI`) e `BIT`
 
@@ -324,6 +326,48 @@ faz. Veja [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
 
 Os dois vencimentos de `XFI` não se compensam; os de `BIT` se compensam quase por inteiro.
 
+### `core0` com fatores e conjuntos independentes
+
+As mesmas carteiras de `XFI` e `BIT`, e o `WING27`, agora calculadas pelo pacote. Simulador em 28/12/2026, com os arquivos de 23/12/2026, sem recurso de liquidez e sem garantia. O pacote
+calcula com os 10 mil cenários públicos e trunca em centavos.
+
+| Carteira | Simulador (R$) | Pacote (R$) |
+|----------|----------------|-------------|
+| +1 `XFIG27` | 10.121,9185 | 10.121,91 |
+| -1 `XFIG27` | 9.992,6744 | 9.992,67 |
+| +1 ou -1 `XFIJ27` | 10.062,0900 | 10.062,09 |
+| +1 `XFIG27`, -1 `XFIJ27` | 20.184,0085 | 20.184,00 |
+| +2 `XFIG27`, -1 `XFIJ27` | 30.305,9271 | 30.305,92 |
+| +1 `BITF27` | 1.350,1275 | 1.350,12 |
+| -1 `BITF27` | 1.342,9238 | 1.342,92 |
+| +1 `BITG27` | 1.342,7879 | 1.342,78 |
+| -1 `BITG27` | 1.345,5009 | 1.345,50 |
+| +1 `BITF27`, -1 `BITG27` | 7,5863 | 7,58 |
+| +2 `BITF27`, -1 `BITG27` | 1.357,7138 | 1.357,71 |
+| +1 `WING27` | 6.190,9115 | 6.190,79 |
+| -1 `WING27` | 6.090,4438 | 6.090,56 |
+| +1 `WING27`, +1 `XFIG27` | 16.312,8300 | 16.312,71 |
+| +1 `WING27`, -1 `XFIG27` | 16.148,9162 | 16.148,80 |
+| -1 `WING27`, -1 `XFIG27` | 16.048,4485 | 16.048,56 |
+| +1 `WING27`, +1 `BITF27` | 7.541,0390 | 7.540,92 |
+| +1 `WING27`, -1 `BITF27` | 7.531,4360 | 7.531,32 |
+
+As carteiras com `WING27` diferem em até 12 centavos. As taxas são publicadas com 4 casas, e meia unidade na
+quarta casa de uma delas já move esta margem em cerca de 20 centavos. As demais diferem só pelo corte em centavos. O número do pior
+cenário das carteiras com `WING27` difere em 1 ou 2 do que o simulador informa, e isso não foi investigado.
+
+**Como os arquivos foram lidos** (os cenários, com o mesmo módulo privado do `opendata-b3` citado acima):
+
+| Entrada | Arquivo | Leitura |
+|---------|---------|---------|
+| preço à vista do Ibovespa | `CenariosTipoSpot`, fator 2923 | o nível de cada dia, com o fechamento (166.987) como nível de hoje |
+| juro (`PRE`) e custo (`FCYBR`) | `CenariosTipoCurva`, fatores 2962 e 2951 | `convert_rates` (252, composta) e `interpolate_curve` |
+| `XFI` e `BIT` | `CenariosTipoCurva`, fatores 11250 e 12867 | `interpolate_curve` sobre o preço; os envelopes do `XFI` são os cenários 10000 e 9999 |
+
+O prazo de hoje, em dias úteis de juros, é 36 (`WING27`), 38 (`XFIG27`), 75 (`XFIJ27`), 25 (`BITF27`) e
+43 (`BITG27`), e nos pregões seguintes cai 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12. Os multiplicadores são 0,2
+(`WING27`), 10 (`XFI`) e 0,01 (`BIT`).
+
 ### Sinal do DI1
 
 "Comprado" no `MT` e no simulador é comprado em **PU**, como o pacote supõe. Nos vencimentos a partir
@@ -333,8 +377,8 @@ vencimentos curtos o envelope não separa os dois lados.
 
 ## Falta conferir
 
-A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o índice, o futuro de fórmula 10 no
-`core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
+A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator
+independente nem conjunto no `core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os

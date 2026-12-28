@@ -30,15 +30,20 @@ nem chama sistema algum.
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
-  ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar e do DDI: veja
-  [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
+- **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
+  independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
+  transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
-comparado com o simulador da B3. Nas fórmulas 2, 3, 5 e 7, o preço difere do da B3 sem causa
-conhecida: veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
+Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
+comparado com o simulador da B3 em parte:
+
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`);
+- **não comparadas:** as fórmulas 1, 2, 3, 4, 5, 7, 9, 11, 12, 15, 16, 17, 20, 21 e 22. Nas 2, 3, 5 e 7, o
+  preço também difere do da B3 sem causa conhecida.
+
+Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação
@@ -99,6 +104,9 @@ corn = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 scenarios = Scenarios(
     {

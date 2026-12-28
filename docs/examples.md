@@ -27,6 +27,9 @@ corn = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 scenarios = Scenarios(
     {
@@ -136,6 +139,9 @@ index = Future(
     days_to_maturity=36,
     near_maturity_days=1,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 
 result = calculate_risk([Position(index, 1)], scenarios=scenarios)

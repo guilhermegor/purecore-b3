@@ -40,6 +40,9 @@ se o investidor é pessoa física ou instituição.
 |---------|--------|
 | Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 | coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
+| Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
+| Conjunto independente de fatores | coberto, declarado no contrato |
+| Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
 | Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
@@ -56,13 +59,12 @@ lista mais a fórmula 4.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
-!!! warning "Duas exceções que o pacote não percebe"
-    Nos dois casos abaixo o resultado pode sair errado sem aviso.
+!!! warning "Fatores e conjuntos independentes são declarados por quem chama"
+    Todo `Future` declara `independent_factors` e `independent_set`. Uma declaração errada dá uma margem
+    errada sem aviso: o futuro `XFI` (como `XFIG27`) tem fator independente, e o futuro `BIT` (como
+    `BITF27`) está em um conjunto. Veja
+    [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
 
-    **DOL e WDO a 3 sessões ou menos do vencimento, e DDI a 4 ou menos:** a B3 passa a liquidez para o
-    vencimento seguinte, e o pacote usa o mesmo limite todos os dias. Veja
-    [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
-
-    **Fator de risco independente:** o contrato é calculado como os outros. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
-    da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
-    [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).
+!!! warning "A transição de liquidez também é informada por quem chama"
+    Num DOL, WDO ou DDI perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem
+    errada sem aviso. Veja [Método, 1.5](method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).

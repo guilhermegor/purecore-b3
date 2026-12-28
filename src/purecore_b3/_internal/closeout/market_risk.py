@@ -8,6 +8,9 @@ References
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
    formulas, p. 32-37.
    https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
+.. [2] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
+   p. 362-363 (independent factors, equation 7.45), behind the refusals of an independent term.
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
@@ -32,6 +35,14 @@ _TUPLE_RATES = (1, 2)
 _TUPLE_ALWAYS_POSITIVE = (*_TUPLE_RATES, 3, 5, 6, 8)
 _TUPLE_INDICES = (9, 10)
 _FLOAT_MINIMUM = 1e-7
+_INT_UNDERLYING = 0
+_INT_RATE = 1
+_INT_FORWARD = 7
+_DICT_MULTIPLYING = {
+    1: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    8: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    10: frozenset({_INT_FORWARD}),
+}
 
 _Levels = Mapping[int, NDArray[np.float64]]
 
@@ -68,7 +79,7 @@ class _Formula(metaclass=TypeChecker):
     has_unit: bool = True
 
 
-_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,))
+_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,), positive=(0,))
 _DICT_FORMULAS: dict[int, _Formula] = {
     1: _CLS_CARRIED,
     2: _Formula(numerator=(3, 0, 1), denominator=(2, 5), positive=(0,)),
@@ -110,12 +121,10 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     Raises
     ------
     UncoveredPositionError
-        If this version does not have the contract's risk formula.
+        If this version does not have the contract's risk formula, or the contract declares
+        independent a term that does not multiply the price.
     """
-    if cls_future.formula_id not in _DICT_FORMULAS:
-        raise UncoveredPositionError(
-            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
-        )
+    check_coverage(cls_future)
     cls_formula = _DICT_FORMULAS[cls_future.formula_id]
     require(
         cls_formula.has_unit or cls_future.trading_unit == 1,
@@ -138,6 +147,74 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
+
+
+@type_checker
+def check_source_levels(cls_future: Future, *, cls_scenarios: Scenarios) -> None:
+    """Check the caller's own matrices of the terms an envelope is going to replace.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+    cls_scenarios : Scenarios
+        The scenarios as the caller gave them.
+
+    Raises
+    ------
+    ValueError
+        If a factor is missing, or has a level its term cannot take.
+    """
+    for int_qualifier in sorted(cls_future.independent_factors):
+        _factor_levels(cls_future, int_qualifier=int_qualifier, cls_scenarios=cls_scenarios)
+
+
+@type_checker
+def check_coverage(cls_future: Future) -> None:
+    """Refuse a risk formula or an independent term this version does not have.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the formula is not covered, or an independent term does not multiply the price.
+    """
+    if cls_future.formula_id not in _DICT_FORMULAS:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
+        )
+    _check_independent_terms(cls_future)
+
+
+@type_checker
+def _check_independent_terms(cls_future: Future) -> None:
+    """Refuse an independent factor in a term that does not multiply the price.
+
+    Equation 7.45 gives a long position the inferior envelope, which is its losing side only when
+    the price rises with the factor.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a declared qualifier divides the price, or its effect is not known.
+    """
+    set_others = cls_future.independent_factors - _DICT_MULTIPLYING.get(
+        cls_future.formula_id, frozenset()
+    )
+    if set_others:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: an independent factor in a term that does not multiply the "
+            f"price is not covered: qualifiers {sorted(set_others)}"
+        )
 
 
 @type_checker

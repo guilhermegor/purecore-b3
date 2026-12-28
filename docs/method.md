@@ -89,6 +89,35 @@ A estratégia é de um conjunto de instrumentos com o mesmo principal fator de r
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
 levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
+### 1.5 A transição de liquidez muda o limite perto do vencimento
+
+> "a transição de liquidez indica, para um dado contrato, quantos dias antes da data do seu primeiro
+> vencimento se inicia a transferência do limite de liquidez diária para o instrumento de vencimento
+> subsequente; o instrumento cuja liquidez tenha sido transferida também pode ter seu limite liquidez
+> diária atualizado na mesma data"
+>
+> [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)
+
+No exemplo, o primeiro vencimento do DOL vence em 5 dias e a transição é de 1:
+
+> "em D+4, o instrumento DOL 2º vencimento tem seu LLD alterado de 5.000 para 50.000 (LLD do instrumento
+> DOL 1º vencimento) e, neste exemplo, imediatamente após essa alteração, o instrumento DOL 1º vencimento
+> tem seu limite de liquidez diária alterado para zero."
+>
+> [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)
+
+O DDI, de prazo 2, muda a ponta curta da operação estruturada FRC, o DDI 1º vencimento de 5 dias, em D+3, que é 5 menos 2:
+
+> "a ponta curta das operações estruturadas FRC é alterada dois dias antes de seu vencimento (D+3) devido
+> às características do contrato."
+>
+> [Manual, seção 7.4.2.7, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321), tabela 7.4
+
+A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o limite depois dela.
+
+A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
+contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
+
 ## 2. Fluxos de caixa
 
 Código: [`market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/market_risk.py).
@@ -241,3 +270,42 @@ interpolação da curva.
 
 Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
 [`test_curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py).
+
+## 6. Fatores de risco independentes
+
+Código: [`independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py).
+Ligado ao cálculo em [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py).
+
+Um fator independente tem o mesmo nível em todos os cenários. Os outros fatores do contrato seguem cada
+cenário, então o fluxo de um contrato de fórmula 1 ou 8 com um só termo independente ainda varia. Os
+fluxos se somam aos outros dentro de cada cenário e dia (seção 2.1).
+
+> "Um FPR é definido como independente dos demais FPRs quando sua realização é invariante ao estado da
+> natureza"
+>
+> [Manual, seção 7.10.2.1, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362)
+
+O nível de cada dia é uma das pontas do envelope daquele dia, pelo sinal da exposição líquida da
+carteira naquele dia (equação 7.45): exposição positiva leva a ponta inferior, e zero ou negativa, a
+superior.
+
+> "é definido, para cada portfólio, com base na exposição comprada ou vendida de todos os instrumentos
+> mapeados no f-ésimo FPR independente"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+A exposição soma os instrumentos do fator: nos futuros, a quantidade em aberto, e nos demais
+instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (negativa).
+
+> "quantidade remanescente dos instrumentos (valor positivo de exposição para posição comprada e valor
+> negativo para posição vendida) em cada data"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
+pior cenário é escolhido só para eles, separado do resto da carteira.
+
+> "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
+> medidas independentes daquelas calculadas para outros FPRs do portfólio."
+>
+> [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364)
