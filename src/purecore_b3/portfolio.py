@@ -61,6 +61,10 @@ class Future(metaclass=TypeChecker):
         A contract this close to maturity, or closer, is also left out in a second calculation.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
+    closeout_group : str | None
+        The group's principal risk factor (PFR), such as ``"USD"``: any label, the same for
+        contracts of the same PFR. ``None`` when unknown, and then the contract is taken to
+        be in any group. Only for a contract with ``optimized_closeout``.
     """
 
     symbol: str
@@ -73,6 +77,7 @@ class Future(metaclass=TypeChecker):
     days_to_maturity: int
     near_maturity_days: int
     optimized_closeout: bool
+    closeout_group: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -101,6 +106,12 @@ class Future(metaclass=TypeChecker):
             "minimum_closeout_day must be positive": self.minimum_closeout_day > 0,
             "days_to_maturity must be positive": self.days_to_maturity > 0,
             "near_maturity_days cannot be negative": self.near_maturity_days >= 0,
+            "closeout_group cannot be blank": (
+                self.closeout_group is None or bool(self.closeout_group.strip())
+            ),
+            "closeout_group needs optimized_closeout": (
+                self.closeout_group is None or self.optimized_closeout
+            ),
         }
         for str_message, bool_valid in dict_valid.items():
             require(bool_valid, message=f"{self.symbol}: {str_message}")

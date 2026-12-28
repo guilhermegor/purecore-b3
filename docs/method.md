@@ -78,6 +78,14 @@ quando tudo encerra no dia:
 >
 > [Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318)
 
+A estratégia é de um conjunto de instrumentos com o mesmo principal fator de risco:
+
+> "A estratégia é definida para um determinado fator de risco"
+>
+> [Manual, seção 7.4.2.7, item ii, p. 317](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317)
+
+`closeout_group` diz qual é esse conjunto, e a condição de um não depende do outro.
+
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
 levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 

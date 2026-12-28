@@ -48,6 +48,7 @@ def dict_future() -> dict[str, object]:
         ("minimum_closeout_day", 0),
         ("days_to_maturity", 0),
         ("near_maturity_days", -1),
+        ("closeout_group", "USD"),
     ],
 )
 def test_future_refuses_a_parameter_outside_its_range(
@@ -66,6 +67,19 @@ def test_future_refuses_a_parameter_outside_its_range(
     """
     with pytest.raises(ValueError, match=str_field):
         Future(**{**dict_future, str_field: obj_value})  # type: ignore[arg-type]
+
+
+def test_future_refuses_a_blank_closeout_group(dict_future: dict[str, object]) -> None:
+    """A blank label would join contracts of different groups.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    dict_fields = {**dict_future, "optimized_closeout": True, "closeout_group": " "}
+    with pytest.raises(ValueError, match="closeout_group cannot be blank"):
+        Future(**dict_fields)  # type: ignore[arg-type]
 
 
 def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> None:

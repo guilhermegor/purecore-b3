@@ -20,3 +20,7 @@ resultado.
 
 Levanta `ValueError` para carteira vazia, contrato repetido ou fator de risco ausente, e
 `UncoveredPositionError` para uma posição que precisa de uma regra que esta versão não tem.
+
+Um contrato com `optimized_closeout=True` só é calculado se sai no primeiro dia possível, e se
+todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
+[Método, 1.4](../method.md#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia).

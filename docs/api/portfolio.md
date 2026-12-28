@@ -10,7 +10,7 @@ o dicionário ou a matriz depois não altera o objeto.
 
 ## `Future`
 
-Um contrato futuro. Todos os campos são obrigatórios e nomeados. A coluna da direita diz onde a B3
+Um contrato futuro. Todos os campos são nomeados, e só `closeout_group` é opcional. A coluna da direita diz onde a B3
 publica o dado.
 
 | Campo | Descrição | Arquivo da B3 |
@@ -25,6 +25,11 @@ publica o dado.
 | `days_to_maturity` | dias úteis até o vencimento | |
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
+| `closeout_group` | principal fator de risco (PFR) da estratégia otimizada, como `"USD"`; `None` se desconhecido | tabela de parâmetros do modelo de risco |
+
+`closeout_group` é um rótulo livre: use o mesmo para contratos do mesmo PFR. Sem ele, o contrato é
+tratado como se pudesse ser de qualquer grupo. Informá-lo num contrato sem `optimized_closeout`, ou em
+branco, levanta `ValueError`.
 
 Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `7` curva forward e
 `9` índice à vista.
