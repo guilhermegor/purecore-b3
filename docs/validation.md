@@ -51,7 +51,7 @@ futuro, o preço do futuro é o de referência do arquivo `MT`.
 
 | Ativo | Fórmula | Séries | Diferença mediana (pacote − B3) | Erro relativo, 10% a 90% |
 |-------|---------|--------|---------------------------------|--------------------------|
-| `DOL` | 60 | 2.156 | −0,018 | −0,9% a +0,4% |
+| `DOL` | 60 | 2.156 | −0,029 | −0,9% a +0,4% |
 | `WDO` | 60 | 114 | 0,000 | −0,4% a +0,4% |
 | `IDI` | 61 | 1.790 | +0,002 | −2,2% a +5,0% |
 | `BGI` | 65 | 594 | +0,050 | −0,3% a +1,7% |
@@ -66,14 +66,13 @@ futuro, o preço do futuro é o de referência do arquivo `MT`.
 | `D17` | 63 | 176 | +0,362 | −3% a +2,1% |
 | `D11` | 63 | 42 | +0,735 | 0% a +173% |
 | `D15` | 63 | 78 | −51,0 | −64% a 0% |
-| `BIT` | 61 | 82 | −13,7 | −36% a +0,1% |
-| `ETR` | 61 | 76 | −0,151 | −37% a 0% |
-| `SOL` | 61 | 68 | −0,006 | −24% a 0% |
-| `WDT` | 60 | 70 | +0,79 | −4% a +90% |
+| `BIT` | 61 | 82 | −7,3 | −0,5% a +0,3% |
+| `ETR` | 61 | 76 | −0,105 | −0,7% a 0% |
+| `SOL` | 61 | 68 | −0,002 | −0,4% a +0,1% |
+| `WDT` | 60 | 70 | +1,08 | −4% a +90% |
 
-Entre as 6.046 séries com prêmio a partir de 1, 68% ficam a menos de 1% da B3 e 90% a menos de 5%. As caudas
-do `IDI` vêm da superfície com 4 casas, onde as volatilidades são da ordem de 0,001. As do `D15`, `D11`,
-`ISP`, `BIT`, `ETR`, `SOL` e `WDT` **não foram explicadas**.
+Entre as 6.046 séries com prêmio a partir de 1, 69% ficam a menos de 1% da B3 e 91% a menos de 5%.
+Os dias de saque são os do arquivo de instrumentos da B3 (`WDRWL_DAYS`).
 
 **Americanas sobre futuro: o prêmio de referência da B3 é o europeu.** Com a mesma volatilidade, a fórmula
 `62` (Black) fica a menos de 1% da B3 em 81% das séries, e a `65` (americana) em 44%. Os desvios medianos da
@@ -86,6 +85,26 @@ paridade, de 54.668), pacote menos B3, em pontos de volatilidade: mediana −0,0
 opções de compra, de 87% a 91% ficam a menos de 1 ponto. Nas de venda, só 49%: a B3 publica para a venda uma
 volatilidade diferente da compra de mesmo exercício (em 87% dos pares), e a superfície do CORE tem uma só. A
 diferença mediana de prêmio é de −R$ 0,009.
+
+### Diferenças que sobraram
+
+`BIT`, `ETR` e `SOL` divergiam porque a conferência estimava os dias de saque por interpolação, e errava
+nos vencimentos semanais. Com os dias da B3, concordam. O erro era do script de conferência, não do pacote.
+
+Para as que sobraram, a volatilidade implícita no prêmio da B3 foi calculada de volta com as mesmas
+fórmulas:
+
+| Ativo | O que se vê | O que foi descartado |
+|-------|-------------|----------------------|
+| `D15` | 6 dias: a B3 usa cerca de 0,32 onde a superfície do grupo (`VL5DI`) dá 0,252. 129 dias: mediana −6% no prêmio | nenhuma das 8 superfícies de DI reproduz os prêmios; dias de saque conferem; o preço do futuro da paridade é o PU do `DI1` |
+| `D11` | 6 dias: perto do dinheiro a B3 usa cerca de 0,12, onde a superfície dá 0,255 | o mesmo |
+| `WDT` | 2 dias: a B3 usa cerca de metade da volatilidade do primeiro vértice da superfície, que é de 6 dias | o grupo aponta para a superfície do dólar, a mesma do `DOL`, que concorda |
+| `ISP` | opções fora do dinheiro cerca de 3% abaixo em volatilidade | parte é a fórmula americana contra a europeia; o resto não foi explicado |
+
+No `D12`, só a superfície do próprio grupo (`VL2DI`) reproduz a B3, o que confere o mapeamento. Os prazos em
+dias corridos do DI se cancelam na fórmula do prêmio, então não causam diferença. A leitura mais provável é
+que o prêmio de referência da B3 não sai da superfície do CORE nesses vencimentos curtos. Nenhum documento
+diz isso.
 
 Seis séries reais foram recusadas porque duas volatilidades empatam. Não foram conferidas as superfícies
 dos cenários de risco, que não são públicas.

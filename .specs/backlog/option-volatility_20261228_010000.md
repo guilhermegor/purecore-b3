@@ -4,3 +4,5 @@
 - [x] The surface comes in as an argument
 - [x] Check against B3's reference premiums of 2026-12-23
 - [x] Method, decisions and validation written
+- [x] Every scenario of a day in one call
+- [x] Differences from B3's premiums investigated

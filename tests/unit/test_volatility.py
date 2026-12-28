@@ -366,3 +366,10 @@ def test_the_scalar_reader_refuses_several_scenarios() -> None:
     """It returns one number."""
     with pytest.raises(ValueError, match="one scenario"):
         _read(spot=np.array([5400.0, 5800.0]))
+
+
+def test_each_grid_reaches_the_largest_volatility_of_its_smile() -> None:
+    """Step 2: the second smile is wider, so its grid is longer than the first."""
+    arr_smiles = np.array([np.linspace(0.1, 0.2, 9), np.linspace(0.1, 0.5, 9)])
+    arr_grid = volatility._volatility_grid(_ARR_DELTAS, arr_smiles=arr_smiles, int_first=0)
+    np.testing.assert_allclose(arr_grid[:, -1], [0.2, 0.5])

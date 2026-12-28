@@ -227,7 +227,9 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
 ### Volatilidade de uma opção
 
 Código: [`volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/volatility.py).
-A superfície entra como argumento, e ainda não é ligada ao cálculo da margem.
+A superfície entra como argumento, e ainda não é ligada ao cálculo da margem. `implied_volatilities` lê
+todos os cenários de um dia em uma chamada, com uma superfície para cada um ou uma para todos, e levanta
+erro, com o número do cenário (a partir de 0), se algum deles não tiver resposta.
 
 > "Obter o mapa da superfície de volatilidade implícita publicada pela B3 para o cenário de risco
 > analisado."
