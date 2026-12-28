@@ -37,9 +37,12 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 | `long` | futuro | `−long_value` | igual |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
 | `short` | futuro ou opção | `−short_value` | igual |
-| `settled` | ação | 0 | `max(referência − long_value, 0)` |
-| `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)` |
-| `borrowed` | ação | `short_value` | `max(short_value − referência, 0)` |
+| `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
+| `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
+| `borrowed` | ação | `short_value` | `max(short_value − referência, 0)`; com referência 0, levanta `UncoveredPositionError` |
+
+Em todas as linhas, levantam `UncoveredPositionError`: um `holding` que não é da classe, e um registro com 0
+nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem requerida da opção comprada.
 
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
