@@ -342,9 +342,12 @@ Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?fi
 | DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima, porque o `CN` corta a taxa na quarta casa |
 | `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN`, que é o fechamento |
 
-**O índice:** o preço de ajuste usa o valor de liquidação do Ibovespa, e não o fechamento que o `CN` traz
+**O índice:** o preço à vista que liga as curvas ao preço de ajuste é o valor de liquidação do Ibovespa, e não
+o fechamento que o `CN` traz
 ([Validação](validation.md#preco-de-ajuste-do-futuro-de-ibovespa)). Com o valor de liquidação e as taxas do
-arquivo [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), a equação 3.7 do Manual de Apreçamento reproduz os 13 vencimentos de `IND`.
+arquivo [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), a equação 3.7 do Manual de Apreçamento fecha nos 13 vencimentos de `IND`.
+A `CYI` usada é a do mesmo dia, e o Manual pede a do dia útil anterior ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). Por isso a
+conta é em parte circular: ela mostra qual preço à vista a B3 usa, e não que a equação forma o preço do dia.
 
 **As 4 casas do `CN`:** nas quatro sessões de 18 a 23/12/2026, a `PRE` do cenário 9998 nunca fica acima da
 `PRE` do `TS`, e fica no máximo 0,0001 abaixo: é um corte na quarta casa, e não um arredondamento. A `FCYBR`

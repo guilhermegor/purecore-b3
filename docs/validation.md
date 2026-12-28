@@ -37,8 +37,8 @@ O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas 
 ## Preço de ajuste do futuro de Ibovespa
 
 A leitura do dólar não reproduz o `INDG27`, porque o preço à vista é outro. O arquivo `CN` traz no cenário
-9998 o **fechamento** do Ibovespa (166.987 em 23/12/2026). O preço de ajuste do índice futuro usa o **valor de
-liquidação** (166.675). A B3 escreve a relação:
+9998 o **fechamento** do Ibovespa (166.987 em 23/12/2026). A conta com o preço de ajuste só fecha com o **valor
+de liquidação** (166.675). A B3 escreve a relação:
 
 > "A partir da curva de Convenience Yield disponível é possível encontrar os preços dos futuros de IND, como
 > segue:"
@@ -56,7 +56,8 @@ segundos nas últimas três horas, sem o call de fechamento ([Manual de Apreçam
 | `TPre` e `CYI` com 7 casas | [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), curvas `PRE` e `CYI`, em percentual |
 | preço de ajuste | [`PR`](https://www.b3.com.br/pesquisapregao/download?filelist=PR261223.zip), `AdjstdQt`; é o preço de referência do arquivo `MT` |
 
-A conta foi repetida em quatro sessões, com os 13 vencimentos de `IND` de cada uma:
+A conta foi repetida em quatro sessões, com os 13 vencimentos de `IND` de cada uma e a `CYI` do **mesmo
+dia**:
 
 | Sessão | Liquidação | Fechamento | Diferença | Equação 3.7 menos o preço de ajuste |
 |--------|------------|------------|-----------|--------------------------------------|
@@ -67,6 +68,21 @@ A conta foi repetida em quatro sessões, com os 13 vencimentos de `IND` de cada 
 
 O preço de ajuste é inteiro, então as sobras são arredondamento. A diferença em relação ao fechamento muda a
 cada sessão, em pontos e em percentual: ela não é uma constante que se possa aplicar.
+
+**O que a conta prova e o que não prova.** O Manual não pede a `CYI` do mesmo dia. Na equação 3.7 ela é o
+"custo de carregamento implícito no preço de ajuste do n-ésimo vencimento no dia útil imediatamente
+anterior, calculado pela equação (3.3), considerando os parâmetros do dia útil imediatamente anterior"
+([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). A equação 3.3 tira o custo dos próprios preços de ajuste, em relação ao primeiro
+vencimento ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 70](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=70)).
+
+A nossa leitura, que nenhum documento diz, é que a `CYI` do arquivo `TS` de um dia é tirada dos preços de
+ajuste desse mesmo dia. Então colocá-la de volta na equação 3.7 devolve esses preços. A conta mostra **qual
+preço à vista** liga as curvas do `TS` aos preços de ajuste. Ela não mostra que a equação 3.7 forma o preço
+do dia sozinha. O Manual forma o primeiro vencimento pela média dos negócios ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.1, p. 67](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=67)) e os
+demais a partir dele.
+
+Com a `CYI` do dia útil anterior, no vértice do mesmo vencimento, a equação 3.7 erra os 13 vencimentos de
+`IND` por −620,9 a −495,7 pontos em 21/12, por 391,7 a 505,4 em 22/12 e por −211,6 a −171,3 em 23/12.
 
 **Descartados como preço à vista**, em 23/12/2026: o fechamento (166.987,43), a média do dia (166.370,10), a
 abertura (165.946,42), a máxima (167.098,37), a mínima (165.299,13) e o fechamento anterior (165.944,87), todos
