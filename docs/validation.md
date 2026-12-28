@@ -84,7 +84,7 @@ encerra por uma estratégia que não foi reproduzida. A causa do `WDOG27` não �
 ### Compra a liquidar
 
 O simulador trata um preço informado na posição como uma compra ainda não paga. A regra do pacote,
-`quantidade × max(preço − valor no pior cenário, 0)`, é igual ao déficit (`totalDeficitSurplus`)
+`quantidade × max(preço − valor no pior cenário, 0)`, é igual ao tamanho do déficit (`−totalDeficitSurplus`)
 quando há recurso de liquidez (R$ 1.000.000 no teste). Sem recurso, a margem é o pagamento inteiro.
 Isto confirma o aviso de que a regra pode ficar abaixo da B3.
 

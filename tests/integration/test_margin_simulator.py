@@ -31,9 +31,9 @@ def _calculate(
     ----------
     symbol : str
         Trading code.
-    resource : int, optional
+    resource : int
         Liquidity resource, in reais.
-    reference_data : object, optional
+    reference_data : object
         One ``ReferenceData`` for both sides of a comparison; ``None`` fetches one.
     **quantities : object
         Other fields of ``RiskPosition``.
@@ -49,6 +49,27 @@ def _calculate(
         liquidity_resource=resource,
         reference_data=reference_data,
     )
+
+
+def _index_symbols() -> tuple[str, str]:
+    """Return an ``IND`` and a ``WIN`` of the same maturity that the simulator accepts.
+
+    Returns
+    -------
+    tuple[str, str]
+        The two trading codes.
+    """
+    set_symbols = {
+        str_symbol
+        for cls_group in simulator.fetch_reference_data().groups
+        for str_symbol in cls_group.symbols
+    }
+    str_maturity = min(
+        str_symbol[3:]
+        for str_symbol in set_symbols
+        if str_symbol.startswith("IND") and f"WIN{str_symbol[3:]}" in set_symbols
+    )
+    return f"IND{str_maturity}", f"WIN{str_maturity}"
 
 
 def test_settled_long_stock_requires_nothing() -> None:
@@ -110,24 +131,3 @@ def test_long_of_an_index_offsets_five_minis() -> None:
     )
 
     assert cls_result.risk_without_collateral == 0
-
-
-def _index_symbols() -> tuple[str, str]:
-    """Return an ``IND`` and a ``WIN`` of the same maturity that the simulator accepts.
-
-    Returns
-    -------
-    tuple[str, str]
-        The two trading codes.
-    """
-    set_symbols = {
-        str_symbol
-        for cls_group in simulator.fetch_reference_data().groups
-        for str_symbol in cls_group.symbols
-    }
-    str_maturity = min(
-        str_symbol[3:]
-        for str_symbol in set_symbols
-        if str_symbol.startswith("IND") and f"WIN{str_symbol[3:]}" in set_symbols
-    )
-    return f"IND{str_maturity}", f"WIN{str_maturity}"
