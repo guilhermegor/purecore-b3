@@ -570,7 +570,10 @@ AssetPosition = SpotTrade | Forward | Loan
 
 @type_checker
 def _close_positions(
-    positions: Sequence[AssetPosition], *, scenarios: Scenarios
+    positions: Sequence[AssetPosition],
+    *,
+    scenarios: Scenarios,
+    sold: NDArray[np.int64] | None = None,
 ) -> NDArray[np.float64]:
     """Return the cash of closing the positions of one asset together.
 
@@ -580,6 +583,8 @@ def _close_positions(
         Positions of one asset, at least one.
     scenarios : Scenarios
         The scenarios, with the price of the asset.
+    sold : NDArray[np.int64] | None
+        Units of the same asset that the collateral sells on each day from D+1.
 
     Returns
     -------
@@ -599,11 +604,12 @@ def _close_positions(
         cls_position.project(horizon=scenarios.horizon) for cls_position in positions
     ]
     int_limit = int(cls_asset.daily_liquidity_limit)
+    _require_no_delivery(list_projections, sold=sold, str_symbol=cls_asset.symbol)
     arr_flows = close_asset(
         [cls_item for cls_group in list_projections for cls_item in cls_group.movements],
         prices=arr_prices,
         lag=cls_asset.settlement_days,
-        daily_limit=int_limit,
+        daily_limit=_leave_limit(int_limit, sold=sold),
         cash=[tuple_item for cls_group in list_projections for tuple_item in cls_group.cash],
     )
     for int_quantity, float_price, str_factor in [
@@ -619,6 +625,57 @@ def _close_positions(
         )
         int_limit -= int_quantity
     return arr_flows
+
+
+@type_checker
+def _require_no_delivery(
+    projections: Sequence[_Projection], *, sold: NDArray[np.int64] | None, str_symbol: str
+) -> None:
+    """Refuse a delivery of an asset that is also collateral.
+
+    Parameters
+    ----------
+    projections : Sequence[_Projection]
+        What the positions of the asset bring.
+    sold : NDArray[np.int64] | None
+        Units the collateral sells, or none when the asset is not collateral.
+    str_symbol : str
+        The asset, for the message.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If some position has to deliver it.
+    """
+    bool_delivers = any(
+        cls_item.quantity < 0 for cls_group in projections for cls_item in cls_group.movements
+    )
+    bool_delivers = bool_delivers or any(cls_group.forwards for cls_group in projections)
+    if sold is not None and bool_delivers:
+        raise UncoveredPositionError(
+            f"{str_symbol}: a delivery of an asset deposited as collateral is not covered"
+        )
+
+
+@type_checker
+def _leave_limit(int_limit: int, *, sold: NDArray[np.int64] | None) -> int | NDArray[np.int64]:
+    """Return what the daily limit leaves for the positions after the collateral.
+
+    Parameters
+    ----------
+    int_limit : int
+        Units that can be traded on one day.
+    sold : NDArray[np.int64] | None
+        Units the collateral sells on each day.
+
+    Returns
+    -------
+    int | NDArray[np.int64]
+        The limit, or what is left of it on each day.
+    """
+    if sold is None:
+        return int_limit
+    return min(int_limit, _INT_LARGEST_QUANTITY) - sold
 
 
 @type_checker

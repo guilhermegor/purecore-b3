@@ -326,3 +326,40 @@ refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e
 
 As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
 [Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
+
+## 7. Garantias em ativos
+
+Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py) e
+[`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py). Ações e cotas de ETF de renda
+fixa, em `collateral_assets`. Nenhum número foi comparado com o simulador da B3.
+
+### 7.1 A venda da garantia e o dia em que o dinheiro entra
+
+> "Assim, tais operações também são submetidas aos parâmetros de prazo mínimo para execução e limite de
+> liquidez diária"
+>
+> [Manual, seção 7.4.2.5, p. 298](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=298)
+
+As vendas começam em D+2 ao preço do cenário do dia, e o valor todo entra em D+1,
+[Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299). O que não é vendido até D+T levanta `UncoveredPositionError`.
+
+### 7.2 Garantia ilíquida vale até o recurso de liquidez
+
+Equações 7.6 e 7.7: o valor ilíquido até o `VRL` usa o recurso, e o excesso é debitado em D+1. As posições
+ficam com `VRL − RLGarIliq` (equação 7.14).
+
+> "A representação deste limite no fluxo de caixa proveniente do encerramento de garantias ilíquidas é um
+> fluxo de caixa negativo"
+>
+> [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299)
+
+Quem chama diz se o ativo é líquido (`liquid`, sem valor padrão): a B3 divulga a lista,
+[Manual, seção 6.3.5, p. 200](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200).
+
+### 7.3 O mesmo ativo em garantia e em posição
+
+> "Neste caso prioriza-se o encerramento das garantias"
+>
+> [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299)
+
+O limite diário é um só, e a posição usa o que sobra em cada dia.

@@ -1,4 +1,4 @@
-"""Cash collateral, liquidity resource and collateral balance of CORE0.
+"""Collateral, liquidity resource and collateral balance of CORE0.
 
 References
 ----------
@@ -16,10 +16,61 @@ from decimal import Decimal
 
 from purecore_b3._internal.utils.typing import TypeChecker, validate_type
 from purecore_b3._internal.validation import require, require_amount, validate_fields
+from purecore_b3.core0.assets import Asset
 
 
 @dataclass(frozen=True, kw_only=True)
-class LiquidityResource(metaclass=TypeChecker):
+class CollateralAsset(metaclass=TypeChecker):
+    """Stocks or fixed income ETF shares deposited as collateral.
+
+    B3 gives no value to what exceeds its deposit limits (Manual, section 6.3): pass only the
+    quantity it accepts.
+
+    Attributes
+    ----------
+    asset : Asset
+        What is deposited.
+    quantity : int
+        Units.
+    liquid : bool
+        Whether B3 lists it as liquid collateral. There is no default.
+    """
+
+    asset: Asset
+    quantity: int
+    liquid: bool
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a quantity out of range."""
+        validate_fields(self)
+        require(
+            0 < self.quantity <= 10**15,
+            message=f"{self.asset.symbol}: collateral quantity must be from 1 to 10**15",
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiquidityLimit(metaclass=TypeChecker):
+    """Liquidity resource of the customer, when no position is eligible for it.
+
+    Illiquid collateral counts only up to this amount.
+
+    Attributes
+    ----------
+    limit : Decimal
+        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
+    """
+
+    limit: Decimal
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a bad limit."""
+        validate_fields(self)
+        require_amount(self.limit, name="limit")
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiquidityResource(LiquidityLimit):
     """Liquidity resource (RL) available for one group of eligible positions.
 
     B3's risk model parameter table says which instruments are eligible, and in which group.
@@ -33,15 +84,13 @@ class LiquidityResource(metaclass=TypeChecker):
         Symbols of the positions in the eligible group.
     """
 
-    limit: Decimal
     eligible: frozenset[str]
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type, a bad limit or an empty group."""
-        validate_fields(self)
+        super().__post_init__()
         for str_symbol in self.eligible:
             validate_type(str_symbol, expected_type=str, param_name="eligible")
-        require_amount(self.limit, name="limit")
         require(len(self.eligible) > 0, message="eligible cannot be empty")
 
 

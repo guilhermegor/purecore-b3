@@ -41,7 +41,8 @@ se o investidor é pessoa física ou instituição.
 | Futuro de taxa de câmbio (fórmula 1), DI1 (6), índice (8) e curva forward (10) | coberto |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem | coberto |
-| Garantia em outros ativos e recurso de liquidez potencial | falta |
+| Garantia em ações e cotas de ETF de renda fixa | coberto |
+| Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | falta |
 | Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |

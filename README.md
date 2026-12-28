@@ -29,14 +29,14 @@ nem chama sistema algum.
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
 - **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem.
+- **Garantia em dinheiro, ações e cotas de ETF, e recurso de liquidez**, com saldo e chamada de margem.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. A exceção são os fatores de risco
   independentes, que o pacote ainda não percebe: veja
   [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias em outros ativos que não dinheiro, opções, renda fixa, compromissadas, eventos corporativos,
+Garantias em títulos e moedas, opções, renda fixa, compromissadas, eventos corporativos,
 recompra e balcão ainda não são cobertos, e o resultado ainda não foi
 comparado com o simulador da B3.
 
