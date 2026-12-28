@@ -156,6 +156,37 @@ carteiras da subcarteira. Sem garantia, todos os empatados têm saldo zero, e o 
 **Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst` e
 `test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess`.
 
+### As operações são refeitas dia a dia, a partir da data em que liquidam
+
+**O documento:** manda comprar o pior déficit e vender o mínimo do superávit, [Manual, seção 7.4.2.6, p. 310](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=310). Ele
+não diz como repartir isso quando passa do limite diário.
+
+**Leitura:** em cada dia, a partir de D+2, o pacote compra o pior déficit e vende o superávit, os dois
+contados do dia em que a operação liquidaria, até o limite. Sem limite, dá as mesmas operações do exemplo da
+[p. 311](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=311). Um déficit que se resolve antes de uma compra poder liquidar não gera compra.
+
+**Como conferir:** `test_trades_of_the_manual_example_of_five_steps`.
+
+### Entregas atrasadas saem na ordem em que venceram
+
+**O documento:** não diz a ordem. **Leitura:** a mais antiga primeiro. Venda e devolução de empréstimo que
+vencem no mesmo dia e só podem ser entregues em parte levantam `UncoveredPositionError`, porque cada uma
+movimenta um valor diferente. As vendas do mesmo dia se somam ao preço médio, [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307).
+
+### O principal do empréstimo é lançado uma vez
+
+**O documento:** lança o principal no dia da falha e o devolve no retorno. As figuras 7.50a e 7.50b, com mais
+de um dia de atraso, mostram um só lançamento, pelo preço do dia anterior à primeira falha,
+[Manual, seção 7.4.2.4, p. 289](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289). O pacote segue as figuras.
+
+### O que o encerramento de ativos ainda recusa
+
+- ativo que não fecha até D+T, pelo limite diário ou por um horizonte curto
+- termo vendido sem cobertura, depois de D+T, em quantidade acima do limite diário: a figura 7.47 mostra uma
+  só compra a termo
+- posição de recompra do devedor: o texto usa o preço `P4` e a figura 7.37a usa `P3`,
+  [Manual, seção 7.4.2.2, p. 279](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279). Não há função para ela
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
@@ -225,6 +256,7 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 | Onde | Problema | O que o pacote faz |
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
+| [Manual, seção 7.4.2.2, p. 277](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=277) | o texto do exemplo fala em perda de R$ 37.994 e valor recuperável de R$ 188.331, que não saem dos fluxos da figura 7.34 (saldo final −12.371) | segue a figura |
 | [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | fórmula 8 impressa sem `M × N` | aplica os dois |
