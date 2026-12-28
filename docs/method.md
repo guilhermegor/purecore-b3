@@ -231,7 +231,7 @@ com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/
 
 > "portfólio hipotético que contém apenas uma quantidade"
 >
-> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+> [Manual, seção 5.4, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
 
 ### M.2 Ação tomada em empréstimo
 
@@ -269,3 +269,21 @@ saem da margem do comitente, e a função não sabe disso: quem chama decide se 
 > "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
 >
 > [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)
+
+### M.5 Perda no pior cenário e deságio
+
+**Perda de uma ação**, por unidade: `max(referência − long_value, 0)` na comprada e
+`max(short_value − referência, 0)` na tomada em empréstimo. A base é a definição de risco de mercado da Nota
+técnica:
+
+> "A métrica RCF é calculada descontando-se o valor a mercado das posições do resultado do somatório de fluxo
+> de caixa obtido a partir da aplicação da estratégia de encerramento da carteira no pior cenário de risco"
+>
+> [Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)
+
+**Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
+`short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
+
+**Deságio:** `1 − valor mínimo / referência`. O arquivo traz os dois valores, no
+[layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
+é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).

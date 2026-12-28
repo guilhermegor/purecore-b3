@@ -322,3 +322,9 @@ A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 13
 
 **Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
 O restante de `unit_margin` não foi comparado.
+
+### Opção comprada
+
+Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de `PETRA6` e de `PETRE485`, com preço de compra
+informado e sem recurso de liquidez. A função responde o mesmo. O que isso não prova está em
+[Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).

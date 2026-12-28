@@ -494,9 +494,16 @@ def test_future_side_with_zero_raises(*, fn_measure: Callable[..., UnitMargin]) 
         fn_measure(cls_margin, holding="long")
 
 
-def test_future_side_with_a_value_is_answered() -> None:
-    """The other side of the same record is a computed margin."""
-    result = calculate_required_margin(_row_of(_DI1F27), holding="short")
+@pytest.mark.parametrize("fn_measure", [calculate_required_margin, calculate_worst_scenario_loss])
+def test_future_side_with_a_value_is_answered(*, fn_measure: Callable[..., UnitMargin]) -> None:
+    """The other side of the same record is a computed margin.
+
+    Parameters
+    ----------
+    fn_measure : Callable
+        One of the two measures.
+    """
+    result = fn_measure(_row_of(_DI1F27), holding="short")
 
     assert result.amount == Decimal("58.8652")
 

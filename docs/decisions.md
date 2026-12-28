@@ -198,6 +198,22 @@ aviso: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do
 recebe o código, então não tem como recusar. **Para a perda no pior cenário, use o registro do código do
 mercado principal.** A margem requerida não usa o preço de referência.
 
+### Prêmio de opção comprada e ainda não liquidada
+
+**Escolha:** a margem requerida de uma opção comprada é 0, com o prêmio pago ou não, e a função não pergunta.
+
+**O documento:** o Manual descreve o encerramento da posição titular como uma venda da mesma opção, com o
+prêmio dessa venda como saldo positivo ([Manual, seção 7.4.2.1 (b), p. 257](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257)). Ele não fala do
+prêmio da compra original ainda a pagar.
+
+**Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
+recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
+`PETRA6`, no mesmo envio, pede 1.800,20. Nas ações, o preço informado muda o resultado; nas opções, não muda.
+
+**Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
+resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
+levantaria erro.
+
 ### Zero em um lado só
 
 **Escolha:** num futuro, o lado que o arquivo traz como 0 levanta `UncoveredPositionError`, nas duas medidas. O
@@ -207,6 +223,9 @@ outro lado é respondido.
 18, 21 e 22/12 não há nenhuma. São contratos a poucos dias do vencimento. O 0 pode ser um valor calculado, mas
 não encontramos documento da B3 que diga isso, e não conferimos no simulador. Pela regra do pacote, o que não
 se confirma não vira zero.
+
+**Como conferir:** `test_future_side_with_zero_raises` (o lado 0 levanta nas duas medidas) e
+`test_future_side_with_a_value_is_answered` (o outro lado é respondido), em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
 
 ### Duas medidas, sem padrão
 
