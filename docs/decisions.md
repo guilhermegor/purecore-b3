@@ -171,6 +171,8 @@ no grupo do `SOFR` o `3` é o fator `NOSHOX1X`, que vale 1, e o `8` é o `DOLAR`
 
 ### As fórmulas 13, 14, 18 e 19 não são calculadas
 
+As fórmulas 13, 18 e 19 são acompanhadas em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
+
 | Fórmula | O que a 1.22 define | O que impede | Contratos em 23/12/2026 |
 |---------|---------------------|--------------|--------------------------|
 | 13 (SCC) | completa, [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | `Future` não tem o prazo até o início da valorização (`T0`), o cupom `c_start` do leilão nem o cupom para o prazo de `T0` | nenhum |
