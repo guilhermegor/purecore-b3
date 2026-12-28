@@ -1,4 +1,4 @@
-# **purecore-b3** <img src="assets/logo.png" align="right" width="200" style="border-radius: 15px;" alt="purecore-b3">
+# **purecore-b3** <img src="assets/hero.jpg" align="right" width="300" style="border-radius: 15px;" alt="Gráfico financeiro em fundo escuro, com a linha azul que cai e fica vermelha">
 
 Implementação independente, em Python, do CORE (*Closeout Risk Evaluation*), o método de margem da câmara da B3.
 
