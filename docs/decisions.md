@@ -231,6 +231,25 @@ contra o `MT` estão em [Validação](validation.md).
 depois de 23/12; e deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
 ([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
 
+## `days_to_maturity` conta sessões
+
+**Decisão (leitura, nenhum documento lido a escreve):** `days_to_maturity` é o número de sessões de
+negociação até o vencimento (`WRKG_DAYS`), e não o de dias úteis da taxa (`WDRWL_DAYS`). Em 23/12/2026
+o `DOLG27` tem 24 sessões e 26 dias úteis.
+
+**Por quê:** o pacote compara esse número com o último dia do encerramento, que é contado nas colunas
+dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24 faz um contrato parecer mais longe do
+vencimento do que está: perto de um feriado, a checagem de vencimento pode passar quando deveria recusar,
+e o contrato pode ficar fora da subcarteira de vencimento próximo.
+
+**O que a B3 diz:** o Manual conta "dias" sem nomear o calendário, na subcarteira de vencimento próximo
+([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341))
+e na transição de liquidez
+([seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+**Como conferir:** o arquivo de instrumentos da B3 traz os dois contadores por vencimento, e o
+`purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |

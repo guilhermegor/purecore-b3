@@ -22,7 +22,7 @@ publica o dado.
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); `1` se a fórmula não tem | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
 | `minimum_closeout_day` | primeiro dia em que o contrato pode ser encerrado | `PG`, `PRAZO_MINIMO_PARA_ENCERRAMENTO` |
-| `days_to_maturity` | dias úteis até o vencimento | |
+| `days_to_maturity` | sessões de negociação até o vencimento, não dias úteis da taxa ([leitura](../decisions.md)) | arquivo de instrumentos, `WRKG_DAYS` |
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 
