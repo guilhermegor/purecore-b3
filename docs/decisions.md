@@ -188,7 +188,8 @@ mapeamento do grupo de instrumentos, e o mesmo fator é dependente em outros gru
 padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro `XFI`
 (`XFIG27`, `XFIJ27`), e o de conjunto, o futuro `BIT`. Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
-**Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
+**Como conferir:** `test_independent_factor_matches_the_simulator` e
+`test_each_independent_set_picks_its_own_worst_scenario`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
 ### Como o fator independente é calculado
 
@@ -203,6 +204,7 @@ diz foi lido assim:
 | os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
 | o pior cenário do conjunto é o de maior perda agregada dos fluxos dele, e esses fluxos se somam aos outros dia a dia | o Manual usa os preços desse cenário nas posições do conjunto, [seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364), e o simulador deu 2,40 a menos que a soma dos riscos | somar o risco do conjunto ao do resto |
 | só um termo que multiplica o preço pode ser independente (preço à vista e juro nas fórmulas 1 e 8, curva forward na 10); os demais levantam `UncoveredPositionError` | a equação 7.45 dá a ponta inferior à posição comprada, que é a ponta que perde só quando o preço sobe com o fator. Na taxa do DI1, ela daria ganho e uma margem menor sem aviso. O único futuro marcado no `MP` é o `XFI` | aplicar a equação a qualquer termo, ou inverter as pontas por conta própria |
+| nas fórmulas 1 e 8, a taxa independente com algum preço à vista negativo levanta `UncoveredPositionError` | o preço é `S × i / c`: com `S` negativo, ele cai quando a taxa sobe, e a ponta escolhida seria a de ganho | escolher a ponta pelo sinal do preço |
 | a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
 
 Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os

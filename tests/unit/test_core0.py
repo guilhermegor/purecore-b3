@@ -468,9 +468,9 @@ def test_dependent_contract_on_the_same_factor_keeps_its_scenario() -> None:
 def test_each_portfolio_chooses_the_end_by_its_own_exposure() -> None:
     """Without the near contract the net exposure changes side, p. 363."""
     cls_near = replace(INDEPENDENT, symbol="CCMF27", days_to_maturity=3)
-    positions = [Position(INDEPENDENT, -1), Position(cls_near, 3)]
+    positions = [Position(INDEPENDENT, -3), Position(cls_near, 4)]
     cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
-    assert cls_result.risk == Decimal("9000.00")
+    assert cls_result.risk == Decimal("6750.00")
 
 
 @pytest.mark.parametrize(
@@ -550,4 +550,19 @@ def test_independent_factor_that_divides_the_price_raises(*, tuple_case: tuple) 
         envelopes={name: (np.ones(3), np.ones(3)) for name in cls_future.risk_factors.values()},
     )
     with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+def test_independent_rate_on_a_negative_underlying_raises() -> None:
+    """The inferior end of the rate would be a gain for a long position."""
+    cls_future = replace(DOLLAR, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios(
+        {
+            "dollar": _path(-100, -100, -100, -100),
+            "rate": _path(1, 1, 1, 1),
+            "coupon": _path(1, 1, 1, 1),
+        },
+        envelopes={"rate": (np.full(3, 0.9), np.full(3, 1.1))},
+    )
+    with pytest.raises(UncoveredPositionError, match="with a negative underlying"):
         calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
