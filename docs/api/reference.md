@@ -10,6 +10,8 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | Nome | O que é | Página |
 |------|---------|--------|
 | `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `curves.convert_rates` | taxa ao ano em fator ao período | [Curvas](curves.md) |
+| `curves.interpolate_curve` | curva por vértice no prazo do contrato | [Curvas](curves.md) |
 | `Future` | um contrato futuro e os parâmetros dele | [Tipos](portfolio.md) |
 | `AccrualStarted` | swap futuro que já valoriza | [Tipos](portfolio.md) |
 | `AccrualPending` | swap futuro que ainda não valoriza | [Tipos](portfolio.md) |

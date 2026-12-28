@@ -39,6 +39,7 @@ se o investidor é pessoa física ou instituição.
 | Posição | Estado |
 |---------|--------|
 | Futuros das fórmulas de risco 1 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto |
+| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
 | Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |

@@ -38,6 +38,8 @@ poe lint                # ruff + mypy + codespell + pydocstyle + shell/sql/yaml 
 ```
 
 O CI roda os mesmos gates em todo pull request; mantenha-os verdes localmente antes de enviar.
+Um novo push no pull request cancela os testes do commit anterior. Os testes em `main`, em tags e nos
+releases nunca são cancelados.
 
 ## Verificando o pacote construído
 
