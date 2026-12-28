@@ -31,6 +31,25 @@ DOL2 = replace(DDI4, symbol="DOL2", days_to_maturity=26, daily_liquidity_limit=D
 TABLE_7_1 = [Position(DDI4, -40000), Position(DDI5, 10000), Position(DOL2, 15000)]
 
 
+def _pair(str_group: str | None, *, str_other: str | None) -> list[Position]:
+    """Return two optimised contracts whose first days of closeout differ.
+
+    Parameters
+    ----------
+    str_group : str | None
+        Group of the first.
+    str_other : str | None
+        Group of the second.
+
+    Returns
+    -------
+    list[Position]
+        One contract of each.
+    """
+    cls_later = replace(DOL2, minimum_closeout_day=3, closeout_group=str_other)
+    return [Position(replace(DDI4, closeout_group=str_group), 1), Position(cls_later, 1)]
+
+
 @pytest.mark.parametrize("cls_position", TABLE_7_1, ids=lambda cls: cls.future.symbol)
 def test_position_of_the_manual_that_outlasts_the_first_day_raises(
     cls_position: Position,
@@ -58,25 +77,6 @@ def test_position_that_closes_on_the_first_day_needs_no_strategy(cls_position: P
     cls_future = replace(cls_position.future, daily_liquidity_limit=Decimal(40000))
     arr_open = open_quantities(replace(cls_position, future=cls_future), int_horizon=4)
     assert arr_open.tolist() == [cls_position.quantity, cls_position.quantity, 0, 0]
-
-
-def _pair(str_group: str | None, *, str_other: str | None) -> list[Position]:
-    """Return two optimised contracts whose first days of closeout differ.
-
-    Parameters
-    ----------
-    str_group : str | None
-        Group of the first.
-    str_other : str | None
-        Group of the second.
-
-    Returns
-    -------
-    list[Position]
-        One contract of each.
-    """
-    cls_later = replace(DOL2, minimum_closeout_day=3, closeout_group=str_other)
-    return [Position(replace(DDI4, closeout_group=str_group), 1), Position(cls_later, 1)]
 
 
 @pytest.mark.parametrize(

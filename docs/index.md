@@ -40,6 +40,9 @@ se o investidor é pessoa física ou instituição.
 |---------|--------|
 | Futuro de taxa de câmbio (fórmula 1), DI1 (6), índice (8) e curva forward (10) | coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
+| Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
+| Conjunto independente de fatores | coberto, declarado no contrato |
+| Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
 | Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |

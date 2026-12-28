@@ -304,9 +304,12 @@ class RiskResult(metaclass=TypeChecker):
     transitory_loss : Decimal
         Part of the risk that is only a temporary need of cash during the closeout.
     worst_scenario : int
-        Row of :attr:`Scenarios.levels` that gives this risk, counted from 0. Independent sets
-        pick their own scenario, which is not reported, and a portfolio that is all in sets or
-        independent factors gives the same loss in every row, so the row is then 0.
+        Row of the summed cash flows that gives this risk, counted from 0, in the portfolio
+        that :attr:`left_out` describes. Without independent factors or sets, it is the row of
+        :attr:`Scenarios.levels` behind the margin. With them, that row alone does not rebuild
+        the margin: an independent factor takes its envelope level in every row, and a set
+        brings the flows of its own worst row, which is not reported. A portfolio made only of
+        sets and independent factors loses the same in every row, and then the row is 0.
     left_out : tuple[str, ...]
         What the worst portfolio leaves out, such as contracts near maturity or assets that
         settle on D+1; empty when it is the whole one.

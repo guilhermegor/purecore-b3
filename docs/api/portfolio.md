@@ -28,6 +28,8 @@ publica o dado.
 | `closeout_group` | principal fator de risco (PFR) da estratégia otimizada, como `"USD"`; `None` se desconhecido | tabela de parâmetros do modelo de risco |
 | `liquidity_transition_day` | dia do encerramento, D+t, a partir do qual `daily_liquidity_limit` deixa de valer; obrigatório, e `None` afirma que vale em todos os dias | parâmetros do modelo de risco, item 18 |
 | `daily_liquidity_limit_after_transition` | limite a partir desse dia; `None` se desconhecido | |
+| `independent_factors` | qualificadores de `risk_factors` cujo fator é independente; obrigatório, e `frozenset()` afirma que não há nenhum | `MP`, `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` |
+| `independent_set` | rótulo do conjunto independente do contrato; obrigatório, e `None` afirma que não há | `MP`, [onde ler](../usage.md#fatores-e-conjuntos-independentes) |
 
 `closeout_group` é um rótulo livre: use o mesmo para contratos do mesmo PFR. Sem ele, o contrato é
 tratado como se pudesse ser de qualquer grupo. Informá-lo num contrato sem `optimized_closeout`, ou em
