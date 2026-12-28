@@ -135,7 +135,9 @@ fechava. Nenhuma das leituras é escolhida.
 **Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
 (dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a
 taxa pelo acréscimo desde a data-base, porque a p. 49 não imprime essa condição; a taxa de câmbio zero é
-recusada, em vez de trocada pelo valor mínimo.
+recusada, em vez de trocada pelo valor mínimo; com a data-base já alcançada, os fatores até ela valem 1, então os
+ramos com `S_start` zero e diferente de zero coincidem (p. 48); uma barreira simples que não esteja acima do
+strike numa compra, ou abaixo dele numa venda, é recusada, porque daria prêmio zero ou negativo.
 
 **Como conferir:** [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py):
 paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
