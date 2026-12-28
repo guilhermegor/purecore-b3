@@ -122,8 +122,8 @@ nenhuma função objetivo foi inventada.
 Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rolagem será incluída. O exemplo do
 Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), usa as duas, então não descreve os parâmetros dessa tabela.
 
-**Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR, o instrumento de
-imunização e a transição de liquidez. A transição muda o limite diário perto do vencimento e só é aplicada quando
+**Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR e o instrumento de
+imunização. A transição de liquidez, que muda o limite diário perto do vencimento, é aplicada quando
 informada, como diz "A transição de liquidez é informada no contrato".
 
 **Regras que o texto do Manual deixa em aberto:**

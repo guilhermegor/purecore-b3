@@ -47,14 +47,12 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
     list_closed = accumulate(
         _daily_limits(cls_future, int_horizon=int_horizon), initial=Fraction(0)
     )
-    arr_open = np.array(
-        [
-            float(max(abs(cls_position.quantity) - frac_closed, Fraction(0)))
-            for frac_closed in list(list_closed)[:-1]
-        ]
-    )
-    _check_covered(cls_position, arr_open=arr_open)
-    return np.sign(cls_position.quantity) * arr_open
+    list_open = [
+        max(abs(cls_position.quantity) - frac_closed, Fraction(0))
+        for frac_closed in list(list_closed)[:-1]
+    ]
+    _check_covered(cls_position, list_open=list_open)
+    return np.sign(cls_position.quantity) * np.array([float(frac_open) for frac_open in list_open])
 
 
 @type_checker
@@ -122,15 +120,16 @@ def check_common_first_day(positions: Sequence[Position]) -> None:
 
 
 @type_checker
-def _check_covered(cls_position: Position, *, arr_open: NDArray[np.float64]) -> None:
+def _check_covered(cls_position: Position, *, list_open: Sequence[Fraction]) -> None:
     """Refuse a closeout that needs a rule or a limit this version does not have.
 
     Parameters
     ----------
     cls_position : Position
         The position.
-    arr_open : NDArray[np.float64]
-        Contracts open at the start of each day, from D+1 to D+T.
+    list_open : Sequence[Fraction]
+        Contracts open at the start of each day, from D+1 to D+T, exact: a remainder too small
+        for a float is still open.
 
     Raises
     ------
@@ -140,8 +139,8 @@ def _check_covered(cls_position: Position, *, arr_open: NDArray[np.float64]) -> 
         whose new limit is not given.
     """
     cls_future = cls_position.future
-    int_horizon = len(arr_open)
-    int_last_day = int(np.count_nonzero(arr_open))
+    int_horizon = len(list_open)
+    int_last_day = sum(frac_open > 0 for frac_open in list_open)
     int_change = cls_future.liquidity_transition_day or int_horizon + 1
     bool_one_day = int_last_day <= cls_future.minimum_closeout_day
     dict_problems = {

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
+from fractions import Fraction
 
 import numpy as np
 from numpy.typing import NDArray
@@ -264,7 +265,7 @@ def _check_same_sensitivity(str_factor: str, *, positions: Sequence[Position]) -
     set_kinds = {
         (
             cls_future.formula_id,
-            cls_future.multiplier * cls_future.trading_unit,
+            Fraction(cls_future.multiplier) * Fraction(cls_future.trading_unit),
             frozenset(cls_future.risk_factors.items()),
         )
         for cls_future in list_futures

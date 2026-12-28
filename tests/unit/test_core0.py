@@ -860,20 +860,63 @@ _DDI_SCENARIOS = Scenarios(
 )
 
 
+@pytest.mark.parametrize("decimal_limit", [None, Decimal(0)], ids=["unknown", "zero"])
 @pytest.mark.parametrize("int_day", [1, 2])
-def test_first_ddi_inside_the_liquidity_transition_raises(*, int_day: int) -> None:
-    """The closeout on D+2 reaches the day, and the limit after it is not given.
+def test_first_ddi_inside_the_liquidity_transition_raises(
+    *, int_day: int, decimal_limit: Decimal | None
+) -> None:
+    """Nothing is known to close from the day on.
 
     Parameters
     ----------
     int_day : int
         Day of the transition.
+    decimal_limit : Decimal | None
+        Limit after it.
     """
-    cls_future = replace(_DDI, liquidity_transition_day=int_day)
-    with pytest.raises(UncoveredPositionError, match="after the liquidity transition"):
+    cls_future = replace(
+        _DDI,
+        liquidity_transition_day=int_day,
+        daily_liquidity_limit_after_transition=decimal_limit,
+    )
+    with pytest.raises(UncoveredPositionError):
         calculate_risk([Position(cls_future, 1)], scenarios=_DDI_SCENARIOS)
 
 
 def test_ddi_with_no_transition_is_calculated() -> None:
     """``None`` is the caller's statement that the limit holds on every day."""
     assert calculate_risk([Position(_DDI, -1)], scenarios=_DDI_SCENARIOS).risk > 0
+
+
+def test_sizes_that_differ_past_the_caller_s_precision_raise() -> None:
+    """With 4 digits, 45001 and 45002 are the same ``Decimal`` product."""
+    cls_first = replace(INDEPENDENT, multiplier=Decimal(45001))
+    cls_second = replace(INDEPENDENT, symbol="CCMK27", multiplier=Decimal(45002))
+    positions = [Position(cls_first, -1000), Position(cls_second, 1000)]
+    with localcontext() as cls_context:
+        cls_context.prec = 4
+        with pytest.raises(UncoveredPositionError, match="different sizes or terms"):
+            calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+
+
+def test_a_remainder_too_small_for_a_float_is_still_open() -> None:
+    """It reaches the transition day, and the limit after it is unknown."""
+    cls_future = replace(
+        FORWARD,
+        daily_liquidity_limit=Decimal("0." + "9" * 325),
+        minimum_closeout_day=1,
+        liquidity_transition_day=2,
+    )
+    with pytest.raises(UncoveredPositionError, match="after the liquidity transition"):
+        calculate_risk([Position(cls_future, 1)], scenarios=_corn(70, 69, 69, 69))
+
+
+def test_independent_rate_is_checked_before_the_envelope_replaces_it() -> None:
+    """A rate factor of the caller's matrix is positive even when it is not read."""
+    cls_future = replace(DOLLAR, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios(
+        {"dollar": _path(5, 5, 5, 5), "rate": _path(1, -1, 1, 1), "coupon": _path(1, 1, 1, 1)},
+        envelopes={"rate": (np.full(3, -2.0), np.full(3, 2.0))},
+    )
+    with pytest.raises(ValueError, match="rate or carry factor"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)

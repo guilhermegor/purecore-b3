@@ -8,6 +8,9 @@ References
 .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
    formulas, p. 32-37.
    https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
+.. [2] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
+   p. 362-363 (independent factors, equation 7.45), behind the refusals of an independent term.
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
@@ -150,6 +153,26 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
+
+
+@type_checker
+def check_source_levels(cls_future: Future, *, cls_scenarios: Scenarios) -> None:
+    """Check the caller's own matrices of the terms an envelope is going to replace.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+    cls_scenarios : Scenarios
+        The scenarios as the caller gave them.
+
+    Raises
+    ------
+    ValueError
+        If a factor is missing, or has a level its term cannot take.
+    """
+    for int_qualifier in sorted(cls_future.independent_factors):
+        _factor_levels(cls_future, int_qualifier=int_qualifier, cls_scenarios=cls_scenarios)
 
 
 @type_checker
