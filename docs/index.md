@@ -1,4 +1,4 @@
-# **purecore-b3** <img src="assets/logo.png" align="right" width="200" style="border-radius: 15px;" alt="purecore-b3">
+# **purecore-b3** <img src="assets/hero.jpg" align="right" width="300" style="border-radius: 15px;" alt="Gráfico financeiro em fundo escuro, com a linha azul que cai e fica vermelha">
 
 Implementação independente, em Python, do CORE (*Closeout Risk Evaluation*), o método de margem da câmara da B3.
 
@@ -39,6 +39,7 @@ se o investidor é pessoa física ou instituição.
 | Posição | Estado |
 |---------|--------|
 | Futuro de taxa de câmbio (fórmula 1), DI1 (6), índice (8) e curva forward (10) | coberto |
+| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
 | Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
