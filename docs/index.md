@@ -38,10 +38,10 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 | coberto |
+| Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 24 | coberto |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
 | Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
-| Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
+| Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
@@ -49,9 +49,9 @@ se o investidor é pessoa física ou instituição.
 O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
 [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
-A versão 1.19 não define as fórmulas 14, 23 e 24. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, define a 23 e a
-24, que ainda não são cobertas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não
-lista mais a fórmula 4.
+As fórmulas 23 e 24 seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, e as outras, a 1.19. A 4
+não está mais na 1.22. Veja [Decisões](decisions.md#as-formulas-13-14-18-e-19-nao-sao-calculadas) para as
+que faltam.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 

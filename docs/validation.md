@@ -61,6 +61,12 @@ contra um número da B3.
 | 2 | `GBPG27` | 7246,2 | 7268,113 | 0,30% |
 | 3 | `CHFG27` | 6582,4 | 6629,105 | 0,70% |
 | 5 | `T05H27` | 105,3 a 105,8 | 104,2243 | 1,0% a 1,5% |
+| 23 | 24 contratos `EST` e `SFR` | | | até 0,03% |
+| 24 | 12 contratos `TIE` | | | até 0,03% |
+
+Nas fórmulas 23 e 24 o preço é `100.000 / (1 + r × dias / 360)`, com a taxa `r` do vértice da curva
+(`ESTR`, `SFR` ou `FTIE`) cujo prazo dá o preço mais perto do publicado. O prazo não foi calculado pelo
+vencimento, então isto confere o nocional e a forma da taxa, não o calendário.
 
 As diferenças das fórmulas 2, 3, 5 e 7 **não têm causa conhecida**.
 

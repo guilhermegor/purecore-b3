@@ -16,7 +16,7 @@ publica o dado.
 | Campo | Descrição | Arquivo da B3 |
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
-| `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `22` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
+| `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
 | `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3 | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
@@ -28,7 +28,8 @@ publica o dado.
 
 Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `3` taxa de
 câmbio auxiliar, `5` spread, `6` índice de inflação pró-rata, `7` curva forward, `8` valor à vista
-da moeda contra o dólar, `9` índice à vista e `10` índice de spread.
+da moeda contra o dólar, `9` índice à vista e `10` índice de spread. O `-1`, o fator de um dia, é do pacote: a B3 não dá
+número a ele.
 
 | Fórmula | Qualificadores |
 |---------|----------------|
@@ -47,6 +48,7 @@ da moeda contra o dólar, `9` índice à vista e `10` índice de spread.
 | 17 | `0`, `3`, `5`, `9` e `10` |
 | 20 | `3`, `7` e `8` |
 | 21 ¹, 22 | `0`, `1`, `2` e `7` |
+| 23, 24 | `1`, `3`, `8` e `-1` |
 
 ¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
 [Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a

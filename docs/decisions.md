@@ -142,15 +142,48 @@ zero. Um índice zero depois de hoje apagaria a correção do dia, por isso é r
 **Como conferir:** `test_level_that_would_hide_an_error_raises`, em
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
 
-### As fórmulas 13, 18 e 19 não são calculadas
+### O fator de um dia das fórmulas 23 e 24 é o qualificador `-1`
 
-Elas pedem dados que `Future` não tem, e por isso levantam `UncoveredPositionError`.
+**O documento:** o ajuste usa `(1 + i_ov)`, "Taxa de juros de 1 dia [overnight]", [Fórmulas 1.22, seção 2.2 i e j, p. 7-8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7).
+O arquivo [`MP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) não dá
+qualificador a essa taxa: os grupos têm só o `1` (`ESTR`, `SFR` ou `FTIE`), o `3` e o `8`.
 
-| Fórmula | O que falta |
-|---------|-------------|
-| 13 (SCC), [Fórmulas, seção 2.2 k, p. 8](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8) | o prazo até a data de início de valorização (`T0`), o cupom `c_start` negociado no leilão e o cupom para o prazo de `T0` |
-| 18 (SCS), [Fórmulas, seção 2.2 m, p. 9-10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=9) | o mesmo que a 13, e o spread para o prazo de `T0` |
-| 19 (termo de metais), [Fórmulas, seção 2.2 u, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | o preço negociado `S_start` e a fórmula de apreçamento do termo |
+**Escolha do pacote:** o contrato nomeia o cenário dela em `risk_factors[-1]`. O número é negativo para não
+colidir com um da B3. O valor é o **fator** de um dia, `1 + i_ov`, como as outras taxas do pacote.
+
+**Trava:** o fator tem que ficar entre 0,99 e 1,01. Sem ela, uma taxa (`0,0244`) ou um fator anual
+(`1,0244`) mudariam a margem sem aviso. Os limites são escolha do pacote.
+
+**Descartado:** ler o primeiro vértice da curva do qualificador `1`, porque o pacote não recebe curvas, e sim
+o fator de cada prazo. E levantar `UncoveredPositionError`, porque o documento define a fórmula por inteiro.
+
+**Como conferir:** `test_overnight_that_is_not_a_factor_of_one_day_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+### As taxas de câmbio das fórmulas 23 e 24 vêm dos qualificadores `3` e `8`
+
+**O documento:** `H1` são reais por dólar, `H2` dólares por moeda do contrato e `H3` moeda do contrato por
+dólar.
+
+**Leitura:** a 23 multiplica os fatores `3` e `8`, e a 24 divide o `3` pelo `8`. Na 23 a ordem não importa:
+no grupo do `SOFR` o `3` é o fator `NOSHOX1X`, que vale 1, e o `8` é o `DOLAR`; no do `ESTR` o `3` é o
+`DOLAR` e o `8` o `DOL_E`. Na 24 o `3` é o `DOLAR` (5,6478) e o `8` o `DOL_M` (19,8965 pesos por dólar).
+
+### As fórmulas 13, 14, 18 e 19 não são calculadas
+
+| Fórmula | O que a 1.22 define | O que impede | Contratos em 23/12/2026 |
+|---------|---------------------|--------------|--------------------------|
+| 13 (SCC) | completa, [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | `Future` não tem o prazo até o início da valorização (`T0`), o cupom `c_start` do leilão nem o cupom para o prazo de `T0` | nenhum |
+| 14 (índice S&P) | nada: não está nas fórmulas de risco, [Fórmulas 1.22, seção 2.2, p. 4-15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), nem nas de apreçamento | não há fórmula | nenhum |
+| 18 (SCS) | completa, [Fórmulas 1.22, seção 2.2 n, p. 10-11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10) | o mesmo que a 13, e o spread para o prazo de `T0` | 5 (`SCSF704` a `SCSK703`) |
+| 19 (termo de metais) | completa, [Fórmulas 1.22, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14), com o apreçamento em [Fórmulas 1.22, seção 3.4 a, p. 53](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=53) | `Future` não tem o preço negociado `S_start`, que é de cada posição e não do contrato | nenhum |
+
+A lista de fórmulas é a do arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip),
+e os contratos, os do [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) com o
+cadastro dos grupos.
+
+**Descartado:** calcular só o ramo `T0 < 0` da 18, que é a 17 com o sinal trocado. O contrato não diz em que
+ramo está, e o ramo errado daria uma margem errada sem aviso.
 
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
@@ -189,7 +222,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | Motivo | Por que não é calculado |
 |--------|-------------------------|
 | fórmula de risco 13, 18 ou 19 | pede dados que o contrato não tem |
-| fórmula de risco 14, 23 ou 24, ou outra fora da lista de futuros | a versão 1.19 do documento não a define como futuro; a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) define a 23 e a 24, ainda não implementadas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não lista mais a 4, que o pacote calcula pela 1.19 |
+| fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes nele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
@@ -304,4 +337,4 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista a fórmula 14, que nem a 1.19 nem a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf) definem. A 23 e a 24 só estão na 1.22. Mudar as outras para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` na 14 |
