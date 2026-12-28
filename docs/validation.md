@@ -43,6 +43,73 @@ No arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?fi
 contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
 razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
+## Preço de cada fórmula contra o arquivo `MT`
+
+O preço de cada fórmula foi calculado com os níveis neutros do arquivo
+[`CN`](https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip) (cenário 9998) e
+comparado com o preço de referência do arquivo
+[`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), os dois de 23/12/2026.
+Isto confere o apreçamento e as unidades, **não a margem**. A margem das fórmulas 2, 3, 5 e 7 está
+conferida [mais abaixo](#formulas-2-3-5-e-7-um-contrato-de-cada), e a das 15, 16 e 22 não foi.
+
+| Fórmula | Contrato | Pacote | B3 | Diferença |
+|---------|----------|--------|----|-----------|
+| 15 | `ISPH27` | 7449,47 | 7449,5 | 0,0004% |
+| 16 | `OC1F28` | 87.900 | 87.894,11 | 0,007% |
+| 22 | `ARBN27` | 3,1625 | 3,163 | 0,015% |
+| 7 | `DDIF28` | 94.057 | 93.795,9 | 0,28% |
+| 2 | `GBPG27` | 7262,5 | 7268,113 | 0,08% |
+| 3 | `CHFG27` | 6619,9 | 6629,105 | 0,14% |
+| 5 | `T05H27` | 105,27 | 104,2243 | 1,0% |
+
+As diferenças de **preço** das fórmulas 2, 3, 5 e 7 não têm causa conhecida. A margem, medida à parte,
+confere.
+
+Para repetir as linhas das fórmulas 2, 3 e 5, com o cenário 9998 do `CN` e os prazos a partir de
+23/12/2026. O `GBPG27` e o `CHFG27` vencem em 15/02/2027 (54 dias corridos, 34 de saque), e o `T05H27` em
+26/02/2027 (65 e 43). Os vértices do `SGP` e do `SCF` são em **dias corridos**, como o da `CUPOM`; o da `PRE`,
+em dias de saque. Entre vértices vale a interpolação forward, em dias de saque.
+
+```python
+def forward(near, far, near_days, far_days, days):
+    return near * (far / near) ** ((days - near_days) / (far_days - near_days))
+
+
+def coupon(days):  # CUPOM: 5,62% em 40 dias corridos (26 de saque), 5,60% em 68 (44)
+    return forward(1 + 0.0562 * 40 / 360, 1 + 0.0560 * 68 / 360, 26, 44, days)
+
+
+rate = 1.1366 ** (34 / 252)  # PRE, 13,66% composta em 252
+
+gbpg27 = 1000 * 5.6478 * 1.2738 * rate / coupon(34) / (1 - 0.0021 * 54 / 360)  # SGP, -0,21%
+chfg27 = 1000 * 5.6478 / 0.8668 * rate / coupon(34) / 0.9933  # SCF já é fator
+t05h27 = 104.1946 * coupon(43)
+
+print(round(gbpg27, 1), round(chfg27, 1), round(t05h27, 2))  # 7262.5 6619.9 105.27
+```
+
+O que se tentou na fórmula 5, sem achar a causa:
+
+- O arquivo `MP` dá o mesmo mapeamento aos cinco grupos, sem intervalo de vencimento: `S` é o fator do
+  título (`T02Y`, `T05Y`, `T10Y`, `T10UY`, `T30Y`), `c` é o `CUPOM` (taxa, base 360) e `H` é o `DOLAR`.
+  Não há outra curva para o qualificador `2`.
+- Os dez contratos têm o preço de referência entre −0,6% e +0,1% de `S`. No `T10H27` os dois são iguais:
+  105,8906.
+- Com `c` igual ao fator do `CUPOM` para o prazo, o preço fica acima de `S` em cerca de 1% nos
+  vencimentos de fevereiro, e 2,5% nos de maio (`T10M27`: 108,56 contra 105,7968).
+
+**Leitura sem prova:** o fator do título já parece ser um preço futuro, e o `c` do preço de referência
+estaria perto de 1. **A margem não:** com `S × c` ela confere com a B3, e com `c = 1` não (16.794,15 contra
+17.909,97 no `T10M27` comprado). O pacote segue a fórmula, e o `c` é o que quem chama passar. Os testes das fórmulas
+15, 16 e 22 estão em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+| Fórmulas | Conferidas só contra o documento, porque |
+|----------|------------------------------------------|
+| 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
+| 17 | o arquivo `MT` não tem contrato dela |
+| 9, 11 e 20 | o preço é `I × N / c` ou o próprio `v`, e nada além disso foi comparado |
+
 ## Simulador de margem da B3
 
 Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC (carteiras de `XFI` e `BIT` depois das 10h15), no [simulador de margem](https://simulador.b3.com.br/)
@@ -54,6 +121,40 @@ margens para estes instrumentos).
 O teste [`test_margin_simulator.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/integration/test_margin_simulator.py) repete as relações que não
 dependem da sessão. Ele chama a B3, por isso só roda com `PURECORE_B3_SIMULATOR=1` e o `integrations-b3`,
 que não é dependência do pacote, instalado.
+
+### Fórmulas 2, 3, 5 e 7: um contrato de cada
+
+28/12/2026, 21:02 UTC, um contrato, sem recurso de liquidez. Os cenários são os de 23/12/2026 (arquivos
+`CenariosTipoSpot261223.zip`, fatores 2906, 2910, 2911, 2924 e 2936, e `CenariosTipoCurva261223.zip`,
+fatores 2945, 2962, 2965 e 2969), **sem as linhas 9999 e 10000**, com o prazo de cada dia contado da sessão
+daquele dia. Multiplicador, unidade e sessões vêm do arquivo de instrumentos, e o limite, do `LD`, os dois de
+23/12. O "limite da conta" é o quanto a margem do pacote muda quando cada dado publicado erra em meia unidade
+da última casa (4 casas), com o nível de hoje no sentido contrário ao dos dias seguintes.
+
+| Fórmula | Contrato | Lado | Pacote | Simulador = `MT`, dia 2 | Diferença | Limite da conta |
+|---------|----------|------|--------|-------------------------|-----------|-----------------|
+| 2 | `GBPG27` | comprado | 35.104,81 | 35.113,54 | −8,73 (−0,025%) | 32,59 |
+| 2 | `GBPG27` | vendido | 35.167,52 | 35.162,57 | +4,95 (+0,014%) | 36,37 |
+| 3 | `CHFG27` | comprado | 42.586,52 | 42.590,74 | −4,22 (−0,010%) | 80,38 |
+| 3 | `CHFG27` | vendido | 53.588,05 | 53.613,29 | −25,24 (−0,047%) | 93,83 |
+| 5 | `T10M27` | comprado | 17.913,94 | 17.909,97 | +3,97 (+0,022%) | 28,70 |
+| 5 | `T10M27` | vendido | 25.786,49 | 25.780,78 | +5,71 (+0,022%) | 26,45 |
+| 7 | `DDIG27` | comprado | 34.923,34 | 34.925,51 | −2,17 (−0,006%) | 7,72 |
+| 7 | `DDIG27` | vendido | 34.997,34 | 34.999,64 | −2,30 (−0,007%) | 8,10 |
+
+As oito diferenças cabem no limite da conta.
+
+**As linhas 9999 e 10000.** Com os 10 mil registros em `levels`, o `GBPG27` sai 55.250,71 e 60.767,40, e o
+`T10M27`, 22.006,95 e 29.187,13. No `CHFG27` e no `DDIG27` o resultado não muda.
+
+**Os dias do vértice.** A tabela usa os dias corridos que o arquivo de curva dá a cada vértice, iguais em
+todos os dias do encerramento. Recontá-los a partir de cada sessão não reproduz a B3: o `DDIG27` comprado
+sairia 34.711,97, o `CHFG27` comprado 42.452,90 e o `T10M27` vendido 25.320,98, todos fora do limite da
+conta.
+
+**O que isto não cobre:** um contrato por fórmula, uma sessão, um contrato de quantidade, encerramento em
+D+2. Não foram medidos a transição de liquidez, o primeiro vencimento, posições maiores, outras moedas e
+spreads, os demais títulos da fórmula 5, o `DDIF28` e o `T05H27`.
 
 ### Um instrumento sozinho
 
@@ -137,7 +238,7 @@ pelo calendário (ver [Decisões](decisions.md)) e encerramento a partir de D+2.
 | `DI1F28` vendido, 1 | 1.440,50 | 1.441,49 | +0,99 | 16 / 1231 |
 | `DI1F28` comprado + `DI1F29` vendido | 1.659,79 | 1.670,04 | +10,25 | 8834 / 8834 |
 | `DOLG27` e `DOLH27`, sozinhos ou em par | recusado | ver acima e abaixo | — | — |
-| `XFI` e `BIT` | em aberto (ver abaixo) | — | — | — |
+| `XFI`, `BIT` e `WING27` | tabela própria abaixo | — | — | — |
 
 As diferenças do DI1 cabem no arredondamento das taxas dos cenários, que têm 4 casas. Cenários de
 número diferente (16 e 1231, por exemplo) dão o mesmo valor: são cenários repetidos.
@@ -263,7 +364,11 @@ então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse di
 dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
 vencimento, e o valor intermediário do `DDIF27` não tem explicação.
 
-Na `main`, o `core0` cobre as fórmulas 1, 6, 8 e 10: `DDI` e `SCS` levantam `UncoveredPositionError`.
+O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado com a transição que
+quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+ao dia da transição e levanta `UncoveredPositionError`; com `None`, o pacote aceita a afirmação de que o
+limite vale em todos os dias. Veja
+[Decisões](decisions.md#a-transicao-de-liquidez-e-informada-no-contrato).
 
 ### Fatores independentes (`XFI`) e `BIT`
 
@@ -279,6 +384,49 @@ Na `main`, o `core0` cobre as fórmulas 1, 6, 8 e 10: `DDI` e `SCS` levantam `Un
 
 Os dois vencimentos de `XFI` não se compensam; os de `BIT` se compensam quase por inteiro.
 
+### `core0` com fatores e conjuntos independentes
+
+As mesmas carteiras de `XFI` e `BIT`, e o `WING27`, agora calculadas pelo pacote. Simulador em 28/12/2026, com os arquivos de 23/12/2026, sem recurso de liquidez e sem garantia. O pacote
+calcula com os 10 mil cenários públicos e trunca em centavos.
+
+| Carteira | Simulador (R$) | Pacote (R$) |
+|----------|----------------|-------------|
+| +1 `XFIG27` | 10.121,9185 | 10.121,91 |
+| -1 `XFIG27` | 9.992,6744 | 9.992,67 |
+| +1 ou -1 `XFIJ27` | 10.062,0900 | 10.062,09 |
+| +1 `XFIG27`, -1 `XFIJ27` | 20.184,0085 | 20.184,00 |
+| +2 `XFIG27`, -1 `XFIJ27` | 30.305,9271 | 30.305,92 |
+| +1 `BITF27` | 1.350,1275 | 1.350,12 |
+| -1 `BITF27` | 1.342,9238 | 1.342,92 |
+| +1 `BITG27` | 1.342,7879 | 1.342,78 |
+| -1 `BITG27` | 1.345,5009 | 1.345,50 |
+| +1 `BITF27`, -1 `BITG27` | 7,5863 | 7,58 |
+| +2 `BITF27`, -1 `BITG27` | 1.357,7138 | 1.357,71 |
+| +1 `WING27` | 6.190,9115 | 6.190,79 |
+| -1 `WING27` | 6.090,4438 | 6.090,56 |
+| +1 `WING27`, +1 `XFIG27` | 16.312,8300 | 16.312,71 |
+| +1 `WING27`, -1 `XFIG27` | 16.148,9162 | 16.148,80 |
+| -1 `WING27`, -1 `XFIG27` | 16.048,4485 | 16.048,56 |
+| +1 `WING27`, +1 `BITF27` | 7.541,0390 | 7.540,92 |
+| +1 `WING27`, -1 `BITF27` | 7.531,4360 | 7.531,32 |
+
+As carteiras com `WING27` diferem em até 12 centavos. As taxas são publicadas com 4 casas, e meia unidade na
+quarta casa de uma delas já move esta margem em cerca de 20 centavos. As demais diferem só pelo corte em centavos. O número do pior
+cenário das carteiras com `WING27` difere em 1 ou 2 do que o simulador informa, e isso não foi investigado.
+
+**Como os arquivos foram lidos** (os cenários, com o mesmo módulo privado do `opendata-b3` citado acima):
+
+| Entrada | Arquivo | Leitura |
+|---------|---------|---------|
+| preço à vista do Ibovespa | `CenariosTipoSpot`, fator 2923 | o nível de cada dia, com o fechamento (166.987) como nível de hoje |
+| juro (`PRE`) e custo (`FCYBR`) | `CenariosTipoCurva`, fatores 2962 e 2951 | `convert_rates` (252, composta) e `interpolate_curve` |
+| `XFI` e `BIT` | `CenariosTipoCurva`, fatores 11250 e 12867 | `interpolate_curve` sobre o preço; os envelopes do `XFI` são os cenários 10000 e 9999 |
+
+O prazo de hoje, em dias úteis de juros, é 36 (`WING27`), 38 (`XFIG27`), 77 (`XFIJ27`), 25 (`BITF27`) e
+43 (`BITG27`), e nos pregões seguintes cai 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12. Os multiplicadores são 0,2
+(`WING27`), 10 (`XFI`) e 0,01 (`BIT`). A primeira rodada usou 75 para o `XFIJ27`, que são as sessões; com 77 as
+margens são as mesmas.
+
 ### Sinal do DI1
 
 "Comprado" no `MT` e no simulador é comprado em **PU**, como o pacote supõe. Nos vencimentos a partir
@@ -288,8 +436,8 @@ vencimentos curtos o envelope não separa os dois lados.
 
 ## Falta conferir
 
-A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o índice, o futuro de fórmula 10 no
-`core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
+A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados das fórmulas 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator
+independente nem conjunto no `core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os

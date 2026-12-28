@@ -7,7 +7,7 @@ module: only :mod:`purecore_b3.calendar` does.
 from __future__ import annotations
 
 from datetime import date
-from functools import cache
+from functools import cache, lru_cache
 from itertools import chain
 
 from purecalendars.br.anbima import DatesBRAnbima
@@ -58,7 +58,7 @@ def list_rate_days(int_first_year: int, *, int_last_year: int) -> tuple[date, ..
     return _join_years("anbima", int_first_year=int_first_year, int_last_year=int_last_year)
 
 
-@cache
+@lru_cache(maxsize=128)
 @type_checker
 def _join_years(str_calendar: str, *, int_first_year: int, int_last_year: int) -> tuple[date, ...]:
     """Return the working days of one calendar over some years.

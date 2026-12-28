@@ -26,19 +26,26 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 da B3, como
+  câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
-  ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja
-  [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
+- **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
+  independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
+  transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
 - **Prazos a partir de datas:** `count_closeout_terms` conta sessões, dias úteis e dias corridos de cada
   dia do encerramento.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
-comparado com o simulador da B3.
+Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
+comparado com o simulador da B3 em parte:
+
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
+  de cada;
+- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
+
+Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação
@@ -117,6 +124,9 @@ corn = Future(
     days_to_maturity=terms.trading_sessions[0],  # em sessões de negociação
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
 print(result.risk)  # 24660.00

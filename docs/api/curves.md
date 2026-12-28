@@ -41,6 +41,14 @@ Lê a curva de cada cenário e dia no prazo que resta, e devolve a matriz `(cen�
     `[26, 25, 24, 23, 22]`. [`count_closeout_terms`](calendar.md) conta esses prazos a partir das datas. Ver
     [Decisões](../decisions.md) e [Validação](../validation.md).
 
+!!! warning "`target_days` segue o calendário"
+    É uma leitura, que nenhum documento da B3 escreve. A coluna `t` é a `t`-ésima sessão de negociação da B3 depois da data do cálculo, e o prazo dela é
+    contado a partir da data dessa sessão. Por isso um dia útil sem sessão também conta: depois de
+    23/12/2026, um contrato a 26 dias úteis do vencimento usa `[26, 24, 23, 22, 20]`, e não
+    `[26, 25, 24, 23, 22]`. `DatesBRB3().is_working_day` e `DatesBRAnbima().is_working_day`, do
+    `purecalendars`, dizem se há sessão e se o dia conta para a taxa. Ver
+    [Decisões](../decisions.md) e [Validação](../validation.md).
+
 As duas levantam `ValueError` para um valor errado e `TypeError` para um tipo errado: um dia que não é
 inteiro, outra palavra em `compounding`, ou dias que não são uma sequência. Um array do NumPy não é uma
 sequência: passe `dias.tolist()`.
@@ -75,9 +83,10 @@ sempre fora.
 - **Preço forward igual a zero:** `interpolate_curve` só aceita valores positivos, mesmo no prazo de um
   vértice. Uma curva com preço zero vai direto para `Scenarios`, sem passar pela função.
 
-## Dias que mudam de um dia para o outro
+## Os dias dos vértices não mudam de um dia para o outro
 
-`days` e `vertex_days` valem para todos os dias da chamada. Se os dias de um vértice mudam com o dia do
-encerramento, chame `convert_rates` uma vez por dia com os `days` daquele dia. Se mudam também os
-`vertex_days`, chame `interpolate_curve` uma vez por dia e junte as colunas, como no
-[exemplo](../examples.md#dias-do-vertice-em-cada-data).
+`days` e `vertex_days` valem para todos os dias da chamada. Nas curvas da B3, passe os dias do arquivo, os
+mesmos em cada dia do encerramento; só `target_days` acompanha as sessões. Refazer a contagem dos dias
+corridos a partir de cada sessão não reproduz a margem da B3: veja
+[Decisões](../decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo) e o
+[exemplo](../examples.md#os-dias-do-vertice-sao-os-do-arquivo).

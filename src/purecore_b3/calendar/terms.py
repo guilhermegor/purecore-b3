@@ -97,6 +97,7 @@ def count_closeout_terms(session_date: date, *, maturity: date, last_day: int) -
         is before the calculation date, ``last_day`` is not positive, or a date falls outside the
         years of the calendars.
     """
+    last_day = int(last_day)
     _check_inputs(session_date, maturity=maturity, last_day=last_day)
     int_last_year = min(
         max(maturity.year, session_date.year + 1 + last_day // _INT_FEWEST_SESSIONS_A_YEAR),

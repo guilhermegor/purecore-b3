@@ -45,6 +45,9 @@ corn = Future(
     days_to_maturity=terms.trading_sessions[0],  # em sessões de negociação
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
 print(result.risk)  # 24660.00
@@ -104,11 +107,11 @@ Uma posição que esta versão não cobre levanta erro com o código do contrato
 ```python
 from purecore_b3 import UncoveredPositionError
 
-gold = replace(corn, symbol="OZ1G27", formula_id=4)
+swap = replace(corn, symbol="SCCF27", formula_id=13)
 try:
-    calculate_risk([Position(gold, 1)], scenarios=scenarios)
+    calculate_risk([Position(swap, 1)], scenarios=scenarios)
 except UncoveredPositionError as err:
-    print(err)  # OZ1G27: risk formula 4 is not covered
+    print(err)  # SCCF27: risk formula 13 is not covered
 ```
 
 ## Do vértice à margem
@@ -165,18 +168,21 @@ index = Future(
     days_to_maturity=terms.trading_sessions[0],
     near_maturity_days=1,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 
 result = calculate_risk([Position(index, 1)], scenarios=scenarios)
 print(result.risk)  # 30891.85
 ```
 
-## Dias do vértice em cada data
+## Os dias do vértice são os do arquivo
 
-`convert_rates` usa uma lista de dias por chamada. Quando os dias corridos de um vértice mudam de um dia para
-o outro, chame uma vez por dia e junte as colunas. Aqui os vértices guardam 6 e 26 dias de saque, contados de
-hoje (23/12/2026) e das três sessões seguintes, 28, 29 e 30. A B3 não diz se é assim: veja
-[Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-em-aberto).
+Os dias de cada vértice são os do arquivo de curvas, **os mesmos em todos os dias do encerramento**. Só o
+prazo do contrato muda de sessão em sessão. Não os conte de novo a partir de cada data: com a contagem refeita,
+a margem deixa de bater com a da B3
+([Decisões](decisions.md#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo)).
 
 ```python
 from datetime import date
@@ -187,30 +193,17 @@ from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.curves import convert_rates, interpolate_curve
 
 terms = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 1, 29), last_day=3)
-calendar_days = [[12, 40], [9, 37], [9, 37], [9, 37]]  # hoje, D+1, D+2, D+3
 rates = np.array([[[0.0655, 0.0562]] * 4])  # (cenários, dias, vértices)
 
-factors = np.stack(
-    [
-        convert_rates(rates[:, day], days=days, year_base=360, compounding="simple")
-        for day, days in enumerate(calendar_days)
-    ],
-    axis=1,
-)
+# os vértices estão a 6 e 26 dias de saque, ou 12 e 40 dias corridos, no arquivo de 23/12/2026
+factors = convert_rates(rates, days=[12, 40], year_base=360, compounding="simple")
 coupon = interpolate_curve(factors, vertex_days=[6, 26], target_days=terms.rate_business_days)
-print(coupon.round(6))  # [[1.006041 1.005154 1.004947 1.00474 ]]
+print(coupon.round(6))  # [[1.006041 1.005634 1.005431 1.005228]]
 ```
 
-Se a base de interpolação da curva também muda de um dia para o outro, como numa curva interpolada em dias
-corridos, a interpolação também é uma chamada por dia:
+Uma curva interpolada em dias corridos usa os dias corridos do vértice e o prazo do contrato em dias corridos:
 
 ```python
-targets = terms.calendar_days  # (37, 32, 31, 30)
-joined = np.column_stack(
-    [
-        interpolate_curve(factors[:, [day]], vertex_days=days, target_days=[targets[day]])
-        for day, days in enumerate(calendar_days)
-    ]
-)
-print(joined.shape)  # (1, 4)
+by_calendar = interpolate_curve(factors, vertex_days=[12, 40], target_days=terms.calendar_days)
+print(by_calendar.round(6))  # [[1.005809 1.005082 1.004937 1.004792]]
 ```

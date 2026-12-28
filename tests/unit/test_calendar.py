@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from purecore_b3 import UncoveredPositionError
+from purecore_b3._internal.utils import dates
 from purecore_b3.calendar import CloseoutTerms, count_closeout_terms
 from purecore_b3.curves import interpolate_curve
 
@@ -221,18 +222,41 @@ def test_the_curve_refuses_the_days_from_the_maturity_on() -> None:
         )
 
 
-def test_a_factor_is_one_from_the_maturity_on() -> None:
-    """The documented way to join the curve and the terms of a contract that matures."""
-    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2026, 12, 29), last_day=3)
-    tuple_days = cls_terms.rate_business_days
-    int_alive = sum(int_day > 0 for int_day in tuple_days)
-    arr_values = np.full((1, 4, 2), 1.5)
-    arr_factors = np.column_stack(
-        [
-            interpolate_curve(
-                arr_values[:, :int_alive], vertex_days=[1, 10], target_days=tuple_days[:int_alive]
-            ),
-            np.ones((len(arr_values), len(tuple_days) - int_alive)),
-        ]
-    )
-    assert arr_factors[0].tolist() == pytest.approx([1.5, 1.5, 1, 1])
+@pytest.mark.parametrize(
+    ("date_maturity", "list_factors"),
+    [(date(2026, 12, 29), [1.5, 1.5, 1, 1]), (DATE_SESSION, [1, 1, 1, 1])],
+    ids=["matures_inside", "no_term_left"],
+)
+def test_the_recipe_of_the_page_gives_one_from_the_maturity_on(
+    *, date_maturity: date, list_factors: list[float]
+) -> None:
+    """The code block of ``docs/api/calendar.md`` runs as written, also with no term left.
+
+    Parameters
+    ----------
+    date_maturity : date
+        Maturity of the contract.
+    list_factors : list[float]
+        Factor of each column.
+    """
+    str_page = (PATH_ROOT / "docs" / "api" / "calendar.md").read_text(encoding="utf-8")
+    dict_names: dict[str, object] = {
+        "np": np,
+        "interpolate_curve": interpolate_curve,
+        "terms": count_closeout_terms(DATE_SESSION, maturity=date_maturity, last_day=3),
+        "values": np.full((1, 4, 2), 1.5),
+        "vertex_days": [1, 10],
+    }
+    exec(str_page.split("```python\n")[1].split("```")[0], dict_names)  # noqa: S102 -- our page
+    assert dict_names["factors"][0].tolist() == pytest.approx(list_factors)  # type: ignore[index]
+
+
+def test_a_numpy_last_day_is_accepted() -> None:
+    """The type policy takes a NumPy integer where ``int`` is annotated."""
+    cls_terms = count_closeout_terms(DATE_SESSION, maturity=date(2027, 2, 1), last_day=np.int64(3))
+    assert cls_terms.trading_sessions == (24, 23, 22, 21)
+
+
+def test_the_joined_years_are_not_kept_without_a_limit() -> None:
+    """A worker that sees many maturities does not keep every range of years."""
+    assert dates._join_years.cache_info().maxsize is not None

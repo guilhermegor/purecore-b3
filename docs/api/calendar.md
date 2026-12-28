@@ -19,6 +19,9 @@ documento da B3 escreve.
 
 Devolve um `CloseoutTerms`.
 
+Os prazos são os **do contrato**. Os dias dos vértices de uma curva da B3 não se contam com esta função: são
+os do arquivo, em todos os dias ([Curvas](curves.md#os-dias-dos-vertices-nao-mudam-de-um-dia-para-o-outro)).
+
 ## `CloseoutTerms`
 
 Cada campo tem um valor por coluna de `Scenarios`: a posição 0 é a data do cálculo, e a posição `t` é
@@ -43,17 +46,17 @@ Vale para o contrato que vence dentro do encerramento. O `core0` recusa de qualq
 encerramento passa do vencimento.
 
 [`interpolate_curve`](curves.md) **recusa** o prazo `0`, que está fora de qualquer curva. Interpole só as
-colunas antes do vencimento e complete o fator de juro ou de custo de carregamento com `1`:
+colunas antes do vencimento e complete o fator de juro ou de custo de carregamento com `1`. Se o contrato
+vence hoje, não resta coluna para interpolar:
 
 ```python
 days = terms.rate_business_days
 alive = sum(day > 0 for day in days)  # colunas antes do vencimento
-factors = np.column_stack(
-    [
-        interpolate_curve(values[:, :alive], vertex_days=vertex_days, target_days=days[:alive]),
-        np.ones((len(values), len(days) - alive)),
-    ]
-)
+factors = np.ones((len(values), len(days)))
+if alive:
+    factors[:, :alive] = interpolate_curve(
+        values[:, :alive], vertex_days=vertex_days, target_days=days[:alive]
+    )
 ```
 
 Um preço forward no vencimento não é `1`: veja [Curvas](curves.md#prazo-fora-da-curva).

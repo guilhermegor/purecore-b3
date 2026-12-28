@@ -2,7 +2,8 @@
 
 References
 ----------
-.. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (a),
+.. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.1, p. 253
+   (liquidity transition), section 7.4.2.1 (a),
    p. 255-256 (futures), and section 7.4.2.7, p. 317-319 (optimised closeout).
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255
 
@@ -13,13 +14,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from fractions import Fraction
+from itertools import accumulate
 
 import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Position
+from purecore_b3.portfolio import Future, Position
 
 
 @type_checker
@@ -42,27 +44,54 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
         Signed contracts, for D+1 to D+T.
     """
     cls_future = cls_position.future
-    frac_limit = Fraction(cls_future.daily_liquidity_limit)
-    list_trading_days = [
-        max(int_day - cls_future.minimum_closeout_day, 0) for int_day in range(1, int_horizon + 1)
+    list_closed = accumulate(
+        _daily_limits(cls_future, int_horizon=int_horizon), initial=Fraction(0)
+    )
+    list_open = [
+        max(abs(cls_position.quantity) - frac_closed, Fraction(0))
+        for frac_closed in list(list_closed)[:-1]
     ]
-    arr_open = np.array(
-        [
-            float(max(abs(cls_position.quantity) - int_days * frac_limit, Fraction(0)))
-            for int_days in list_trading_days
-        ]
-    )
-    _check_covered(
-        cls_position, int_last_day=int(np.count_nonzero(arr_open)), int_horizon=int_horizon
-    )
-    return np.sign(cls_position.quantity) * arr_open
+    _check_covered(cls_position, list_open=list_open)
+    return np.sign(cls_position.quantity) * np.array([float(frac_open) for frac_open in list_open])
+
+
+@type_checker
+def _daily_limits(cls_future: Future, *, int_horizon: int) -> list[Fraction]:
+    """Return the most contracts that can be closed on each day.
+
+    An unknown limit after the liquidity transition counts as zero, so that what would still be
+    open shows up and is refused.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    list[Fraction]
+        Contracts, for D+1 to D+T.
+    """
+    int_change = cls_future.liquidity_transition_day or int_horizon + 1
+    frac_before = Fraction(cls_future.daily_liquidity_limit)
+    frac_after = Fraction(cls_future.daily_liquidity_limit_after_transition or 0)
+    return [
+        Fraction(0)
+        if int_day < cls_future.minimum_closeout_day
+        else frac_after
+        if int_day >= int_change
+        else frac_before
+        for int_day in range(1, int_horizon + 1)
+    ]
 
 
 @type_checker
 def check_common_first_day(positions: Sequence[Position]) -> None:
-    """Refuse contracts with optimised closeout that cannot all be closed on the same day.
+    """Refuse a group with optimised closeout that cannot close all of it on the same day.
 
-    The contracts do not say which group they are in, so all of them are compared.
+    A contract with no group is taken to be in any of them.
 
     Parameters
     ----------
@@ -72,41 +101,53 @@ def check_common_first_day(positions: Sequence[Position]) -> None:
     Raises
     ------
     UncoveredPositionError
-        If their first days of closeout differ.
+        If the first days of closeout of one group differ.
     """
-    set_days = {
-        cls_position.future.minimum_closeout_day
+    set_pairs = {
+        (cls_position.future.closeout_group, cls_position.future.minimum_closeout_day)
         for cls_position in positions
         if cls_position.future.optimized_closeout
     }
-    if len(set_days) > 1:
+    list_days = [
+        sorted({int_day for str_other, int_day in set_pairs if str_other in {str_group, None}})
+        for str_group, _ in set_pairs
+    ]
+    list_mixed = [list_group for list_group in list_days if len(list_group) > 1]
+    if list_mixed:
         raise UncoveredPositionError(
-            f"optimised closeout with different first days is not covered: {sorted(set_days)}"
+            f"optimised closeout with different first days is not covered: {max(list_mixed)}"
         )
 
 
 @type_checker
-def _check_covered(cls_position: Position, *, int_last_day: int, int_horizon: int) -> None:
-    """Refuse a closeout that needs a rule this version does not have.
+def _check_covered(cls_position: Position, *, list_open: Sequence[Fraction]) -> None:
+    """Refuse a closeout that needs a rule or a limit this version does not have.
 
     Parameters
     ----------
     cls_position : Position
         The position.
-    int_last_day : int
-        Day on which its last contract is closed.
-    int_horizon : int
-        Last day of the closeout, when the last adjustment must already be settled.
+    list_open : Sequence[Fraction]
+        Contracts open at the start of each day, from D+1 to D+T, exact: a remainder too small
+        for a float is still open.
 
     Raises
     ------
     UncoveredPositionError
-        If the closeout does not fit the horizon, goes past the maturity, or takes more than a
-        day in a contract B3 closes with the optimised strategy.
+        If the closeout does not fit the horizon, goes past the maturity, takes more than a day
+        in a contract B3 closes with the optimised strategy, or reaches a liquidity transition
+        whose new limit is not given.
     """
     cls_future = cls_position.future
+    int_horizon = len(list_open)
+    int_last_day = sum(frac_open > 0 for frac_open in list_open)
+    int_change = cls_future.liquidity_transition_day or int_horizon + 1
     bool_one_day = int_last_day <= cls_future.minimum_closeout_day
     dict_problems = {
+        "the limit after the liquidity transition is unknown": (
+            cls_future.daily_liquidity_limit_after_transition is None
+            and int_last_day >= int_change
+        ),
         "does not close and settle within the scenarios' days": int_last_day >= int_horizon,
         "matures before the closeout ends": cls_future.days_to_maturity < int_last_day,
         "needs the optimised closeout": cls_future.optimized_closeout and not bool_one_day,
