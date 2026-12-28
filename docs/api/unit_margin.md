@@ -8,7 +8,9 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Nenhum número daqui foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+    Só a compra não liquidada e a liquidada foram comparadas com o simulador da B3
+    ([Validação](../validation.md#compra-nao-liquidada)). O resto ainda não
+    ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ## `MaximumMargin`
 
@@ -50,7 +52,8 @@ em cálculos separados. Exemplo em [Margem teórica bruta](theoretical_margin.md
 
 !!! warning "Compra não liquidada"
     O resultado pode ficar **abaixo** da margem da B3: a fórmula supõe que o recurso de liquidez cobre todo
-    o valor da venda. E o participante pode colateralizar as operações à vista no lugar do comitente, e
+    o valor da venda. **Sem esse recurso, a B3 pede o preço inteiro pago** ([Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264),
+    [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265) e [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304)). E o participante pode colateralizar as operações à vista no lugar do comitente, e
     então elas não entram na margem dele. Veja [Método](../method.md#m3-compra-a-vista-ainda-nao-liquidada).
 
 ```python

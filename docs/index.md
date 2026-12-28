@@ -44,7 +44,7 @@ se o investidor é pessoa física ou instituição.
 | Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
-| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto, sem conferência com o simulador |
+| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, só a [compra não liquidada](validation.md#compra-nao-liquidada) |
 | Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto, sem conferência com o simulador |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 

@@ -56,10 +56,32 @@ cenários completos.
 
 `unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
 com o exemplo de `USIM5` da Nota técnica (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
-de nocional como unidade). **Nada foi comparado com o simulador da B3.**
+de nocional como unidade).
+
+### Compra não liquidada
+
+Comparada com o simulador da B3 em 28/12/2026, com 1.000.000 de recurso de liquidez e 100 unidades. O valor é
+o `totalDeficitSurplus` da resposta, com o sinal trocado.
+
+| Posição | Simulador | `100 × max(preço − venda no pior cenário, 0)` |
+|---------|-----------|-----------------------------------------------|
+| `BOVA11` comprado a 130,00 | 0 | 0 |
+| `BOVA11` comprado a 164,69 | 2.964,42 | 2.964,42 |
+| `BOVA11` comprado a 170,00 | 3.495,42 | 3.495,42 |
+| `BOVA11` liquidado | 0 | 0 |
+| `PETR4` comprado a 50,00 | 2.127,20 | 2.127,20 |
+
+A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 135,0458 no `BOVA11` e 28,728 no
+`PETR4`.
+
+**Sem recurso de liquidez** o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
+`BOVA11`. A função não cobre esse caso.
+
+**Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
+O restante de `unit_margin` não foi comparado.
 
 ## Margem teórica bruta
 
 Testada com posições sintéticas e com o `USIM5` da Nota técnica. **A conferência com o simulador de margem da
 B3 ainda não foi feita**: um instrumento sozinho, comprado e vendido, para um futuro, uma opção, uma ação e um
-ETF, em dia útil. Acompanhe em [#23](https://github.com/guilhermegor/purecore-b3/issues/23).
+ETF, em dia útil. Só a compra não liquidada de um ativo foi conferida, acima. Acompanhe em [#23](https://github.com/guilhermegor/purecore-b3/issues/23).

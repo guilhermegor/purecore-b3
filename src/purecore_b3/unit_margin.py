@@ -2,8 +2,9 @@
 
 The file mixes two conventions: futures and options carry a loss, zero or negative, and stocks,
 ETFs and BDRs carry the liquidation value in the worst scenario, zero or positive. This module
-turns both into amounts that are zero or positive. Nothing here was compared with B3's simulator
-yet.
+turns both into amounts that are zero or positive. Of these rules, only the required margin of a
+purchase not yet settled, and of a settled one, was compared with B3's simulator
+(``docs/validation.md``).
 
 References
 ----------
@@ -141,6 +142,7 @@ def calculate_required_margin(
     A settled stock requires nothing and a borrowed one its whole liquidation value, principal
     included. A purchase not yet settled requires ``max(purchase_price - long_value, 0)``, which
     can be below B3's margin: it assumes that the liquidity resource covers the whole sale.
+    Without that resource B3 asks for the whole price paid (manual, p. 264, 265 and 304).
 
     Parameters
     ----------

@@ -125,6 +125,36 @@ def test_worst_scenario_loss(
     assert result.amount == Decimal(str_expected)
 
 
+@pytest.mark.parametrize(
+    ("str_holding", "obj_price", "str_expected"),
+    [
+        ("unsettled", Decimal("130"), "0"),
+        ("unsettled", Decimal("164.69"), "2964.42"),
+        ("unsettled", Decimal("170"), "3495.42"),
+        ("settled", None, "0"),
+    ],
+)
+def test_matches_the_simulator_of_2026_12_28(
+    *, str_holding: Holding, obj_price: Decimal | None, str_expected: str
+) -> None:
+    """Give B3's simulator amounts for 100 ``BOVA11`` with a liquidity resource.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    obj_price : Decimal or None
+        Purchase price.
+    str_expected : str
+        Margin of 100 units.
+    """
+    result = calculate_required_margin(
+        _row_of(_BOVA11), holding=str_holding, purchase_price=obj_price
+    )
+
+    assert result.amount * 100 == Decimal(str_expected)
+
+
 def test_borrowed_stock_of_the_technical_note() -> None:
     """Give the margin of B3's ``USIM5`` example: 6,950,000 for a notional of 5,000,000."""
     cls_margin = _row_of(("equity", "1", "0.61", "1.39"))
