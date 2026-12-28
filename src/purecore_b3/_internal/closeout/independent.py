@@ -222,13 +222,19 @@ def _replace_levels(
     Returns
     -------
     Scenarios
-        The same object when the contract has no independent factor.
+        The same object when the contract has no independent factor, and otherwise one with only
+        the contract's factors, because the constructor copies every matrix it receives.
     """
     set_names = _independent_names(cls_future)
     if not set_names:
         return cls_scenarios
-    dict_own = {str_name: dict_fixed[str_name] for str_name in set_names}
-    return Scenarios({**cls_scenarios.levels, **dict_own})
+    dict_own = {
+        str_name: cls_scenarios.levels[str_name]
+        for str_name in cls_future.risk_factors.values()
+        if str_name in cls_scenarios.levels
+    }
+    dict_own.update({str_name: dict_fixed[str_name] for str_name in set_names})
+    return Scenarios(dict_own)
 
 
 @type_checker
