@@ -24,13 +24,30 @@ import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.levels import copy_levels
-from purecore_b3._internal.utils.typing import TypeChecker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import (
     copy_risk_factor,
     require,
     store_fields,
     validate_fields,
 )
+
+
+@type_checker
+def _copy_day(int_day: int | None) -> int | None:
+    """Return an optional day as a plain integer.
+
+    Parameters
+    ----------
+    int_day : int | None
+        The day.
+
+    Returns
+    -------
+    int | None
+        The same day.
+    """
+    return None if int_day is None else int(int_day)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -65,6 +82,13 @@ class Future(metaclass=TypeChecker):
         The group's principal risk factor (PFR), such as ``"USD"``: any label, the same for
         contracts of the same PFR. ``None`` when unknown, and then the contract is taken to
         be in any group. Only for a contract with ``optimized_closeout``.
+    liquidity_transition_day : int | None
+        Day of the closeout, D+t, from which ``daily_liquidity_limit`` no longer holds: the
+        days to the first maturity minus B3's liquidity transition. ``1`` when it has already
+        happened and the limit is not updated. ``None`` when the limit holds on every day.
+    daily_liquidity_limit_after_transition : Decimal | None
+        The limit from that day on. ``None`` when unknown, and then a closeout that reaches
+        the day is refused.
     """
 
     symbol: str
@@ -78,6 +102,8 @@ class Future(metaclass=TypeChecker):
     near_maturity_days: int
     optimized_closeout: bool
     closeout_group: str | None = None
+    liquidity_transition_day: int | None = None
+    daily_liquidity_limit_after_transition: Decimal | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -95,6 +121,7 @@ class Future(metaclass=TypeChecker):
                 "minimum_closeout_day": int(self.minimum_closeout_day),
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
+                "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
             },
         )
         dict_valid = {
@@ -111,6 +138,17 @@ class Future(metaclass=TypeChecker):
             ),
             "closeout_group needs optimized_closeout": (
                 self.closeout_group is None or self.optimized_closeout
+            ),
+            "liquidity_transition_day must be positive": (
+                self.liquidity_transition_day is None or self.liquidity_transition_day > 0
+            ),
+            "daily_liquidity_limit_after_transition needs liquidity_transition_day": (
+                self.daily_liquidity_limit_after_transition is None
+                or self.liquidity_transition_day is not None
+            ),
+            "daily_liquidity_limit_after_transition must be zero or more, and finite": (
+                0 <= float(self.daily_liquidity_limit_after_transition or 0) < inf
+                and (self.daily_liquidity_limit_after_transition or 0) >= 0
             ),
         }
         for str_message, bool_valid in dict_valid.items():

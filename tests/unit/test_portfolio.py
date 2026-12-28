@@ -49,6 +49,8 @@ def dict_future() -> dict[str, object]:
         ("days_to_maturity", 0),
         ("near_maturity_days", -1),
         ("closeout_group", "USD"),
+        ("liquidity_transition_day", 0),
+        ("daily_liquidity_limit_after_transition", Decimal(1)),
     ],
 )
 def test_future_refuses_a_parameter_outside_its_range(
@@ -79,6 +81,30 @@ def test_future_refuses_a_blank_closeout_group(dict_future: dict[str, object]) -
     """
     dict_fields = {**dict_future, "optimized_closeout": True, "closeout_group": " "}
     with pytest.raises(ValueError, match="closeout_group cannot be blank"):
+        Future(**dict_fields)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "decimal_limit", [Decimal(-1), Decimal("-1e-400"), Decimal("NaN"), Decimal("Infinity")]
+)
+def test_future_refuses_a_broken_limit_after_the_transition(
+    *, dict_future: dict[str, object], decimal_limit: Decimal
+) -> None:
+    """The new limit has the range of the old one.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    decimal_limit : Decimal
+        A limit out of range.
+    """
+    dict_fields = {
+        **dict_future,
+        "liquidity_transition_day": 2,
+        "daily_liquidity_limit_after_transition": decimal_limit,
+    }
+    with pytest.raises(ValueError, match="after_transition must be zero or more"):
         Future(**dict_fields)  # type: ignore[arg-type]
 
 

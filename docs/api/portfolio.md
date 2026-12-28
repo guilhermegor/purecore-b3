@@ -10,7 +10,7 @@ o dicionário ou a matriz depois não altera o objeto.
 
 ## `Future`
 
-Um contrato futuro. Todos os campos são nomeados, e só `closeout_group` é opcional. A coluna da direita diz onde a B3
+Um contrato futuro. Todos os campos são nomeados, e só `closeout_group` e os dois da transição de liquidez são opcionais. A coluna da direita diz onde a B3
 publica o dado.
 
 | Campo | Descrição | Arquivo da B3 |
@@ -26,10 +26,16 @@ publica o dado.
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 | `closeout_group` | principal fator de risco (PFR) da estratégia otimizada, como `"USD"`; `None` se desconhecido | tabela de parâmetros do modelo de risco |
+| `liquidity_transition_day` | dia do encerramento, D+t, a partir do qual `daily_liquidity_limit` deixa de valer; `None` se vale sempre | parâmetros do modelo de risco, item 18 |
+| `daily_liquidity_limit_after_transition` | limite a partir desse dia; `None` se desconhecido | |
 
 `closeout_group` é um rótulo livre: use o mesmo para contratos do mesmo PFR. Sem ele, o contrato é
 tratado como se pudesse ser de qualquer grupo. Informá-lo num contrato sem `optimized_closeout`, ou em
 branco, levanta `ValueError`.
+
+Informe a transição nos contratos de DOL, WDO e DDI perto do primeiro vencimento: sem ela, o limite dado vale
+em todos os dias. O dia é o prazo do primeiro vencimento menos o da tabela de parâmetros, também no
+contrato do vencimento seguinte. Veja [Método, 1.5](../method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).
 
 Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `7` curva forward e
 `9` índice à vista.

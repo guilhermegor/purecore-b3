@@ -89,6 +89,26 @@ A estratégia é de um conjunto de instrumentos com o mesmo principal fator de r
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
 levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
+### 1.5 A transição de liquidez muda o limite perto do vencimento
+
+> "a transição de liquidez indica, para um dado contrato, quantos dias antes da data do seu primeiro
+> vencimento se inicia a transferência do limite de liquidez diária para o instrumento de vencimento
+> subsequente; o instrumento cuja liquidez tenha sido transferida também pode ter seu limite liquidez
+> diária atualizado na mesma data"
+>
+> [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)
+
+No exemplo, o primeiro vencimento do DOL vence em 5 dias e a transição é de 1:
+
+> "em D+4, o instrumento DOL 2º vencimento tem seu LLD alterado de 5.000 para 50.000 (LLD do instrumento
+> DOL 1º vencimento) e, neste exemplo, imediatamente após essa alteração, o instrumento DOL 1º vencimento
+> tem seu limite de liquidez diária alterado para zero."
+>
+> [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)
+
+A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
+contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
+
 ## 2. Fluxos de caixa
 
 Código: [`market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/market_risk.py).

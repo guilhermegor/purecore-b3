@@ -131,8 +131,8 @@ Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rola
 Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), usa as duas, então não descreve os parâmetros dessa tabela.
 
 **Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR, o instrumento de
-imunização e a transição de liquidez. A transição muda o limite diário perto do vencimento, e o pacote usa o
-`daily_liquidity_limit` recebido em todos os dias.
+imunização e a transição de liquidez. A transição muda o limite diário perto do vencimento e só é aplicada quando
+informada, como diz "A transição de liquidez é informada no contrato".
 
 **Regras que o texto do Manual deixa em aberto:**
 
@@ -145,6 +145,29 @@ imunização e a transição de liquidez. A transição muda o limite diário pe
 
 **Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
 `test_position_of_the_manual_that_outlasts_the_first_day_raises`.
+
+### A transição de liquidez é informada no contrato
+
+**O documento:** o limite passa ao vencimento seguinte alguns dias antes do primeiro vencimento, e quem o
+perde "também pode ter" o seu atualizado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). O arquivo
+`LD` de 23/12/2026 traz um limite por instrumento, sem a mudança.
+
+**Escolha:** dois campos opcionais, o dia D+t a partir do qual o limite muda e o limite novo. O dia vale
+para os dois contratos, o que perde e o que recebe. Sem o limite novo, o encerramento que chega a esse dia
+levanta `UncoveredPositionError`: o Manual não diz o valor, e o zero do exemplo é "neste exemplo"
+([p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)). Sem o dia, o cálculo é o mesmo de antes.
+
+**Descartado:** deduzir a transição do código de negociação, supor zero ou o limite antigo, e somar o limite
+transferido ao que o contrato já tinha (o exemplo troca 5.000 por 50.000).
+
+**Leitura que nenhum documento diz:** para o DDI, de prazo 2, o dia é o prazo do primeiro vencimento menos
+2. O exemplo só mostra o DOL, de prazo 1.
+
+**Limite:** o pacote não confere se quem chama informou a transição num contrato que a tem. Se ela já
+aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1.
+
+**Como conferir:** os testes com `liquidity_transition_day` em
+[`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
 
 ## Escolhas do pacote
 
