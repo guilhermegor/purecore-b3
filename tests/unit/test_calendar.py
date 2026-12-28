@@ -151,7 +151,10 @@ def test_a_date_with_a_time_raises() -> None:
 
 def test_importing_does_not_load_pandas() -> None:
     """Only a caller of the calendar module pays for the calendar library."""
-    str_code = "import sys, purecore_b3.core0; print('pandas' in sys.modules)"
+    str_code = (
+        f"import sys; sys.path.insert(0, {str(PATH_ROOT / 'src')!r}); "
+        "import purecore_b3.core0; print('pandas' in sys.modules)"
+    )
     cls_run = subprocess.run(  # noqa: S603 -- our own code in this interpreter
         [sys.executable, "-c", str_code],
         capture_output=True,
