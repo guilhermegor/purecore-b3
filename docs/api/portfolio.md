@@ -56,8 +56,13 @@ Os valores são **níveis**, não choques. Juro e custo de carregamento são fat
 falta até o vencimento, como `1.0133`, e não taxas anuais. O prazo de cada coluna vem de
 [`closeout_terms`](calendar.md), e não de `prazo de hoje - t`. `horizon` devolve o último dia.
 
+O fator é achado pelo nome, e juro, custo de carregamento e preço forward dependem do prazo: **contratos com
+vencimentos diferentes precisam de nomes diferentes**, ou um usa o fator do outro e a margem sai errada sem
+aviso. Por exemplo, `"juro DOLG27"` e `"juro DOLH27"`; o preço à vista `"dólar"` é um só para os dois.
+
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
-carregamento zero ou negativo levanta `ValueError`. Se ele já venceu, repita o último valor, que não entra na conta.
+carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do
+vencimento, repita o último valor, que é lido mas não soma ao risco.
 
 ## `RiskResult`
 

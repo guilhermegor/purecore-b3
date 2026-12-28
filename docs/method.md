@@ -172,3 +172,40 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
+
+## 5. Fator e preço no prazo do contrato
+
+Código: [`curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/curves.py).
+
+Esta seção cita a versão 1.22, de dezembro de 2026, do documento de fórmulas. As outras seções ainda citam a
+1.19 ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)).
+
+A B3 publica os cenários de taxa e de preço por vértice de curva. A fórmula de risco pede o valor no prazo
+do contrato:
+
+> "ao período e em fator, para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4)
+
+### 5.1 Taxa ao ano vira fator ao período
+
+Capitalização simples, `i × t / T + 1`, ou composta, `(1 + i)^(t / T)`. `T` é 252, com `t` em dias de saque,
+ou 360, com `t` em dias corridos. Abaixo do limite de cada fórmula (`i ≤ −T / t` na simples, `i ≤ −1` na
+composta) o fator é o valor mínimo.
+
+> "valor_mínimo = (10)−7"
+>
+> [Fórmulas 1.22, seção 6.3 b e c, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)
+
+### 5.2 Interpolação forward entre dois vértices
+
+`V = Vj × (Vj+1 / Vj)^((t − tj) / (tj+1 − tj))`, sobre o preço ou o fator, com os dias na base de
+interpolação da curva.
+
+> "Valor do Vértice no prazo j (preço ou fator ao período de acordo com a base da curva), imediatamente
+> anterior ao prazo-alvo"
+>
+> [Fórmulas 1.22, seção 6.4 a, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)
+
+Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
+[`test_curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py).

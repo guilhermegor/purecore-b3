@@ -14,6 +14,7 @@ nav:
       - Visão geral: api/index.md
       - core0: api/core0.md
       - Calendário: api/calendar.md
+      - Curvas: api/curves.md
       - Tipos: api/portfolio.md
       - Erros: api/errors.md
       - Índice de nomes: api/reference.md

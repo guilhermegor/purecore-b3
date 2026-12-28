@@ -27,6 +27,7 @@ nem chama sistema algum.
 ## Funcionalidades
 
 - **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
   ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja
