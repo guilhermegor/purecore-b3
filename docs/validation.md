@@ -37,6 +37,45 @@ O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas 
 **O que não fechou:** a mesma leitura não reproduz o preço do `INDG27` com a curva `FCYBR`. A causa ainda não
 é conhecida ([#12](https://github.com/guilhermegor/purecore-b3/issues/12)).
 
+## Volatilidade e nível do prêmio em 23/12/2026
+
+Superfície do arquivo
+[`CenariosTipoSuperficie261223.zip`](https://download.bmfbovespa.com.br/FTP/IPNv2/RISCO/CenariosTipoSuperficie261223.zip)
+contra os prêmios de referência da mesma sessão. O preço do ativo e o desconto saem da paridade entre
+compra e venda dos próprios prêmios, então o que se testa é a volatilidade. Os scripts baixam os arquivos e
+não são versionados.
+
+**Derivativos** (arquivo [`RE`](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_)), uma em cada
+três séries com prêmio a partir de 0,02:
+
+| Ativo | Fórmula | Séries | Diferença mediana (pacote − B3) | Erro relativo, 10% a 90% (prêmio ≥ 1) |
+|-------|---------|--------|---------------------------------|---------------------------------------|
+| `DOL` | 60 | 725 | −0,002 | −0,9% a +0,4% |
+| `WDO` | 60 | 39 | 0,000 | −0,3% a +0,4% |
+| `IDI` | 61 | 601 | +0,002 | −2,5% a +4,8% |
+| `D12` | 63 | 28 | +0,004 | 0,0% a +1,3% |
+| `D13` | 63 | 24 | −0,075 | −1,3% a +0,5% |
+| `D17` | 63 | 60 | +0,327 | −1,6% a +2,0% |
+| `D15` | 63 | 27 | −47,0 | −58% a 0% |
+| `D11` | 63 | 14 | +0,735 | 0% a +73% |
+| `BIT` | 61 | 29 | −14,0 | −28% a +0,1% |
+| `ETR` | 61 | 27 | −0,166 | −14% a −0,1% |
+| `SOL` | 61 | 24 | −0,006 | −29% a 0% |
+| `WDT` | 60 | 25 | +0,433 | −4% a +71% |
+
+Entre todas as 1.564 séries com prêmio a partir de 1, 76% ficam a menos de 1% da B3 e 90% a menos de 5%.
+As caudas do `IDI` vêm da superfície com 4 casas, onde as volatilidades são da ordem de 0,001. A diferença
+do `D15`, `D11`, `BIT`, `ETR`, `SOL` e `WDT` **não foi explicada**.
+
+**Ações e índices** (arquivo [`PE`](https://www.b3.com.br/pesquisapregao/download?filelist=PE261223.ex_)), em que
+a B3 também publica a volatilidade de cada série. Em 4.092 séries, pacote menos B3, em pontos de volatilidade:
+mediana −0,09; 10% a 90% de −2,9 a +0,6. Nas opções de compra, de 86% a 91% ficam a menos de 1 ponto. Nas de venda,
+só 49%: a B3 publica para a venda uma volatilidade diferente da compra de mesmo exercício (em 87% dos
+pares), e a superfície do CORE tem uma só. A diferença mediana de prêmio é de −R$ 0,009.
+
+Não foram conferidas: as americanas sobre futuro (`BGI`, `CCM` e outras), as fórmulas 65 e 69, e as
+superfícies dos cenários de risco, que não são públicas.
+
 ## Falta conferir
 
 O resultado completo ainda **não** foi comparado com o [simulador de margem](https://simulador.b3.com.br/)

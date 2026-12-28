@@ -141,11 +141,13 @@ def test_spline_is_the_natural_cubic_spline(*, point: float) -> None:
     )
 
 
-@pytest.mark.parametrize(("point", "value"), [(-1.0, 1.0), (9.0, 2.0)])
+@pytest.mark.parametrize(("point", "value"), [(-1.0, 1.0), (9.0, 2.0)], ids=["before", "after"])
 def test_spline_is_flat_beyond_the_ends(*, point: float, value: float) -> None:
-    """Page 99."""
+    """Page 99. The ends are neither the smallest nor the largest value."""
     arr_got = volatility._spline(
-        np.array([0.0, 1.0]), arr_values=np.array([1.0, 2.0]), arr_points=np.array([point])
+        np.array([0.0, 1.0, 2.0, 3.0]),
+        arr_values=np.array([1.0, 0.0, 3.0, 2.0]),
+        arr_points=np.array([point]),
     )
     assert arr_got[0] == value
 
@@ -158,6 +160,14 @@ def test_spline_stays_within_the_vertex_values() -> None:
         arr_points=np.array([1.5]),
     )
     assert arr_got[0] == 1.0
+
+
+def test_delta_discounts_the_carry() -> None:
+    """Page 70: ``exp(-c T) N(d1)``."""
+    arr_got = volatility._call_deltas(
+        _terms(1.0, carry=0.1, years=1.0), arr_volatilities=np.array([0.2])
+    )
+    assert arr_got[0] == pytest.approx(math.exp(-0.1))
 
 
 def test_flat_surface_gives_its_value() -> None:

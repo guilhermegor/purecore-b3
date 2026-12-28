@@ -227,6 +227,24 @@ No arquivo de [prêmios de referência de 23/12/2026](https://www.b3.com.br/pesq
 Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
 contra uma árvore binomial.
 
+## Volatilidade
+
+As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os testes estão em
+[`test_volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_volatility.py).
+
+| Ponto | O que o documento diz | O que o pacote faz, e por quê |
+|-------|----------------------|-------------------------------|
+| delta de uma opção de venda, p. 70 e 83 | `ΔG` com `φ`, que é negativo na venda | usa o delta de **compra** para as duas. A superfície vai de 0,01 a 0,99, e os prêmios de derivativos da B3 cumprem a paridade, o que pede uma só volatilidade por exercício. Conferido: ler a venda com o módulo do delta dela se afasta mais da B3 |
+| índice do spline no prazo, p. 80 | não diz se são dias corridos ou de saque | dias de saque, como o `T` das fórmulas. Os dados não separam as duas leituras, porque quase todo vencimento cai em um vértice |
+| volatilidade zero | a fórmula de prêmio a troca por 10⁻⁷, p. 38 | aceita zero na superfície (a do IDI tem zeros) e usa 10⁻⁷ no delta |
+| várias volatilidades servem | fica a de menor erro, p. 84 | segue o documento; só levanta se duas empatarem no menor erro |
+| `Q = 1.000`, p. 82 | define o passo para `151 < Q < 1.000`, `151` e `1.001`, e nunca para `1.000`, o máximo | levanta `UncoveredPositionError`. Exige um *smile* com quase 100 pontos de amplitude |
+| `P` e `Q` não inteiros, p. 80 e 82 | `Q` arredonda para cima; `P` não diz | `P` arredonda para baixo, para a partição não passar do último delta |
+
+**Cenários:** a superfície é "para o cenário de risco analisado". O arquivo público
+`CenariosTipoSuperficie261223.zip` traz só o cenário 1, no dia 0. As superfícies dos cenários de risco terão
+que entrar como argumento.
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |
