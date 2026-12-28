@@ -45,36 +45,50 @@ contra os prêmios de referência da mesma sessão. O preço do ativo e o descon
 compra e venda dos próprios prêmios, então o que se testa é a volatilidade. Os scripts baixam os arquivos e
 não são versionados.
 
-**Derivativos** (arquivo [`RE`](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_)), uma em cada
-três séries com prêmio a partir de 0,02:
+**Derivativos** (arquivo [`RE`](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_)), todas as
+séries com prêmio a partir de 0,02. A tabela mostra as de prêmio a partir de 1. Nas americanas sobre
+futuro, o preço do futuro é o de referência do arquivo `MT`.
 
-| Ativo | Fórmula | Séries | Diferença mediana (pacote − B3) | Erro relativo, 10% a 90% (prêmio ≥ 1) |
-|-------|---------|--------|---------------------------------|---------------------------------------|
-| `DOL` | 60 | 725 | −0,002 | −0,9% a +0,4% |
-| `WDO` | 60 | 39 | 0,000 | −0,3% a +0,4% |
-| `IDI` | 61 | 601 | +0,002 | −2,5% a +4,8% |
-| `D12` | 63 | 28 | +0,004 | 0,0% a +1,3% |
-| `D13` | 63 | 24 | −0,075 | −1,3% a +0,5% |
-| `D17` | 63 | 60 | +0,327 | −1,6% a +2,0% |
-| `D15` | 63 | 27 | −47,0 | −58% a 0% |
-| `D11` | 63 | 14 | +0,735 | 0% a +73% |
-| `BIT` | 61 | 29 | −14,0 | −28% a +0,1% |
-| `ETR` | 61 | 27 | −0,166 | −14% a −0,1% |
-| `SOL` | 61 | 24 | −0,006 | −29% a 0% |
-| `WDT` | 60 | 25 | +0,433 | −4% a +71% |
+| Ativo | Fórmula | Séries | Diferença mediana (pacote − B3) | Erro relativo, 10% a 90% |
+|-------|---------|--------|---------------------------------|--------------------------|
+| `DOL` | 60 | 2.156 | −0,018 | −0,9% a +0,4% |
+| `WDO` | 60 | 114 | 0,000 | −0,4% a +0,4% |
+| `IDI` | 61 | 1.790 | +0,002 | −2,2% a +5,0% |
+| `BGI` | 65 | 594 | +0,050 | −0,3% a +1,7% |
+| `CCM` | 65 | 578 | +0,069 | +0,5% a +4,9% |
+| `ETH` | 65 | 21 | +0,176 | −2,7% a +2,4% |
+| `GLD` | 69 | 110 | +0,642 | −4,6% a +2,3% |
+| `ICF` | 69 | 137 | +0,310 | +0,2% a +3,0% |
+| `SJC` | 69 | 181 | +0,020 | +0,7% a +7,1% |
+| `ISP` | 69 | 106 | −1,116 | −14% a +1% |
+| `D12` | 63 | 80 | +0,005 | 0% a +1,3% |
+| `D13` | 63 | 72 | −0,005 | −1,2% a +0,6% |
+| `D17` | 63 | 176 | +0,362 | −3% a +2,1% |
+| `D11` | 63 | 42 | +0,735 | 0% a +173% |
+| `D15` | 63 | 78 | −51,0 | −64% a 0% |
+| `BIT` | 61 | 82 | −13,7 | −36% a +0,1% |
+| `ETR` | 61 | 76 | −0,151 | −37% a 0% |
+| `SOL` | 61 | 68 | −0,006 | −24% a 0% |
+| `WDT` | 60 | 70 | +0,79 | −4% a +90% |
 
-Entre todas as 1.564 séries com prêmio a partir de 1, 76% ficam a menos de 1% da B3 e 90% a menos de 5%.
-As caudas do `IDI` vêm da superfície com 4 casas, onde as volatilidades são da ordem de 0,001. A diferença
-do `D15`, `D11`, `BIT`, `ETR`, `SOL` e `WDT` **não foi explicada**.
+Entre as 6.046 séries com prêmio a partir de 1, 68% ficam a menos de 1% da B3 e 90% a menos de 5%. As caudas
+do `IDI` vêm da superfície com 4 casas, onde as volatilidades são da ordem de 0,001. As do `D15`, `D11`,
+`ISP`, `BIT`, `ETR`, `SOL` e `WDT` **não foram explicadas**.
+
+**Americanas sobre futuro: o prêmio de referência da B3 é o europeu.** Com a mesma volatilidade, a fórmula
+`62` (Black) fica a menos de 1% da B3 em 81% das séries, e a `65` (americana) em 44%. Os desvios medianos da
+`65` (`CCM` +2,6%, `SJC` +2,1%, `ICF` +1,0%) viram 0,2% ou menos com a `62`. O pacote mantém a `65`, que é a que
+o documento do CORE manda usar no risco.
 
 **Ações e índices** (arquivo [`PE`](https://www.b3.com.br/pesquisapregao/download?filelist=PE261223.ex_)), em que
-a B3 também publica a volatilidade de cada série. Em 4.092 séries, pacote menos B3, em pontos de volatilidade:
-mediana −0,09; 10% a 90% de −2,9 a +0,6. Nas opções de compra, de 86% a 91% ficam a menos de 1 ponto. Nas de venda,
-só 49%: a B3 publica para a venda uma volatilidade diferente da compra de mesmo exercício (em 87% dos
-pares), e a superfície do CORE tem uma só. A diferença mediana de prêmio é de −R$ 0,009.
+a B3 também publica a volatilidade de cada série. Em 28.636 séries (as que têm o preço do ativo pela
+paridade, de 54.668), pacote menos B3, em pontos de volatilidade: mediana −0,08; 10% a 90% de −2,9 a +0,6. Nas
+opções de compra, de 87% a 91% ficam a menos de 1 ponto. Nas de venda, só 49%: a B3 publica para a venda uma
+volatilidade diferente da compra de mesmo exercício (em 87% dos pares), e a superfície do CORE tem uma só. A
+diferença mediana de prêmio é de −R$ 0,009.
 
-Não foram conferidas: as americanas sobre futuro (`BGI`, `CCM` e outras), as fórmulas 65 e 69, e as
-superfícies dos cenários de risco, que não são públicas.
+Seis séries reais foram recusadas porque duas volatilidades empatam. Não foram conferidas as superfícies
+dos cenários de risco, que não são públicas.
 
 ## Falta conferir
 
