@@ -49,6 +49,12 @@ A equação 3.7 é `PA = IBVliq × (1 + TPre)^(DU/252) / (1 + CYI)^(DU/252)`, on
 liquidação do Ibovespa". No vencimento, o Ibovespa de liquidação é a média dos valores do índice a cada 30
 segundos nas últimas três horas, sem o call de fechamento ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 71](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=71)).
 
+`DU` é o "número de dias de saque entre a data de cálculo e a data de vencimento"
+([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 69](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=69)), os dias úteis da
+taxa e não as sessões de negociação. Para o `INDG27` em 23/12/2026, o arquivo de instrumentos
+[`IN`](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip) traz 36 em `WDRWL_DAYS` e 34 em
+`WRKG_DAYS`; a conta usa 36.
+
 | Número | De onde vem, em 23/12/2026 |
 |--------|----------------------------|
 | valor de liquidação, 166.675 | [`IR`](https://www.b3.com.br/pesquisapregao/download?filelist=IR261223.zip), `SttlmVal` do `IBOV` |
