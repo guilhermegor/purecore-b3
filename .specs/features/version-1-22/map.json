@@ -1,0 +1,583 @@
+{
+ "never_moved": {
+  "2.2 f": "removed: formula 4 (gold) is not in 1.22",
+  "3.1 e": "removed: formula 4 (gold) is not in 1.22",
+  "p. 56-57": "cited in 1.19 on purpose: feat/10-otc keeps the 1.19 barrier variables"
+ },
+ "items": [
+  {
+   "old": "2.2 c",
+   "old_pages": [
+    4,
+    4
+   ],
+   "new": "2.2 c",
+   "new_pages": [
+    4,
+    4
+   ],
+   "title": "Risco de contratos futuros de taxa de câmbio (1)",
+   "new_title": "Risco de contratos futuros de taxa de câmbio (1)"
+  },
+  {
+   "old": "2.2 d",
+   "old_pages": [
+    5,
+    5
+   ],
+   "new": "2.2 d",
+   "new_pages": [
+    5,
+    5
+   ],
+   "title": "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)",
+   "new_title": "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)"
+  },
+  {
+   "old": "2.2 e",
+   "old_pages": [
+    5,
+    5
+   ],
+   "new": "2.2 e",
+   "new_pages": [
+    5,
+    5
+   ],
+   "title": "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)",
+   "new_title": "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)"
+  },
+  {
+   "old": "2.2 g",
+   "old_pages": [
+    6,
+    6
+   ],
+   "new": "2.2 f",
+   "new_pages": [
+    5,
+    6
+   ],
+   "title": "Risco de contratos futuros de dívida externa (5)",
+   "new_title": "Risco de contratos futuros de dívida externa (5)"
+  },
+  {
+   "old": "2.2 h",
+   "old_pages": [
+    6,
+    6
+   ],
+   "new": "2.2 g",
+   "new_pages": [
+    6,
+    6
+   ],
+   "title": "Risco de contratos futuros de taxa de juro – DI1 (6)",
+   "new_title": "Risco de contratos futuros de taxa de juros – DI1 (6)"
+  },
+  {
+   "old": "2.2 i",
+   "old_pages": [
+    7,
+    7
+   ],
+   "new": "2.2 h",
+   "new_pages": [
+    6,
+    7
+   ],
+   "title": "Risco de contratos futuros de taxa de juro – OC1 (16)",
+   "new_title": "Risco de contratos futuros de taxa de juros – OC1 (16)"
+  },
+  {
+   "old": "2.2 j",
+   "old_pages": [
+    7,
+    8
+   ],
+   "new": "2.2 k",
+   "new_pages": [
+    8,
+    8
+   ],
+   "title": "Risco de contratos futuros de cupom cambial – DDI (7)",
+   "new_title": "Risco de contratos futuros de cupom cambial – DDI (7)"
+  },
+  {
+   "old": "2.2 k",
+   "old_pages": [
+    8,
+    8
+   ],
+   "new": "2.2 l",
+   "new_pages": [
+    8,
+    9
+   ],
+   "title": "Risco de contratos futuros de swap de cupom cambial – SCC (13)",
+   "new_title": "Risco de contratos futuros de swap de cupom cambial – SCC (13)"
+  },
+  {
+   "old": "2.2 l",
+   "old_pages": [
+    8,
+    9
+   ],
+   "new": "2.2 m",
+   "new_pages": [
+    9,
+    9
+   ],
+   "title": "Risco de contratos futuros de cupom cambial – DCO (17)",
+   "new_title": "Risco de contratos futuros de cupom cambial – DCO (17)"
+  },
+  {
+   "old": "2.2 m",
+   "old_pages": [
+    9,
+    10
+   ],
+   "new": "2.2 n",
+   "new_pages": [
+    10,
+    11
+   ],
+   "title": "Risco de contratos futuros de swap de cupom cambial – SCS (18)",
+   "new_title": "Risco de contratos futuros de swap de cupom cambial – SCS (18)"
+  },
+  {
+   "old": "2.2 n",
+   "old_pages": [
+    10,
+    11
+   ],
+   "new": "2.2 o",
+   "new_pages": [
+    11,
+    11
+   ],
+   "title": "Risco de contratos futuros de índice (8)",
+   "new_title": "Risco de contratos futuros de índice (8)"
+  },
+  {
+   "old": "2.2 o",
+   "old_pages": [
+    11,
+    11
+   ],
+   "new": "2.2 p",
+   "new_pages": [
+    11,
+    12
+   ],
+   "title": "Risco de contratos futuros de cupom de inflação (9)",
+   "new_title": "Risco de contratos futuros de cupom de inflação (9)"
+  },
+  {
+   "old": "2.2 p",
+   "old_pages": [
+    11,
+    12
+   ],
+   "new": "2.2 q",
+   "new_pages": [
+    12,
+    12
+   ],
+   "title": "Risco de contratos futuros com base em curvas Forward (10)",
+   "new_title": "Risco de contratos futuros com base em curvas Forward (10)"
+  },
+  {
+   "old": "2.2 q",
+   "old_pages": [
+    12,
+    12
+   ],
+   "new": "2.2 r",
+   "new_pages": [
+    12,
+    12
+   ],
+   "title": "Risco de contratos futuros com base em curvas Forward com spread (12)",
+   "new_title": "Risco de contratos futuros com base em curvas Forward com spread (12)"
+  },
+  {
+   "old": "2.2 r",
+   "old_pages": [
+    12,
+    13
+   ],
+   "new": "2.2 s",
+   "new_pages": [
+    13,
+    13
+   ],
+   "title": "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)",
+   "new_title": "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)"
+  },
+  {
+   "old": "2.2 s",
+   "old_pages": [
+    13,
+    13
+   ],
+   "new": "2.2 t",
+   "new_pages": [
+    13,
+    13
+   ],
+   "title": "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)",
+   "new_title": "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)"
+  },
+  {
+   "old": "2.2 t",
+   "old_pages": [
+    13,
+    13
+   ],
+   "new": "2.2 u",
+   "new_pages": [
+    14,
+    14
+   ],
+   "title": "Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)",
+   "new_title": "Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)"
+  },
+  {
+   "old": "2.2 u",
+   "old_pages": [
+    13,
+    14
+   ],
+   "new": "2.2 v",
+   "new_pages": [
+    14,
+    14
+   ],
+   "title": "Risco de contratos padronizados a termo de metais (19)",
+   "new_title": "Risco de contratos padronizados a termo de metais (19)"
+  },
+  {
+   "old": "2.2 v",
+   "old_pages": [
+    14,
+    14
+   ],
+   "new": "2.2 w",
+   "new_pages": [
+    14,
+    15
+   ],
+   "title": "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação di-",
+   "new_title": "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação"
+  },
+  {
+   "old": "2.2 w",
+   "old_pages": [
+    14,
+    15
+   ],
+   "new": "2.2 x",
+   "new_pages": [
+    15,
+    15
+   ],
+   "title": "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação in-",
+   "new_title": "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação"
+  },
+  {
+   "old": "3.1 a",
+   "old_pages": [
+    32,
+    32
+   ],
+   "new": "3.1 a",
+   "new_pages": [
+    33,
+    33
+   ],
+   "title": "Fórmula Geral para apreçamento de contratos futuros",
+   "new_title": "Fórmula Geral para apreçamento de contratos futuros"
+  },
+  {
+   "old": "3.1 b",
+   "old_pages": [
+    32,
+    32
+   ],
+   "new": "3.1 b",
+   "new_pages": [
+    33,
+    33
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de taxa de câmbio",
+   "new_title": "Fórmula para apreçamento de contratos futuros de taxa de câmbio"
+  },
+  {
+   "old": "3.1 c",
+   "old_pages": [
+    32,
+    32
+   ],
+   "new": "3.1 c",
+   "new_pages": [
+    33,
+    33
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta (relação direta)",
+   "new_title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta (relação direta)"
+  },
+  {
+   "old": "3.1 d",
+   "old_pages": [
+    33,
+    33
+   ],
+   "new": "3.1 d",
+   "new_pages": [
+    34,
+    34
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta (relação inversa)",
+   "new_title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta (relação inversa)"
+  },
+  {
+   "old": "3.1 f",
+   "old_pages": [
+    33,
+    33
+   ],
+   "new": "3.1 e",
+   "new_pages": [
+    34,
+    34
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de dívida externa",
+   "new_title": "Fórmula para apreçamento de contratos futuros de dívida externa"
+  },
+  {
+   "old": "3.1 g",
+   "old_pages": [
+    33,
+    34
+   ],
+   "new": "3.1 f",
+   "new_pages": [
+    34,
+    34
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de taxa de juro",
+   "new_title": "Fórmula para apreçamento de contratos futuros de taxa de juros"
+  },
+  {
+   "old": "3.1 h",
+   "old_pages": [
+    34,
+    34
+   ],
+   "new": "3.1 g",
+   "new_pages": [
+    34,
+    35
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de taxa de juro – DI1",
+   "new_title": "Fórmula para apreçamento de contratos futuros de taxa de juros – DI1"
+  },
+  {
+   "old": "3.1 i",
+   "old_pages": [
+    34,
+    34
+   ],
+   "new": "3.1 h",
+   "new_pages": [
+    35,
+    35
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de taxa de juro – OC1",
+   "new_title": "Fórmula para apreçamento de contratos futuros de taxa de juros – OC1"
+  },
+  {
+   "old": "3.1 j",
+   "old_pages": [
+    34,
+    34
+   ],
+   "new": "3.1 j",
+   "new_pages": [
+    35,
+    35
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de cupom cambial – DDI",
+   "new_title": "Fórmula para apreçamento de contratos futuros de cupom cambial – DDI"
+  },
+  {
+   "old": "3.1 k",
+   "old_pages": [
+    34,
+    35
+   ],
+   "new": "3.1 k",
+   "new_pages": [
+    35,
+    36
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de swap de cupom cambial – SCC",
+   "new_title": "Fórmula para apreçamento de contratos futuros de swap de cupom cambial – SCC"
+  },
+  {
+   "old": "3.1 l",
+   "old_pages": [
+    35,
+    35
+   ],
+   "new": "3.1 l",
+   "new_pages": [
+    36,
+    36
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de cupom cambial – DCO",
+   "new_title": "Fórmula para apreçamento de contratos futuros de cupom cambial – DCO"
+  },
+  {
+   "old": "3.1 m",
+   "old_pages": [
+    35,
+    35
+   ],
+   "new": "3.1 m",
+   "new_pages": [
+    36,
+    36
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de swap de cupom cambial – SCS",
+   "new_title": "Fórmula para apreçamento de contratos futuros de swap de cupom cambial – SCS"
+  },
+  {
+   "old": "3.1 n",
+   "old_pages": [
+    35,
+    36
+   ],
+   "new": "3.1 n",
+   "new_pages": [
+    36,
+    36
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de índice",
+   "new_title": "Fórmula para apreçamento de contratos futuros de índice"
+  },
+  {
+   "old": "3.1 o",
+   "old_pages": [
+    36,
+    36
+   ],
+   "new": "3.1 o",
+   "new_pages": [
+    37,
+    37
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros de cupom de inflação",
+   "new_title": "Fórmula para apreçamento de contratos futuros de cupom de inflação"
+  },
+  {
+   "old": "3.1 p",
+   "old_pages": [
+    36,
+    36
+   ],
+   "new": "3.1 p",
+   "new_pages": [
+    37,
+    37
+   ],
+   "title": "Fórmula Geral para apreçamento de contratos futuros com base em curvas forward",
+   "new_title": "Fórmula Geral para apreçamento de contratos futuros com base em curvas forward"
+  },
+  {
+   "old": "3.1 q",
+   "old_pages": [
+    36,
+    36
+   ],
+   "new": "3.1 q",
+   "new_pages": [
+    37,
+    37
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta com base em curvas",
+   "new_title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta com base em curvas"
+  },
+  {
+   "old": "3.1 r",
+   "old_pages": [
+    36,
+    37
+   ],
+   "new": "3.1 r",
+   "new_pages": [
+    37,
+    38
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta com base em curvas",
+   "new_title": "Fórmula para apreçamento de contratos futuros com taxa de câmbio composta com base em curvas"
+  },
+  {
+   "old": "3.1 s",
+   "old_pages": [
+    37,
+    37
+   ],
+   "new": "3.1 s",
+   "new_pages": [
+    38,
+    38
+   ],
+   "title": "Fórmula para apreçamento de contratos futuros com base em curvas forward com spread",
+   "new_title": "Fórmula para apreçamento de contratos futuros com base em curvas forward com spread"
+  },
+  {
+   "old": "3.5 d",
+   "old_pages": [
+    57,
+    58
+   ],
+   "new": "3.5 d",
+   "new_pages": [
+    58,
+    59
+   ],
+   "title": "Fórmula para apreçamento de opções flexíveis com uma barreira simples e uma Knock-in",
+   "new_title": "Fórmula para apreçamento de opções flexíveis com uma barreira simples e uma Knock-in"
+  },
+  {
+   "old": "7.1 a",
+   "old_pages": [
+    88,
+    88
+   ],
+   "new": "6.2 a",
+   "new_pages": [
+    92,
+    92
+   ],
+   "title": "Distribuição Normal Padrão Univariada Acumulada",
+   "new_title": "Distribuição Normal Padrão Univariada Acumulada"
+  },
+  {
+   "old": "7.1 c",
+   "old_pages": [
+    88,
+    91
+   ],
+   "new": "6.2 c",
+   "new_pages": [
+    92,
+    95
+   ],
+   "title": "Distribuição Normal Padrão Bivariada Acumulada",
+   "new_title": "Distribuição Normal Padrão Bivariada Acumulada"
+  }
+ ]
+}

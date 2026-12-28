@@ -34,6 +34,8 @@ Page is the PDF page, which is also the printed one.
 | 2.2 v | 14 | 2.2 w | 14-15 | Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação |
 | 2.2 w | 14-15 | 2.2 x | 15 | Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação |
 
+| 2.2 f | 5 | **removed** | - | Gold futures, formula 4: stays cited in 1.19, never moved |
+
 ## Pricing formulas, sections 3.1 and 3.5
 
 | 1.19 item | 1.19 page | 1.22 item | 1.22 page | Title in 1.22 |
@@ -57,6 +59,8 @@ Page is the PDF page, which is also the printed one.
 | 3.1 r | 36-37 | 3.1 r | 37-38 | Fórmula para apreçamento de contratos futuros com taxa de câmbio composta com base em curvas |
 | 3.1 s | 37 | 3.1 s | 38 | Fórmula para apreçamento de contratos futuros com base em curvas forward com spread |
 | 3.5 d | 57-58 | 3.5 d | 58-59 | Fórmula para apreçamento de opções flexíveis com uma barreira simples e uma Knock-in |
+
+| 3.1 e | 33 | **removed** | - | Gold futures price, formula 4: stays cited in 1.19, never moved |
 
 ## Distributions (section 7.1 in 1.19, section 6.2 in 1.22)
 
@@ -114,7 +118,7 @@ found on 2026-12-28. "Branches" counts how many of the 19 carry the citation.
 | seção 3.1 r, p. 36-37 | 3.1 r, p. 37-38 | same | 3 |
 | seção 3.1 r, p. 37 | 3.1 r, p. 38 | same | 3 |
 | seção 3.1 s, p. 37 | 3.1 s, p. 38 | same | 3 |
-| p. 56-57 | stays on 1.19 (1.22 has it at p. 57-58) | **changed** | 1 |
+| p. 56-57 | cited in 1.19 on purpose, never moved (1.22 has it at p. 57-58) | **changed** | 1 |
 | seção 7.1 a, p. 88 | 6.2 a, p. 92 | same | 8 |
 | seção 7.1 c, p. 89 | 6.2 c, p. 93 | same | 8 |
 
@@ -140,15 +144,15 @@ The `MP` file (instrument group to risk formula) of 18, 21, 22 and 23 December 2
 the `AI` file has no instrument to list for it. The gold futures that traded (`GLDG27` among them)
 are formula 11.
 
-**Recommendation:** remove formula 4 from the package, so that a position carrying it raises
-`UncoveredPositionError`. B3 no longer defines it, nothing uses it, and keeping it means one
-formula calculated from a withdrawn document. The alternative is to keep it with a 1.19 citation,
-which is what the script leaves in place until the choice is made. Not checked: sessions before
-18 December.
+**Decided:** formula 4 goes out of the package, and a contract with it raises
+`UncoveredPositionError`. The work on the remaining futures formulas (#7) removes it in its next
+pull request. Until then the script leaves its two links on 1.19 and labels them as 1.19. Not
+checked: sessions before 18 December.
 
 ## Applying the map
 
-The script is not in the repository. It runs once, after the open pull requests are on `main`. Run
+`apply.py` and `map.json`, next to this note, leave the repository in the commit that applies the
+map. `apply.py <root>` is a dry run, and `--write` changes the files. It runs once, after the open pull requests are on `main`. Run
 on copies of `main` and of 14 branches, it moved three files (`docs/method.md`, `docs/decisions.md` and
 `market_risk.py`), and `mkdocs build --strict` passed on the moved copy of `main`. It stops on a
 citation it does not know.
