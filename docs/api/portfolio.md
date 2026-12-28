@@ -63,7 +63,8 @@ aviso. Por exemplo, `"juro DOLG27"` e `"juro DOLH27"`; o preço à vista `"dóla
     A coluna `t` é a `t`-ésima sessão de negociação da B3, e o prazo de uma taxa nessa coluna é contado
     em dias úteis a partir da data dessa sessão, não `prazo de hoje - t`. Depois de 23/12/2026, de D+1
     a D+10, já passaram 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12 dias úteis, porque 24/12 e 31/12 não têm
-    sessão. O pacote não conhece o calendário. Ver [Decisões](../decisions.md).
+    sessão. É uma leitura, que nenhum documento da B3 escreve, e o pacote não conhece o
+    calendário. Ver [Decisões](../decisions.md).
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
 carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do

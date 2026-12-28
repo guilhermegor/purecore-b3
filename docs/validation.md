@@ -52,8 +52,8 @@ sintéticas. O simulador não informa a data da sessão. Fora o dólar, os valor
 margens para estes instrumentos).
 
 O teste [`test_margin_simulator.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/integration/test_margin_simulator.py) repete as relações que não
-dependem da sessão. Ele é pulado enquanto o `integrations-b3`, que não é dependência do pacote, não
-está instalado.
+dependem da sessão. Ele chama a B3, por isso só roda com `PURECORE_B3_SIMULATOR=1` e o `integrations-b3`,
+que não é dependência do pacote, instalado.
 
 ### Um instrumento sozinho
 
@@ -169,9 +169,9 @@ que ±0,00005 nas taxas dos cenários pode mover. `n` é o prazo de hoje em dias
 69 margens e foi abandonada: com o prazo certo, a fórmula 6 como está escrita reproduz todas. Não é
 preciso mudar a fórmula.
 
-**Por que `n - t - 1` também dá 84, e onde erra.** Depois de 23/12, D+1 e D+2 estão a 2 e 3 dias úteis,
-o mesmo que `t + 1`. A partir de D+4 o calendário dá um dia a mais (6, e não 5). Nas margens de 4 a 10
-dias de encerramento, o calendário reproduz 574 de 574, e `n - t - 1`, 139 de 576.
+**Por que `n - t - 1` também dá 84, e onde erra.** Depois de 23/12, D+1, D+2 e D+3 estão a 2, 3 e 4 dias
+úteis, o mesmo que `t + 1`. A partir de D+4 o calendário dá um dia a mais (6, e não 5). Nas 574 margens
+de 4 a 10 dias de encerramento, o calendário reproduz 574, e `n - t - 1`, 138.
 
 ### Todas as sessões de dezembro de 2026
 

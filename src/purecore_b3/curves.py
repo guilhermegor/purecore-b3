@@ -96,7 +96,8 @@ def interpolate_curve(
         ``t``-th trading session after the calculation date, and its term is counted from the date
         of that session, so a business day with no session counts too. After 2026-12-23 a contract
         26 business days from maturity takes ``[26, 24, 23, 22, 20]``, not
-        ``[26, 25, 24, 23, 22]``.
+        ``[26, 25, 24, 23, 22]``. This is a reading that no B3 document states: see
+        ``docs/decisions.md``.
 
     Returns
     -------

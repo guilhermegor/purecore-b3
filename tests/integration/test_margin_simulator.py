@@ -1,14 +1,15 @@
 """Behaviour of B3's public margin simulator that the package's rules rest on.
 
-Skipped unless ``integrations-b3`` is installed: it is not a dependency of this package, so
-installing it is the opt-in to reach the network. B3 answers on business days only. The amounts
-change with each session, so the tests hold relations; the numbers of one session are in
-``docs/validation.md``.
+These tests reach B3, so they run only with ``PURECORE_B3_SIMULATOR=1`` and ``integrations-b3``
+installed: it is not a dependency of this package. B3 may refuse outside business days, and a
+refusal fails the test. The amounts change with each session, so the tests hold relations; the
+numbers of one session are in ``docs/validation.md``.
 """
 
 from __future__ import annotations
 
 from decimal import Decimal
+import os
 import time
 
 import pytest
@@ -16,7 +17,13 @@ import pytest
 
 simulator = pytest.importorskip("integrations_b3.margin_simulator")
 
-pytestmark = pytest.mark.allow_network
+pytestmark = [
+    pytest.mark.allow_network,
+    pytest.mark.skipif(
+        os.environ.get("PURECORE_B3_SIMULATOR") != "1",
+        reason="set PURECORE_B3_SIMULATOR=1 to call B3's simulator",
+    ),
+]
 
 _RESOURCE = 1_000_000
 _PRICE = Decimal(10_000)
@@ -51,25 +58,29 @@ def _calculate(
     )
 
 
-def _index_symbols() -> tuple[str, str]:
-    """Return an ``IND`` and a ``WIN`` of the same maturity that the simulator accepts.
+def _index_symbols() -> tuple[object, str, str]:
+    """Return the reference data with an ``IND`` and a ``WIN`` of its nearest common maturity.
 
     Returns
     -------
-    tuple[str, str]
-        The two trading codes.
+    tuple[object, str, str]
+        The ``ReferenceData`` and the two trading codes.
     """
+    cls_reference = simulator.fetch_reference_data()
     set_symbols = {
-        str_symbol
-        for cls_group in simulator.fetch_reference_data().groups
-        for str_symbol in cls_group.symbols
+        str_symbol for cls_group in cls_reference.groups for str_symbol in cls_group.symbols
     }
-    str_maturity = min(
+    set_maturities = {
         str_symbol[3:]
         for str_symbol in set_symbols
         if str_symbol.startswith("IND") and f"WIN{str_symbol[3:]}" in set_symbols
-    )
-    return f"IND{str_maturity}", f"WIN{str_maturity}"
+    }
+    str_maturity = min(
+        set_maturities,
+        key=lambda str_code: (str_code[1:], "FGHJKMNQUVXZ".index(str_code[0])),
+        default="",
+    ) or pytest.fail("no IND and WIN of the same maturity in the reference data")
+    return cls_reference, f"IND{str_maturity}", f"WIN{str_maturity}"
 
 
 def test_settled_long_stock_requires_nothing() -> None:
@@ -85,7 +96,7 @@ def test_unsettled_purchase_without_resource_requires_the_whole_payment() -> Non
 
 
 def test_resource_leaves_only_the_loss_of_an_unsettled_purchase() -> None:
-    """With enough resource, the price difference alone stays: it grows one for one."""
+    """With enough resource, less than the payment stays, and it grows one for one."""
     cls_reference = simulator.fetch_reference_data()
     list_deficits = [
         _calculate(
@@ -98,7 +109,10 @@ def test_resource_leaves_only_the_loss_of_an_unsettled_purchase() -> None:
         for decimal_price in (_PRICE, _PRICE + 10)
     ]
 
-    assert round(list_deficits[0] - list_deficits[1], 2) == Decimal(1000)
+    assert (
+        -list_deficits[0] < 100 * _PRICE,
+        round(list_deficits[0] - list_deficits[1], 2),
+    ) == (True, Decimal(1000))
 
 
 def test_resource_removes_the_part_of_the_payment_it_covers() -> None:
@@ -121,13 +135,14 @@ def test_resource_removes_the_part_of_the_payment_it_covers() -> None:
 
 def test_long_of_an_index_offsets_five_minis() -> None:
     """One ``IND`` contract bought and five ``WIN`` sold of the same maturity net to nothing."""
-    symbols = _index_symbols()
+    cls_reference, str_index, str_mini = _index_symbols()
     time.sleep(3)
     cls_result = simulator.calculate_risk(
         [
-            simulator.RiskPosition(symbols[0], long_quantity=1),
-            simulator.RiskPosition(symbols[1], short_quantity=5),
-        ]
+            simulator.RiskPosition(str_index, long_quantity=1),
+            simulator.RiskPosition(str_mini, short_quantity=5),
+        ],
+        reference_data=cls_reference,
     )
 
     assert cls_result.risk_without_collateral == 0

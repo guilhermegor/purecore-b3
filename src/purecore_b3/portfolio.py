@@ -56,7 +56,8 @@ class Future(metaclass=TypeChecker):
     minimum_closeout_day : int
         First day of the closeout on which the contract can be traded.
     days_to_maturity : int
-        Business days until the contract matures.
+        Trading sessions until the contract matures, not business days of the rate. This is a
+        reading that no B3 document states: see ``docs/decisions.md``.
     near_maturity_days : int
         A contract this close to maturity, or closer, is also left out in a second calculation.
     optimized_closeout : bool
