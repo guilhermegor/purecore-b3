@@ -62,6 +62,12 @@ print(result.risk)  # 24660.00
 print(result.worst_scenario)  # 0
 ```
 
+!!! warning "O prazo de cada dia é o do calendário"
+    A coluna `t` é a `t`-ésima sessão de negociação da B3, e o prazo de uma taxa nessa coluna é contado
+    em dias úteis a partir da data dessa sessão, não `prazo de hoje - t`. Depois de 23/12/2026, de D+1
+    a D+10, já passaram 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12 dias úteis, porque 24/12 e 31/12 não têm
+    sessão. O pacote não conhece o calendário. Ver [Decisões](decisions.md).
+
 Os parâmetros do contrato e os cenários são de quem chama. A B3 publica os dois todo dia, e a página
 de [tipos](api/portfolio.md) diz em que arquivo está cada campo.
 

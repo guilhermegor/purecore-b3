@@ -55,6 +55,12 @@ todas as matrizes.
 Os valores são **níveis**, não choques. Juro e custo de carregamento são fatores para o prazo que
 falta até o vencimento, como `1.0133`, e não taxas anuais. `horizon` devolve o último dia.
 
+!!! warning "O prazo de cada dia é o do calendário"
+    A coluna `t` é a `t`-ésima sessão de negociação da B3, e o prazo de uma taxa nessa coluna é contado
+    em dias úteis a partir da data dessa sessão, não `prazo de hoje - t`. Depois de 23/12/2026, de D+1
+    a D+10, já passaram 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12 dias úteis, porque 24/12 e 31/12 não têm
+    sessão. O pacote não conhece o calendário. Ver [Decisões](../decisions.md).
+
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
 carregamento zero ou negativo levanta `ValueError`. Se ele já venceu, repita o último valor, que não entra na conta.
 

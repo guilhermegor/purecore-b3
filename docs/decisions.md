@@ -209,6 +209,28 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
 
+## O prazo de cada dia do cenário
+
+**Decisão (leitura, nenhum documento lido a escreve):** o dia `t` dos cenários é a `t`-ésima sessão de
+negociação da B3 depois da data do cálculo. O prazo que uma taxa ou um custo de carregamento tem em D+t
+é o prazo até o vencimento contado em dias úteis da taxa **a partir da data dessa sessão**, e não o de
+hoje menos `t`. Um dia útil sem sessão, como 24/12, conta para a taxa e não é um dia do cenário.
+
+**De onde vem:** o arquivo de instrumentos da B3 traz, por vencimento, os dois contadores:
+`WDRWL_DAYS` (dias de saque, os da taxa) e `WRKG_DAYS` (dias de negociação). Em 23/12/2026, o `DOLG27`
+tem 26 e 24.
+
+**Como conferir:** com o `purecalendars`, `DatesBRB3` dá as sessões e `DatesBRAnbima` os dias úteis da
+taxa entre a data do cálculo e cada sessão. Depois de 23/12/2026, de D+1 a D+10, são 2, 3, 4, 6, 7, 8,
+9, 10, 11 e 12; um contrato a 26 dias tem então 26, 24, 23, 22, 20 e assim por diante. Os resultados
+contra o `MT` estão em [Validação](validation.md).
+
+**O pacote não conhece o calendário:** quem monta os cenários passa o prazo de cada dia.
+
+**Rejeitado:** o prazo `n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias
+depois de 23/12; e deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |
