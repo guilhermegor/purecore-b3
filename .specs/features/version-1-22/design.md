@@ -64,3 +64,98 @@ Page is the PDF page, which is also the printed one.
 |---|---|---|---|---|
 | 7.1 a | 88 | 6.2 a | 92 | Distribuição Normal Padrão Univariada Acumulada |
 | 7.1 c | 88-91 | 6.2 c | 92-95 | Distribuição Normal Padrão Bivariada Acumulada |
+
+## Every citation of 1.19
+
+Found in `docs/`, `README.md` and `src/` on `origin/main` and the 18 remote branches
+found on 2026-12-28. "Branches" counts how many of the 19 carry the citation.
+
+| Cited in 1.19 | In 1.22 | Formula | Branches |
+|---|---|---|---|
+| CORE – Fórmulas e Mapeamentos | same link, version 1.22 | - | 19 |
+| seção 2.2 c, p. 4 | 2.2 c, p. 4 | same | 19 |
+| seção 2.2 d, p. 5 | 2.2 d, p. 5 | same | 3 |
+| seção 2.2 e, p. 5 | 2.2 e, p. 5 | same | 3 |
+| seção 2.2 f, p. 5 | stays on 1.19 | **removed** (formula 4) | 3 |
+| seção 2.2 g, p. 6 | 2.2 f, p. 5 | same | 3 |
+| seção 2.2 h, p. 6 | 2.2 g, p. 6 | same | 19 |
+| seção 2.2 i, p. 7 | 2.2 h, p. 6 | same | 3 |
+| seção 2.2 j, p. 7-8 | 2.2 k, p. 8 | same | 3 |
+| seção 2.2 k, p. 8 | 2.2 l, p. 8 | same | 1 |
+| seção 2.2 l, p. 8-9 | 2.2 m, p. 9 | same | 3 |
+| seção 2.2 m, p. 9-10 | 2.2 n, p. 10-11 | same | 1 |
+| seção 2.2 n, p. 10 | 2.2 o, p. 11 | same | 19 |
+| seção 2.2 o, p. 11 | 2.2 p, p. 11 | same | 3 |
+| seção 2.2 p e r, p. 11-12 | 2.2 q e s, p. 12-13 | same | 3 |
+| seção 2.2 p, p. 11 | 2.2 q, p. 12 | same | 19 |
+| seção 2.2 q, p. 12 | 2.2 r, p. 12 | same | 3 |
+| seção 2.2 r, p. 12 | 2.2 s, p. 13 | same | 3 |
+| seção 2.2 s, p. 13 | 2.2 t, p. 13 | same | 3 |
+| seção 2.2 t, p. 13 | 2.2 u, p. 14 | same | 3 |
+| seção 2.2 u, p. 13 | 2.2 v, p. 14 | same | 1 |
+| seção 2.2 v, p. 14 | 2.2 w, p. 14 | same | 3 |
+| seção 2.2 w, p. 14-15 | 2.2 x, p. 15 | same | 3 |
+| seção 3, p. 32 | 3, p. 33 | same | 8 |
+| seção 3.1 a e b, p. 32 | 3.1 a e b, p. 33 | same | 19 |
+| seção 3.1 c, p. 32 | 3.1 c, p. 33 | same | 3 |
+| seção 3.1 d, p. 33 | 3.1 d, p. 34 | same | 3 |
+| seção 3.1 e, p. 33 | stays on 1.19 | **removed** (formula 4) | 3 |
+| seção 3.1 f, p. 33 | 3.1 e, p. 34 | same | 3 |
+| seção 3.1 g e h, p. 33-34 | 3.1 f e g, p. 34-35 | same | 3 |
+| seção 3.1 g, p. 33 | 3.1 f, p. 34 | same | 16 |
+| seção 3.1 h, p. 34 | 3.1 g, p. 34 | same | 19 |
+| seção 3.1 i, p. 34 | 3.1 h, p. 35 | same | 3 |
+| seção 3.1 j, p. 34 | 3.1 j, p. 35 | same | 3 |
+| seção 3.1 l, p. 35 | 3.1 l, p. 36 | same | 3 |
+| seção 3.1 n, p. 35 | 3.1 n, p. 36 | same | 19 |
+| seção 3.1 o, p. 36 | 3.1 o, p. 37 | same | 3 |
+| seção 3.1 p, p. 36 | 3.1 p, p. 37 | same | 19 |
+| seção 3.1 q, p. 36 | 3.1 q, p. 37 | same | 3 |
+| seção 3.1 r, p. 36-37 | 3.1 r, p. 37-38 | same | 3 |
+| seção 3.1 r, p. 37 | 3.1 r, p. 38 | same | 3 |
+| seção 3.1 s, p. 37 | 3.1 s, p. 38 | same | 3 |
+| p. 56-57 | stays on 1.19 (1.22 has it at p. 57-58) | **changed** | 1 |
+| seção 7.1 a, p. 88 | 6.2 a, p. 92 | same | 8 |
+| seção 7.1 c, p. 89 | 6.2 c, p. 93 | same | 8 |
+
+The docstring of `market_risk.py` also cites 1.19 without a section: "p. 4" stays 4, "8 (p. 10)"
+becomes p. 11, "10 (p. 11)" p. 12, "p. 32-36" p. 33-37, "p. 4-14" p. 4-15 and "p. 32-37" p. 33-38.
+
+The quoted passages are the same in both versions: "ao período e em fator, para o prazo do
+contrato" and "valor_mínimo = (10)−7". The quoted formula names are the same except "taxa de juro"
+(DI1 and OC1), now "taxa de juros".
+
+## The one formula that changed: barrier options
+
+In 1.19 (p. 56-57) the variables `A` to `D` use `S e^(-cT)` and `μ = (i - c - σ²/2) / σ²`. In 1.22
+(p. 57-58) they use `S e^((c-i)T)` and `μ = (c - σ²/2) / σ²`. `feat/10-otc` already records it and
+keeps the 1.19 form on purpose, so its link is not moved.
+
+## Formula 4 (gold futures)
+
+1.22 lists neither its risk formula (1.19, 2.2 f, p. 5) nor its price (3.1 e, p. 33).
+
+The `MP` file (instrument group to risk formula) of 18, 21, 22 and 23 December 2026, read with
+`opendata_b3`, has **no row with formula 4**. So no group of standardised instruments uses it, and
+the `AI` file has no instrument to list for it. The gold futures that traded (`GLDG27` among them)
+are formula 11.
+
+**Recommendation:** remove formula 4 from the package, so that a position carrying it raises
+`UncoveredPositionError`. B3 no longer defines it, nothing uses it, and keeping it means one
+formula calculated from a withdrawn document. The alternative is to keep it with a 1.19 citation,
+which is what the script leaves in place until the choice is made. Not checked: sessions before
+18 December.
+
+## Applying the map
+
+The script is not in the repository. It runs once, after the open pull requests are on `main`. Run
+on copies of `main` and of 14 branches, it moved three files (`docs/method.md`, `docs/decisions.md` and
+`market_risk.py`), and `mkdocs build --strict` passed on the moved copy of `main`. It stops on a
+citation it does not know.
+
+A person still has to read:
+
+- the sentences that compare the two versions, which the script lists and does not touch;
+- `docs/method.md`, the sentence that says the other sections still cite 1.19;
+- on the branch with formulas 23 and 24, the docstring ends with two references to 1.22, to merge
+  into one.
