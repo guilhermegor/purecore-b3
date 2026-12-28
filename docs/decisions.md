@@ -232,13 +232,15 @@ contra uma árvore binomial.
 **O documento:** o prazo das fórmulas é `ds / 252`, com `ds` o "Número de dias de saque para o vencimento do
 contrato", Fórmulas 1.22, seção 3.2 a, p. 39. No dia `t` do encerramento, `t` conta **pregões**.
 
-**Escolha:** quem chama passa os dias de saque que restam na data do `t`-ésimo pregão, e não o prazo menos `t`.
+**Escolha:** quem chama passa os dias de saque que restam na data do `t`-ésimo pregão, e não os de hoje menos
+`t`. Já `days_to_maturity`, `near_maturity_days` e `liquidity_transition_day` contam **pregões**.
 
 **Evidência:** no simulador, a diferença das três opções de dólar cai de até 4,1% para até 0,4% quando o prazo
 em D+5 é o do calendário da B3, ver [Validação](validation.md). Só foi medido em opções de compra de dólar, em
 um encerramento de um dia.
 
-**O que falta:** o pacote não tem calendário. Como ele entra na chamada ainda será decidido.
+**O que falta:** uma função que dê os prazos a partir da data da sessão e do vencimento
+([#40](https://github.com/guilhermegor/purecore-b3/issues/40)).
 
 ## Problemas encontrados nos documentos
 
