@@ -17,7 +17,7 @@ publica o dado.
 |-------|-----------|---------------|
 | `symbol` | código de negociação, como `DOLG27` | |
 | `formula_id` | fórmula de risco: `1` a `12`, `15` a `17` ou `20` a `24` | `MP`, `ID_DA_FORMULA_DE_RISCO` |
-| `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3 | `MP`, `ID_DO_QUALIFICADOR` |
+| `risk_factors` | nome do cenário de cada termo da fórmula, pelo qualificador da B3; veja a tabela abaixo | `MP`, `ID_DO_QUALIFICADOR` |
 | `multiplier` | multiplicador do contrato (`M`) | cadastro de instrumentos |
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
@@ -26,29 +26,39 @@ publica o dado.
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 
-Qualificadores: `0` ativo-objeto, `1` taxa de juros, `2` custo de carregamento, `3` taxa de
-câmbio auxiliar, `5` spread, `6` índice de inflação pró-rata, `7` curva forward, `8` valor à vista
-da moeda contra o dólar, `9` índice à vista e `10` índice de spread. O `-1`, o fator de um dia, é do pacote: a B3 não dá
-número a ele.
+O significado do qualificador **muda com a fórmula**. Leia a linha da fórmula do contrato.
 
-| Fórmula | Qualificadores |
-|---------|----------------|
-| 1, 8 | `0`, `1` e `2` |
-| 2, 3 | `0`, `1`, `2`, `3` e `5` |
-| 4 ¹ | `0` e `1` |
-| 5 | `0`, `2` e `3` |
-| 6 | `1` e `9` |
-| 7 | `0`, `3` e `9` |
-| 9 | `0`, `6` e `9` |
-| 10 | `7` |
-| 11 | `3` e `7` |
-| 12 ¹ | `5` e `7` |
-| 15 | `3`, `5` e `7` |
-| 16 | `1`, `5`, `9` e `10` |
-| 17 | `0`, `3`, `5`, `9` e `10` |
-| 20 | `3`, `7` e `8` |
-| 21 ¹, 22 | `0`, `1`, `2` e `7` |
-| 23, 24 | `1`, `3`, `8` e `-1` |
+!!! warning "Nas fórmulas 7, 9 e 17, o `0` é um fator, e não um preço"
+    O arquivo `MP` chama o `0` de "Ativo-objeto" também nessas três, mas nelas ele é o fator do cupom, que
+    **divide** o preço. Passar ali um preço dá uma margem errada **sem aviso**: o pacote só recusa zero e
+    negativo, e não tem como separar um fator de um preço sem adivinhar. O mesmo vale para o `5` e o `7` da
+    fórmula 15.
+
+"Fator" é a taxa para o prazo do contrato, como `1,0133`. Uma taxa (`0,0133`) no lugar do fator também
+não é percebida.
+
+| Fórmula | O que passar em cada qualificador |
+|---------|-----------------------------------|
+| 1 | `0` preço à vista; `1` fator de juro; `2` fator de custo de carregamento |
+| 2, 3 | `0` preço à vista da moeda; `1` fator de juro; `2` fator de carregamento; `3` câmbio auxiliar; `5` fator de spread |
+| 4 ¹ | `0` preço à vista do ouro; `1` fator de juro |
+| 5 | `0` preço à vista do título; `2` fator de carregamento; `3` câmbio auxiliar |
+| 6 | `1` fator de juro; `9` índice DI |
+| 7 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `9` índice DI |
+| 8 | `0` preço à vista; `1` fator de juro; `2` fator de carregamento |
+| 9 | `0` **fator** do cupom de inflação; `6` índice de inflação pró-rata; `9` índice DI |
+| 10 | `7` preço da curva forward |
+| 11 | `3` câmbio auxiliar; `7` preço da curva forward |
+| 12 ¹ | `5` fator de spread; `7` preço da curva forward |
+| 15 | `3` câmbio auxiliar; `5` **nível do índice** à vista; `7` **fator** da curva forward |
+| 16 | `1` fator de juro; `5` fator de spread; `9` índice DI; `10` índice do spread |
+| 17 | `0` **fator** do cupom cambial; `3` câmbio auxiliar; `5` fator de spread; `9` índice DI; `10` índice do spread |
+| 20 | `3` reais por dólar; `7` preço da curva forward; `8` moeda do contrato por dólar |
+| 21 ¹, 22 | `0` preço à vista; `1` fator de juro; `2` fator de carregamento; `7` valor da curva forward |
+| 23 | `1` fator de juro da moeda do contrato; `3` e `8` câmbios que se **multiplicam**; `-1` fator de um dia |
+| 24 | `1` fator de juro da moeda do contrato; `3` reais por dólar; `8` moeda do contrato por dólar; `-1` fator de um dia |
+
+O `-1`, o fator de um dia (`1 + i_ov`), é um número do pacote: a B3 não dá qualificador a ele.
 
 ¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
 [Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp). A fórmula 4 segue só a
