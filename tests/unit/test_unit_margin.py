@@ -1,5 +1,6 @@
 """Margin per unit and haircut, with rows of B3's ``MT`` file of 23/12/2026."""
 
+from collections.abc import Callable
 from decimal import Decimal, localcontext
 
 import pytest
@@ -101,6 +102,7 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
     ("tuple_row", "str_holding", "str_expected"),
     [
         (_DI1F29, "long", "3334.305"),
+        (_DI1F29, "short", "2739.6157"),
         (_PETRA469W4, "short", "6.5292"),
         (_BOVA11, "settled", "29.6442"),
         (_BOVA11, "unsettled", "29.6442"),
@@ -472,6 +474,31 @@ def test_minimum_value_of_zero_is_a_whole_haircut() -> None:
     decimal_haircut = calculate_haircut(reference_price=Decimal(10), minimum_value=Decimal(0))
 
     assert decimal_haircut == 1
+
+
+_DI1F27 = ("future", "99695.73", "0", "-58.8652")
+
+
+@pytest.mark.parametrize("fn_measure", [calculate_required_margin, calculate_worst_scenario_loss])
+def test_future_side_with_zero_raises(*, fn_measure: Callable[..., UnitMargin]) -> None:
+    """Never take a single zero of a future for a margin of zero.
+
+    Parameters
+    ----------
+    fn_measure : Callable
+        One of the two measures.
+    """
+    cls_margin = _row_of(_DI1F27)
+
+    with pytest.raises(UncoveredPositionError, match="long side"):
+        fn_measure(cls_margin, holding="long")
+
+
+def test_future_side_with_a_value_is_answered() -> None:
+    """The other side of the same record is a computed margin."""
+    result = calculate_required_margin(_row_of(_DI1F27), holding="short")
+
+    assert result.amount == Decimal("58.8652")
 
 
 def test_loss_of_a_long_option_raises() -> None:

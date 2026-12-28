@@ -33,8 +33,10 @@ soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que es
 **O documento:** exclui as posições "a X dias dos respectivos vencimentos", sem dizer se o próprio X
 entra, [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342).
 
-**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). É a leitura que pode aumentar a margem, e
-nunca a que pode diminuí-la, porque fica o pior dos dois resultados.
+**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). Incluir põe mais contratos perto do
+vencimento, o que pode aumentar ou diminuir a margem em relação a não incluir, porque muda quais contratos
+a segunda carteira deixa de fora. A carteira inteira é sempre calculada, e o resultado nunca fica abaixo
+dela.
 
 **Caso sem segunda carteira:** quando todos os contratos estão perto do vencimento, retirar todos deixa a
 carteira vazia, de risco zero. Só a carteira inteira é calculada.
@@ -75,20 +77,65 @@ Quem está comprado em taxa tem quantidade negativa aqui.
 **A confirmar:** a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
 ela chama de comprado ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-### O encerramento otimizado é decidido contrato a contrato
+### O encerramento otimizado é decidido contrato a contrato, dentro do grupo
 
 **O documento:** a dispensa vale quando todas as posições do grupo podem encerrar no dia,
 [Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318).
 
 **Escolha:** testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
-dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos puderem encerrar a partir
-do mesmo dia, então primeiros dias diferentes também levantam erro.
+dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos do grupo puderem encerrar
+a partir do mesmo dia, então primeiros dias diferentes no mesmo grupo também levantam erro.
 
-**Limite:** o contrato não diz a que grupo pertence. A comparação é entre todos os contratos com
-encerramento otimizado da carteira, e recusa também dois grupos que tenham primeiros dias diferentes.
+**Como o grupo é informado:** `closeout_group`, um rótulo do principal fator de risco (PFR). O Manual diz
+que os instrumentos e os fatores constam na tabela de parâmetros do modelo de risco,
+[Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318). A
+[tabela](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) lista três PFR: dólar à vista, juro prefixado e cupom de IPCA. O arquivo
+[`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip) não tem coluna
+de PFR nem de estratégia otimizada, então não há código da B3 para copiar. Sem o rótulo, o contrato é
+tratado como se fosse de qualquer grupo, que é a leitura que recusa mais.
 
-**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
-os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+**Descartado:** trocar `optimized_closeout` pelo nome do grupo (quebraria quem já o usa) e supor grupos
+diferentes quando o rótulo falta (calcularia sem poder conferir a condição).
+
+**Como conferir:** [`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
+No mesmo `PG`, os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+
+### A estratégia otimizada não é montada
+
+O contrato que não sai no primeiro dia continua levantando erro: a estratégia ainda não foi implementada, e
+nenhuma função objetivo foi inventada.
+
+**O que a tabela de parâmetros traz.** A B3 publica a
+[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF criado em 25/04/2025), na página
+[Parâmetros do modelo de risco](https://www.b3.com.br/pt_br/produtos-e-servicos/compensacao-e-liquidacao/clearing/administracao-de-riscos/risco-intradiario/parametros-do-modelo-de-risco/):
+
+| Item | O que diz |
+|------|-----------|
+| 17, data máxima do encerramento | D+10 |
+| 18 e 19, transição de liquidez | DOL e WDO 1 dia, DDI 2 dias, um vencimento; não se aplica aos demais |
+| 20, dia de rolagem | nenhuma operação de rolagem |
+| 21, PFR dólar à vista | futuros de DOL, WDO, DDI e DCO e swaps cambiais de SCS; imunização pelo DOL 1º vencimento |
+| 22, PFR juro prefixado | futuro de DI1; sem imunização |
+| 23, PFR cupom de IPCA | futuro de DAP com vencimento em 1 ano ou mais; sem imunização |
+
+Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rolagem será incluída. O exemplo do
+Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), usa as duas, então não descreve os parâmetros dessa tabela.
+
+**Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR, o instrumento de
+imunização e a transição de liquidez. A transição muda o limite diário perto do vencimento, e o pacote usa o
+`daily_liquidity_limit` recebido em todos os dias.
+
+**Regras que o texto do Manual deixa em aberto:**
+
+| O que falta | Onde |
+|-------------|------|
+| a exposição unitária ao PFR é definida como uma derivada, sem fórmula por instrumento (item B.iii) | [p. 318-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) |
+| a ordem entre instrumentos quando mais de um pode reduzir a exposição (itens B.vi e B.viii) | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
+| o arredondamento das quantidades | [p. 324](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324) |
+| quando a operação estruturada só reduz o descasamento (D+2) e quando usa o máximo (D+3); não se aplica enquanto a tabela não incluir estruturadas | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
+
+**Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
+`test_position_of_the_manual_that_outlasts_the_first_day_raises`.
 
 ### Duas convenções de sinal no arquivo `MT`
 
@@ -153,9 +200,13 @@ mercado principal.** A margem requerida não usa o preço de referência.
 
 ### Zero em um lado só
 
-Nos futuros do `MT261223` há 6 linhas com um lado 0 e o outro negativo: `DI1F27` e `OC1F27`, prazos 2 a 4,
-comprado 0. Nas sessões de 18, 21 e 22/12 não há nenhuma. São contratos a poucos dias do vencimento, e o outro
-lado foi calculado, então o 0 é lido como valor: **é uma leitura**, sem documento que a diga.
+**Escolha:** num futuro, o lado que o arquivo traz como 0 levanta `UncoveredPositionError`, nas duas medidas. O
+outro lado é respondido.
+
+**Contagem:** no `MT261223` são 6 linhas, `DI1F27` e `OC1F27` nos prazos 2 a 4, com o comprado 0; nas sessões de
+18, 21 e 22/12 não há nenhuma. São contratos a poucos dias do vencimento. O 0 pode ser um valor calculado, mas
+não encontramos documento da B3 que diga isso, e não conferimos no simulador. Pela regra do pacote, o que não
+se confirma não vira zero.
 
 ### Duas medidas, sem padrão
 
@@ -212,6 +263,10 @@ deságio menor que o real, que é o que truncar faria.
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
 
+**Referência antiga não afeta o deságio:** nas quatro sessões (18, 21, 22 e 23/12), nenhuma linha dos
+mercados 20 e 21 do cadastro (sufixos `F`, `M` e `Q`) traz valor mínimo de colateral; no dia 23/12 são
+30.450 linhas com margem e nenhuma com colateral.
+
 **Valor mínimo 0:** dá deságio 1, o ativo não vale nada como garantia. No `MT261223` são 1.980 das 19.190
 linhas com valor mínimo, nenhuma no prazo 2. Ler como "não publicado" foi descartado: um deságio inteiro é o
 lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valor.
@@ -231,7 +286,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | fórmula de risco fora de 1, 6, 8 e 10 | ainda não implementada ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)) |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
-| precisa do encerramento otimizado, ou mistura primeiros dias diferentes nele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
+| precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
@@ -337,6 +392,76 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
+
+## O prazo de cada dia do cenário
+
+**Decisão (leitura, nenhum documento lido a escreve):** o dia `t` dos cenários é a `t`-ésima sessão de
+negociação da B3 depois da data do cálculo. O prazo que uma taxa ou um custo de carregamento tem em D+t
+é o prazo até o vencimento contado em dias úteis da taxa **a partir da data dessa sessão**, e não o de
+hoje menos `t`. Um dia útil sem sessão, como 24/12, conta para a taxa e não é um dia do cenário.
+
+**De onde vem:** o arquivo de instrumentos da B3 traz, por vencimento, os dois contadores:
+`WDRWL_DAYS` (dias de saque, os da taxa) e `WRKG_DAYS` (dias de negociação). Em 23/12/2026, o `DOLG27`
+tem 26 e 24.
+
+**Como conferir:** com o `purecalendars`, `DatesBRB3` dá as sessões e `DatesBRAnbima` os dias úteis da
+taxa entre a data do cálculo e cada sessão. Depois de 23/12/2026, de D+1 a D+10, são 2, 3, 4, 6, 7, 8,
+9, 10, 11 e 12; um contrato a 26 dias tem então 26, 24, 23, 22, 20 e assim por diante. Os resultados
+contra o `MT` estão em [Validação](validation.md).
+
+**O pacote não conhece o calendário:** quem monta os cenários passa o prazo de cada dia.
+
+**Rejeitado:** o prazo `n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias
+depois de 23/12; e deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
+
+## `days_to_maturity` conta sessões
+
+**Decisão (leitura, nenhum documento lido a escreve):** `days_to_maturity` é o número de sessões de
+negociação até o vencimento (`WRKG_DAYS`), e não o de dias úteis da taxa (`WDRWL_DAYS`). Em 23/12/2026
+o `DOLG27` tem 24 sessões e 26 dias úteis.
+
+São dois usos do número, e a evidência vale só para o primeiro.
+
+**1. Checagem do vencimento no encerramento: sessões.** O `core0` compara o número com o último dia do
+encerramento, que é contado nas colunas dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24
+faz um contrato parecer mais longe do vencimento do que está: perto de um feriado, a checagem pode passar
+quando deveria recusar.
+
+**2. Subcarteira de vencimento próximo (`near_maturity_days`): não se sabe.** O Manual conta "dias" sem
+nomear o calendário
+([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)),
+e nada lido diz em que calendário está o `PRAZO_PARA_SUBCARTEIRA`. O pacote usa o mesmo
+`days_to_maturity`, em sessões. Como toda sessão é um dia útil da taxa, a contagem em sessões nunca é
+maior, e pode pôr **mais** contratos perto do vencimento. Isso pode aumentar ou diminuir a margem: a
+segunda carteira do máximo passa a deixar de fora também esses contratos, no lugar da carteira que a B3
+mediria, e some quando todos ficam perto.
+
+**Teste em aberto:** na sessão de 28/12/2026, o `DI1F27` tem 3 sessões e 4 dias úteis até o vencimento, e o
+limite dele é 3. A carteira de `DI1F27` contra `DI1F28` então difere entre os dois calendários. Quando o
+simulador passar a essa sessão, enviar o par e comparar com o `DI1F28` sozinho
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+A transição de liquidez também é contada em "dias" sem calendário nomeado
+([seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+**Como conferir os contadores:** o arquivo de instrumentos da B3 traz os dois por vencimento, e o
+`purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
+
+## Transição de liquidez do 1º vencimento
+
+**Leitura (nenhum documento lido a escreve):** em 23/12/2026 o 1º vencimento é daqui a 4 sessões. O do
+`DDI`, com transição de 2 dias, perde a liquidez a partir de D+2. O do `DOL` e do `WDO`, com 1 dia, a
+partir de D+3, depois do encerramento em D+2. O `SCSF704` se comporta como o `DDIF27` mantido até o
+vencimento, embora a
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
+(itens 18 e 19) não dê transição para o `SCS`.
+
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. `DDI` e `SCS` ainda não estão na
+`main`; quando estiverem, o 1º vencimento dentro da transição precisa ser recusado enquanto não for
+reproduzido. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+
+**Como conferir:** a tabela em [Validação](validation.md).
 
 ## Problemas encontrados nos documentos
 

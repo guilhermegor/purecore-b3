@@ -43,7 +43,8 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 
 Em todas as linhas, levantam `UncoveredPositionError`: um `holding` que não é da classe, e um registro com 0
 nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem requerida que não lê o
-arquivo. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
+arquivo. Num futuro, levanta o lado que o arquivo traz como 0, como o comprado do `DI1F27` a poucos dias
+do vencimento. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
 `long_value` acima dele, ou `short_value` abaixo, na tomada em empréstimo.
 
 !!! warning "Use o registro do mercado principal para a perda"
