@@ -94,6 +94,26 @@ def measure_losses(
 
 
 @type_checker
+def settle_next_day(arr_flows: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Move each flow to the day after, when it settles.
+
+    Parameters
+    ----------
+    arr_flows : NDArray[np.float64]
+        A row per scenario, and a column per day from D+1.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The same shape. What would settle after the last day stays on the last day.
+    """
+    arr_settled = np.zeros_like(arr_flows)
+    arr_settled[:, 1:] = arr_flows[:, :-1]
+    arr_settled[:, -1] += arr_flows[:, -1]
+    return arr_settled
+
+
+@type_checker
 def _accumulate(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64]:
     """Return the accumulated flow of some positions.
 

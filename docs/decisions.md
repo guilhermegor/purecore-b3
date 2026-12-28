@@ -57,18 +57,24 @@ carteira vazia, de risco zero. Só a carteira inteira é calculada.
 **Leitura:** essas são compras e vendas à vista que liquidam no dia seguinte, como no exemplo da seção. Um
 futuro não é liquidado por entrega em D+1. A regra vale para operações à vista, termos e empréstimos.
 
-### As colunas ficam no dia do ajuste, não no da liquidação
+### Cada fluxo fica no dia em que o dinheiro se move
 
-**O documento:** o ajuste de D+1 é pago em D+2, [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255), figura 7.3.
+**O documento:** o ajuste de D+1 é pago em D+2 e o de D+2 em D+3, [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255), figura 7.3.
+Os fluxos de ativos já são lançados no dia da liquidação, e os dois se somam dentro do mesmo dia.
 
-**Escolha:** manter o valor no dia do ajuste. Todos os futuros têm o mesmo atraso de um dia, então mover
-todas as colunas juntas não muda nem o saldo final nem o pior saldo do caminho.
+**Escolha:** o ajuste do dia `t` entra em D+`t`+1. Uma versão anterior deixava o ajuste no dia do cálculo, o
+que só não mudava nada enquanto a carteira tinha apenas futuros. Com um ativo junto, um ganho chegava um dia
+antes e pagava uma compra que vence antes dele, e a margem saía menor que a devida.
 
-**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
+**Depois de D+T:** o Manual representa essas liquidações "na própria data D+T após alguns ajustes" ou as
+exclui, conforme a posição, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). O pacote mantém em D+T o que liquidaria depois. Hoje
+isso não acontece com futuros, porque um encerramento cujo último ajuste não liquida até D+T levanta
+`UncoveredPositionError`.
+
+**Como conferir:** `test_futures_gain_arrives_the_day_after_its_adjustment`,
+`test_futures_loss_is_paid_the_day_after_its_adjustment` e, para quem só tem futuros, o resultado não muda.
+Evidência do prazo: no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
 os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_DE_LIQUIDACAO` igual a 1.
-
-**Limite:** isso deixa de valer quando
-entrarem posições com outro prazo de liquidação, e a escolha terá que mudar.
 
 ### O ajuste de hoje não entra
 

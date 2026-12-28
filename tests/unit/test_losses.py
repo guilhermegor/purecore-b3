@@ -8,7 +8,12 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
-from purecore_b3._internal.closeout.losses import Losses, find_worst_scenario, measure_losses
+from purecore_b3._internal.closeout.losses import (
+    Losses,
+    find_worst_scenario,
+    measure_losses,
+    settle_next_day,
+)
 
 
 def _flows(*floats_accumulated: float) -> NDArray[np.float64]:
@@ -112,3 +117,9 @@ def test_resource_never_covers_the_dip_of_positions_that_are_not_eligible() -> N
     list_flows = [ELIGIBLE, _flows(0, -10000, -10000, -10000, -10000, -10000, 0)]
     cls_losses = measure_losses(list_flows, eligible=[ELIGIBLE], limit=1e9)
     assert cls_losses.resource.item() == 35300
+
+
+def test_flow_settles_one_day_later_and_one_past_the_last_day_stays_on_it() -> None:
+    """Section 7.4.1, p. 253: what would settle after D+T is represented on D+T."""
+    arr_flows = settle_next_day(np.array([[1.0, 2.0, 4.0]]))
+    assert arr_flows.tolist() == [[0.0, 1.0, 6.0]]

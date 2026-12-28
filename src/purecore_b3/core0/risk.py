@@ -26,7 +26,11 @@ from decimal import ROUND_DOWN, Context, Decimal
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import find_worst_scenario, measure_losses
+from purecore_b3._internal.closeout.losses import (
+    find_worst_scenario,
+    measure_losses,
+    settle_next_day,
+)
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -422,8 +426,9 @@ def _is_near_maturity(cls_position: Position) -> bool:
 def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[np.float64]:
     """Return what the closeout of one position pays or receives.
 
-    Each adjustment is settled on the next day. All futures share that delay, so the columns stay
-    on the day of the adjustment: moving them together changes no loss.
+    An adjustment is settled on the next day, and each column is the day the money moves, as in
+    the flows of the assets. Whatever is added to the same portfolio has to follow this calendar:
+    the premium of an option (issue #8) is settled on the day after its trade.
 
     Parameters
     ----------
@@ -438,7 +443,9 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
         Reais: a row per scenario, and a column per day from D+1.
     """
     arr_open = open_quantities(cls_position, int_horizon=cls_scenarios.horizon)
-    return arr_open * daily_adjustments(cls_position.future, cls_scenarios=cls_scenarios)
+    return settle_next_day(
+        arr_open * daily_adjustments(cls_position.future, cls_scenarios=cls_scenarios)
+    )
 
 
 @type_checker

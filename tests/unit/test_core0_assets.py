@@ -480,3 +480,23 @@ def test_asset_without_its_price_scenario_raises() -> None:
             scenarios=_scenarios(10),
             asset_positions=[_purchase(asset=replace(STOCK, risk_factor="vale3"))],
         )
+
+
+def test_futures_gain_arrives_the_day_after_its_adjustment() -> None:
+    """Section 7.4.2.1 (a), p. 255: the gain of D+2 is paid on D+3, after the purchase."""
+    cls_result = calculate_risk(
+        [Position(CORN, 10)],
+        scenarios=_scenarios(10, corn=[70.0, 70.0, 71.0]),
+        asset_positions=[_purchase(450)],
+    )
+    assert cls_result.risk == 4500
+
+
+def test_futures_loss_is_paid_the_day_after_its_adjustment() -> None:
+    """The loss of D+1 is paid on D+2, when the money of the covered sale is in."""
+    cls_result = calculate_risk(
+        [Position(CORN, 10)],
+        scenarios=_scenarios(10, corn=[70.0, 69.0]),
+        asset_positions=[_purchase(-450, covered=True)],
+    )
+    assert cls_result.risk == 0
