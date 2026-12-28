@@ -198,7 +198,9 @@ e aí nada a denuncia: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesm
 isso o registro de ação exige `market`, sem padrão, e a perda de `odd_lot` e `block_lot` levanta erro. A margem
 requerida não usa o preço de referência. Os nomes seguem a B3: lote padrão, fracionário e, para o código 21,
 `BLOCK LOT`, com sufixo `M` no Midpoint e `Q` no BBT ([FAQ de grandes lotes](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf), perguntas 20 e 41,
-atualizado em 02/04/2026). Foi descartado deduzir o mercado do código de negociação, que o pacote não recebe.
+atualizado em 02/04/2026). No cadastro de 23/12/2026 o mercado 21 tem 2.821 códigos: 1.371 com `M`, 1.371 com
+`Q` e **79 com `R`, que o FAQ não explica**. Eles entram em `block_lot` pelo código de mercado, não pelo sufixo.
+Foi descartado deduzir o mercado do código de negociação, que o pacote não recebe.
 
 ### Opção comprada que pode ser exercida dentro do encerramento
 

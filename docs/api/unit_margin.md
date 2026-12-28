@@ -33,6 +33,9 @@ ele nunca vira 0.
 | `odd_lot`, fracionário | 20 | `F` |
 | `block_lot`, grandes lotes (`BLOCK LOT`) | 21 | `M` e `Q` ([FAQ da B3](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf)) |
 
+No cadastro de 23/12/2026, o mercado 21 também tem 79 códigos terminados em `R`, que o FAQ não explica.
+Vale o código de mercado: são `block_lot`.
+
 A perda no pior cenário de `odd_lot` e `block_lot` levanta `UncoveredPositionError`: o preço de referência
 deles é antigo. A margem requerida não usa esse preço e é respondida.
 
