@@ -29,8 +29,8 @@ nem chama sistema algum.
 - **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 da B3, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Posição sem cobertura levanta erro**, nunca conta como zero. A exceção são os fatores de risco
-  independentes, que o pacote ainda não percebe: veja
+- **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
+  ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar e do DDI: veja
   [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).

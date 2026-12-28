@@ -55,8 +55,13 @@ lista mais a fórmula 4.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
-!!! warning "Uma exceção que o pacote não percebe"
-    Um contrato mapeado em fator de risco independente é calculado como os outros, e o resultado sai
-    errado sem aviso. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
+!!! warning "Duas exceções que o pacote não percebe"
+    Nos dois casos abaixo o resultado pode sair errado sem aviso.
+
+    **DOL e WDO a 3 dias úteis ou menos do vencimento, e DDI a 4 ou menos:** a B3 passa a liquidez para o
+    vencimento seguinte, e o pacote usa o mesmo limite todos os dias. Veja
+    [Decisões](decisions.md#a-transicao-de-liquidez-nao-e-aplicada).
+
+    **Fator de risco independente:** o contrato é calculado como os outros. Antes de usar, confira no arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)
     da sessão se `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` é 0. Veja
     [Decisões](decisions.md#fatores-de-risco-independentes-nao-sao-detectados).

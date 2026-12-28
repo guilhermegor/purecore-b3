@@ -37,6 +37,12 @@ O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas 
 **O que não fechou:** a mesma leitura não reproduz o preço do `INDG27` com a curva `FCYBR`. A causa ainda não
 é conhecida ([#12](https://github.com/guilhermegor/purecore-b3/issues/12)).
 
+## Multiplicador do futuro de índice
+
+No arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, a margem teórica máxima de um
+contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
+razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
+
 ## Preço de cada fórmula contra o arquivo `MT`
 
 O preço de cada fórmula foi calculado com os níveis neutros do arquivo

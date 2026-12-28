@@ -12,17 +12,6 @@ as letras.
 
 Cada uma pode estar errada, e a comparação com o simulador da B3 é o que vai decidir ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-### A fórmula 8 usa `M × N`
-
-**O documento:** a fórmula de futuros de índice sai sem multiplicador, mas `M` e `N` são definidos logo
-abaixo dela, [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10).
-
-**Escolha:** aplicar os dois, como nas demais fórmulas.
-
-**Evidência:** no arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, a margem teórica máxima de um
-contrato comprado é 30.954,5575 no `INDG27` e 6.190,9115 no `WING27`. A segunda é um quinto da primeira, a
-razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
-
 ### O resultado é truncado em centavos
 
 **Escolha:** cortar as casas que sobram, sem arredondar. Foi descartado arredondar para o centavo mais
@@ -31,7 +20,7 @@ próximo, que pode publicar um valor maior que o calculado.
 **O que nenhum documento diz:** com quantas casas a B3 fecha a margem. As duas casas são escolha do
 pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que a B3 faz com quatro casas.
 
-**Evidência do corte em quatro casas:** no mesmo arquivo `MT`, o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
+**Evidência do corte em quatro casas:** no arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
 quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.
 
 **Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
@@ -215,6 +204,34 @@ O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resul
 `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
 [de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
+### A transição de liquidez não é aplicada
+
+**O documento:** perto do primeiro vencimento, a B3 transfere o limite de liquidez diária para o vencimento
+seguinte, e o contrato que a perdeu também pode ter o limite alterado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253).
+No exemplo do Manual, o limite dele vai a zero, [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320). A
+[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF de uma página, de 25/04/2025), itens 18 e 19, dá o prazo: 1 dia antes do
+vencimento para DOL e WDO, e 2 dias para DDI. Não se aplica aos demais. No exemplo do Manual, a ponta de DDI
+muda dois dias antes do vencimento, [Manual, seção 7.4.2.7, tabela 7.4, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321).
+
+**O que o pacote faz:** usa o `daily_liquidity_limit` recebido em todos os dias, e **não tem como perceber** a
+transição. O arquivo [`LD` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=LD261223.zip)
+traz um só limite por contrato, e também não a mostra.
+
+**Quando importa:** no DOL e no WDO a 3 dias úteis ou menos do vencimento, e no DDI a 4 ou menos. Ali o pacote pode supor um
+encerramento que a B3 não aceitaria. O prazo vem de três regras:
+
+- O encerramento começa em D+2, e a transição, um dia antes do vencimento (DDI, dois).
+- Os três contratos têm encerramento otimizado (item 21 da tabela). Quem leva mais de um dia para sair já
+  levanta `UncoveredPositionError`, então só o limite de D+2 entra na conta. Isso exige
+  `optimized_closeout=True`, como a tabela manda.
+- O vencimento seguinte passa a ter um limite **maior**. Com o limite antigo, ele sai em D+2 do mesmo jeito
+  ou levanta erro, e a margem não fica errada.
+
+**Descartado:** recusar todo DOL, WDO e DDI perto do vencimento, porque o pacote não reconhece contrato pelo
+nome.
+
+**Como conferir:** a tabela e o arquivo `LD` nos links acima. Acompanhe em [#26](https://github.com/guilhermegor/purecore-b3/issues/26).
+
 ### Os dados entram como argumento
 
 O pacote não baixa nem lê arquivo. Assim um teste pode usar cenários sintéticos, e uma mudança de layout da
@@ -224,6 +241,32 @@ engano, e não quem reativa a escrita de propósito pelo NumPy.
 
 **Como conferir:** `test_scenarios_keep_their_own_levels` e `test_levels_refuse_a_write`, em
 [`test_portfolio.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_portfolio.py). Nenhum módulo de `src/` importa rede ou abre arquivo.
+
+### O preço vem do documento da B3, e não de outra biblioteca
+
+**O documento:** define o preço de cada instrumento, [Fórmulas, seção 3, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) a 68, e até a
+matemática auxiliar: a normal acumulada com os coeficientes, [Fórmulas, seção 7.1 a, p. 88](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=88), e o
+código da bivariada, [Fórmulas, seção 7.1 c, p. 89](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=89).
+
+**Escolha:** implementar aqui essas fórmulas. Foram descartadas duas alternativas:
+
+- **Depender de uma biblioteca de preços**, como as planejadas `purepricing`
+  ([greenfield#50](https://github.com/guilhermegor/greenfield/issues/50)) e `purepricing-br`
+  ([greenfield#51](https://github.com/guilhermegor/greenfield/issues/51)). Elas dizem quanto vale o
+  instrumento, e este pacote diz quanto a B3 pede de margem. Um método melhor lá afastaria a margem daqui.
+- **Receber a função de preço como argumento.** Só a do documento é válida, e outra daria uma margem errada
+  sem aviso.
+
+**Custo:** uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
+cópia segue um dono diferente.
+
+**Uso previsto:** quando houver opções ([#8](https://github.com/guilhermegor/purecore-b3/issues/8)), uma
+biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
+desenvolvimento.
+
+**Como conferir:** as dependências de execução em
+[`pyproject.toml`](https://github.com/guilhermegor/purecore-b3/blob/main/pyproject.toml) não têm nenhuma
+biblioteca de preços.
 
 ### Os cenários são níveis, não choques
 
@@ -261,5 +304,4 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
-| [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | fórmula 8 impressa sem `M × N` | aplica os dois |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define (a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) define a 23 e a 24) | levanta `UncoveredPositionError` |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
