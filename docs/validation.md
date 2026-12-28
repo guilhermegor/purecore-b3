@@ -45,7 +45,7 @@ razão entre os multiplicadores (1 e 0,2). Sem `M`, as duas seriam iguais.
 
 ## Simulador de margem da B3
 
-Comparação feita em 28/12/2026, das 09h48 às 10h20 UTC, no [simulador de margem](https://simulador.b3.com.br/)
+Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC, no [simulador de margem](https://simulador.b3.com.br/)
 por meio do cliente `integrations_b3.margin_simulator` (`integrations-b3` 0.1.3), só com posições
 sintéticas. O simulador não informa a data da sessão. Fora o dólar, os valores são os do arquivo
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2 (o de 24/12 tem as mesmas
@@ -95,7 +95,7 @@ Isto confirma o aviso de que a regra pode ficar abaixo da B3.
 | `BOVA11` a 170,00 | 3.495,42 | 3.495,42 | 17.000,00 |
 | `PETR4` a 50,00 | 2.127,20 | 2.127,20 | 5.000,00 |
 
-Uma **venda** com preço reduz a margem para `max(valor de venda no pior cenário − quantidade × preço, 0)`.
+Uma **venda** com preço reduz a margem para `max(valor do lado vendido no `MT` − quantidade × preço, 0)`.
 O pacote não cobre esse caso. O preço informado num futuro (`DI1F29`, `DOLG27`, `INDG27`) não muda o
 resultado.
 
@@ -107,6 +107,8 @@ Os 10 mil cenários são públicos, um arquivo por fator dentro dos ZIP
 [#12](https://github.com/guilhermegor/purecore-b3/issues/12), ainda fora da `main`, o limite de
 liquidez diário do arquivo da B3 e encerramento a partir de D+2. No dólar, em que o arquivo traz 0, o
 limite usado foi 1 contrato.
+
+Os cenários são contados a partir de 0, como o `core0` e o simulador os contam.
 
 | Carteira | `core0` | Simulador | Diferença | Cenário `core0` / B3 |
 |----------|---------|-----------|-----------|----------------------|
