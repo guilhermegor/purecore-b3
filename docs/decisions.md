@@ -237,17 +237,34 @@ depois de 23/12; e deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a f
 negociação até o vencimento (`WRKG_DAYS`), e não o de dias úteis da taxa (`WDRWL_DAYS`). Em 23/12/2026
 o `DOLG27` tem 24 sessões e 26 dias úteis.
 
-**Por quê:** o pacote compara esse número com o último dia do encerramento, que é contado nas colunas
-dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24 faz um contrato parecer mais longe do
-vencimento do que está: perto de um feriado, a checagem de vencimento pode passar quando deveria recusar,
-e o contrato pode ficar fora da subcarteira de vencimento próximo.
+São dois usos do número, e a evidência vale só para o primeiro.
 
-**O que a B3 diz:** o Manual conta "dias" sem nomear o calendário, na subcarteira de vencimento próximo
-([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341))
-e na transição de liquidez
+**1. Checagem do vencimento no encerramento: sessões.** O `core0` compara o número com o último dia do
+encerramento, que é contado nas colunas dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24
+faz um contrato parecer mais longe do vencimento do que está: perto de um feriado, a checagem pode passar
+quando deveria recusar.
+
+**2. Subcarteira de vencimento próximo (`near_maturity_days`): não se sabe.** O Manual conta "dias" sem
+nomear o calendário
+([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)),
+e nada lido diz em que calendário está o `PRAZO_PARA_SUBCARTEIRA`. O pacote usa o mesmo
+`days_to_maturity`, em sessões, pelo lado seguro: como toda sessão é um dia útil da taxa, a contagem em
+sessões nunca é maior, e o contrato conta como perto do vencimento no mesmo dia ou antes. Em geral isso
+só acrescenta uma carteira a um máximo, e a margem pode ficar acima da B3, não abaixo.
+
+**Exceção:** quando a contagem menor torna **todos** os contratos próximos do vencimento, o pacote calcula
+só a carteira inteira. Se em dias úteis apenas parte deles seria próxima, a carteira sem essa parte deixa
+de ser calculada, e a margem pode ficar abaixo.
+
+**Teste em aberto:** na sessão de 28/12/2026, o `DI1F27` tem 3 sessões e 4 dias úteis até o vencimento, e o
+limite dele é 3. A carteira de `DI1F27` contra `DI1F28` então difere entre os dois calendários. Quando o
+simulador passar a essa sessão, enviar o par e comparar com o `DI1F28` sozinho
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+A transição de liquidez também é contada em "dias" sem calendário nomeado
 ([seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
 
-**Como conferir:** o arquivo de instrumentos da B3 traz os dois contadores por vencimento, e o
+**Como conferir os contadores:** o arquivo de instrumentos da B3 traz os dois por vencimento, e o
 `purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
 
 ## Problemas encontrados nos documentos

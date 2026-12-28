@@ -69,6 +69,17 @@ def test_resource_leaves_only_the_loss_of_an_unsettled_purchase() -> None:
     assert round(list_deficits[0] - list_deficits[1], 2) == Decimal(1000)
 
 
+def test_resource_removes_the_part_of_the_payment_it_covers() -> None:
+    """At one price, the resource lowers the amount to deposit by what it reports covering."""
+    cls_without, cls_with = (
+        _calculate("BOVA11", resource=int_resource, long_quantity=100, long_price=_PRICE)
+        for int_resource in (0, _RESOURCE)
+    )
+    decimal_covered = cls_with.total_deficit_surplus - cls_without.total_deficit_surplus
+
+    assert 0 < round(decimal_covered, 2) == round(cls_with.liquidity_resource, 2)
+
+
 def test_long_of_an_index_offsets_five_minis() -> None:
     """One ``IND`` contract bought and five ``WIN`` sold of the same maturity net to nothing."""
     symbols = _index_symbols()

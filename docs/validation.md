@@ -235,6 +235,36 @@ O par `DOLG27` comprado e `DOLH27` vendido, mantido até D+10
 perde no fim, no pior cenário, 2.325,63 no cenário 2419. O simulador responde 2.326,00 no mesmo
 cenário.
 
+### Contratos com liquidez: em que dia o simulador encerra
+
+28/12/2026, 1 contrato, comprado / vendido. O limite é o do arquivo `LD` de 23/12, e o dia é o
+`holdingDay` do `MT` de 23/12 igual ao simulador ao centavo.
+
+| Contrato | Fórmula | Limite | Simulador | Dia do `MT` igual |
+|----------|---------|--------|-----------|-------------------|
+| `DOLF27` | 1 | 53.000 | 34.006,58 / 34.310,50 | 2 |
+| `WDOF27` | 1 | 265.000 | 6.801,32 / 6.862,10 | 2 |
+| `DDIF27` | 7 | 280 | 33.810,02 / 34.552,30 | nenhum |
+| `SCSF704` | 18 | 280 | 49.432,94 / 38.066,90 | 4 (o do vencimento) |
+| `DDIG27` | 7 | 15.180 | 34.925,51 / 34.999,64 | 2 |
+| `SCSG701` | 18 | 15.180 | 34.999,64 / 34.925,44 | 2 |
+| `ESTU27` | 23 | 3.750 | 583,15 / 624,55 | 2 |
+| `SFRU27` | 23 | 3.750 | 346,38 / 505,88 | 2 |
+| `DAPF27` | 9 | 500 | 1.142,87 / 1.253,91 | 2 |
+| `DAPK27` | 9 | 3.000 | 1.146,24 / 1.887,37 | 2 |
+
+O `DDIF27` fica 18,43 (comprado) e 177,70 (vendido) acima do dia 2 (33.791,60 e 34.374,59). Dez contratos
+de `DDIF27` e de `SCSF704` dão dez vezes um. Não há `DCO` nos arquivos de 23/12.
+
+**Leitura, não é texto da B3:** o 1º vencimento é daqui a 4 sessões. A transição de liquidez do DDI é de 2
+dias (itens 18 e 19 da
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)),
+então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse dia. A do DOL e do WDO é de 1
+dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
+vencimento, e o valor intermediário do `DDIF27` não tem explicação.
+
+Na `main`, o `core0` cobre as fórmulas 1, 6, 8 e 10: `DDI` e `SCS` levantam `UncoveredPositionError`.
+
 ### Fatores independentes (`XFI`) e `BIT`
 
 | Carteira | Simulador | Soma das pernas |
