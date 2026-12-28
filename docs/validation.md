@@ -116,71 +116,69 @@ resultado.
 
 Os 10 mil cenários são públicos, um arquivo por fator dentro dos ZIP
 `https://download.bmfbovespa.com.br/FTP/IPNv2/RISCO/CenariosTipoCurva261223.zip` e
-`CenariosTipoSpot261223.zip`. O `core0` da `main` rodou com os fatores de prazo do
-[#12](https://github.com/guilhermegor/purecore-b3/issues/12), ainda fora da `main`, o limite de
-liquidez diário do arquivo da B3 e encerramento a partir de D+2. No dólar, em que o arquivo traz 0, o
-limite usado foi 1 contrato.
+`CenariosTipoSpot261223.zip`.
 
-Os cenários são contados a partir de 0, como o `core0` e o simulador os contam.
+**Como os arquivos foram lidos.** O `MT`, o `CN`, o `FP` e os limites de liquidez vieram dos leitores
+públicos do `opendata-b3` (0.6.0). Para os cenários não há leitor público: eles foram lidos por um
+módulo privado do `opendata-b3` (`_internal.utils.remote_zip`), que baixa só o fator pedido. O
+simulador foi chamado pelo `integrations-b3`.
 
-| Carteira | `core0` | Simulador | Diferença | Cenário `core0` / B3 |
-|----------|---------|-----------|-----------|----------------------|
-| `DI1F29` comprado, 1 | 3.379,18 | 3.334,31 | −44,87 | 8525 / 8525 |
-| `DI1F29` vendido, 1 | 2.700,99 | 2.739,62 | +38,63 | 16 / 1231 |
-| `DI1F28` comprado, 1 | 1.464,33 | 1.415,46 | −48,87 | 0 / 1227 |
-| `DI1F28` vendido, 1 | 1.404,75 | 1.441,49 | +36,74 | 16 / 1231 |
-| `DI1F28` comprado + `DI1F29` vendido | 1.663,09 | 1.670,04 | +6,95 | 8834 / 8834 |
-| `DOLG27` comprado, 1 | 35.558,77 | 35.800,85 | +242,08 | 24 / 1199 |
-| `DOLG27` vendido, 1 | 35.589,33 | 35.901,99 | +312,66 | 4 / 1187 |
-| `DOLH27` comprado, 1 | 36.224,26 | 36.804,61 | +580,35 | 24 / 175 |
-| `DOLH27` vendido, 1 | 36.386,90 | 37.708,37 | +1.321,47 | 4 / 193 |
-| `DOLG27` comprado + `DOLH27` vendido | 1.008,44 | 2.326,00 | **+1.317,56** | 52 / 2419 |
+**O prazo em cada dia do cenário é o do calendário.** O dia `t` é a `t`-ésima sessão de negociação da
+B3 depois de 23/12 (28, 29 e 30/12, 04/01 e assim por diante), e os dias úteis da curva incluem 24/12
+e 31/12, que não têm sessão. Por isso o prazo que resta em D+1, D+2, D+3 e D+4 é o do vencimento
+menos 2, 3, 4 e 6 dias úteis, e não menos 1, 2, 3 e 4. O `core0` não calcula o prazo: quem monta os
+cenários passa os dias para o
+[#12](https://github.com/guilhermegor/purecore-b3/issues/12).
+
+O `core0` da `main` rodou com os fatores de prazo do #12, ainda fora da `main`, e encerramento a
+partir de D+2. No dólar, em que o arquivo de limites traz 0, o pacote **recusa** a posição
+(`UncoveredPositionError`); os números do dólar abaixo supõem limite de 1 contrato.
+
+| Carteira | `core0` | Simulador | Diferença | Cenário `core0` / B3 (a partir de 0) |
+|----------|---------|-----------|-----------|--------------------------------------|
+| `DI1F29` comprado, 1 | 3.332,48 | 3.334,31 | +1,83 | 8525 / 8525 |
+| `DI1F29` vendido, 1 | 2.735,58 | 2.739,62 | +4,04 | 16 / 1231 |
+| `DI1F28` comprado, 1 | 1.412,77 | 1.415,46 | +2,69 | 0 / 1227 |
+| `DI1F28` vendido, 1 | 1.440,50 | 1.441,49 | +0,99 | 16 / 1231 |
+| `DI1F28` comprado + `DI1F29` vendido | 1.659,79 | 1.670,04 | +10,25 | 8834 / 8834 |
+| `DOLG27` comprado, 1 | 35.588,17 | 35.800,85 | +212,68 | 24 / 1199 |
+| `DOLG27` vendido, 1 | 35.430,65 | 35.901,99 | +471,34 | 4 / 1187 |
+| `DOLH27` comprado, 1 | 36.265,42 | 36.804,61 | +539,19 | 24 / 175 |
+| `DOLH27` vendido, 1 | 36.270,20 | 37.708,37 | +1.438,17 | 4 / 193 |
+| `DOLG27` comprado + `DOLH27` vendido | 1.082,49 | 2.326,00 | +1.243,51 | 52 / 2419 |
 | 1 `INDG27` comprado + 5 `WING27` vendidos | não rodado (fórmula 8 sem fatores, #12) | 0,00 | — | — |
 
-**Não há tolerância a declarar: o `core0` fica abaixo da B3 em vários casos.** No par de dólar o
-valor do pacote é menos da metade do da B3.
+As diferenças do DI1 cabem no arredondamento das taxas dos cenários, que têm 4 casas. Os cenários de
+número diferente (16 e 1231, por exemplo) dão o mesmo valor: são cenários repetidos.
 
-### Causas encontradas
+### Conferência com o `MT`
 
-**DI1.** A fórmula 6 aplica `S[t] / S[t-1]` em todos os dias
-([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6)), e o
-`core0` faz isso. A B3 se comporta como se o **primeiro ajuste do encerramento não fosse corrigido**.
-Conferido com o máximo dos 10 mil cenários contra as 84 margens de DI1 do `MT` de 23/12, comprada e
-vendida, aceitando só o que o arredondamento das taxas (4 casas) permite:
+Cada dia de `holdingDay` do `MT` é um contrato encerrado naquele dia, sem estratégia. Com o máximo dos
+10 mil cenários e o prazo pelo calendário:
 
-| Leitura | Margens reproduzidas | Mediana da diferença |
-|---------|----------------------|----------------------|
-| correção em todos os dias (documento) | 17 de 84 | R$ 36,84 |
-| sem correção no primeiro dia | 69 de 84 | R$ 4,49 |
-| sem correção no segundo dia | 68 de 84 | R$ 5,09 |
-| sem correção em nenhum dia | 21 de 84 | R$ 36,15 |
+| Conjunto | Reproduzido |
+|----------|-------------|
+| DI1, dia 2, comprado e vendido | 84 de 84 dentro do arredondamento (com o prazo errado, 17 de 84) |
+| `DOLG27` e `DOLH27`, dia 2 | diferença de até R$ 4 |
+| DOL, dias 2 a 10, prazo até 500 dias úteis | 210 de 270 a menos de R$ 10, pior R$ 44,58 |
+| DOL, dias 2 a 10, prazo acima de 500 dias úteis | 12 de 72 a menos de R$ 10, pior R$ 156,79 |
 
-A terceira leitura, com 68, quase empata na contagem, mas tem diferença máxima maior (R$ 36,67
-contra R$ 23,81). Usar no segundo dia o CDI do primeiro dá 71 de 84 e é indistinguível da segunda
-linha. As 15 margens fora do arredondamento ficam até 3,7 vezes acima dele, por causa não conhecida. Nenhum
-documento lido diz isto: o
-[Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
-só diz que o primeiro ajuste usa o preço `P1` simulado. No par `DI1F28` × `DI1F29` as duas leituras
-ficam a menos de R$ 13 da B3 e não se separam. Os cenários de número diferente (16 e 1231) dão o mesmo
-valor: são cenários repetidos.
+### Par de dólar
 
-**Dólar.** `DOLG27` e `DOLH27` têm limite de liquidez 0, e o `core0` não tem os dois passos que o
-Manual descreve para a estratégia otimizada do `core0`
-([seção 7.4.2, p. 317-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)):
-imunizar a exposição direcional com o DOL de 1º vencimento (item 21 da tabela de parâmetros) e
-encerrar o que sobrar na data máxima, D+10 (item 17). Com a posição mantida até D+10:
+Com o limite de liquidez 0, nenhuma das pernas é encerrada antes da data máxima, D+10
+([parâmetro 17 e seção 7.4.2, p. 317-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)).
+Mantido até D+10, o par `DOLG27` comprado e `DOLH27` vendido perde no fim, no pior cenário,
+**2.325,63 no cenário 2419**. O simulador responde 2.326,00 no cenário 2419.
 
-| Carteira | `core0` atual | Até D+10, imunizado com `DOLF27` desde D+2 (só posição simples) | Simulador |
-|----------|---------------|-----------------------------------------------------------------|-----------|
-| `DOLG27` comprado / vendido | 35.558,77 / 35.589,33 | 36.460,23 / 35.649,99 | 35.800,85 / 35.901,99 |
-| `DOLH27` comprado / vendido | 36.224,26 / 36.386,90 | 37.548,72 / 36.866,27 | 36.804,61 / 37.708,37 |
-| `DOLG27` comprado + `DOLH27` vendido | 1.008,44 | 2.456,38 (sem imunização) | 2.326,00 |
+Este número é só a perda **no fim** do encerramento. O cenário 2406 precisa de 2.779,57 em D+9 e termina
+em 1.320,82, e a B3 não o escolhe. Ou seja, sem recurso de liquidez o simulador parece não somar a
+necessidade transitória neste caso, que o `core0` soma. É um caso só, sem frase de documento.
 
-A estrutura se aproxima, mas não fecha (diferenças de até R$ 842). Faltam conferir a construção do
-cupom cambial nos prazos intermediários, a quantidade do instrumento de imunização e o vencimento do
-`DOLF27` dentro do prazo. A transição de liquidez
-([#26](https://github.com/guilhermegor/purecore-b3/issues/26)) não é a causa: só vale perto do 1º
-vencimento. O `WDOG27` é igual ao `MT` do dia 3, e nenhuma das duas leituras explica isso.
+As posições simples em dólar **não** foram reproduzidas. A estratégia otimizada imuniza a exposição com
+o DOL de 1º vencimento (parâmetro 21), e as variantes testadas não fecham com o simulador. O `WDOG27` é
+igual ao `MT` do dia 3, por causa não conhecida. A transição de liquidez
+([#26](https://github.com/guilhermegor/purecore-b3/issues/26)) só vale perto do 1º vencimento e não é a
+causa.
 
 ### Fatores independentes (`XFI`) e `BIT`
 
@@ -205,7 +203,7 @@ vencimentos curtos o envelope não separa os dois lados.
 
 ## Falta conferir
 
-O que resta das diferenças no DI1 e no dólar, o índice (#12), o futuro de fórmula 10 no
+A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados do DDI e das fórmulas 7, 9, 15 e 17, o índice (#12), o futuro de fórmula 10 no
 `core0`, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
