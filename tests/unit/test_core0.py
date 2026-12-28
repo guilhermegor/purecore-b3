@@ -11,7 +11,7 @@ from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositi
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
-from purecore_b3.core0 import calculate_risk
+from purecore_b3.core0 import LiquidityResource, calculate_balance, calculate_risk
 
 
 FORWARD = Future(
@@ -386,3 +386,128 @@ def test_portfolio_that_cannot_be_calculated_raises(
     """
     with pytest.raises(ValueError, match=str_message):
         calculate_risk(list_positions, scenarios=Scenarios(dict_levels))
+
+
+@pytest.mark.parametrize(
+    ("str_collateral", "str_balance", "str_call"),
+    [("0", "-900.00", "900.00"), ("500", "-400.00", "400.00"), ("1000.005", "100.00", "0")],
+)
+def test_balance_is_the_collateral_less_the_loss(
+    *, str_collateral: str, str_balance: str, str_call: str
+) -> None:
+    """Equations 1.5 and 7.15: the margin call is the balance only when it is negative.
+
+    Parameters
+    ----------
+    str_collateral : str
+        Cash deposited.
+    str_balance : str
+        Excess or deficit.
+    str_call : str
+        Margin call.
+    """
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)], scenarios=_corn(70, 69, 68, 68), collateral=Decimal(str_collateral)
+    )
+    assert (cls_result.balance, cls_result.margin_call) == (
+        Decimal(str_balance),
+        Decimal(str_call),
+    )
+
+
+def test_resource_reduces_only_the_transitory_loss() -> None:
+    """Section 7.6.5.1, p. 339: the permanent loss stays."""
+    cls_result = calculate_risk(
+        [Position(FORWARD, 1)],
+        scenarios=_corn(70, 67, 69, 69),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+    )
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (450, 400)
+
+
+def test_balance_counts_the_resource() -> None:
+    """The margin call drops by the resource used."""
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)],
+        scenarios=_corn(70, 67, 69, 69),
+        collateral=Decimal(100),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+    )
+    assert cls_result.margin_call == Decimal("750.00")
+
+
+def test_resource_applies_to_the_portfolio_without_near_contracts() -> None:
+    """Section 7.6.8: both portfolios follow the same rules, even with no eligible one left."""
+    cls_near = replace(FORWARD, symbol="CCMF27", days_to_maturity=3, risk_factors={7: "near"})
+    cls_scenarios = Scenarios({"corn": _path(70, 60, 60, 60), "near": _path(70, 80, 80, 80)})
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1), Position(cls_near, 1)],
+        scenarios=cls_scenarios,
+        collateral=Decimal(1000),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMF27"})),
+    )
+    assert (cls_result.left_out, cls_result.balance) == (("CCMF27",), -3500)
+
+
+def test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess() -> None:
+    """Both portfolios have no loss, and the one without the hedge leaves less collateral."""
+    cls_near = replace(FORWARD, symbol="CCMF27", days_to_maturity=3)
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1), Position(cls_near, -1)],
+        scenarios=_corn(70, 68, 68, 68),
+        collateral=Decimal(1000),
+    )
+    assert (cls_result.left_out, cls_result.balance) == (("CCMF27",), 100)
+
+
+@pytest.mark.parametrize("str_collateral", ["-1", "NaN", "Infinity", "1e400"])
+def test_impossible_collateral_raises(str_collateral: str) -> None:
+    """A deposit is money that exists.
+
+    Parameters
+    ----------
+    str_collateral : str
+        The bad amount.
+    """
+    with pytest.raises(ValueError, match="collateral must be zero or more"):
+        calculate_balance(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(str_collateral),
+        )
+
+
+@pytest.mark.parametrize(
+    ("str_limit", "set_eligible", "str_message"),
+    [
+        ("-1", frozenset({"CCMH27"}), "limit must be zero or more"),
+        ("NaN", frozenset({"CCMH27"}), "limit must be zero or more"),
+        ("1", frozenset(), "eligible cannot be empty"),
+    ],
+)
+def test_impossible_resource_raises(
+    *, str_limit: str, set_eligible: frozenset[str], str_message: str
+) -> None:
+    """A bad limit or group is named.
+
+    Parameters
+    ----------
+    str_limit : str
+        The limit.
+    set_eligible : frozenset[str]
+        The group.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        LiquidityResource(limit=Decimal(str_limit), eligible=set_eligible)
+
+
+def test_eligible_symbol_with_no_position_raises() -> None:
+    """A mistyped symbol must not silently drop the resource."""
+    with pytest.raises(ValueError, match="eligible symbols with no position"):
+        calculate_risk(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMK27"})),
+        )

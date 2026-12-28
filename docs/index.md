@@ -40,7 +40,8 @@ se o investidor é pessoa física ou instituição.
 |---------|--------|
 | Futuro de taxa de câmbio (fórmula 1), DI1 (6), índice (8) e curva forward (10) | coberto |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
-| Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
+| Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem | coberto |
+| Garantia em outros ativos e recurso de liquidez potencial | falta |
 | Demais fórmulas de futuros | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |

@@ -101,6 +101,61 @@ encerramento otimizado da carteira, e recusa também dois grupos que tenham prim
 **Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
 os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
 
+### Só dinheiro em reais conta como garantia
+
+**Por quê:** um título ou uma ação em garantia precisa de encerramento próprio, com preço nos cenários,
+limite de liquidez e teto para ativos ilíquidos, [Manual, equações 7.5 a 7.7, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337). Nada disso está
+implementado, então a função só aceita um valor em reais. Com dinheiro, o excesso de garantias ilíquidas e
+o recurso gasto com elas (`ExGarIliq` e `RLGarIliq`) são zero.
+
+**Descartado:** aceitar o valor de mercado de um título como se fosse dinheiro. Ele não muda com o cenário, e
+a margem sairia menor que a devida.
+
+**Como conferir:** `test_balance_is_the_collateral_less_the_loss`.
+
+### `PT_SemGar` é a perda transitória das posições sozinhas
+
+**O documento:** define `PT_SemGar` como a perda transitória "de todas as posições, excluindo-se as
+garantias", [Manual, seção 7.7.1, p. 345](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=345). No exemplo da [p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) imprime −207.974 para ela.
+Pelos fluxos do próprio exemplo, sem a garantia de 139.896, a equação 7.9 dá −68.078. O número impresso é
+o pior fluxo das posições (−271.040) menos a perda permanente **com** garantia (−63.066).
+
+**Escolha:** seguir a definição. Ela nunca dá um recurso maior que a outra conta, então a margem nunca sai
+menor por causa dessa dúvida. No exemplo as duas dão RL de 30.000.
+
+**Como conferir:** `test_resource_of_the_manual_is_the_limit`, em [`test_losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_losses.py).
+
+### Um só grupo elegível, informado por quem chama
+
+**O documento:** a lista de instrumentos elegíveis fica na tabela de parâmetros do modelo de risco, e há um
+grupo por conjunto de posições, sem compensação entre grupos, [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339). A equação 7.14
+mostra um grupo, e não diz como somar o recurso de vários. A
+[tabela publicada](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf),
+conferida em 27/12/2026, não traz a lista de grupos.
+
+**Escolha:** `LiquidityResource` descreve um grupo. Sem ela, nenhum recurso é usado, que é a leitura que
+pode aumentar a margem.
+
+**Cuidado:** o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
+margem sem aviso. Para futuros de moeda, a B3 escreve que "Posições em futuros de moedas e dinheiro não
+geram recurso de liquidez" ([Nota técnica, seção 3, p. 11](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=11)). O Manual, por outro lado, diz
+que posições com encerramento otimizado podem se tornar elegíveis, [p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318), por isso o
+pacote não recusa nenhuma fórmula.
+
+**Recusado:** um símbolo em `eligible` sem posição levanta `ValueError`, para que um erro de digitação não
+tire o recurso em silêncio.
+
+### Sem perda em vários cenários, vale o menor saldo
+
+**O documento:** o saldo é o do cenário que gera a pior perda agregada, [Manual, seção 7.7, p. 344](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344). Quando a
+garantia cobre tudo, a perda é zero em todos, e ele não diz qual escolher.
+
+**Leitura:** o que o mesmo trecho chama de "pior saldo de garantias": o menor. Vale também entre as duas
+carteiras da subcarteira. Sem garantia, todos os empatados têm saldo zero, e o resultado é o mesmo de antes.
+
+**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst` e
+`test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess`.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
@@ -170,6 +225,7 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 | Onde | Problema | O que o pacote faz |
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
+| [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | fórmula 8 impressa sem `M × N` | aplica os dois |
 | arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define | levanta `UncoveredPositionError` |

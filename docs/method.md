@@ -172,3 +172,66 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
+
+## 5. Garantias, recurso de liquidez e saldo
+
+Código: [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py), [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py) e [`collateral.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/collateral.py).
+
+### 5.1 Garantia em dinheiro entra no primeiro dia
+
+`calculate_balance` recebe em `collateral` o dinheiro em reais depositado, e o soma como fluxo positivo no
+primeiro dia do encerramento. Outros ativos em garantia não são cobertos.
+
+> "seus fluxos de caixa positivos são lançados no primeiro dia do período de encerramento"
+>
+> [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299)
+
+### 5.2 O recurso de liquidez reduz só a perda transitória
+
+Equação 7.10: `PT* = min(PT + RL, 0)`.
+
+> "A utilização do recurso de liquidez não altera a perda permanente resultante do processo"
+>
+> [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339)
+
+### 5.3 Quanto do recurso é usado
+
+Equação 7.14: o menor entre a perda transitória das posições elegíveis, a perda transitória de todas as
+posições sem as garantias, e o `VRL` do comitente (`LiquidityResource.limit`). Só se antecipa o que o
+encerramento recupera:
+
+> "a utilização do recurso de liquidez deve estar limitada a esse valor recuperável"
+>
+> [Manual, seção 7.4.2.2, p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264)
+
+O `VRL` é informado por quem chama:
+
+> "é um parâmetro, definido pelo participante de negociação pleno ou participante de liquidação"
+>
+> [Manual, seção 7.7.1, p. 345](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=345)
+
+Os instrumentos elegíveis também. A B3 os define na tabela de parâmetros do modelo de risco:
+
+> "As posições elegíveis a essa provisão de liquidez são divididas em grupos de posições sem compensação
+> entre si."
+>
+> [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339)
+
+### 5.4 Saldo de garantias e chamada de margem
+
+Equação 7.15. Com garantia só em dinheiro, ela se reduz a
+`S = garantia + pior fluxo acumulado das posições + RL`, no pior cenário. A chamada de margem é o déficit,
+equação 1.5.
+
+> "corresponde ao valor de chamada de margem do comitente, quando negativo"
+>
+> [Manual, seção 7.7.2, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347)
+
+### 5.5 A subcarteira usa as mesmas regras
+
+As duas carteiras da seção 4 levam a mesma garantia e o mesmo recurso, e o saldo é o da pior delas,
+equações 7.18 a 7.20.
+
+> "o cálculo de risco também deve ser processado para outros dois conjuntos de garantias e posições"
+>
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348)
