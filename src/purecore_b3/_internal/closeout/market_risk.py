@@ -425,6 +425,10 @@ def _adjust_branch(
         A column per day from D+1.
     """
     if isinstance(cls_future.start, AccrualPending):
+        require(
+            cls_future.start.sessions_to_start < cls_future.days_to_maturity,
+            message=f"{cls_future.symbol}: accrual starts after the contract matures",
+        )
         return _adjust_pending(
             cls_future.start, dict_levels=dict_levels, str_symbol=cls_future.symbol
         )

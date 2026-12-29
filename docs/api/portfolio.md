@@ -61,7 +61,10 @@ da fórmula 10. Em qualquer outro termo, ou fórmula, levanta `UncoveredPosition
 Os rótulos `closeout_group` e `independent_set` diferenciam maiúsculas e não podem ter espaços nas
 pontas.
 
-Nos contratos de DOL, WDO e DDI perto do primeiro vencimento, informe o dia: com `None`, o limite dado vale
+No primeiro vencimento, a transição é de 1 sessão antes do vencimento no DOL e no WDO, e de 2 no DDI e no
+SCS (no SCS é leitura nossa, medida em 28/12/2026: a tabela da B3 não o lista).
+
+Nos contratos de DOL, WDO, DDI e SCS perto do primeiro vencimento, informe o dia: com `None`, o limite dado vale
 em todos os dias. O dia é o prazo do primeiro vencimento menos o da tabela de parâmetros, também no
 contrato do vencimento seguinte. Veja [Método, 1.5](../method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).
 
@@ -102,6 +105,11 @@ não é percebida.
 | 18, antes | `0` e `5` os mesmos fatores; `3` câmbio auxiliar; `-2` e `-3` fatores do cupom e do spread para o prazo até o início |
 
 O `-1`, o fator de um dia (`1 + i_ov`), é um número do pacote: a B3 não dá qualificador a ele.
+
+!!! warning "Fórmulas 23 e 24: o `-1` cobre os dias corridos desde a sessão anterior"
+    Passe `1 + r × dias / 360`, e não o fator de um dia só: depois de um fim de semana ou feriado a margem
+    sai menor que a da B3, sem aviso. As taxas `ESTR`, `SFR` e `FTIE` dos fatores de prazo também conferem
+    como juro **simples** em base 360.
 
 ¹ Qualificadores **inferidos**: nenhum grupo do arquivo `MP` usa essas fórmulas. Veja
 [Decisões](../decisions.md#os-qualificadores-de-cada-formula-vem-do-arquivo-mp).

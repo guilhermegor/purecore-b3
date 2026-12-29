@@ -670,3 +670,10 @@ def test_swap_with_an_independent_factor_raises(*, int_formula: int, int_qualifi
     )
     with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
         calculate_risk([Position(cls_future, 1)], scenarios=_SWAP_SCENARIOS)
+
+
+def test_accrual_that_starts_after_the_maturity_raises() -> None:
+    """A contract cannot begin to accrue after it has matured."""
+    cls_start = replace(_PENDING, sessions_to_start=54)
+    with pytest.raises(ValueError, match="after the contract matures"):
+        _swap(18, start=cls_start, dict_paths=_DICT_PENDING_PATHS)

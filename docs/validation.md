@@ -164,6 +164,41 @@ conta.
 D+2. Não foram medidos a transição de liquidez, o primeiro vencimento, posições maiores, outras moedas e
 spreads, os demais títulos da fórmula 5, o `DDIF28` e o `T05H27`.
 
+### Fórmulas 9, 11, 15, 16, 18, 20, 22, 23 e 24: um contrato de cada
+
+29/12/2026 (UTC), um contrato, sem recurso de liquidez, com os mesmos cenários de 23/12/2026 e sem as linhas
+9999 e 10000; o `DDIG27` repetiu os valores do dia anterior, então o simulador era o da mesma sessão. O
+"limite da conta" é o da tabela acima. A diferença é pacote menos simulador, e o simulador é igual ao `MT` do
+dia 2 nas 24 linhas.
+
+| Fórmula | Contrato | Comprado: pacote / simulador / limite | Vendido: pacote / simulador / limite |
+|---------|----------|----------------------------------------|---------------------------------------|
+| 9 | `DAPQ28` | 3.523,29 / 3.526,57 / 26,46 | 4.241,68 / 4.248,84 / 27,37 |
+| 11 | `AUSG27` | 4.413,74 / 4.415,76 / 6,17 | 3.844,08 / 3.845,80 / 5,45 |
+| 15 | `ISPM27` | 280.225,11 / 280.233,87 / 108,48 | 265.888,70 / 265.892,05 / 116,93 |
+| 16 | `OC1J27` | 128,09 / 129,66 / 17,62 | 220,12 / 218,02 / 17,64 |
+| 18 | `SCSG701` | 34.997,34 / 34.999,64 / 48,64 | 34.923,34 / 34.925,44 / 47,95 |
+| 18 | `SCSH701` | 35.325,32 / 35.326,36 / 52,86 | 35.151,10 / 35.152,23 / 51,60 |
+| 20 | `CANG27` | 4.254,82 / 4.255,32 / 4,17 | 4.369,45 / 4.370,12 / 4,23 |
+| 22 | `ARBH27` | 131,78 / 131,78 / 0,03 | 206,93 / 206,94 / 0,04 |
+| 23 | `SFRH28` | 549,41 / 549,65 / 13,57 | 773,98 / 773,50 / 13,60 |
+| 23 | `ESTH28` | 872,44 / 873,52 / 15,14 | 942,19 / 936,05 / 15,22 |
+| 24 | `TIEH28` | 969,02 / 970,56 / 9,17 | 1.047,86 / 1.047,91 / 9,70 |
+
+Todas as diferenças cabem no limite da conta. No `OC1J27` o limite é grande perto da margem (14%), então essa
+linha confere pouco. A 18 foi calculada como já valorizando (`AccrualStarted`), e bate.
+
+**Fórmulas 23 e 24, como os fatores foram montados.** `ESTR`, `SFR` e `FTIE` como juro simples em base 360,
+com o prazo em dias corridos a partir da sessão do dia; o fator de um dia cobre os dias corridos desde a
+sessão anterior. Lidos como juro composto, o `TIEH28` vendido saía 19,61 acima (limite 9,83). Com o fator de
+um dia só, saíam até 10% de diferença. As duas escolhas são **leituras**, feitas sobre seis valores de uma
+sessão. A primeira contraria o código `0` de capitalização do `FP`, que o pacote lê como composta em outras
+curvas.
+
+**Sem conferência:** a 13 não tem contrato listado, então nem o `MT` nem o simulador a respondem; a 18 antes
+de valorizar (`AccrualPending`) também não tem contrato identificado; 12, 17 e 21 não têm contrato; e na 1
+nenhum contrato utilizável (os de limite maior que zero são primeiros vencimentos).
+
 ### Um instrumento sozinho
 
 "Nosso" é a regra da margem por unidade ([#13](https://github.com/guilhermegor/purecore-b3/issues/13),
@@ -372,8 +407,7 @@ então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse di
 dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
 vencimento, e o valor intermediário do `DDIF27` não tem explicação.
 
-O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado com a transição que
-quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+O `DDI` (fórmula 7) e o `SCS` (fórmula 18) são calculados com a transição que quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
 ao dia da transição e levanta `UncoveredPositionError`; com `None`, o pacote aceita a afirmação de que o
 limite vale em todos os dias. Veja
 [Decisões](decisions.md#a-transicao-de-liquidez-e-informada-no-contrato).
@@ -442,35 +476,13 @@ de 320 dias úteis, o lado comprado do `MT` de 23/12 perde quase o mesmo que o P
 alta da taxa (envelope do arquivo `CN`); no `DI1F29`, 3.334 contra 3.392 (alta) e 2.724 (queda). Nos
 vencimentos curtos o envelope não separa os dois lados.
 
-## Fórmula 18 e o simulador: `SCSF704`
+## Fórmula 18 no primeiro vencimento: `SCSF704`
 
-O simulador de margem foi consultado em 28/12/2026, 11:15 UTC, sem recurso de liquidez, e comparado com o
-arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), por
-contrato. **Nenhuma linha compara o pacote com a B3.**
-
-| Posição | Simulador (10 contratos ÷ 10) | `MT`, dia 2 | `MT`, dia 3 | `MT`, dia 4 |
-|---------|-------------------------------|-------------|-------------|-------------|
-| comprado | 49.432,94 | 34.374,62 | 43.938,70 | 49.432,94 |
-| vendido | 38.066,90 | 33.791,56 | 36.511,58 | 38.066,90 |
-
-**O que isso mostra:** o simulador encerra o `SCSF704` como o dia 4 do `MT`, ao centavo, e não como o dia 2.
-
-**Não é o limite de liquidez:** o arquivo [`LD`](https://www.b3.com.br/pesquisapregao/download?filelist=LD261223.zip)
-dá 280 contratos por dia ao `SCSF704` (15.180 ao `SCSG701`, 6.090 ao `SCSH701`, 5.880 ao `SCSJ701` e 4.910
-ao `SCSK703`), e 10 sairiam em um dia. O SCS está no grupo do encerramento otimizado do dólar, com DOL, WDO,
-DDI e DCO (item 21 da tabela de parâmetros), que o pacote não implementa
-([#5](https://github.com/guilhermegor/purecore-b3/issues/5)). Por que o dia é o 4, não se sabe.
-
-**Consequência:** o pacote aceita um contrato de encerramento otimizado que sai no primeiro dia possível, e
-calcula o fechamento em D+2. Para o `SCSF704` a B3 cobra mais que o dia 2: 44% a mais no comprado e 13% no
-vendido, entre os dias 4 e 2 do `MT`.
-
-**A fórmula contra o `MT`, dia 2: não conferida.** O dia 2 é a conferência limpa, um contrato encerrado
-sozinho. Ela pede os cenários do spread (`SLT`) e do índice dele (`ISPSC`), que não temos, e as curvas não
-têm leitor público ([opendata-b3#435](https://github.com/guilhermegor/opendata-b3/issues/435)).
-
-**Início da valorização:** a negociação do `SCSF704` começou em 26/08/2026, o que sugere que já valoriza.
-Nenhum arquivo lido diz, então o ramo de `T0` fica **desconhecido**.
+Dez contratos, 28/12/2026, por contrato: o simulador deu 49.432,94 (comprado) e 38.066,90 (vendido), que é o
+`MT` de 23/12 no **dia 4**, o do vencimento, e não no dia 2 (34.374,62 e 33.791,56). O limite do `LD` é 280,
+então não é o limite. O `SCSF704` se comporta como um contrato que perdeu a liquidez 2 sessões antes do
+vencimento (leitura, [Decisões](decisions.md#transicao-de-liquidez-do-1o-vencimento)). Informando essa
+transição, o pacote **recusa** o contrato. Sem informá-la, ele calcula o dia 2, abaixo da B3.
 
 ## Falta conferir
 

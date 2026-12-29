@@ -66,5 +66,5 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
 
 !!! warning "A transição de liquidez também é informada por quem chama"
-    Num DOL, WDO ou DDI perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem
+    Num DOL, WDO, DDI ou SCS perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem
     errada sem aviso. Veja [Método, 1.5](method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).

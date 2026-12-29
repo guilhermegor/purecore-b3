@@ -41,9 +41,9 @@ nem chama sistema algum.
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
-- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
-  de cada;
-- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5, 7, 9, 11, 15, 16,
+  18, 20, 22, 23 e 24 em um ou dois contratos de cada;
+- **não comparadas:** as fórmulas 1, 12, 13, 17 e 21, e a 18 antes de começar a valorizar.
 
 Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 

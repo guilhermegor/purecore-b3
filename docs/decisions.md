@@ -226,7 +226,12 @@ O arquivo [`MP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?fil
 qualificador a essa taxa: os grupos têm só o `1` (`ESTR`, `SFR` ou `FTIE`), o `3` e o `8`.
 
 **Escolha do pacote:** o contrato nomeia o cenário dela em `risk_factors[-1]`. O número é negativo para não
-colidir com um da B3. O valor é o **fator** de um dia, `1 + i_ov`, como as outras taxas do pacote.
+colidir com um da B3. O valor é um **fator**, como as outras taxas do pacote.
+
+**Que fator passar (leitura, medida):** o que cobre os **dias corridos desde a sessão anterior**,
+`1 + r × dias / 360`, com `r` o primeiro vértice da curva no dia. Depois de 23/12/2026 o D+1 é 28/12, e
+são 5 dias. Passando o fator de um dia só, a margem de 23 e 24 saiu até 10% **menor** que a da B3, sem
+aviso. Veja [Validação](validation.md#formulas-9-11-15-16-18-20-22-23-e-24-um-contrato-de-cada).
 
 **Trava:** o fator tem que ficar entre 0,99 e 1,01. Sem ela, uma taxa (`0,0244`) ou um fator anual
 (`1,0244`) mudariam a margem sem aviso. Os limites são escolha do pacote.
@@ -587,9 +592,10 @@ vencimento, embora a
 [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
 (itens 18 e 19) não dê transição para o `SCS`.
 
-**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. O `SCS` ainda não é
-calculado. No `DDI` e no `DOL`, informe `liquidity_transition_day` no 1º vencimento dentro da transição: sem
-o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. No `DDI`, no `DOL` e no `SCS`, informe
+`liquidity_transition_day` no 1º vencimento dentro da transição: sem o limite novo, o encerramento que
+chega a esse dia é recusado. Para o `SCS`, use a do `DDI`, 2 sessões antes do vencimento: é leitura
+nossa, medida em 28/12/2026. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
 
 **Como conferir:** a tabela em [Validação](validation.md).
 
