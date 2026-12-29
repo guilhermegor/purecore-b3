@@ -503,9 +503,20 @@ usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 b
 Controle com fatores comuns: a compra de `PETR4` (97.127,20) e a venda de `VALE3` (6.787,50) juntas dão
 103.175,98, menos que a soma de 103.914,70.
 
-O que foi conferido é a ponta escolhida e a falta de compensação, não os valores do pacote nos cenários
-da B3. Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos
-imobiliários com dois instrumentos por fator não são oferecidos pelo simulador.
+### O pacote nas mesmas carteiras
+
+Calculado em 29/12/2026 com os envelopes do arquivo `CN` de 23/12/2026 (`HASH11`: 60,20 e 13,65;
+`BITH11`: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
+diária do arquivo (313.100 e 103.600 cotas). O déficit (`calculate_balance`) e o risco antes do recurso
+(`calculate_risk`, igual ao `riskWithoutCollateral`) dão os mesmos centavos do simulador nas sete
+carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+não entram na conta.
+
+Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
+a linha 0, porque todas as linhas perdem o mesmo.
+
+Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
+com dois instrumentos por fator não são oferecidos pelo simulador.
 
 ## Falta conferir
 
