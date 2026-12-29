@@ -1,17 +1,24 @@
 """CORE0 for listed futures, against the numbers B3 prints in its own documents."""
 
 from dataclasses import replace
-from decimal import Decimal, localcontext
+from decimal import ROUND_DOWN, Decimal, localcontext
 
 import numpy as np
 from numpy.typing import NDArray
 import pytest
 
+import purecore_b3
 from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
-from purecore_b3.core0 import calculate_risk
+from purecore_b3.core0 import (
+    CollateralBalance,
+    LiquidityResource,
+    calculate_balance,
+    calculate_risk,
+)
+from purecore_b3.core0.risk import _to_decimal
 
 
 FORWARD = Future(
@@ -954,3 +961,346 @@ def test_independent_rate_is_checked_before_the_envelope_replaces_it() -> None:
     )
     with pytest.raises(ValueError, match="rate or carry factor"):
         calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+@pytest.mark.parametrize(
+    ("str_collateral", "str_balance", "str_call"),
+    [("0", "-900.00", "900.00"), ("500", "-400.00", "400.00"), ("1000.005", "100.00", "0")],
+)
+def test_balance_is_the_collateral_less_the_loss(
+    *, str_collateral: str, str_balance: str, str_call: str
+) -> None:
+    """Equations 1.5 and 7.15: the margin call is the balance only when it is negative.
+
+    Parameters
+    ----------
+    str_collateral : str
+        Cash deposited.
+    str_balance : str
+        Excess or deficit.
+    str_call : str
+        Margin call.
+    """
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)], scenarios=_corn(70, 69, 68, 68), collateral=Decimal(str_collateral)
+    )
+    assert (cls_result.balance, cls_result.margin_call) == (
+        Decimal(str_balance),
+        Decimal(str_call),
+    )
+
+
+def test_resource_reduces_only_the_transitory_loss() -> None:
+    """Section 7.6.5.1, p. 339: the permanent loss stays."""
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)],
+        scenarios=_corn(70, 67, 69, 69),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+    )
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (450, 400)
+
+
+def test_balance_counts_the_resource() -> None:
+    """The margin call drops by the resource used."""
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)],
+        scenarios=_corn(70, 67, 69, 69),
+        collateral=Decimal(100),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+    )
+    assert cls_result.margin_call == Decimal("750.00")
+
+
+def test_resource_applies_to_the_portfolio_without_near_contracts() -> None:
+    """Section 7.6.8: both portfolios follow the same rules, even with no eligible one left."""
+    cls_near = replace(FORWARD, symbol="CCMF27", days_to_maturity=3, risk_factors={7: "near"})
+    cls_scenarios = Scenarios({"corn": _path(70, 60, 60, 60), "near": _path(70, 80, 80, 80)})
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1), Position(cls_near, 1)],
+        scenarios=cls_scenarios,
+        collateral=Decimal(1000),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMF27"})),
+    )
+    assert (cls_result.left_out, cls_result.balance) == (("CCMF27",), -3500)
+
+
+def test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess() -> None:
+    """Both portfolios have no loss, and the one without the hedge leaves less collateral."""
+    cls_near = replace(FORWARD, symbol="CCMF27", days_to_maturity=3)
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1), Position(cls_near, -1)],
+        scenarios=_corn(70, 68, 68, 68),
+        collateral=Decimal(1000),
+    )
+    assert (cls_result.left_out, cls_result.balance) == (("CCMF27",), 100)
+
+
+@pytest.mark.parametrize("str_collateral", ["-1", "NaN", "Infinity", "1e400"])
+def test_impossible_collateral_raises(str_collateral: str) -> None:
+    """A deposit is money that exists.
+
+    Parameters
+    ----------
+    str_collateral : str
+        The bad amount.
+    """
+    with pytest.raises(ValueError, match="collateral must be zero or more"):
+        calculate_balance(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(str_collateral),
+        )
+
+
+@pytest.mark.parametrize(
+    ("str_limit", "set_eligible", "str_message"),
+    [
+        ("-1", frozenset({"CCMH27"}), "limit must be zero or more"),
+        ("NaN", frozenset({"CCMH27"}), "limit must be zero or more"),
+        ("1", frozenset(), "eligible cannot be empty"),
+    ],
+)
+def test_impossible_resource_raises(
+    *, str_limit: str, set_eligible: frozenset[str], str_message: str
+) -> None:
+    """A bad limit or group is named.
+
+    Parameters
+    ----------
+    str_limit : str
+        The limit.
+    set_eligible : frozenset[str]
+        The group.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        LiquidityResource(limit=Decimal(str_limit), eligible=set_eligible)
+
+
+def test_eligible_symbol_with_no_position_raises() -> None:
+    """A mistyped symbol must not silently drop the resource."""
+    with pytest.raises(ValueError, match="eligible symbols with no position"):
+        calculate_balance(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(0),
+            liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMK27"})),
+        )
+
+
+@pytest.mark.parametrize("str_amount", ["-1e-1000", "-1e-400"])
+def test_negative_amount_too_small_for_a_float_raises(str_amount: str) -> None:
+    """As a float it is -0.0, which is not below zero.
+
+    Parameters
+    ----------
+    str_amount : str
+        The bad amount.
+    """
+    with pytest.raises(ValueError, match="collateral must be zero or more"):
+        calculate_balance(
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(str_amount),
+        )
+
+
+def _two_losses() -> Scenarios:
+    """Return a path that loses 0.009999996 for good and 0.999999998 along the way.
+
+    Returns
+    -------
+    Scenarios
+        The scenario.
+    """
+    return _corn(10, 8.990000006, 9.990000004, 9.990000004)
+
+
+def test_losses_are_added_before_they_are_read() -> None:
+    """The total is 1.009999994; each loss read on its own would add up to 1.01."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_result = calculate_risk([Position(cls_future, 1)], scenarios=_two_losses())
+    assert (cls_result.risk, cls_result.permanent_loss, cls_result.transitory_loss) == (
+        Decimal("1.00"),
+        Decimal("0.01"),
+        Decimal("1.00"),
+    )
+
+
+def test_margin_call_adds_before_it_reads() -> None:
+    """With no collateral the margin call is the risk."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_result = calculate_balance(
+        [Position(cls_future, 1)], scenarios=_two_losses(), collateral=Decimal(0)
+    )
+    assert cls_result.margin_call == Decimal("1.00")
+
+
+@pytest.mark.parametrize(
+    ("float_permanent", "float_transitory", "str_risk"),
+    [
+        (528750.9599056025, 175562.7700943926, "704313.73"),
+        (66357.3048807474, 71.79511924693361, "66429.09"),
+    ],
+)
+def test_real_scenarios_add_before_they_read(
+    *, float_permanent: float, float_transitory: float, str_risk: str
+) -> None:
+    """Losses of DI1 portfolios in B3's scenarios of 2026-12-23, on the edge of a cent.
+
+    Parameters
+    ----------
+    float_permanent : float
+        Permanent loss.
+    float_transitory : float
+        Transitory loss.
+    str_risk : str
+        Cents of their sum.
+    """
+    decimal_loss = _to_decimal(-float_permanent - float_transitory)
+    assert decimal_loss.quantize(Decimal("0.01"), rounding=ROUND_DOWN) == Decimal(str_risk)
+
+
+IN_SET = replace(FORWARD, independent_set="A")
+
+
+def test_resource_with_an_independent_set_raises() -> None:
+    """No page says how the resource is split between a set and the rest."""
+    with pytest.raises(UncoveredPositionError, match="independent set"):
+        calculate_balance(
+            [Position(IN_SET, 1)],
+            scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(0),
+            liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMH27"})),
+        )
+
+
+def test_collateral_covers_the_loss_of_an_independent_set() -> None:
+    """Cash has no risk factor: it pays the set's loss as any other."""
+    cls_result = calculate_balance(
+        [Position(IN_SET, 1)], scenarios=_corn(70, 69, 68, 68), collateral=Decimal(1000)
+    )
+    assert cls_result.balance == Decimal("100.00")
+
+
+def test_resource_applies_to_the_fixed_levels_of_an_independent_factor() -> None:
+    """Section 7.10.2.1, p. 363: the exposure fixes the price, and then the losses are measured."""
+    cls_future = replace(FORWARD, independent_factors=frozenset({7}))
+    cls_scenarios = Scenarios(
+        {"corn": np.array([[70.0, 70, 70, 70], [70, 70, 70, 70]])},
+        envelopes={"corn": (np.array([67.0, 69, 69]), np.array([80.0, 80, 80]))},
+    )
+    cls_result = calculate_balance(
+        [Position(cls_future, 1)],
+        scenarios=cls_scenarios,
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+    )
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (450, 400)
+
+
+def test_precision_of_the_caller_does_not_change_the_balance() -> None:
+    """A program that works with 4 digits still gets the whole amount."""
+    with localcontext() as cls_context:
+        cls_context.prec = 4
+        cls_result = calculate_balance(
+            [Position(FORWARD, 123)],
+            scenarios=_corn(70, 69, 68.5, 68.5),
+            collateral=Decimal("100000.07"),
+        )
+    assert (cls_result.balance, cls_result.margin_call) == (Decimal("16975.07"), 0)
+
+
+def test_risk_takes_no_liquidity_resource() -> None:
+    """The risk is B3's riskWithoutCollateral, which is before any resource."""
+    with pytest.raises(TypeError):
+        calculate_risk(  # type: ignore[call-arg]
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 67, 69, 69),
+            liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+        )
+
+
+def test_losses_of_a_balance_count_the_collateral() -> None:
+    """Equations 7.8 and 7.9: of a dip of 1,350 and a final loss of 450, 500 in cash leaves 850."""
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)], scenarios=_corn(70, 67, 69, 69), collateral=Decimal(500)
+    )
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (0, 850)
+
+
+UNIT = replace(FORWARD, multiplier=Decimal(1))
+
+
+@pytest.mark.parametrize(
+    ("float_price", "str_collateral", "str_balance"),
+    [
+        (-1.014999994, "0.004999994", "-1.01"),
+        (-1e16, "9999999999999999", "-1"),
+        (-100000000.02, "100000000.01", "-0.01"),
+    ],
+    ids=["finer_than_the_reading", "beyond_a_float", "cents_on_a_large_deposit"],
+)
+def test_collateral_is_subtracted_before_the_loss_is_read(
+    *, float_price: float, str_collateral: str, str_balance: str
+) -> None:
+    """The balance, the margin call and the two losses say the same amount.
+
+    Parameters
+    ----------
+    float_price : float
+        Price after the fall from zero, which is also what one contract loses.
+    str_collateral : str
+        Cash deposited.
+    str_balance : str
+        Deficit.
+    """
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, float_price, float_price, float_price),
+        collateral=Decimal(str_collateral),
+    )
+    decimal_call = -Decimal(str_balance)
+    assert (
+        cls_result.balance,
+        cls_result.margin_call,
+        cls_result.permanent_loss + cls_result.transitory_loss,
+    ) == (Decimal(str_balance), decimal_call, decimal_call)
+
+
+def test_resource_limit_is_subtracted_before_the_loss_is_read() -> None:
+    """A dip of 1,000,000,000 with a resource of 999,999,999.99 still calls one cent."""
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, -1e9, 0, 0),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(
+            limit=Decimal("999999999.99"), eligible=frozenset({UNIT.symbol})
+        ),
+    )
+    assert (cls_result.balance, cls_result.margin_call, cls_result.transitory_loss) == (
+        Decimal("-0.01"),
+        Decimal("0.01"),
+        Decimal("0.01"),
+    )
+
+
+def test_collateral_types_are_public_at_the_root() -> None:
+    """Data classes live in ``portfolio.py``, and ``core0`` keeps the same names."""
+    assert (purecore_b3.LiquidityResource, purecore_b3.CollateralBalance) == (
+        LiquidityResource,
+        CollateralBalance,
+    )
+
+
+def test_balance_paid_to_the_cent_is_not_minus_zero() -> None:
+    """The fall is one binary step past 0.30, which is what was deposited."""
+    float_price = -(0.1 + 0.2)
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, float_price, float_price, float_price),
+        collateral=Decimal("0.30"),
+    )
+    assert str(cls_result.balance) == "0.00"

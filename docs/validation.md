@@ -195,6 +195,28 @@ um dia só, saíam até 10% de diferença. As duas escolhas são **leituras**, f
 sessão. A primeira contraria o código `0` de capitalização do `FP`, que o pacote lê como composta em outras
 curvas.
 
+### Fórmulas 9, 16, 18, 22, 23 e 24: os contratos com liquidez
+
+Contra o `MT` de 23/12/2026, dia 2, um contrato comprado e um vendido, montados como na tabela acima. Entram os
+contratos destes prefixos com limite de liquidez maior que zero, fora o primeiro vencimento: `DAP`, `OC1`,
+`SCS`, `ARB`, `SFR`, `EST` e `TIE`. A diferença em % é sobre o valor da B3.
+
+| Fórmula | Contratos | Valores | Dentro do limite da conta | Maior diferença em reais | Maior diferença em % |
+|---------|-----------|---------|---------------------------|--------------------------|----------------------|
+| 9 | 19 | 38 | 38 | 39,77 | 0,41 |
+| 16 | 41 | 82 | 82 | 22,71 | 23,04 |
+| 18 | 4 | 8 | 8 | 5,46 | 0,02 |
+| 22 | 5 | 10 | 10 | 0,02 | 0,01 |
+| 23 | 22 | 44 | 44 | 31,66 | 1,63 |
+| 24 | 11 | 22 | **21** | 15,44 | 0,93 |
+
+**Um valor não confere:** o `TIEZ27` vendido. O pacote dá 869,69 e a B3, 861,64: 8,05 a mais (0,93%), com
+limite da conta de 7,99. A causa não é conhecida. O comprado do mesmo contrato confere (802,21 contra 804,04).
+
+Os 23,04% da fórmula 16 são o `OC1G27` comprado, 2,04 contra 1,66, com limite de 15,05: a margem é pequena
+demais para essa comparação dizer muito. Das 66 comparações das fórmulas 23 e 24, seis são as que serviram para
+escolher a leitura dos fatores; das outras 60, 59 conferem.
+
 **Sem conferência:** a 13 não tem contrato listado, então nem o `MT` nem o simulador a respondem; a 18 antes
 de valorizar (`AccrualPending`) também não tem contrato identificado; 12, 17 e 21 não têm contrato; e na 1
 nenhum contrato utilizável (os de limite maior que zero são primeiros vencimentos).
@@ -483,6 +505,55 @@ Dez contratos, 28/12/2026, por contrato: o simulador deu 49.432,94 (comprado) e 
 então não é o limite. O `SCSF704` se comporta como um contrato que perdeu a liquidez 2 sessões antes do
 vencimento (leitura, [Decisões](decisions.md#transicao-de-liquidez-do-1o-vencimento)). Informando essa
 transição, o pacote **recusa** o contrato. Sem informá-la, ele calcula o dia 2, abaixo da B3.
+
+## Recurso de liquidez e garantia no simulador
+
+Consultado em 28/12/2026, com o [simulador](https://simulador.b3.com.br/):
+
+| Carteira | `VRL` | `riskWithoutCollateral` | `liquidityResource` | `totalDeficitSurplus` |
+|----------|-------|-------------------------|---------------------|-----------------------|
+| 10 `DI1F29` comprados | 0 | 33.343,05 | 0 | −33.343,05 |
+| 10 `DI1F29` comprados | 1.000.000.000 | 33.343,05 | 0 | −33.343,05 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 0 | 50.000,00 | 0 | −50.000,00 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 1.000 | 50.000,00 | 1.000,00 | −49.000,00 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 1.000.000.000 | 50.000,00 | 28.728,00 | −21.272,00 |
+
+**O que conferiu:** um futuro não usa o recurso, e a compra a liquidar usa o menor entre o `VRL` e o que a venda
+recupera. O teste `test_resource_on_an_unsettled_purchase_matches_the_simulator` faz a mesma conta. O pacote
+ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.
+
+**O nome muda:** o `riskWithoutCollateral` da B3 é o valor antes do recurso e da garantia, e o
+`totalDeficitSurplus`, o saldo depois dos dois:
+
+| Função e campo | Campo da B3 | Recurso de liquidez | Garantia | Sinal |
+|----------------|-------------|---------------------|----------|-------|
+| `calculate_risk(...).risk` | `riskWithoutCollateral` | antes | antes | zero ou positivo |
+| `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
+| `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
+
+**Não conferido:**
+
+- **a garantia em dinheiro:** o simulador recusou a linha `BRL` em garantia com `Collateral is required`, e não
+  se sabe que campo ele espera;
+- **os cenários do pacote:** a tabela acima confere só a regra do recurso, com o preço de venda da B3. Nenhum
+  número calculado com cenários pelo pacote foi comparado aqui.
+
+## Ordem da soma e do arredondamento
+
+Medido em 28/12/2026 nos 10.000 cenários da B3 de 23/12/2026, com carteiras aleatórias de 1 a 4 futuros DI1,
+de 8 vencimentos. Comparam-se duas ordens: ler cada perda com 8 casas e somar, ou somar em `float64` e ler uma
+vez, que é a do pacote.
+
+| Medida | Valor |
+|--------|-------|
+| resultados (carteira e cenário) | 103.490.000 |
+| com as duas perdas | 32.881.080 |
+| centavos diferentes entre as ordens | 4 |
+| destes, somando primeiro dá um centavo a mais | 3 |
+| destes, somando primeiro dá um centavo a menos | 1 |
+| parcelas cortadas que somam mais que o risco | 0 |
+
+Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.
 
 ## Falta conferir
 

@@ -47,7 +47,7 @@ nothing else: data comes in as arguments. The design is `.specs/purecore-b3/desi
 src/purecore_b3/
     core0/                 # calculate_risk; core1/ and core2/ when someone needs them. Each is a
                            #   subpackage because the three export the same name
-    portfolio.py           # what goes in and out: Future, Position, Scenarios, RiskResult
+    portfolio.py           # what goes in and out: Future, Position, Scenarios, results, resource
     curves.py              # rate conversion and interpolation of a curve by vertex
     errors.py              # every error the package raises on purpose
     _internal/
