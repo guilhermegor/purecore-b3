@@ -6,7 +6,15 @@ Módulo `purecore_b3.core0`: margem de posições alocadas, com garantia deposit
 
 ---
 
-## `calculate_risk(positions, *, scenarios, liquidity=None)`
+## Qual função devolve o quê
+
+| Função e campo | Campo da B3 | Recurso de liquidez | Garantia | Sinal |
+|----------------|-------------|---------------------|----------|-------|
+| `calculate_risk(...).risk` | `riskWithoutCollateral` | antes | antes | zero ou positivo |
+| `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
+| `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
+
+## `calculate_risk(positions, *, scenarios)`
 
 Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um `RiskResult`.
 
@@ -14,10 +22,6 @@ Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve
 |-----------|------|-----------|
 | `positions` | sequência de `Position` | a carteira, com cada contrato no máximo uma vez |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
-| `liquidity` | `LiquidityResource` ou `None` | o recurso de liquidez, se alguma posição é elegível; não é coberto junto com um conjunto independente |
-
-Com `liquidity`, `risk` é o valor **depois** do recurso. No simulador da B3, `riskWithoutCollateral` é o valor
-antes dele. Veja [Validação](../validation.md#recurso-de-liquidez-e-garantia-no-simulador).
 
 `RiskResult.worst_scenario` é a linha dos fluxos somados da carteira que dá o risco, depois de tirar o
 que `left_out` lista. Sem fatores nem conjuntos independentes, é a linha de `Scenarios.levels` que produz a
@@ -42,8 +46,10 @@ todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
 ## `calculate_balance(positions, *, scenarios, collateral, liquidity=None)`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
-`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. Os outros parâmetros são os de
-`calculate_risk`.
+`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. `positions` e `scenarios` são os
+de `calculate_risk`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
+junto com um conjunto independente. Só esta função recebe garantia e recurso: com `collateral` zero, o
+saldo é o que falta depositar depois do recurso.
 
 ```python
 from decimal import Decimal

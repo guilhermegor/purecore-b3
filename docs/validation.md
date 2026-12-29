@@ -451,13 +451,21 @@ Consultado em 28/12/2026, com o [simulador](https://simulador.b3.com.br/):
 recupera. O teste `test_resource_on_an_unsettled_purchase_matches_the_simulator` faz a mesma conta. O pacote
 ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.
 
-**O nome muda:** o `riskWithoutCollateral` da B3 é o valor **antes** do recurso. O que `calculate_risk` devolve
-com `liquidity`, e `calculate_balance` sem garantia, corresponde ao `totalDeficitSurplus` com o sinal trocado.
-Sem recurso usado, os dois são iguais.
+**O nome muda:** o `riskWithoutCollateral` da B3 é o valor antes do recurso e da garantia, e o
+`totalDeficitSurplus`, o saldo depois dos dois:
 
-**Não conferido:** a garantia em dinheiro. O simulador recusou a linha `BRL` em garantia com
-`Collateral is required`, e não se sabe que campo ele espera. Os cenários do pacote também não foram
-comparados aqui.
+| Função e campo | Campo da B3 | Recurso de liquidez | Garantia | Sinal |
+|----------------|-------------|---------------------|----------|-------|
+| `calculate_risk(...).risk` | `riskWithoutCollateral` | antes | antes | zero ou positivo |
+| `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
+| `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
+
+**Não conferido:**
+
+- **a garantia em dinheiro:** o simulador recusou a linha `BRL` em garantia com `Collateral is required`, e não
+  se sabe que campo ele espera;
+- **os cenários do pacote:** a tabela acima confere só a regra do recurso, com o preço de venda da B3. Nenhum
+  número calculado com cenários pelo pacote foi comparado aqui.
 
 ## Ordem da soma e do arredondamento
 

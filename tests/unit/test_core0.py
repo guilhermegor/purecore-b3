@@ -986,9 +986,10 @@ def test_balance_is_the_collateral_less_the_loss(
 
 def test_resource_reduces_only_the_transitory_loss() -> None:
     """Section 7.6.5.1, p. 339: the permanent loss stays."""
-    cls_result = calculate_risk(
+    cls_result = calculate_balance(
         [Position(FORWARD, 1)],
         scenarios=_corn(70, 67, 69, 69),
+        collateral=Decimal(0),
         liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
     )
     assert (cls_result.permanent_loss, cls_result.transitory_loss) == (450, 400)
@@ -1075,9 +1076,10 @@ def test_impossible_resource_raises(
 def test_eligible_symbol_with_no_position_raises() -> None:
     """A mistyped symbol must not silently drop the resource."""
     with pytest.raises(ValueError, match="eligible symbols with no position"):
-        calculate_risk(
+        calculate_balance(
             [Position(FORWARD, 1)],
             scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(0),
             liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMK27"})),
         )
 
@@ -1169,9 +1171,10 @@ IN_SET = replace(FORWARD, independent_set="A")
 def test_resource_with_an_independent_set_raises() -> None:
     """No page says how the resource is split between a set and the rest."""
     with pytest.raises(UncoveredPositionError, match="independent set"):
-        calculate_risk(
+        calculate_balance(
             [Position(IN_SET, 1)],
             scenarios=_corn(70, 69, 68, 68),
+            collateral=Decimal(0),
             liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"CCMH27"})),
         )
 
@@ -1191,9 +1194,10 @@ def test_resource_applies_to_the_fixed_levels_of_an_independent_factor() -> None
         {"corn": np.array([[70.0, 70, 70, 70], [70, 70, 70, 70]])},
         envelopes={"corn": (np.array([67.0, 69, 69]), np.array([80.0, 80, 80]))},
     )
-    cls_result = calculate_risk(
+    cls_result = calculate_balance(
         [Position(cls_future, 1)],
         scenarios=cls_scenarios,
+        collateral=Decimal(0),
         liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
     )
     assert (cls_result.permanent_loss, cls_result.transitory_loss) == (450, 400)
@@ -1209,3 +1213,21 @@ def test_precision_of_the_caller_does_not_change_the_balance() -> None:
             collateral=Decimal("100000.07"),
         )
     assert (cls_result.balance, cls_result.margin_call) == (Decimal("16975.07"), 0)
+
+
+def test_risk_takes_no_liquidity_resource() -> None:
+    """The risk is B3's riskWithoutCollateral, which is before any resource."""
+    with pytest.raises(TypeError):
+        calculate_risk(  # type: ignore[call-arg]
+            [Position(FORWARD, 1)],
+            scenarios=_corn(70, 67, 69, 69),
+            liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"CCMH27"})),
+        )
+
+
+def test_losses_of_a_balance_count_the_collateral() -> None:
+    """Equations 7.8 and 7.9: of a dip of 1,350 and a final loss of 450, 500 in cash leaves 850."""
+    cls_result = calculate_balance(
+        [Position(FORWARD, 1)], scenarios=_corn(70, 67, 69, 69), collateral=Decimal(500)
+    )
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (0, 850)

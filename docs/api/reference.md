@@ -10,6 +10,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | Nome | O que é | Página |
 |------|---------|--------|
 | `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `core0.calculate_balance` | calcula o saldo de garantias e a chamada de margem | [`core0`](core0.md) |
 | `calendar.count_closeout_terms` | conta os prazos até um vencimento | [Calendário](calendar.md) |
 | `calendar.CloseoutTerms` | os prazos de cada dia | [Calendário](calendar.md) |
 | `curves.convert_rates` | taxa ao ano em fator ao período | [Curvas](curves.md) |

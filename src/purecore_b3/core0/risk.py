@@ -83,9 +83,11 @@ def calculate_risk(
     positions: Sequence[Position],
     *,
     scenarios: Scenarios,
-    liquidity: LiquidityResource | None = None,
 ) -> RiskResult:
-    """Calculate the margin of a customer's futures, before any collateral.
+    """Calculate the margin of a customer's futures, before any collateral and resource.
+
+    It is what B3's simulator calls ``riskWithoutCollateral``. :func:`calculate_balance` takes
+    the collateral and the liquidity resource.
 
     Positions are taken as already marked at today's settlement price: today's adjustment is not
     part of the result.
@@ -96,10 +98,6 @@ def calculate_risk(
         The portfolio, with each contract at most once.
     scenarios : Scenarios
         The path of every risk factor the contracts use.
-    liquidity : LiquidityResource | None
-        The liquidity resource, when some position is eligible for it. The risk is then after the
-        resource: B3's simulator calls ``riskWithoutCollateral`` the amount before it, and shows
-        this one as ``totalDeficitSurplus`` with no collateral.
 
     Returns
     -------
@@ -111,8 +109,7 @@ def calculate_risk(
     ------
     ValueError
         If the portfolio is empty or repeats a contract, a risk factor is missing, a rate or
-        carry factor is not positive, an eligible symbol has no position, or an amount is too
-        large to calculate.
+        carry factor is not positive, or an amount is too large to calculate.
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
@@ -120,7 +117,7 @@ def calculate_risk(
         positions,
         cls_scenarios=scenarios,
         decimal_collateral=_DECIMAL_ZERO,
-        cls_liquidity=liquidity,
+        cls_liquidity=None,
     )
     return RiskResult(
         risk=_truncate_to_cents(cls_worst.loss),
@@ -158,13 +155,15 @@ def calculate_balance(
     Returns
     -------
     CollateralBalance
-        The balance and the margin call, under the worst scenario and the worse portfolio.
+        The balance and the margin call, under the worst scenario and the worse portfolio. The
+        balance is B3's ``totalDeficitSurplus``: negative for a deficit, after the collateral
+        and the liquidity resource.
 
     Raises
     ------
     ValueError
-        If the collateral is negative or not finite, or for the reasons of
-        :func:`calculate_risk`.
+        If the collateral is negative or not finite, an eligible symbol has no position, or for
+        the reasons of :func:`calculate_risk`.
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """

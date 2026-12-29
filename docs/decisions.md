@@ -358,6 +358,18 @@ de um para o outro e reduzir a margem sem aviso.
 `test_collateral_covers_the_loss_of_an_independent_set` e
 `test_resource_applies_to_the_fixed_levels_of_an_independent_factor`.
 
+### Só `calculate_balance` recebe garantia e recurso de liquidez
+
+**Por quê:** o simulador da B3 chama de `riskWithoutCollateral` o valor antes do recurso, e de
+`totalDeficitSurplus` o saldo depois do recurso e da garantia. Com o recurso em `calculate_risk`, quem
+comparasse o risco com o primeiro campo leria uma margem menor, sem aviso: 21.272 contra 50.000 em
+[Validação](validation.md#recurso-de-liquidez-e-garantia-no-simulador).
+
+**Descartado:** um argumento `liquidity` em `calculate_risk`.
+
+**Como conferir:** `test_risk_takes_no_liquidity_resource`, e a tabela em
+[`core0`](api/core0.md#qual-funcao-devolve-o-que).
+
 ### Fatores e conjuntos independentes são declarados por quem chama
 
 Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
@@ -497,7 +509,7 @@ A soma e o corte usam um contexto decimal próprio, de 400 dígitos, que comport
 
 ### As etapas ficam privadas
 
-O resultado de uma etapa sozinha parece uma margem e não é. Só `calculate_risk` é público. `core0` é um
+O resultado de uma etapa sozinha parece uma margem e não é. Só `calculate_risk` e `calculate_balance` são públicos. `core0` é um
 subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
