@@ -217,7 +217,7 @@ def _trade_one_day(arr_settled: NDArray[np.int64], *, daily_limit: int) -> int:
     int
         Units traded, positive when bought.
     """
-    int_trade = max(-daily_limit, min(daily_limit, -int(arr_settled.min())))
+    int_trade = max(-daily_limit, min(daily_limit, -int(np.min(arr_settled))))
     arr_settled += int_trade
     return int_trade
 
