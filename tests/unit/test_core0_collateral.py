@@ -397,3 +397,18 @@ def test_collateral_of_an_asset_in_a_set_raises() -> None:
     cls_in_set = replace(STOCK, independent_set="x")
     with pytest.raises(UncoveredPositionError, match="independent set"):
         _balance(CollateralAsset(asset=cls_in_set, quantity=1, liquid=True))
+
+
+def test_position_waits_for_the_limit_the_collateral_takes_on_an_independent_factor() -> None:
+    """The collateral takes D+2, so the purchase is sold on D+3 at 8: 400 stay lost."""
+    cls_purchase = SpotTrade(
+        asset=ALONE, quantity=100, settled=False, settlement_day=2, price=Decimal(20)
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=FIXED,
+        collateral=Decimal(0),
+        asset_positions=[cls_purchase],
+        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
+    )
+    assert cls_result.permanent_loss == Decimal("400.00")
