@@ -266,7 +266,9 @@ def calculate_required_margin(
 def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
     """Return what one unit loses in the worst scenario.
 
-    For a future or a short option it is the same number as the required margin. A stock that
+    For a future it is the same number as the required margin, a reading of this package. A short
+    option loses what the buyback costs above the premium of one unit,
+    ``|short_value| - reference_price / price_factor``. A stock that
     was bought, settled or not, loses ``max(reference_price - long_value, 0)``, and a borrowed
     one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
     0, but the holder can lose the premium, and the file has no value in the worst scenario.
@@ -288,7 +290,8 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     ------
     UncoveredPositionError
         If the holding is a long option or does not fit the class, the record has 0 on both
-        sides, the side held in a future is 0, or an equity is of the odd lot or the block lot,
+        sides, the side held in a future is 0, a short option has a premium of zero or above its
+        buyback, or an equity is of the odd lot or the block lot,
         has a reference price of zero or a worst-case value beyond it.
 
     References
@@ -310,7 +313,7 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     decimal_bought = _floor_difference(decimal_from=decimal_price, decimal_take=margin.long_value)
     dict_amounts = {
         "long": margin.long_value,
-        "short": margin.short_value,
+        "short": _short_loss(margin, str_holding=holding),
         "settled": decimal_bought,
         "unsettled": decimal_bought,
         "borrowed": _floor_difference(decimal_from=margin.short_value, decimal_take=decimal_price),
@@ -584,6 +587,65 @@ def _require_in_bounds(tuple_amounts: tuple[Decimal, ...], *, str_who: str) -> N
         message=f"{str_who}: an amount takes at most {_MAX_INTEGER_DIGITS} integer digits and "
         f"{-_MIN_EXPONENT} decimal places",
     )
+
+
+@type_checker
+def _short_loss(cls_margin: MaximumMargin, *, str_holding: str) -> Decimal:
+    """Return the loss of a short future or option.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    str_holding : str
+        The kind of position.
+
+    Returns
+    -------
+    Decimal
+        For a future, the short column with its sign. For a short option, what the buyback costs
+        above the premium of one unit. For any other holding, the short column, which is not used.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the premium of a short option is zero or above the cost of buying it back.
+    """
+    if (cls_margin.instrument_class, str_holding) != ("option", "short"):
+        return cls_margin.short_value
+    decimal_premium = _price_of_one_unit(cls_margin)
+    decimal_cost = cls_margin.short_value.copy_abs()
+    _require_premium(
+        cls_margin.instrument_id, decimal_premium=decimal_premium, decimal_cost=decimal_cost
+    )
+    return _floor_difference(decimal_from=decimal_cost, decimal_take=decimal_premium)
+
+
+@type_checker
+def _require_premium(
+    str_instrument: str, *, decimal_premium: Decimal, decimal_cost: Decimal
+) -> None:
+    """Refuse a premium that cannot be the price of what the buyback costs.
+
+    Parameters
+    ----------
+    str_instrument : str
+        The instrument, for the message.
+    decimal_premium : Decimal
+        Premium of one unit.
+    decimal_cost : Decimal
+        Cost of buying one unit back in the worst scenario.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the premium is zero or above the cost.
+    """
+    if decimal_premium == 0 or decimal_premium > decimal_cost:
+        raise UncoveredPositionError(
+            f"{str_instrument}: a premium of {decimal_premium} per unit cannot be compared with a "
+            f"buyback of {decimal_cost}"
+        )
 
 
 @type_checker

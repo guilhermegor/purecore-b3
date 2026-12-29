@@ -56,7 +56,8 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 |-----------|--------|------------------|-----------------------|
 | `long` | futuro | `−long_value` | igual |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
-| `short` | futuro ou opção | `−short_value` | igual |
+| `short` | futuro | `−short_value` | igual |
+| `short` | opção | `−short_value` | `−short_value − prêmio`, com prêmio = `reference_price / price_factor`; com prêmio 0 ou acima de `−short_value`, levanta `UncoveredPositionError` |
 | `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `borrowed` | ação | `short_value` | `max(short_value − referência, 0)`; com referência 0, levanta `UncoveredPositionError` |

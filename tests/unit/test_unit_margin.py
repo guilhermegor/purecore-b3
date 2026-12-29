@@ -107,7 +107,7 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
     [
         (_DI1F29, "long", "3334.305"),
         (_DI1F29, "short", "2739.6157"),
-        (_PETRA469W4, "short", "6.5292"),
+        (_PETRA469W4, "short", "6.3892"),
         (_BOVA11, "settled", "29.6442"),
         (_BOVA11, "unsettled", "29.6442"),
         (_BOVA11, "borrowed", "29.6442"),
@@ -649,6 +649,43 @@ def test_price_factor_must_be_positive(*, int_factor: int) -> None:
     """
     with pytest.raises(ValueError, match="price_factor"):
         replace(_row_of(_BOVA11), price_factor=int_factor)
+
+
+def test_loss_of_a_short_option_is_the_cost_above_the_premium() -> None:
+    """``IBOVA141``: premium of 25,908 per 100 and a buyback of 557.0575."""
+    cls_margin = replace(_row_of(("option", "25908", "0", "-557.0575")), price_factor=100)
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="short")
+
+    assert result.amount == Decimal("297.9775")
+
+
+def test_loss_of_a_short_option_that_costs_its_premium_is_zero() -> None:
+    """Nothing is lost when the buyback costs what the option is worth today."""
+    cls_margin = _row_of(("option", "2", "0", "-2"))
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="short")
+
+    assert result.amount == 0
+
+
+@pytest.mark.parametrize(("str_reference", "str_short"), [("0", "-1"), ("0.01", "-0.0038")])
+def test_loss_of_a_short_option_without_a_usable_premium_raises(
+    *, str_reference: str, str_short: str
+) -> None:
+    """Refuse a premium of zero, or above the worst buyback.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_short : str
+        Short column.
+    """
+    cls_margin = _row_of(("option", str_reference, "0", str_short))
+
+    with pytest.raises(UncoveredPositionError, match="premium"):
+        calculate_worst_scenario_loss(cls_margin, holding="short")
 
 
 def test_loss_of_a_long_option_raises() -> None:

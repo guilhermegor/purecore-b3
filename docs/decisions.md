@@ -396,6 +396,26 @@ no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: e
 ([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
 deixa de fora esse carrego.
 
+### Perda de opção vendida: o custo de recomprar menos o prêmio
+
+**Escolha:** `|short_value| − reference_price / price_factor`. Com o prêmio igual ao custo, 0. Com prêmio 0 ou acima
+do custo, levanta `UncoveredPositionError`.
+
+**Fonte:** o risco de capital desconta o valor a mercado do fluxo do pior cenário
+([Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)). Para quem vendeu a opção, o valor a mercado é o prêmio, a receber
+com sinal negativo. **A Nota não traz exemplo de opção vendida**; o único exemplo de opção é o de uma comprada
+([seção 4.8, p. 25-27](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=25)).
+
+**O preço de referência é o prêmio do dia**, no `MT` de 23/12/2026: ele muda a cada sessão (`PETRA6`, opção sobre
+`PETR3`: 5,08, 5,95, 6,42 e 6,49), nenhuma call americana de `PETR4` fica abaixo do valor intrínseco, e, por ativo e
+vencimento, o prêmio nunca sobe com o preço de exercício.
+
+**O fator importa:** as opções de `IBOV` têm `PRIC_FCTR` 100. `IBOVA141` tem referência 25.908, prêmio de 259,08 por
+unidade e recompra de 557,0575: perda de 297,9775.
+
+**Quando levanta:** no prazo 2 são 161 linhas de opção com o prêmio acima do custo, quase todas com o prêmio no
+piso de 0,01, como `GFSAA200` (0,01 contra 0,0038). Nenhuma com fator diferente de 1.
+
 ### Zero em um lado só
 
 **Escolha:** num futuro, o lado que o arquivo traz como 0 levanta `UncoveredPositionError`, nas duas medidas. O
@@ -412,7 +432,7 @@ se confirma não vira zero.
 ### Duas medidas, sem padrão
 
 **Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
-`calculate_worst_scenario_loss` com o RCF. Em futuro e em opção vendida as duas são iguais. Ação liquidada exige 0, porque quem pagou não
+`calculate_worst_scenario_loss` com o RCF. Em futuro as duas são iguais; na opção vendida, não. Ação liquidada exige 0, porque quem pagou não
 deve nada à câmara; essa é uma leitura, e não uma frase dos documentos. Foi descartado um parâmetro com
 valor padrão, que escolheria a medida sem o chamador ver.
 
