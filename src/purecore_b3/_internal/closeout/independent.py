@@ -335,22 +335,33 @@ def fix_set_flows(
         The flows of the contracts in no set, and one array per set, with its worst path in
         every row.
     """
-    set_labels = {p.future.independent_set for p in positions if p.future.independent_set}
+    return pick_set_paths([p.future.independent_set for p in positions], list_flows=list_flows)
+
+
+@type_checker
+def pick_set_paths(
+    list_labels: Sequence[str | None], *, list_flows: Sequence[NDArray[np.float64]]
+) -> list[NDArray[np.float64]]:
+    """Return flows with each independent set at its own worst scenario.
+
+    Parameters
+    ----------
+    list_labels : Sequence[str | None]
+        The set of each flow, or ``None``.
+    list_flows : Sequence[NDArray[np.float64]]
+        Cash flows, in the same order.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        The flows in no set, and one array per set, with its worst path in every row.
+    """
+    list_pairs = list(zip(list_labels, list_flows, strict=True))
     list_sets = [
-        _worst_path(
-            [
-                arr_flows
-                for p, arr_flows in zip(positions, list_flows, strict=True)
-                if p.future.independent_set == str_set
-            ]
-        )
-        for str_set in sorted(set_labels)
+        _worst_path([arr_flows for label, arr_flows in list_pairs if label == str_set])
+        for str_set in sorted({label for label in list_labels if label})
     ]
-    return [
-        arr_flows
-        for p, arr_flows in zip(positions, list_flows, strict=True)
-        if p.future.independent_set is None
-    ] + list_sets
+    return [arr_flows for label, arr_flows in list_pairs if label is None] + list_sets
 
 
 @type_checker

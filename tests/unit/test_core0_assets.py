@@ -19,7 +19,7 @@ from purecore_b3.core0 import (
     calculate_balance,
     calculate_risk,
 )
-from purecore_b3.core0.assets import _close_positions
+from purecore_b3.core0.assets import _close_assets
 
 
 STOCK = Asset(
@@ -27,6 +27,8 @@ STOCK = Asset(
     risk_factor="petr4",
     settlement_days=2,
     daily_liquidity_limit=Decimal("1000000.9"),
+    independent=False,
+    independent_set=None,
 )
 CORN = Future(
     symbol="CCMH27",
@@ -108,7 +110,7 @@ MANUAL = [
 
 def test_whole_portfolio_of_the_manual() -> None:
     """Figures 7.73 and 7.82: +232,960, then -48,380, then -13,080 from D+4."""
-    arr_flows = _close_positions(MANUAL, scenarios=_scenarios(9.02))
+    arr_flows = _close_assets(MANUAL, scenarios=_scenarios(9.02))["PETR4"]
     assert np.cumsum(arr_flows[0]).round(2).tolist() == [232960, -48380, -48380] + [-13080] * 7
 
 
@@ -509,3 +511,199 @@ def test_futures_loss_is_paid_the_day_after_its_adjustment() -> None:
         asset_positions=[_purchase(-450, covered=True)],
     )
     assert cls_result.risk == 0
+
+
+ALONE = replace(STOCK, independent=True)
+
+
+def _fund(*floats_path: float, **dict_others: list[float]) -> Scenarios:
+    """Return one scenario of the stock with an envelope from 8 to 12.
+
+    Parameters
+    ----------
+    *floats_path : float
+        Price from today on.
+    **dict_others : list[float]
+        Other factors.
+
+    Returns
+    -------
+    Scenarios
+        The scenario, with the envelope of ``petr4`` and of ``other``.
+    """
+    cls_plain = _scenarios(*floats_path, **dict_others)
+    tuple_envelope = (np.full(10, 8.0), np.full(10, 12.0))
+    return Scenarios(
+        cls_plain.levels, envelopes={"petr4": tuple_envelope, "other": tuple_envelope}
+    )
+
+
+@pytest.mark.parametrize(
+    ("int_quantity", "str_balance"), [(10, "-20.00"), (-10, "-20.00")], ids=["bought", "sold"]
+)
+def test_independent_asset_is_traded_at_the_end_of_its_envelope_that_loses(
+    *, int_quantity: int, str_balance: str
+) -> None:
+    """Section 7.10.2.1, p. 363: a sale takes the inferior envelope, a purchase the superior.
+
+    Parameters
+    ----------
+    int_quantity : int
+        Units bought, negative when sold.
+    str_balance : str
+        Balance with the resource covering everything.
+    """
+    cls_result = calculate_balance(
+        [],
+        scenarios=_fund(10),
+        collateral=Decimal(0),
+        asset_positions=[_purchase(int_quantity, asset=ALONE)],
+        liquidity=EVERYTHING,
+    )
+    assert cls_result.balance == Decimal(str_balance)
+
+
+def test_purchase_and_sale_of_one_independent_asset_net_before_the_envelope() -> None:
+    """The closeout trades nothing, so no envelope applies."""
+    list_positions = [_purchase(asset=ALONE), _purchase(-10, asset=ALONE)]
+    cls_result = calculate_risk([], scenarios=_fund(10), asset_positions=list_positions)
+    assert cls_result.risk == 0
+
+
+def test_two_independent_assets_do_not_net() -> None:
+    """One is bought at 8 and the other sold at 12: each loses at its own end."""
+    cls_other = replace(ALONE, symbol="VALE3", risk_factor="other")
+    cls_result = calculate_balance(
+        [],
+        scenarios=_fund(10, other=[10.0]),
+        collateral=Decimal(0),
+        asset_positions=[_purchase(asset=ALONE), _purchase(-10, asset=cls_other)],
+        liquidity=LiquidityResource(limit=Decimal("1e12"), eligible=frozenset({"PETR4", "VALE3"})),
+    )
+    assert cls_result.balance == Decimal("-40.00")
+
+
+def test_two_assets_on_one_independent_factor_net_their_trades() -> None:
+    """Section 7.10.2.1, p. 363: a sale and a purchase of the factor on D+2 take the superior.
+
+    Apart, one would be sold at 8 and the other bought at 12, and 40 would stay lost.
+    """
+    cls_other = replace(ALONE, symbol="PETR3")
+    list_positions = [_purchase(asset=ALONE), _purchase(-10, asset=cls_other)]
+    cls_result = calculate_risk([], scenarios=_fund(10), asset_positions=list_positions)
+    assert (cls_result.permanent_loss, cls_result.transitory_loss) == (0, 100)
+
+
+def test_asset_in_an_independent_set_picks_its_own_worst_scenario() -> None:
+    """Section 7.10.2.2, p. 364: the two fall in different scenarios, and both falls are kept.
+
+    Together in one scenario only one of them would fall, and 20 would stay lost, not 40.
+    """
+    cls_in_set = replace(STOCK, independent_set="x")
+    cls_other = replace(STOCK, symbol="VALE3", risk_factor="other")
+    cls_scenarios = Scenarios(
+        {
+            "petr4": np.array([[10.0] * 11, [10.0] + [8.0] * 10]),
+            "other": np.array([[10.0] + [8.0] * 10, [10.0] * 11]),
+        }
+    )
+    cls_result = calculate_risk(
+        [],
+        scenarios=cls_scenarios,
+        asset_positions=[_purchase(asset=cls_in_set), _purchase(asset=cls_other)],
+    )
+    assert cls_result.permanent_loss == 40
+
+
+@pytest.mark.parametrize(
+    "cls_asset", [ALONE, replace(STOCK, independent_set="x")], ids=["factor", "set"]
+)
+def test_factor_that_an_asset_and_a_future_declare_differently_raises(cls_asset: Asset) -> None:
+    """The same factor cannot be independent for one and not for the other.
+
+    Parameters
+    ----------
+    cls_asset : Asset
+        The asset that declares it.
+    """
+    cls_future = replace(CORN, risk_factors={7: "petr4"})
+    with pytest.raises(UncoveredPositionError, match="disagree"):
+        calculate_risk(
+            [Position(cls_future, 1)],
+            scenarios=_fund(10),
+            asset_positions=[_purchase(asset=cls_asset)],
+        )
+
+
+def test_future_and_asset_on_one_independent_factor_raise() -> None:
+    """Contracts and units of an asset are not one quantity."""
+    cls_future = replace(CORN, risk_factors={7: "petr4"}, independent_factors=frozenset({7}))
+    with pytest.raises(UncoveredPositionError, match="a future and an asset"):
+        calculate_risk(
+            [Position(cls_future, 1)],
+            scenarios=_fund(10),
+            asset_positions=[_purchase(asset=ALONE)],
+        )
+
+
+def test_long_forward_sale_of_an_independent_asset_raises() -> None:
+    """Section 7.10.2.1 does not say what a forward purchase does to the exposure."""
+    cls_forward = Forward(
+        asset=ALONE, quantity=-10, price=Decimal(10), maturity=30, interest_factor="rate"
+    )
+    with pytest.raises(UncoveredPositionError, match="forward purchase"):
+        calculate_risk([], scenarios=_fund(10, rate=[1.0]), asset_positions=[cls_forward])
+
+
+def test_resource_with_an_asset_in_a_set_raises() -> None:
+    """No page says how the resource is split between a set and the rest."""
+    cls_asset = replace(STOCK, independent_set="x")
+    with pytest.raises(UncoveredPositionError, match="independent set"):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(10),
+            collateral=Decimal(0),
+            asset_positions=[_purchase(asset=cls_asset)],
+            liquidity=EVERYTHING,
+        )
+
+
+def test_independent_asset_without_its_envelope_raises() -> None:
+    """A missing envelope is not the scenarios' own range."""
+    with pytest.raises(ValueError, match="needs a scenario and an envelope"):
+        calculate_risk([], scenarios=_scenarios(10), asset_positions=[_purchase(asset=ALONE)])
+
+
+@pytest.mark.parametrize("str_set", ["", " x"])
+def test_blank_or_padded_set_of_an_asset_raises(str_set: str) -> None:
+    """A label that differs by a space would be another set.
+
+    Parameters
+    ----------
+    str_set : str
+        The bad label.
+    """
+    with pytest.raises(ValueError, match="independent_set"):
+        replace(STOCK, independent_set=str_set)
+
+
+@pytest.mark.parametrize("str_field", ["independent", "independent_set"])
+def test_asset_that_does_not_say_whether_it_is_independent_raises(str_field: str) -> None:
+    """Neither field has a default.
+
+    Parameters
+    ----------
+    str_field : str
+        The field left out.
+    """
+    dict_fields = {
+        "symbol": "PETR4",
+        "risk_factor": "petr4",
+        "settlement_days": 2,
+        "daily_liquidity_limit": Decimal(1),
+        "independent": False,
+        "independent_set": None,
+    }
+    del dict_fields[str_field]
+    with pytest.raises(TypeError):
+        Asset(**dict_fields)  # type: ignore[arg-type]

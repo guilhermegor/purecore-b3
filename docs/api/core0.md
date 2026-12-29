@@ -121,6 +121,8 @@ stock = Asset(
     risk_factor="bova11",
     settlement_days=2,
     daily_liquidity_limit=Decimal(1000000),
+    independent=False,
+    independent_set=None,
 )
 purchase = SpotTrade(
     asset=stock, quantity=1, settled=False, settlement_day=2, price=Decimal("164.69")

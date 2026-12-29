@@ -20,7 +20,8 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
 
@@ -30,7 +31,7 @@ from numpy.typing import NDArray
 from purecore_b3._internal.closeout.independent import (
     check_same_statements,
     fix_scenarios,
-    fix_set_flows,
+    pick_set_paths,
 )
 from purecore_b3._internal.closeout.losses import (
     Losses,
@@ -46,7 +47,7 @@ from purecore_b3._internal.closeout.market_risk import (
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
-from purecore_b3.core0.assets import AssetPosition, _close_positions, _require_usable_loans
+from purecore_b3.core0.assets import AssetPosition, _close_assets, _require_usable_loans
 from purecore_b3.core0.collateral import CollateralBalance, LiquidityResource
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
@@ -245,8 +246,13 @@ def _find_worst_portfolio(
         message="a contract appears twice: add its quantities first",
     )
     set_assets = _find_symbols(tuple_assets, set_futures=frozenset(set_symbols))
+    _require_same_factors(tuple_positions, asset_positions=tuple_assets)
     _require_usable_loans(tuple_assets, horizon=cls_scenarios.horizon)
-    set_eligible, float_limit = _read_liquidity(cls_liquidity, positions=tuple_positions)
+    set_eligible, float_limit = _read_liquidity(
+        cls_liquidity,
+        list_sets=[p.future.independent_set for p in tuple_positions]
+        + [p.asset.independent_set for p in tuple_assets],
+    )
     set_all = set_assets | set_symbols
     require(
         set_eligible <= set_all,
@@ -255,9 +261,11 @@ def _find_worst_portfolio(
     list_cases = [
         _find_worst_case(
             [p for p in tuple_positions if p.future.symbol not in tuple_out],
-            dict_assets=_close_assets(
-                tuple_assets, tuple_dropped=tuple_dropped, cls_scenarios=cls_scenarios
-            ),
+            asset_positions=[
+                cls_position
+                for int_place, cls_position in enumerate(tuple_assets)
+                if int_place not in tuple_dropped
+            ],
             cls_scenarios=cls_scenarios,
             tuple_left_out=tuple_out,
             decimal_collateral=decimal_collateral,
@@ -299,43 +307,79 @@ def _find_symbols(
 
 
 @type_checker
-def _close_assets(
-    asset_positions: Sequence[AssetPosition],
-    *,
-    tuple_dropped: tuple[int, ...],
-    cls_scenarios: Scenarios,
-) -> dict[str, NDArray[np.float64]]:
-    """Return the flows of the assets of one portfolio, closing each again with what it keeps.
+def _require_same_factors(
+    positions: Sequence[Position], *, asset_positions: Sequence[AssetPosition]
+) -> None:
+    """Refuse a factor that futures and assets state differently, or net as one independent.
 
     Parameters
     ----------
+    positions : Sequence[Position]
+        The futures.
     asset_positions : Sequence[AssetPosition]
-        Every position in an asset.
-    tuple_dropped : tuple[int, ...]
-        Places of the asset positions this portfolio leaves out.
-    cls_scenarios : Scenarios
-        The scenarios.
+        The positions in assets.
 
-    Returns
-    -------
-    dict[str, NDArray[np.float64]]
-        Flows by symbol.
+    Raises
+    ------
+    UncoveredPositionError
+        If a factor is declared in two ways, or an independent factor has futures and assets.
     """
-    dict_kept: dict[str, list[AssetPosition]] = {}
-    for int_place, cls_position in enumerate(asset_positions):
-        dict_kept.setdefault(cls_position.asset.symbol, []).extend(
-            [cls_position] * (int_place not in tuple_dropped)
-        )
-    return {
-        str_symbol: _close_positions(list_kept, scenarios=cls_scenarios)
-        for str_symbol, list_kept in dict_kept.items()
-        if list_kept
+    dict_futures = {
+        str_factor: (int_qualifier in p.future.independent_factors, p.future.independent_set)
+        for p in positions
+        for int_qualifier, str_factor in p.future.risk_factors.items()
     }
+    set_statements = {
+        (p.asset.risk_factor, p.asset.independent, p.asset.independent_set)
+        for p in asset_positions
+    }
+    set_statements |= {
+        (str_factor, *tuple_said) for str_factor, tuple_said in dict_futures.items()
+    }
+    dict_count = Counter(str_factor for str_factor, _, _ in set_statements)
+    list_found = sorted(str_factor for str_factor, count in dict_count.items() if count > 1)
+    if list_found:
+        raise UncoveredPositionError(
+            "contracts disagree on whether these factors are independent or in a set: "
+            f"{', '.join(list_found)}"
+        )
+    _require_one_side(
+        {str_factor for str_factor, independent, _ in set_statements if independent},
+        set_futures=frozenset(dict_futures),
+        set_assets=frozenset(p.asset.risk_factor for p in asset_positions),
+    )
+
+
+@type_checker
+def _require_one_side(
+    set_independent: set[str], *, set_futures: frozenset[str], set_assets: frozenset[str]
+) -> None:
+    """Refuse an independent factor that both futures and assets use.
+
+    Parameters
+    ----------
+    set_independent : set[str]
+        The independent factors.
+    set_futures : frozenset[str]
+        Factors of the futures.
+    set_assets : frozenset[str]
+        Factors of the assets.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If one is in both: contracts and units of an asset are not one quantity.
+    """
+    list_found = sorted(set_independent & set_futures & set_assets)
+    if list_found:
+        raise UncoveredPositionError(
+            f"a future and an asset on one independent factor are not covered: {list_found[0]}"
+        )
 
 
 @type_checker
 def _read_liquidity(
-    cls_liquidity: LiquidityResource | None, *, positions: Sequence[Position]
+    cls_liquidity: LiquidityResource | None, *, list_sets: Sequence[str | None]
 ) -> tuple[frozenset[str], float]:
     """Return the eligible symbols and the resource available.
 
@@ -343,8 +387,8 @@ def _read_liquidity(
     ----------
     cls_liquidity : LiquidityResource | None
         The liquidity resource.
-    positions : Sequence[Position]
-        The whole portfolio.
+    list_sets : Sequence[str | None]
+        The independent set of every position, or ``None``.
 
     Returns
     -------
@@ -353,12 +397,12 @@ def _read_liquidity(
     """
     if cls_liquidity is None:
         return frozenset(), 0.0
-    _require_no_set(positions)
+    _require_no_set(list_sets)
     return cls_liquidity.eligible, float(cls_liquidity.limit)
 
 
 @type_checker
-def _require_no_set(positions: Sequence[Position]) -> None:
+def _require_no_set(list_sets: Sequence[str | None]) -> None:
     """Refuse a liquidity resource in a portfolio with an independent set of factors.
 
     A set has its own measures, and no page says how the resource is split between the set and
@@ -366,15 +410,15 @@ def _require_no_set(positions: Sequence[Position]) -> None:
 
     Parameters
     ----------
-    positions : Sequence[Position]
-        The whole portfolio.
+    list_sets : Sequence[str | None]
+        The independent set of every position, or ``None``.
 
     Raises
     ------
     UncoveredPositionError
-        If some contract is in a set.
+        If some position is in a set.
     """
-    if any(p.future.independent_set is not None for p in positions):
+    if any(str_set is not None for str_set in list_sets):
         raise UncoveredPositionError(
             "a liquidity resource together with an independent set of factors is not covered"
         )
@@ -472,9 +516,8 @@ def _portfolio_flows(
 ) -> list[NDArray[np.float64]]:
     """Return the cash flow of each position of one portfolio.
 
-    Independent factors are fixed by the exposure of this portfolio, and independent sets pick
-    their worst scenario among its contracts, so a portfolio that leaves contracts out is
-    calculated again.
+    Independent factors are fixed by the exposure of this portfolio, so a portfolio that leaves
+    contracts out is calculated again.
 
     Parameters
     ----------
@@ -489,11 +532,10 @@ def _portfolio_flows(
         Reais: a row per scenario, and a column per day from D+1, for each position.
     """
     list_scenarios = fix_scenarios(positions, cls_scenarios=cls_scenarios)
-    list_flows = [
+    return [
         _cash_flows(cls_position, cls_scenarios=cls_own)
         for cls_position, cls_own in zip(positions, list_scenarios, strict=True)
     ]
-    return fix_set_flows(positions, list_flows=list_flows)
 
 
 @type_checker
@@ -526,7 +568,7 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 def _find_worst_case(
     positions: Sequence[Position],
     *,
-    dict_assets: Mapping[str, NDArray[np.float64]],
+    asset_positions: Sequence[AssetPosition],
     cls_scenarios: Scenarios,
     tuple_left_out: tuple[str, ...],
     decimal_collateral: Decimal,
@@ -539,8 +581,8 @@ def _find_worst_case(
     ----------
     positions : Sequence[Position]
         The futures of this portfolio.
-    dict_assets : Mapping[str, NDArray[np.float64]]
-        Flows of its assets, by symbol.
+    asset_positions : Sequence[AssetPosition]
+        Its positions in assets.
     cls_scenarios : Scenarios
         The scenarios.
     tuple_left_out : tuple[str, ...]
@@ -558,8 +600,14 @@ def _find_worst_case(
         The losses, not truncated yet.
     """
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_scenarios)
+    dict_assets = _close_assets(asset_positions, scenarios=cls_scenarios)
+    dict_sets = {p.asset.symbol: p.asset.independent_set for p in asset_positions}
     cls_losses = measure_losses(
-        [*list_flows, *dict_assets.values()],
+        pick_set_paths(
+            [p.future.independent_set for p in positions]
+            + [dict_sets[str_symbol] for str_symbol in dict_assets],
+            list_flows=[*list_flows, *dict_assets.values()],
+        ),
         collateral=float(decimal_collateral),
         eligible=[
             list_flows[int_place]
