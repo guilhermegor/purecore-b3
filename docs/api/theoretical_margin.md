@@ -37,6 +37,7 @@ bova11 = MaximumMargin(
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
     market="round_lot",
+    price_factor=1,
 )
 
 result = calculate_theoretical_margin(
@@ -71,6 +72,7 @@ bova11 = MaximumMargin(
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
     market="round_lot",
+    price_factor=1,
 )
 
 # 100 a 170,00 e 300 a 150,00, com a mesma data de liquidação e recurso de liquidez

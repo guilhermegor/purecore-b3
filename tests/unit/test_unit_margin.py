@@ -39,6 +39,7 @@ def _row_of(tuple_row: tuple[InstrumentClass, str, str, str]) -> MaximumMargin:
         long_value=Decimal(str_long),
         short_value=Decimal(str_short),
         market="round_lot" if str_class == "equity" else None,
+        price_factor=1,
     )
 
 
@@ -106,7 +107,7 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
     [
         (_DI1F29, "long", "3334.305"),
         (_DI1F29, "short", "2739.6157"),
-        (_PETRA469W4, "short", "6.5292"),
+        (_PETRA469W4, "short", "6.3892"),
         (_BOVA11, "settled", "29.6442"),
         (_BOVA11, "unsettled", "29.6442"),
         (_BOVA11, "borrowed", "29.6442"),
@@ -338,6 +339,7 @@ def test_empty_field_is_not_zero() -> None:
             long_value=None,
             short_value=Decimal(1),
             market="round_lot",
+            price_factor=1,
         )
 
 
@@ -601,6 +603,89 @@ def test_purchase_price_outside_the_bounds_is_refused() -> None:
             purchase_price=Decimal("1E-1000399"),
             sale_covered_by_liquidity=True,
         )
+
+
+_IBOV11 = ("equity", "166987.43", "1369.2969", "1970.4516")
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "str_expected"), [("settled", "300.5774"), ("borrowed", "300.5773")]
+)
+def test_loss_of_a_price_quoted_per_hundred(*, str_holding: Holding, str_expected: str) -> None:
+    """``IBOV11`` of 23/12/2026 has a quotation factor of 100.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    str_expected : str
+        Loss per unit.
+    """
+    cls_margin = replace(_row_of(_IBOV11), price_factor=100)
+
+    result = calculate_worst_scenario_loss(cls_margin, holding=str_holding)
+
+    assert result.amount == Decimal(str_expected)
+
+
+def test_quotient_does_not_follow_the_context_of_the_caller() -> None:
+    """Divide the reference price under the package's own context."""
+    cls_margin = replace(_row_of(_IBOV11), price_factor=100)
+
+    with localcontext(prec=3):
+        result = calculate_worst_scenario_loss(cls_margin, holding="settled")
+
+    assert result.amount == Decimal("300.5774")
+
+
+@pytest.mark.parametrize("int_factor", [0, -1])
+def test_price_factor_must_be_positive(*, int_factor: int) -> None:
+    """Refuse a factor that cannot divide a price.
+
+    Parameters
+    ----------
+    int_factor : int
+        Quotation factor.
+    """
+    with pytest.raises(ValueError, match="price_factor"):
+        replace(_row_of(_BOVA11), price_factor=int_factor)
+
+
+def test_loss_of_a_short_option_is_the_cost_above_the_premium() -> None:
+    """``IBOVA141``: premium of 25,908 per 100 and a buyback of 557.0575."""
+    cls_margin = replace(_row_of(("option", "25908", "0", "-557.0575")), price_factor=100)
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="short")
+
+    assert result.amount == Decimal("297.9775")
+
+
+def test_loss_of_a_short_option_that_costs_its_premium_is_zero() -> None:
+    """Nothing is lost when the buyback costs what the option is worth today."""
+    cls_margin = _row_of(("option", "2", "0", "-2"))
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="short")
+
+    assert result.amount == 0
+
+
+@pytest.mark.parametrize(("str_reference", "str_short"), [("0", "-1"), ("0.01", "-0.0038")])
+def test_loss_of_a_short_option_without_a_usable_premium_raises(
+    *, str_reference: str, str_short: str
+) -> None:
+    """Refuse a premium of zero, or above the worst buyback.
+
+    Parameters
+    ----------
+    str_reference : str
+        Reference price.
+    str_short : str
+        Short column.
+    """
+    cls_margin = _row_of(("option", str_reference, "0", str_short))
+
+    with pytest.raises(UncoveredPositionError, match="premium"):
+        calculate_worst_scenario_loss(cls_margin, holding="short")
 
 
 def test_loss_of_a_long_option_raises() -> None:

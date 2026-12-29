@@ -67,6 +67,7 @@ def test_borrowed_stock_of_the_technical_note() -> None:
         long_value=Decimal("0.61"),
         short_value=Decimal("1.39"),
         market="round_lot",
+        price_factor=1,
     )
     cls_position = MarginPosition(instrument_id="USIM5", holding="borrowed", quantity=5_000_000)
 
@@ -159,6 +160,7 @@ def test_refusal_of_a_unit_margin_names_the_instrument() -> None:
         long_value=Decimal(0),
         short_value=Decimal("-58.8652"),
         market=None,
+        price_factor=1,
     )
 
     with pytest.raises(UncoveredPositionError, match="DI1F27"):

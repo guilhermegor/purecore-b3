@@ -308,7 +308,8 @@ referência, e a tomada em empréstimo com `short_value` abaixo dele. Antes o re
 21 do cadastro (sufixos `M` e `Q`) trazem as margens do código principal (425 de 425 e 2.532 de 2.532), mas um
 preço de referência próprio, que não anda entre as sessões. Exemplo: `TECK11` tem referência 131,20 e
 `TECK11Q`, com as mesmas margens, tem 50,00. Das linhas além da referência, 471 são desses códigos; as outras
-9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`).
+9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`), quase
+todos com fator de cotação diferente de 1: veja a seção seguinte.
 
 **O mercado é informado (dono do pacote, 28/12/2026):** a mesma referência velha pode ficar **dentro** da faixa,
 e aí nada a denuncia: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. Por
@@ -329,7 +330,7 @@ prêmio da compra original ainda a pagar.
 
 **Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
 recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
-`PETRA6`, no mesmo envio, pede 1.800,20. Nas ações, o preço informado muda o resultado; nas opções, não muda.
+`PETRA6`, no mesmo envio, pede 1.800,20 (`PETRA6` é uma opção sobre `PETR3`). Nas ações, o preço informado muda o resultado; nas opções, não muda.
 
 **Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
 resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
@@ -372,6 +373,49 @@ Entre as compradas, cinco são americanas, e o simulador respondeu 0 para as cin
 **Limites:** o simulador não tem como receber "exercida"; **o exercício no mesmo dia não foi testado**, e o
 vencimento mais próximo foi 30/12; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
 
+### O preço de referência é de `PRIC_FCTR` unidades
+
+**Escolha:** o registro exige `price_factor`, sem padrão, e a perda usa `reference_price / price_factor`.
+
+**Fonte:** campo `PRIC_FCTR` (`PricFctr`) do [cadastro de instrumentos de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip). Não encontramos um
+documento que liste os valores possíveis, então qualquer inteiro positivo é aceito. No arquivo aparecem 1, 10,
+100 e 1000.
+
+**Evidência**, [`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), prazo 2: 7 ações do mercado principal têm fator diferente de 1, e sem a divisão a
+perda saía errada sem aviso. `IBOV11`, fator 100: referência 166.987,43, ou 1.669,87 por unidade, com o pior
+cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 164,75 e 237,08.
+
+**Conta:** o quociente é truncado em 400 dígitos quando não termina.
+
+### Em futuro, a margem e a perda são iguais
+
+**Escolha:** para futuros as duas medidas devolvem o mesmo número.
+
+**É uma leitura do pacote.** A Nota técnica define o risco de capital como o pior cenário menos o cenário neutro, e
+no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: entra o juro sobre o ajuste, −98.525
+([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
+deixa de fora esse carrego.
+
+### Perda de opção vendida: o custo de recomprar menos o prêmio
+
+**Escolha:** `|short_value| − reference_price / price_factor`. Com o prêmio igual ao custo, 0. Com prêmio 0 ou acima
+do custo, levanta `UncoveredPositionError`.
+
+**Fonte:** o risco de capital desconta o valor a mercado do fluxo do pior cenário
+([Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)). Para quem vendeu a opção, o valor a mercado é o prêmio, a receber
+com sinal negativo. **A Nota não traz exemplo de opção vendida**; o único exemplo de opção é o de uma comprada
+([seção 4.8, p. 25-27](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=25)).
+
+**O preço de referência é o prêmio do dia**, no `MT` de 23/12/2026: ele muda a cada sessão (`PETRA6`, opção sobre
+`PETR3`: 5,08, 5,95, 6,42 e 6,49), nenhuma call americana de `PETR4` fica abaixo do valor intrínseco, e, por ativo e
+vencimento, o prêmio nunca sobe com o preço de exercício.
+
+**O fator importa:** as opções de `IBOV` têm `PRIC_FCTR` 100. `IBOVA141` tem referência 25.908, prêmio de 259,08 por
+unidade e recompra de 557,0575: perda de 297,9775.
+
+**Quando levanta:** no prazo 2 são 161 linhas de opção com o prêmio acima do custo, quase todas com o prêmio no
+piso de 0,01, como `GFSAA200` (0,01 contra 0,0038). Nenhuma com fator diferente de 1.
+
 ### Zero em um lado só
 
 **Escolha:** num futuro, o lado que o arquivo traz como 0 levanta `UncoveredPositionError`, nas duas medidas. O
@@ -388,7 +432,7 @@ se confirma não vira zero.
 ### Duas medidas, sem padrão
 
 **Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
-`calculate_worst_scenario_loss` com o RCF. Em futuro e em opção vendida as duas são iguais. Ação liquidada exige 0, porque quem pagou não
+`calculate_worst_scenario_loss` com o RCF. Em futuro as duas são iguais; na opção vendida, não. Ação liquidada exige 0, porque quem pagou não
 deve nada à câmara; essa é uma leitura, e não uma frase dos documentos. Foi descartado um parâmetro com
 valor padrão, que escolheria a medida sem o chamador ver.
 

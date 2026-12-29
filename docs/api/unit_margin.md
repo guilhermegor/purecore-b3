@@ -8,9 +8,12 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Só a compra não liquidada e a liquidada foram comparadas com o simulador da B3
-    ([Validação](../validation.md#compra-nao-liquidada)). O resto ainda não
-    ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+    Comparadas com o simulador da B3, em 100 unidades e sem recurso de liquidez: a compra de ação liquidada
+    e a não liquidada, a opção comprada (15 opções, o simulador pede 0) e a vendida (16 opções, o simulador
+    pede o `short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
+    a resposta, o que não prova que um prêmio por pagar nunca é chamado. Futuros, ação emprestada, a perda no
+    pior cenário e o deságio **não** foram comparados ([Validação](../validation.md#opcao-comprada),
+    [#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ## `MaximumMargin`
 
@@ -22,10 +25,14 @@ ele nunca vira 0. Um valor com mais de 20 dígitos inteiros ou 40 casas decimais
 | `instrument_id` | identificação do instrumento. O código de negociação **não** é chave |
 | `instrument_class` | não está no arquivo: `future`, `option` ou `equity` (ação, unit, ETF, BDR) |
 | `holding_day` | `holdingDay` |
-| `reference_price` | preço de referência |
+| `reference_price` | preço de referência, cotado para `price_factor` unidades |
 | `long_value` | margem teórica máxima, comprada, `phi1` |
 | `short_value` | margem teórica máxima, vendida, `phi1` |
 | `market` | não está no arquivo: mercado do registro, no cadastro de instrumentos. Obrigatório para ação (`round_lot`, `odd_lot` ou `block_lot`); `None` para futuro e opção. **Não há padrão** |
+| `price_factor` | não está no arquivo: campo `PRIC_FCTR` do cadastro de instrumentos (`IN`). **Não há padrão** |
+
+O preço de uma unidade é `reference_price / price_factor`. Quando a divisão não termina, o quociente é
+truncado em 400 dígitos, sem depender do contexto decimal de quem chama.
 
 | `market` | Código de mercado da B3 | Sufixo |
 |---|---|---|
@@ -49,7 +56,8 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 |-----------|--------|------------------|-----------------------|
 | `long` | futuro | `−long_value` | igual |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
-| `short` | futuro ou opção | `−short_value` | igual |
+| `short` | futuro | `−short_value` | igual |
+| `short` | opção | `−short_value` | `−short_value − prêmio`, com prêmio = `reference_price / price_factor`; com prêmio 0 ou acima de `−short_value`, levanta `UncoveredPositionError` |
 | `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `borrowed` | ação | `short_value` | `max(short_value − referência, 0)`; com referência 0, levanta `UncoveredPositionError` |
@@ -94,6 +102,7 @@ bova11 = MaximumMargin(
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
     market="round_lot",
+    price_factor=1,
 )
 
 print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342
@@ -119,4 +128,5 @@ liquidada e compra não liquidada sem recurso. Numa opção, `long_value` difere
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
 Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
-não vale nada como garantia.
+não vale nada como garantia. Os dois valores são o preço de **uma** unidade: divida pelo `PRIC_FCTR` quando
+ele não for 1.
