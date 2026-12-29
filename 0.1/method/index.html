@@ -1,0 +1,2088 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Implementação independente, em Python, do CORE, o método de margem da câmara da B3">
+      
+      
+      
+      
+        <link rel="prev" href="../examples/">
+      
+      
+        <link rel="next" href="../decisions/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/hero.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Método - purecore-b3</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#metodo" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="purecore-b3" class="md-header__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            purecore-b3
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Método
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="purecore-b3" class="md-nav__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    purecore-b3
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Método
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Método
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#modulos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Módulos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-estrategia-de-encerramento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Estratégia de encerramento
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Estratégia de encerramento">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-o-encerramento-comeca-no-prazo-minimo-do-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 O encerramento começa no prazo mínimo do contrato
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-o-limite-de-liquidez-diaria-divide-o-encerramento-em-dias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 O limite de liquidez diária divide o encerramento em dias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-o-contrato-encerrado-em-um-dia-ainda-recebe-o-ajuste-daquele-dia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 O contrato encerrado em um dia ainda recebe o ajuste daquele dia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4 O encerramento otimizado só importa quando a posição não sai em um dia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.5 A transição de liquidez muda o limite perto do vencimento
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-fluxos-de-caixa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Fluxos de caixa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Fluxos de caixa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-um-fluxo-por-posicao-dia-e-cenario" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Um fluxo por posição, dia e cenário
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-ajuste-diario-por-formula" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Ajuste diário por fórmula
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-perdas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Perdas
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Perdas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-perda-permanente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Perda permanente
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-perda-transitoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Perda transitória
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-perda-agregada-e-risco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 Perda agregada e risco
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-contratos-perto-do-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Contratos perto do vencimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-fator-e-preco-no-prazo-do-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Fator e preço no prazo do contrato
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Fator e preço no prazo do contrato">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-taxa-ao-ano-vira-fator-ao-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Taxa ao ano vira fator ao período
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-interpolacao-forward-entre-dois-vertices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Interpolação forward entre dois vértices
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-fatores-de-risco-independentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Fatores de risco independentes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/core0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    core0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/calendar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calendário
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/portfolio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Erros
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Índice de nomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançando a 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../incidents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incidentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#modulos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Módulos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-estrategia-de-encerramento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Estratégia de encerramento
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. Estratégia de encerramento">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#11-o-encerramento-comeca-no-prazo-minimo-do-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.1 O encerramento começa no prazo mínimo do contrato
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#12-o-limite-de-liquidez-diaria-divide-o-encerramento-em-dias" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.2 O limite de liquidez diária divide o encerramento em dias
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#13-o-contrato-encerrado-em-um-dia-ainda-recebe-o-ajuste-daquele-dia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.3 O contrato encerrado em um dia ainda recebe o ajuste daquele dia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.4 O encerramento otimizado só importa quando a posição não sai em um dia
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1.5 A transição de liquidez muda o limite perto do vencimento
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-fluxos-de-caixa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Fluxos de caixa
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Fluxos de caixa">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-um-fluxo-por-posicao-dia-e-cenario" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Um fluxo por posição, dia e cenário
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-ajuste-diario-por-formula" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Ajuste diário por fórmula
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-perdas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Perdas
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Perdas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#31-perda-permanente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.1 Perda permanente
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#32-perda-transitoria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.2 Perda transitória
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#33-perda-agregada-e-risco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3.3 Perda agregada e risco
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-contratos-perto-do-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Contratos perto do vencimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-fator-e-preco-no-prazo-do-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Fator e preço no prazo do contrato
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. Fator e preço no prazo do contrato">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#51-taxa-ao-ano-vira-fator-ao-periodo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.1 Taxa ao ano vira fator ao período
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#52-interpolacao-forward-entre-dois-vertices" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5.2 Interpolação forward entre dois vértices
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#6-fatores-de-risco-independentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Fatores de risco independentes
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="metodo"><strong>Método</strong><a class="headerlink" href="#metodo" title="Permanent link">&para;</a></h1>
+<p>As regras do cálculo de <code>core0</code> para futuros. Cada uma traz o que o pacote faz, o trecho da B3 em que
+se apoia, o link que abre o PDF na página citada e o código que a aplica.</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../decisions/">Decisões</a> · <a href="../validation/">Validação</a> · <a href="../api/core0/"><code>core0</code></a></p>
+</blockquote>
+<hr />
+<h2 id="documentos">Documentos<a class="headerlink" href="#documentos" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Nome curto</th>
+<th>Documento</th>
+<th>Versão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manual</td>
+<td>B3, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf">Manual de Administração de Risco da Câmara B3</a>, capítulo 7, "Cálculo de risco"</td>
+<td>06/07/2026</td>
+</tr>
+<tr>
+<td>Fórmulas</td>
+<td>B3, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf">CORE – Fórmulas e Mapeamentos</a>, capítulos 2 e 3</td>
+<td>1.19, março de 2025</td>
+</tr>
+<tr>
+<td>Nota técnica</td>
+<td>B3, <a href="https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf">Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento</a></td>
+<td>abril de 2024</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Como conferir:</strong> a página citada é a impressa no rodapé, que nos três arquivos é também a página do
+PDF. Os links abrem nela. Os textos entre aspas são literais. A B3 troca os arquivos quando revisa o
+documento, então compare a data ou a versão com a da tabela.</p>
+<h2 id="modulos">Módulos<a class="headerlink" href="#modulos" title="Permanent link">&para;</a></h2>
+<p>O Manual define exatamente três, em <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=250">Manual, seção 7.2, p. 250</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Módulo</th>
+<th>O que calcula</th>
+<th>Regra própria</th>
+<th>Fonte</th>
+<th>Estado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>core0</code></td>
+<td>posições alocadas, com garantia depositada pelo comitente (um fundo é um)</td>
+<td>as posições se compensam dentro da carteira</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344">Manual, seção 7.7, p. 344</a></td>
+<td>futuros listados</td>
+</tr>
+<tr>
+<td><code>core1</code></td>
+<td>operações ainda não alocadas, sob o participante</td>
+<td>ganho não compensa perda</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352">Manual, seção 7.8, p. 352</a></td>
+<td><a href="https://github.com/guilhermegor/purecore-b3/issues/14">adiado</a></td>
+</tr>
+<tr>
+<td><code>core2</code></td>
+<td>posições à vista alocadas, com garantia depositada pelo participante</td>
+<td>em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355">Manual, seção 7.9, p. 355</a></td>
+<td><a href="https://github.com/guilhermegor/purecore-b3/issues/15">adiado</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="1-estrategia-de-encerramento">1. Estratégia de encerramento<a class="headerlink" href="#1-estrategia-de-encerramento" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/strategy.py"><code>strategy.py</code></a>.</p>
+<h3 id="11-o-encerramento-comeca-no-prazo-minimo-do-contrato">1.1 O encerramento começa no prazo mínimo do contrato<a class="headerlink" href="#11-o-encerramento-comeca-no-prazo-minimo-do-contrato" title="Permanent link">&para;</a></h3>
+<p>Nenhum contrato é encerrado antes de <code>minimum_closeout_day</code>.</p>
+<blockquote>
+<p>"o prazo mínimo para execução indica a data futura a partir da qual pode ser realizada a operação
+de encerramento"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a></p>
+</blockquote>
+<p>Para futuros esse prazo é 2:</p>
+<blockquote>
+<p>"se consideram operações de encerramento somente a partir de D+2"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255">Manual, seção 7.4.2.1 (a), p. 255</a></p>
+</blockquote>
+<h3 id="12-o-limite-de-liquidez-diaria-divide-o-encerramento-em-dias">1.2 O limite de liquidez diária divide o encerramento em dias<a class="headerlink" href="#12-o-limite-de-liquidez-diaria-divide-o-encerramento-em-dias" title="Permanent link">&para;</a></h3>
+<p>A cada dia saem no máximo <code>daily_liquidity_limit</code> contratos, o quanto antes.</p>
+<blockquote>
+<p>"o limite de liquidez diária indica, para cada instrumento ou operação estruturada utilizados em
+operações de encerramento, sua quantidade máxima acumulada passível de execução, por dia"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a></p>
+</blockquote>
+<h3 id="13-o-contrato-encerrado-em-um-dia-ainda-recebe-o-ajuste-daquele-dia">1.3 O contrato encerrado em um dia ainda recebe o ajuste daquele dia<a class="headerlink" href="#13-o-contrato-encerrado-em-um-dia-ainda-recebe-o-ajuste-daquele-dia" title="Permanent link">&para;</a></h3>
+<p>A quantidade que multiplica o ajuste é a que estava aberta no começo do dia. No exemplo da B3, com
+limite de metade da posição, os fluxos são <code>Q × A1</code>, <code>Q × A2</code> e <code>Q/2 × A3</code>:</p>
+<blockquote>
+<p>"o segundo referente ao ajuste médio A2 da posição de quantidade"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=256">Manual, seção 7.4.2.1 (a), p. 256</a>, figura 7.4</p>
+</blockquote>
+<p>Teste: <code>test_half_of_the_position_takes_the_third_adjustment</code>, em <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py"><code>test_core0.py</code></a>.</p>
+<h3 id="14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia">1.4 O encerramento otimizado só importa quando a posição não sai em um dia<a class="headerlink" href="#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia" title="Permanent link">&para;</a></h3>
+<p>A B3 encerra alguns grupos com uma estratégia que preserva hedges. Ela mesma dispensa essa estratégia
+quando tudo encerra no dia:</p>
+<blockquote>
+<p>"Caso todas as posições sejam passíveis de encerramento no dia atual do horizonte de encerramento,
+não há necessidade de aplicação da estratégia de encerramento do tipo otimizado"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318">Manual, seção 7.4.2.7, item B.ii, p. 318</a></p>
+</blockquote>
+<p>A estratégia é de um conjunto de instrumentos com o mesmo principal fator de risco:</p>
+<blockquote>
+<p>"A estratégia é definida para um determinado fator de risco"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317">Manual, seção 7.4.2.7, item ii, p. 317</a></p>
+</blockquote>
+<p><code>closeout_group</code> diz qual é esse conjunto, e a condição de um não depende do outro.</p>
+<p>Por isso um contrato com <code>optimized_closeout=True</code> é calculado quando sai no primeiro dia possível, e
+levanta <code>UncoveredPositionError</code> quando não sai. Falta implementar a estratégia: <a href="https://github.com/guilhermegor/purecore-b3/issues/5">#5</a>.</p>
+<h3 id="15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento">1.5 A transição de liquidez muda o limite perto do vencimento<a class="headerlink" href="#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"a transição de liquidez indica, para um dado contrato, quantos dias antes da data do seu primeiro
+vencimento se inicia a transferência do limite de liquidez diária para o instrumento de vencimento
+subsequente; o instrumento cuja liquidez tenha sido transferida também pode ter seu limite liquidez
+diária atualizado na mesma data"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a></p>
+</blockquote>
+<p>No exemplo, o primeiro vencimento do DOL vence em 5 dias e a transição é de 1:</p>
+<blockquote>
+<p>"em D+4, o instrumento DOL 2º vencimento tem seu LLD alterado de 5.000 para 50.000 (LLD do instrumento
+DOL 1º vencimento) e, neste exemplo, imediatamente após essa alteração, o instrumento DOL 1º vencimento
+tem seu limite de liquidez diária alterado para zero."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320">Manual, seção 7.4.2.7, p. 320</a></p>
+</blockquote>
+<p>O DDI, de prazo 2, muda a ponta curta da operação estruturada FRC, o DDI 1º vencimento de 5 dias, em D+3, que é 5 menos 2:</p>
+<blockquote>
+<p>"a ponta curta das operações estruturadas FRC é alterada dois dias antes de seu vencimento (D+3) devido
+às características do contrato."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321">Manual, seção 7.4.2.7, p. 321</a>, tabela 7.4</p>
+</blockquote>
+<p>A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o limite depois dela.</p>
+<p>A partir de <code>liquidity_transition_day</code> vale <code>daily_liquidity_limit_after_transition</code>. Os prazos de cada
+contrato estão nos itens 18 e 19 da <a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela de parâmetros</a>.</p>
+<h2 id="2-fluxos-de-caixa">2. Fluxos de caixa<a class="headerlink" href="#2-fluxos-de-caixa" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/market_risk.py"><code>market_risk.py</code></a>.</p>
+<h3 id="21-um-fluxo-por-posicao-dia-e-cenario">2.1 Um fluxo por posição, dia e cenário<a class="headerlink" href="#21-um-fluxo-por-posicao-dia-e-cenario" title="Permanent link">&para;</a></h3>
+<p>Os fluxos das posições se somam dentro do mesmo cenário e do mesmo dia, equações 7.1 e 7.2:</p>
+<blockquote>
+<p>"O fluxo de caixa consolidado no período"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=333">Manual, seção 7.5, p. 333</a></p>
+</blockquote>
+<p>O cenário é o caminho de todos os fatores de risco ao mesmo tempo, equação 7.4. Por isso a linha <code>k</code> tem
+que ser o mesmo cenário em todas as matrizes de <code>Scenarios</code>.</p>
+<blockquote>
+<p>"um cenário de risco mapeia um estado da natureza em um conjunto único de realizações dos fatores de
+risco"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336">Manual, seção 7.5.1, p. 336</a></p>
+</blockquote>
+<h3 id="22-ajuste-diario-por-formula">2.2 Ajuste diário por fórmula<a class="headerlink" href="#22-ajuste-diario-por-formula" title="Permanent link">&para;</a></h3>
+<p><code>S</code> é o preço à vista, <code>i</code> o fator de juro, <code>c</code> o fator de custo de carregamento ou de cupom, <code>s</code> o
+spread, <code>v</code> o valor da curva forward, <code>H</code> a taxa de câmbio auxiliar, <code>I</code> um índice, <code>M</code> o
+multiplicador e <code>N</code> a unidade de apregoação ou o valor nocional.</p>
+<p>O ajuste do dia <code>t</code> é a variação do <strong>preço</strong> do dia <code>t−1</code> para o dia <code>t</code>, vezes a coluna "Vezes".
+Quando a fórmula tem um índice, o preço de <code>t−1</code> é antes corrigido por <code>índice[t] / índice[t−1]</code>, e a
+taxa <code>H</code> que está dentro do preço é a de cada dia.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula da B3</th>
+<th>Preço</th>
+<th>Vezes</th>
+<th>Risco</th>
+<th>Apreçamento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Risco de contratos futuros de taxa de câmbio (1)"</td>
+<td><code>S × i / c</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4">Fórmulas, seção 2.2 c, p. 4</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32">Fórmulas, seção 3.1 a e b, p. 32</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)"</td>
+<td><code>H × S × i / c / s</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5">Fórmulas, seção 2.2 d, p. 5</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32">Fórmulas, seção 3.1 c, p. 32</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)"</td>
+<td><code>H × (1 / S) × i / c / s</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5">Fórmulas, seção 2.2 e, p. 5</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33">Fórmulas, seção 3.1 d, p. 33</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de ouro (4)"</td>
+<td><code>S × i</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5">Fórmulas, seção 2.2 f, p. 5</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33">Fórmulas, seção 3.1 e, p. 33</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de dívida externa (5)"</td>
+<td><code>S × c</code>; a variação é vezes <code>H[t]</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6">Fórmulas, seção 2.2 g, p. 6</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33">Fórmulas, seção 3.1 f, p. 33</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de juro – DI1 (6)"</td>
+<td><code>1 / i</code>, com o índice <code>S</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6">Fórmulas, seção 2.2 h, p. 6</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33">Fórmulas, seção 3.1 g e h, p. 33-34</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de cupom cambial – DDI (7)"</td>
+<td><code>H / c</code>, com o índice <code>S</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7">Fórmulas, seção 2.2 j, p. 7-8</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34">Fórmulas, seção 3.1 j, p. 34</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de índice (8)"</td>
+<td><code>S × i / c</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10">Fórmulas, seção 2.2 n, p. 10</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35">Fórmulas, seção 3.1 n, p. 35</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de cupom de inflação (9)"</td>
+<td><code>I / c</code>, com o índice <code>S</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11">Fórmulas, seção 2.2 o, p. 11</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 o, p. 36</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros com base em curvas Forward (10)"</td>
+<td><code>v</code></td>
+<td><code>M</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11">Fórmulas, seção 2.2 p, p. 11</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 p, p. 36</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)"</td>
+<td><code>v</code>; a variação é vezes <code>H[t]</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12">Fórmulas, seção 2.2 r, p. 12</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 p, p. 36</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros com base em curvas Forward com spread (12)"</td>
+<td><code>v × s</code></td>
+<td><code>M</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12">Fórmulas, seção 2.2 q, p. 12</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37">Fórmulas, seção 3.1 s, p. 37</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)"</td>
+<td><code>v × s</code>; a variação é vezes <code>H[t]</code></td>
+<td><code>M</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13">Fórmulas, seção 2.2 t, p. 13</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37">Fórmulas, seção 3.1 s, p. 37</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de juro – OC1 (16)"</td>
+<td><code>1 / (i × s)</code>, com os índices <code>I</code> e <code>S</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7">Fórmulas, seção 2.2 i, p. 7</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34">Fórmulas, seção 3.1 i, p. 34</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de cupom cambial – DCO (17)"</td>
+<td><code>H / (c × s)</code>, com os índices <code>I</code> e <code>S</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8">Fórmulas, seção 2.2 l, p. 8-9</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35">Fórmulas, seção 3.1 l, p. 35</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)"</td>
+<td><code>v</code>; a variação é vezes <code>H_BRL[t] / H_M1[t]</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13">Fórmulas, seção 2.2 s, p. 13</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 p, p. 36</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)"</td>
+<td><code>v × S × i / c</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14">Fórmulas, seção 2.2 v, p. 14</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 q, p. 36</a></td>
+</tr>
+<tr>
+<td>"Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)"</td>
+<td><code>S × i / c / v</code></td>
+<td><code>M × N</code></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14">Fórmulas, seção 2.2 w, p. 14-15</a></td>
+<td><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36">Fórmulas, seção 3.1 r, p. 36-37</a></td>
+</tr>
+</tbody>
+</table>
+<p>Um índice de hoje (D+0) igual a zero, e na fórmula 22 um valor forward <code>v</code> igual a zero, são trocados
+por <code>0,0000001</code>, o valor mínimo da B3. Um índice zero de D+1 em diante, ou negativo em qualquer dia,
+levanta <code>ValueError</code>: veja <a href="../decisions/#zero-e-sinal-trocado-sao-recusados">Decisões</a>.</p>
+<blockquote>
+<p>"valor_mínimo = (10)−7"</p>
+<p><a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6">Fórmulas, seção 2.2 h, p. 6</a> e <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37">Fórmulas, seção 3.1 r, p. 37</a></p>
+</blockquote>
+<p>Nas fórmulas 10, 12 e 15 o documento não tem <code>N</code>: um <code>trading_unit</code> diferente de <code>1</code> levanta
+<code>ValueError</code> nessas três.</p>
+<h2 id="3-perdas">3. Perdas<a class="headerlink" href="#3-perdas" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py"><code>losses.py</code></a>.</p>
+<h3 id="31-perda-permanente">3.1 Perda permanente<a class="headerlink" href="#31-perda-permanente" title="Permanent link">&para;</a></h3>
+<p>O saldo no fim do encerramento, quando negativo, equação 7.8.</p>
+<blockquote>
+<p>"A perda permanente corresponde à perda final incorrida com a execução da estratégia de
+encerramento em um dado cenário de risco."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338">Manual, seção 7.6.4, p. 338</a></p>
+</blockquote>
+<h3 id="32-perda-transitoria">3.2 Perda transitória<a class="headerlink" href="#32-perda-transitoria" title="Permanent link">&para;</a></h3>
+<p>O que falta de caixa no pior momento, além da perda permanente, equação 7.9.</p>
+<blockquote>
+<p>"A perda transitória é o montante de recursos adicionais necessários para realizar o fluxo de
+pagamentos associados aos instrumentos nas datas de liquidação esperadas."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338">Manual, seção 7.6.5, p. 338</a></p>
+</blockquote>
+<h3 id="33-perda-agregada-e-risco">3.3 Perda agregada e risco<a class="headerlink" href="#33-perda-agregada-e-risco" title="Permanent link">&para;</a></h3>
+<p>As duas perdas se somam em cada cenário (equação 7.11), e o risco é o pior resultado entre os
+cenários, com o sinal trocado (equação 7.13).</p>
+<blockquote>
+<p>"Define-se como risco residual do comitente a pior perda agregada resultante do processo de
+encerramento de suas posições"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=340">Manual, seção 7.6.6, p. 340</a> e <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344">Manual, seção 7.7.1, p. 344</a></p>
+</blockquote>
+<p>Sem garantia depositada, esse número é a margem requerida:</p>
+<blockquote>
+<p>"Para um portfólio contendo apenas posições em derivativos, o valor da margem requerida publicado
+pela CCP é dado pelo maior risco sem colateral (RwC)"</p>
+<p><a href="https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=7">Nota técnica, seção 2, p. 7</a> e <a href="https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=8">Nota técnica, seção 2, p. 8</a></p>
+</blockquote>
+<h2 id="4-contratos-perto-do-vencimento">4. Contratos perto do vencimento<a class="headerlink" href="#4-contratos-perto-do-vencimento" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py"><code>risk.py</code></a>.</p>
+<p>Um hedge que está para vencer deixa de proteger a carteira. A B3 antecipa isso calculando duas vezes,
+com e sem os contratos perto do vencimento, e fica com o pior resultado:</p>
+<blockquote>
+<p>"as posições originais, excluídas as posições em derivativos listados financeiros e de commodities a
+X dias dos respectivos vencimentos"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.8, p. 342</a></p>
+</blockquote>
+<p>O "X" é o campo <code>near_maturity_days</code>, que a B3 publica por grupo de instrumentos no arquivo <code>PG</code>, coluna
+<code>PRAZO_PARA_SUBCARTEIRA</code>. <code>RiskResult.left_out</code> diz quais contratos ficaram fora da pior carteira.</p>
+<h2 id="5-fator-e-preco-no-prazo-do-contrato">5. Fator e preço no prazo do contrato<a class="headerlink" href="#5-fator-e-preco-no-prazo-do-contrato" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/curves.py"><code>curves.py</code></a>.</p>
+<p>Esta seção cita a versão 1.22, de dezembro de 2026, do documento de fórmulas. As outras seções ainda citam a
+1.19 (<a href="https://github.com/guilhermegor/purecore-b3/issues/27">#27</a>).</p>
+<p>A B3 publica os cenários de taxa e de preço por vértice de curva. A fórmula de risco pede o valor no prazo
+do contrato:</p>
+<blockquote>
+<p>"ao período e em fator, para o prazo do contrato"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4">Fórmulas 1.22, seção 2.2 c, p. 4</a></p>
+</blockquote>
+<h3 id="51-taxa-ao-ano-vira-fator-ao-periodo">5.1 Taxa ao ano vira fator ao período<a class="headerlink" href="#51-taxa-ao-ano-vira-fator-ao-periodo" title="Permanent link">&para;</a></h3>
+<p>Capitalização simples, <code>i × t / T + 1</code>, ou composta, <code>(1 + i)^(t / T)</code>. <code>T</code> é 252, com <code>t</code> em dias de saque,
+ou 360, com <code>t</code> em dias corridos. Abaixo do limite de cada fórmula (<code>i ≤ −T / t</code> na simples, <code>i ≤ −1</code> na
+composta) o fator é o valor mínimo.</p>
+<blockquote>
+<p>"valor_mínimo = (10)−7"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96">Fórmulas 1.22, seção 6.3 b e c, p. 96</a></p>
+</blockquote>
+<h3 id="52-interpolacao-forward-entre-dois-vertices">5.2 Interpolação forward entre dois vértices<a class="headerlink" href="#52-interpolacao-forward-entre-dois-vertices" title="Permanent link">&para;</a></h3>
+<p><code>V = Vj × (Vj+1 / Vj)^((t − tj) / (tj+1 − tj))</code>, sobre o preço ou o fator, com os dias na base de
+interpolação da curva.</p>
+<blockquote>
+<p>"Valor do Vértice no prazo j (preço ou fator ao período de acordo com a base da curva), imediatamente
+anterior ao prazo-alvo"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97">Fórmulas 1.22, seção 6.4 a, p. 97</a></p>
+</blockquote>
+<p>Teste: <code>test_interpolation_grows_at_a_constant_rate_between_vertices</code>, em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py"><code>test_curves.py</code></a>.</p>
+<h2 id="6-fatores-de-risco-independentes">6. Fatores de risco independentes<a class="headerlink" href="#6-fatores-de-risco-independentes" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py"><code>independent.py</code></a>.
+Ligado ao cálculo em <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py"><code>risk.py</code></a>.</p>
+<p>Um fator independente tem o mesmo nível em todos os cenários. Os outros fatores do contrato seguem cada
+cenário, então o fluxo de um contrato de fórmula 1 ou 8 com um só termo independente ainda varia. Os
+fluxos se somam aos outros dentro de cada cenário e dia (seção 2.1).</p>
+<blockquote>
+<p>"Um FPR é definido como independente dos demais FPRs quando sua realização é invariante ao estado da
+natureza"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362">Manual, seção 7.10.2.1, p. 362</a></p>
+</blockquote>
+<p>O nível de cada dia é uma das pontas do envelope daquele dia, pelo sinal da exposição líquida da
+carteira naquele dia (equação 7.45): exposição positiva leva a ponta inferior, e zero ou negativa, a
+superior.</p>
+<blockquote>
+<p>"é definido, para cada portfólio, com base na exposição comprada ou vendida de todos os instrumentos
+mapeados no f-ésimo FPR independente"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363">Manual, seção 7.10.2.1, p. 363</a></p>
+</blockquote>
+<p>A exposição soma os instrumentos do fator: nos futuros, a quantidade em aberto, e nos demais
+instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (negativa).</p>
+<blockquote>
+<p>"quantidade remanescente dos instrumentos (valor positivo de exposição para posição comprada e valor
+negativo para posição vendida) em cada data"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363">Manual, seção 7.10.2.1, p. 363</a></p>
+</blockquote>
+<p>Um <strong>conjunto</strong> de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
+pior cenário é escolhido só para eles, separado do resto da carteira.</p>
+<blockquote>
+<p>"As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
+medidas independentes daquelas calculadas para outros FPRs do portfólio."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364">Manual, seção 7.10.2.2, p. 364</a></p>
+</blockquote>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Imagem de capa: <a href="https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/">Rafael Minguet Delgado no Pexels</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

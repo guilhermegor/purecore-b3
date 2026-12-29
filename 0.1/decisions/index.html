@@ -1,0 +1,2935 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Implementação independente, em Python, do CORE, o método de margem da câmara da B3">
+      
+      
+      
+      
+        <link rel="prev" href="../method/">
+      
+      
+        <link rel="next" href="../validation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/hero.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Decisões - purecore-b3</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#decisoes" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="purecore-b3" class="md-header__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            purecore-b3
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Decisões
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="purecore-b3" class="md-nav__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    purecore-b3
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../method/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Método
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#leituras-dos-documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras dos documentos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Leituras dos documentos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-resultado-e-truncado-em-centavos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O resultado é truncado em centavos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-contrato-conta-como-perto-do-vencimento-a-partir-de-x-dias-inclusive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O contrato conta como perto do vencimento a partir de X dias, inclusive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-subcarteira-1-nao-muda-o-resultado-de-futuros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A subcarteira 1 não muda o resultado de futuros
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-colunas-ficam-no-dia-do-ajuste-nao-no-da-liquidacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As colunas ficam no dia do ajuste, não no da liquidação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-ajuste-de-hoje-nao-entra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O ajuste de hoje não entra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quantidade-positiva-ganha-quando-o-preco-de-ajuste-sobe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quantidade positiva ganha quando o preço de ajuste sobe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-encerramento-otimizado-e-decidido-contrato-a-contrato-dentro-do-grupo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O encerramento otimizado é decidido contrato a contrato, dentro do grupo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-estrategia-otimizada-nao-e-montada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A estratégia otimizada não é montada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-transicao-de-liquidez-e-informada-no-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A transição de liquidez é informada no contrato
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-qualificadores-de-cada-formula-vem-do-arquivo-mp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os qualificadores de cada fórmula vêm do arquivo MP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#na-formula-15-v-e-o-fator-de-carrego-e-s-e-o-indice-a-vista" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Na fórmula 15, v é o fator de carrego e s é o índice à vista
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zero-e-sinal-trocado-sao-recusados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zero e sinal trocado são recusados
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-13-18-e-19-nao-sao-calculadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas 13, 18 e 19 não são calculadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-2-3-5-e-7-sao-calculadas-apesar-da-diferenca-de-preco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-cobertas-sao-iguais-nas-versoes-119-e-122" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas cobertas são iguais nas versões 1.19 e 1.22
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escolhas-do-pacote" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escolhas do pacote
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Escolhas do pacote">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#uma-posicao-sem-cobertura-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uma posição sem cobertura levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fatores-e-conjuntos-independentes-sao-declarados-por-quem-chama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fatores e conjuntos independentes são declarados por quem chama
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#como-o-fator-independente-e-calculado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como o fator independente é calculado
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Como o fator independente é calculado">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-o-simulador-da-b3-mostrou" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que o simulador da B3 mostrou
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-dados-entram-como-argumento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os dados entram como argumento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-preco-vem-do-documento-da-b3-e-nao-de-outra-biblioteca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O preço vem do documento da B3, e não de outra biblioteca
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-cenarios-sao-niveis-nao-choques" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os cenários são níveis, não choques
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#float64-na-conta-e-decimal-nas-pontas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        float64 na conta e Decimal nas pontas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-etapas-ficam-privadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As etapas ficam privadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-prazo-de-cada-dia-vem-de-datas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O prazo de cada dia vem de datas
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#days_to_maturity-conta-sessoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        days_to_maturity conta sessões
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transicao-de-liquidez-do-1o-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transição de liquidez do 1º vencimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#problemas-encontrados-nos-documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problemas encontrados nos documentos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#curvas-por-vertice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curvas por vértice
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Curvas por vértice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#duas-funcoes-e-os-dias-vem-de-quem-chama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Duas funções, e os dias vêm de quem chama
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-interpolacao-e-a-forward-sobre-o-fator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A interpolação é a forward, sobre o fator
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#curvas-de-taxa-simples-em-base-360-o-metodo-esta-em-aberto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curvas de taxa simples em base 360: o método está em aberto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-dia-do-vencimento-o-fator-e-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No dia do vencimento o fator é 1
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-a-conta-nao-consegue-distinguir-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que a conta não consegue distinguir levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-dos-vertices-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora dos vértices levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-taxa-entra-em-fracao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A taxa entra em fração
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-com-os-precos-de-referencia-de-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência com os preços de referência de 23/12/2026
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/core0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    core0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/calendar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calendário
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/portfolio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Erros
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Índice de nomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançando a 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../incidents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incidentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#leituras-dos-documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras dos documentos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Leituras dos documentos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-resultado-e-truncado-em-centavos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O resultado é truncado em centavos
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-contrato-conta-como-perto-do-vencimento-a-partir-de-x-dias-inclusive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O contrato conta como perto do vencimento a partir de X dias, inclusive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-subcarteira-1-nao-muda-o-resultado-de-futuros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A subcarteira 1 não muda o resultado de futuros
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-colunas-ficam-no-dia-do-ajuste-nao-no-da-liquidacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As colunas ficam no dia do ajuste, não no da liquidação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-ajuste-de-hoje-nao-entra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O ajuste de hoje não entra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quantidade-positiva-ganha-quando-o-preco-de-ajuste-sobe" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quantidade positiva ganha quando o preço de ajuste sobe
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-encerramento-otimizado-e-decidido-contrato-a-contrato-dentro-do-grupo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O encerramento otimizado é decidido contrato a contrato, dentro do grupo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-estrategia-otimizada-nao-e-montada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A estratégia otimizada não é montada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-transicao-de-liquidez-e-informada-no-contrato" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A transição de liquidez é informada no contrato
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-qualificadores-de-cada-formula-vem-do-arquivo-mp" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os qualificadores de cada fórmula vêm do arquivo MP
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#na-formula-15-v-e-o-fator-de-carrego-e-s-e-o-indice-a-vista" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Na fórmula 15, v é o fator de carrego e s é o índice à vista
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#zero-e-sinal-trocado-sao-recusados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zero e sinal trocado são recusados
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-13-18-e-19-nao-sao-calculadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas 13, 18 e 19 não são calculadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-2-3-5-e-7-sao-calculadas-apesar-da-diferenca-de-preco" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-formulas-cobertas-sao-iguais-nas-versoes-119-e-122" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As fórmulas cobertas são iguais nas versões 1.19 e 1.22
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escolhas-do-pacote" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Escolhas do pacote
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Escolhas do pacote">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#uma-posicao-sem-cobertura-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Uma posição sem cobertura levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fatores-e-conjuntos-independentes-sao-declarados-por-quem-chama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fatores e conjuntos independentes são declarados por quem chama
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#como-o-fator-independente-e-calculado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Como o fator independente é calculado
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Como o fator independente é calculado">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-que-o-simulador-da-b3-mostrou" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que o simulador da B3 mostrou
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-dados-entram-como-argumento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os dados entram como argumento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-preco-vem-do-documento-da-b3-e-nao-de-outra-biblioteca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O preço vem do documento da B3, e não de outra biblioteca
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-cenarios-sao-niveis-nao-choques" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os cenários são níveis, não choques
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#float64-na-conta-e-decimal-nas-pontas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        float64 na conta e Decimal nas pontas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#as-etapas-ficam-privadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        As etapas ficam privadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-prazo-de-cada-dia-vem-de-datas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O prazo de cada dia vem de datas
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#days_to_maturity-conta-sessoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        days_to_maturity conta sessões
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transicao-de-liquidez-do-1o-vencimento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transição de liquidez do 1º vencimento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#problemas-encontrados-nos-documentos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Problemas encontrados nos documentos
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#curvas-por-vertice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curvas por vértice
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Curvas por vértice">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#duas-funcoes-e-os-dias-vem-de-quem-chama" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Duas funções, e os dias vêm de quem chama
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-interpolacao-e-a-forward-sobre-o-fator" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A interpolação é a forward, sobre o fator
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#curvas-de-taxa-simples-em-base-360-o-metodo-esta-em-aberto" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curvas de taxa simples em base 360: o método está em aberto
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#no-dia-do-vencimento-o-fator-e-1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        No dia do vencimento o fator é 1
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-que-a-conta-nao-consegue-distinguir-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O que a conta não consegue distinguir levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fora-dos-vertices-levanta-erro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fora dos vértices levanta erro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-taxa-entra-em-fracao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A taxa entra em fração
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-com-os-precos-de-referencia-de-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência com os preços de referência de 23/12/2026
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="decisoes"><strong>Decisões</strong><a class="headerlink" href="#decisoes" title="Permanent link">&para;</a></h1>
+<p>O que foi escolhido, por quê, o que foi descartado e como conferir. As regras que a B3 escreve estão em
+<a href="../method/">Método</a>. Aqui ficam as escolhas do pacote e as leituras que nenhum documento diz com todas
+as letras.</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../method/">Método</a> · <a href="../validation/">Validação</a></p>
+</blockquote>
+<hr />
+<h2 id="leituras-dos-documentos">Leituras dos documentos<a class="headerlink" href="#leituras-dos-documentos" title="Permanent link">&para;</a></h2>
+<p>Cada uma pode estar errada, e a comparação com o simulador da B3 é o que vai decidir (<a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>).</p>
+<h3 id="o-resultado-e-truncado-em-centavos">O resultado é truncado em centavos<a class="headerlink" href="#o-resultado-e-truncado-em-centavos" title="Permanent link">&para;</a></h3>
+<p><strong>Escolha:</strong> cortar as casas que sobram, sem arredondar. Foi descartado arredondar para o centavo mais
+próximo, que pode publicar um valor maior que o calculado.</p>
+<p><strong>O que nenhum documento diz:</strong> com quantas casas a B3 fecha a margem. As duas casas são escolha do
+pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que a B3 faz com quatro casas.</p>
+<p><strong>Evidência do corte em quatro casas:</strong> no arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code> de 23/12/2026</a>, o <code>DOLG27</code> comprado vale 35.591,9044 e o <code>WDOG27</code> vale 7.118,3808. Um
+quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.</p>
+<p><strong>Detalhe:</strong> antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
+0,28999999999999998 não vire 0,28. O risco é cortado depois da soma das perdas, então as duas perdas somadas
+nunca passam dele. A leitura com 8 casas pode subir cada perda em até 0,000000005, e portanto o risco, que é a
+soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que esteja a essa distância dele. A escolha da pior carteira também é feita antes do corte.</p>
+<h3 id="o-contrato-conta-como-perto-do-vencimento-a-partir-de-x-dias-inclusive">O contrato conta como perto do vencimento a partir de X dias, inclusive<a class="headerlink" href="#o-contrato-conta-como-perto-do-vencimento-a-partir-de-x-dias-inclusive" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> exclui as posições "a X dias dos respectivos vencimentos", sem dizer se o próprio X
+entra, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.8, p. 342</a>.</p>
+<p><strong>Escolha:</strong> incluir (<code>days_to_maturity &lt;= near_maturity_days</code>). Incluir põe mais contratos perto do
+vencimento, o que pode aumentar ou diminuir a margem em relação a não incluir, porque muda quais contratos
+a segunda carteira deixa de fora. A carteira inteira é sempre calculada, e o resultado nunca fica abaixo
+dela.</p>
+<p><strong>Caso sem segunda carteira:</strong> quando todos os contratos estão perto do vencimento, retirar todos deixa a
+carteira vazia, de risco zero. Só a carteira inteira é calculada.</p>
+<h3 id="a-subcarteira-1-nao-muda-o-resultado-de-futuros">A subcarteira 1 não muda o resultado de futuros<a class="headerlink" href="#a-subcarteira-1-nao-muda-o-resultado-de-futuros" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> repete o cálculo sem "as posições a liquidar em D+1", <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a>.</p>
+<p><strong>Leitura:</strong> essas são compras e vendas à vista que liquidam no dia seguinte, como no exemplo da seção. Um
+futuro não é liquidado por entrega em D+1. A regra entra junto com as ações (<a href="https://github.com/guilhermegor/purecore-b3/issues/9">#9</a>).</p>
+<h3 id="as-colunas-ficam-no-dia-do-ajuste-nao-no-da-liquidacao">As colunas ficam no dia do ajuste, não no da liquidação<a class="headerlink" href="#as-colunas-ficam-no-dia-do-ajuste-nao-no-da-liquidacao" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o ajuste de D+1 é pago em D+2, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255">Manual, seção 7.4.2.1 (a), p. 255</a>, figura 7.3.</p>
+<p><strong>Escolha:</strong> manter o valor no dia do ajuste. Todos os futuros têm o mesmo atraso de um dia, então mover
+todas as colunas juntas não muda nem o saldo final nem o pior saldo do caminho.</p>
+<p><strong>Evidência:</strong> no arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip"><code>PG</code> de 23/12/2026</a>,
+os 116 grupos das fórmulas cobertas têm <code>PRAZO_DE_LIQUIDACAO</code> igual a 1.</p>
+<p><strong>Limite:</strong> isso deixa de valer quando
+entrarem posições com outro prazo de liquidação, e a escolha terá que mudar.</p>
+<h3 id="o-ajuste-de-hoje-nao-entra">O ajuste de hoje não entra<a class="headerlink" href="#o-ajuste-de-hoje-nao-entra" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o primeiro ajuste da conta usa "o preço de ajuste P1 simulado nos cenários",
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255">Manual, seção 7.4.2.1 (a), p. 255</a>.</p>
+<p><strong>Consequência:</strong> as posições têm que estar marcadas ao preço de ajuste de hoje. Uma operação do dia, feita a
+outro preço, ainda tem um ajuste a pagar ou receber que o pacote não soma. O mesmo vale para o
+fluxo adicional das operações em <em>after hours</em> das fórmulas 10 e 11, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11">Fórmulas, seção 2.2 p e r, p. 11-12</a>.</p>
+<h3 id="quantidade-positiva-ganha-quando-o-preco-de-ajuste-sobe">Quantidade positiva ganha quando o preço de ajuste sobe<a class="headerlink" href="#quantidade-positiva-ganha-quando-o-preco-de-ajuste-sobe" title="Permanent link">&para;</a></h3>
+<p><strong>Consequência no DI1:</strong> o preço de ajuste é o PU, <code>N / i</code>, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34">Fórmulas, seção 3.1 h, p. 34</a>, que cai quando a taxa sobe.
+Quem está comprado em taxa tem quantidade negativa aqui.</p>
+<p><strong>A confirmar:</strong> a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
+ela chama de comprado (<a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>).</p>
+<h3 id="o-encerramento-otimizado-e-decidido-contrato-a-contrato-dentro-do-grupo">O encerramento otimizado é decidido contrato a contrato, dentro do grupo<a class="headerlink" href="#o-encerramento-otimizado-e-decidido-contrato-a-contrato-dentro-do-grupo" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> a dispensa vale quando todas as posições do grupo podem encerrar no dia,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318">Manual, seção 7.4.2.7, item B.ii, p. 318</a>.</p>
+<p><strong>Escolha:</strong> testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
+dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos do grupo puderem encerrar
+a partir do mesmo dia, então primeiros dias diferentes no mesmo grupo também levantam erro.</p>
+<p><strong>Como o grupo é informado:</strong> <code>closeout_group</code>, um rótulo do principal fator de risco (PFR). O Manual diz
+que os instrumentos e os fatores constam na tabela de parâmetros do modelo de risco,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318">Manual, seção 7.4.2.7, p. 318</a>. A
+<a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela</a> lista três PFR: dólar à vista, juro prefixado e cupom de IPCA. O arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip"><code>PG</code> de 23/12/2026</a> não tem coluna
+de PFR nem de estratégia otimizada, então não há código da B3 para copiar. Sem o rótulo, o contrato é
+tratado como se fosse de qualquer grupo, que é a leitura que recusa mais.</p>
+<p><strong>Descartado:</strong> trocar <code>optimized_closeout</code> pelo nome do grupo (quebraria quem já o usa) e supor grupos
+diferentes quando o rótulo falta (calcularia sem poder conferir a condição).</p>
+<p><strong>Como conferir:</strong> <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py"><code>test_strategy.py</code></a>.
+No mesmo <code>PG</code>, os 116 grupos das fórmulas cobertas têm <code>PRAZO_MINIMO_PARA_ENCERRAMENTO</code> igual a 2.</p>
+<h3 id="a-estrategia-otimizada-nao-e-montada">A estratégia otimizada não é montada<a class="headerlink" href="#a-estrategia-otimizada-nao-e-montada" title="Permanent link">&para;</a></h3>
+<p>O contrato que não sai no primeiro dia continua levantando erro: a estratégia ainda não foi implementada, e
+nenhuma função objetivo foi inventada.</p>
+<p><strong>O que a tabela de parâmetros traz.</strong> A B3 publica a
+<a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela de parâmetros do modelo de risco</a> (PDF criado em 25/04/2025), na página
+<a href="https://www.b3.com.br/pt_br/produtos-e-servicos/compensacao-e-liquidacao/clearing/administracao-de-riscos/risco-intradiario/parametros-do-modelo-de-risco/">Parâmetros do modelo de risco</a>:</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>O que diz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>17, data máxima do encerramento</td>
+<td>D+10</td>
+</tr>
+<tr>
+<td>18 e 19, transição de liquidez</td>
+<td>DOL e WDO 1 dia, DDI 2 dias, um vencimento; não se aplica aos demais</td>
+</tr>
+<tr>
+<td>20, dia de rolagem</td>
+<td>nenhuma operação de rolagem</td>
+</tr>
+<tr>
+<td>21, PFR dólar à vista</td>
+<td>futuros de DOL, WDO, DDI e DCO e swaps cambiais de SCS; imunização pelo DOL 1º vencimento</td>
+</tr>
+<tr>
+<td>22, PFR juro prefixado</td>
+<td>futuro de DI1; sem imunização</td>
+</tr>
+<tr>
+<td>23, PFR cupom de IPCA</td>
+<td>futuro de DAP com vencimento em 1 ano ou mais; sem imunização</td>
+</tr>
+</tbody>
+</table>
+<p>Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rolagem será incluída. O exemplo do
+Manual, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320">p. 320-332</a>, usa as duas, então não descreve os parâmetros dessa tabela.</p>
+<p><strong>Dados que vêm da tabela e que o pacote ainda não usa:</strong> os instrumentos de cada PFR e o instrumento de
+imunização. A transição de liquidez, que muda o limite diário perto do vencimento, é aplicada quando
+informada, como diz "A transição de liquidez é informada no contrato".</p>
+<p><strong>Regras que o texto do Manual deixa em aberto:</strong></p>
+<table>
+<thead>
+<tr>
+<th>O que falta</th>
+<th>Onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a exposição unitária ao PFR é definida como uma derivada, sem fórmula por instrumento (item B.iii)</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318">p. 318-319</a></td>
+</tr>
+<tr>
+<td>a ordem entre instrumentos quando mais de um pode reduzir a exposição (itens B.vi e B.viii)</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319">p. 319</a></td>
+</tr>
+<tr>
+<td>o arredondamento das quantidades</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324">p. 324</a></td>
+</tr>
+<tr>
+<td>quando a operação estruturada só reduz o descasamento (D+2) e quando usa o máximo (D+3); não se aplica enquanto a tabela não incluir estruturadas</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326">p. 326</a> e <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330">p. 330</a></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Como conferir:</strong> abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
+<code>test_position_of_the_manual_that_outlasts_the_first_day_raises</code>.</p>
+<h3 id="a-transicao-de-liquidez-e-informada-no-contrato">A transição de liquidez é informada no contrato<a class="headerlink" href="#a-transicao-de-liquidez-e-informada-no-contrato" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o limite passa ao vencimento seguinte alguns dias antes do primeiro vencimento, e quem o
+perde "também pode ter" o seu atualizado, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a>. O arquivo
+<code>LD</code> de 23/12/2026 traz um limite por instrumento, sem a mudança.</p>
+<p><strong>Escolha:</strong> dois campos, o dia D+t a partir do qual o limite muda e o limite novo. O dia não tem padrão:
+<code>None</code> é a afirmação de que o limite vale em todos os dias. O dia vale
+para os dois contratos, o que perde e o que recebe. Sem o limite novo, o encerramento que chega a esse dia
+levanta <code>UncoveredPositionError</code>: o Manual não diz o valor, e o zero do exemplo é "neste exemplo"
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320">p. 320</a>). Com o dia <code>None</code>, o limite dado vale sempre.</p>
+<p><strong>Descartado:</strong> um padrão <code>None</code> no dia (quem o esquecesse perto do vencimento receberia uma margem errada
+sem aviso), deduzir a transição do código de negociação, supor zero ou o limite antigo, e somar o limite
+transferido ao que o contrato já tinha (o exemplo troca 5.000 por 50.000).</p>
+<p><strong>O DDI, de prazo 2:</strong> na tabela 7.4, a ponta curta da FRC, o DDI 1º vencimento de 5 dias, muda "dois dias
+antes de seu vencimento (D+3)", <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321">Manual, seção 7.4.2.7, p. 321</a>. Ela mostra o dia da
+troca do instrumento, e não imprime o limite depois dele.</p>
+<p><strong>Limite:</strong> o pacote não confere se um <code>None</code> está certo para o contrato. Se ela já
+aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1. Dois contratos de DOL com dias de transição
+diferentes também não são detectados: nada no contrato diz que são da mesma mercadoria.</p>
+<p><strong>Como conferir:</strong> os testes com <code>liquidity_transition_day</code> em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py"><code>test_strategy.py</code></a>.</p>
+<h3 id="os-qualificadores-de-cada-formula-vem-do-arquivo-mp">Os qualificadores de cada fórmula vêm do arquivo <code>MP</code><a class="headerlink" href="#os-qualificadores-de-cada-formula-vem-do-arquivo-mp" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> dá os termos de cada fórmula, e não o número do qualificador de cada um.</p>
+<p><strong>Escolha:</strong> usar os do arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip"><code>MP</code> de 23/12/2026</a>:</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula</th>
+<th>Qualificadores e termos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 e 3</td>
+<td><code>0</code> <code>S</code>, <code>1</code> <code>i</code>, <code>2</code> <code>c</code>, <code>3</code> <code>H</code>, <code>5</code> <code>s</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>0</code> <code>S</code>, <code>2</code> <code>c</code>, <code>3</code> <code>H</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>0</code> <code>c</code>, <code>3</code> <code>H</code>, <code>9</code> índice <code>S</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>0</code> <code>c</code>, <code>6</code> <code>I</code>, <code>9</code> índice <code>S</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>3</code> <code>H</code>, <code>7</code> <code>v</code></td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>3</code> <code>H</code>, <code>5</code> <code>s</code>, <code>7</code> <code>v</code></td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>1</code> <code>i</code>, <code>5</code> <code>s</code>, <code>9</code> índice <code>I</code>, <code>10</code> índice <code>S</code></td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>0</code> <code>c</code>, <code>3</code> <code>H</code>, <code>5</code> <code>s</code>, <code>9</code> índice <code>I</code>, <code>10</code> índice <code>S</code></td>
+</tr>
+<tr>
+<td>20</td>
+<td><code>3</code> <code>H_BRL</code>, <code>7</code> <code>v</code>, <code>8</code> <code>H_M1</code></td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>0</code> <code>S</code>, <code>1</code> <code>i</code>, <code>2</code> <code>c</code>, <code>7</code> <code>v</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sem evidência:</strong> o arquivo não tem grupo nas fórmulas 4, 12 e 21. O pacote usa o mesmo número que o
+termo tem nas outras: ouro <code>0</code> e <code>1</code>, forward com spread <code>7</code> e <code>5</code>, e a 21 como a 22.</p>
+<h3 id="na-formula-15-v-e-o-fator-de-carrego-e-s-e-o-indice-a-vista">Na fórmula 15, <code>v</code> é o fator de carrego e <code>s</code> é o índice à vista<a class="headerlink" href="#na-formula-15-v-e-o-fator-de-carrego-e-s-e-o-indice-a-vista" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> chama <code>v</code> de valor da curva forward e <code>s</code> de spread.</p>
+<p><strong>Leitura:</strong> o produto <code>v × s</code> não muda, mas o que cada fator da B3 guarda muda o que se passa em
+<code>Scenarios</code>. O qualificador <code>7</code> é a curva <code>FCISP</code>, uma taxa que o chamador transforma em fator, e o <code>5</code>
+é o <code>ISPSP</code>, o nível do índice. Os dois têm que ser positivos.</p>
+<p><strong>Evidência:</strong> <code>7378,44 × (1 + 0,0403 × 86 / 360)</code> = 7449,47, e o preço do <code>ISPH27</code> é 7449,5.</p>
+<h3 id="zero-e-sinal-trocado-sao-recusados">Zero e sinal trocado são recusados<a class="headerlink" href="#zero-e-sinal-trocado-sao-recusados" title="Permanent link">&para;</a></h3>
+<p>Um termo zero ou negativo pode dar uma margem zero ou de sinal errado, sem aviso.</p>
+<table>
+<thead>
+<tr>
+<th>Termo</th>
+<th>Regra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>1</code>, <code>2</code>, <code>3</code>, <code>5</code>, <code>6</code>, <code>8</code></td>
+<td>sempre positivo</td>
+</tr>
+<tr>
+<td><code>0</code></td>
+<td>positivo nas fórmulas 1 a 5, 7, 8, 9, 17, 21 e 22</td>
+</tr>
+<tr>
+<td><code>7</code></td>
+<td>positivo nas fórmulas 12, 15 e 21; na 22 não pode ser negativo, e zero vira o valor mínimo</td>
+</tr>
+<tr>
+<td><code>9</code> e <code>10</code> (índices)</td>
+<td>não negativo hoje e positivo de D+1 em diante</td>
+</tr>
+</tbody>
+</table>
+<p><strong>O que nenhum documento diz:</strong> quais termos recusar. O documento só trata o índice e o <code>v</code> iguais a
+zero. Um índice zero depois de hoje apagaria a correção do dia, por isso é recusado.</p>
+<p><strong>Limite:</strong> o <code>v</code> das fórmulas 10, 11 e 20 aceita qualquer sinal.</p>
+<p><strong>O <code>S</code> das fórmulas 1 e 8:</strong> é o preço de um ativo ou o nível de um índice. No arquivo <code>CN</code> de 23/12/2026,
+os 49 fatores que o <code>MP</code> usa nelas (o dólar na 1, índices e ações na 8) têm todos o menor nível positivo.</p>
+<p><strong>Como conferir:</strong> <code>test_level_that_would_hide_an_error_raises</code>, em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py"><code>test_market_risk.py</code></a>.</p>
+<h3 id="as-formulas-13-18-e-19-nao-sao-calculadas">As fórmulas 13, 18 e 19 não são calculadas<a class="headerlink" href="#as-formulas-13-18-e-19-nao-sao-calculadas" title="Permanent link">&para;</a></h3>
+<p>Elas pedem dados que <code>Future</code> não tem, e por isso levantam <code>UncoveredPositionError</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula</th>
+<th>O que falta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>13 (SCC), <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8">Fórmulas, seção 2.2 k, p. 8</a></td>
+<td>o prazo até a data de início de valorização (<code>T0</code>), o cupom <code>c_start</code> negociado no leilão e o cupom para o prazo de <code>T0</code></td>
+</tr>
+<tr>
+<td>18 (SCS), <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=9">Fórmulas, seção 2.2 m, p. 9-10</a></td>
+<td>o mesmo que a 13, e o spread para o prazo de <code>T0</code></td>
+</tr>
+<tr>
+<td>19 (termo de metais), <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13">Fórmulas, seção 2.2 u, p. 13</a></td>
+<td>o preço negociado <code>S_start</code> e a fórmula de apreçamento do termo</td>
+</tr>
+</tbody>
+</table>
+<h3 id="as-formulas-2-3-5-e-7-sao-calculadas-apesar-da-diferenca-de-preco">As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço<a class="headerlink" href="#as-formulas-2-3-5-e-7-sao-calculadas-apesar-da-diferenca-de-preco" title="Permanent link">&para;</a></h3>
+<p><strong>O que se viu:</strong> o preço calculado com os níveis do arquivo <code>CN</code> difere do preço de referência do
+arquivo <code>MT</code>, de 0,08% a 1,0%. Veja <a href="../validation/#preco-de-cada-formula-contra-o-arquivo-mt">Validação</a>.</p>
+<p><strong>Escolha:</strong> calcular, porque a fórmula é a do documento e a margem confere.</p>
+<p><strong>Por quê:</strong> em um contrato de cada fórmula, comprado e vendido, a margem do pacote fica a no máximo 0,047%
+da B3, dentro do que as casas publicadas explicam, <a href="../validation/#formulas-2-3-5-e-7-um-contrato-de-cada">Validação</a>.
+A diferença de preço continua sem causa conhecida, e não muda essa conta.</p>
+<p><strong>Descartado:</strong> levantar <code>UncoveredPositionError</code>.</p>
+<p><strong>Como conferir:</strong> a tabela e os passos em <a href="../validation/#formulas-2-3-5-e-7-um-contrato-de-cada">Validação</a>.</p>
+<h3 id="as-formulas-cobertas-sao-iguais-nas-versoes-119-e-122">As fórmulas cobertas são iguais nas versões 1.19 e 1.22<a class="headerlink" href="#as-formulas-cobertas-sao-iguais-nas-versoes-119-e-122" title="Permanent link">&para;</a></h3>
+<p><strong>O que se fez:</strong> as fórmulas de risco (p. 4-16) e de apreçamento (p. 33-38) da
+<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4">versão 1.22</a>, de dezembro de 2026, foram lidas como páginas e comparadas com o código.</p>
+<p><strong>Resultado:</strong> 1, 2, 3, 5 a 12, 15 a 17 e 20 a 22 não mudaram. A fórmula 4 (ouro) saiu, na parte de
+risco e na de apreçamento.</p>
+<p><strong>Escolha:</strong> manter a 4. Ela segue <strong>só a versão 1.19</strong>.</p>
+<h2 id="escolhas-do-pacote">Escolhas do pacote<a class="headerlink" href="#escolhas-do-pacote" title="Permanent link">&para;</a></h2>
+<h3 id="uma-posicao-sem-cobertura-levanta-erro">Uma posição sem cobertura levanta erro<a class="headerlink" href="#uma-posicao-sem-cobertura-levanta-erro" title="Permanent link">&para;</a></h3>
+<p><strong>Por quê:</strong> ignorar a posição daria uma margem errada, sem aviso: menor que a real, ou maior quando a
+posição protege outra da carteira. <code>UncoveredPositionError</code> diz o motivo.</p>
+<table>
+<thead>
+<tr>
+<th>Motivo</th>
+<th>Por que não é calculado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>fórmula de risco 13, 18 ou 19</td>
+<td>pede dados que o contrato não tem</td>
+</tr>
+<tr>
+<td>fórmula de risco 14, 23 ou 24, ou outra fora da lista de futuros</td>
+<td>a versão 1.19 do documento não a define como futuro; a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7">1.22</a> define a 23 e a 24, ainda não implementadas (<a href="https://github.com/guilhermegor/purecore-b3/issues/7">#7</a>), e não lista mais a 4, que o pacote calcula pela 1.19</td>
+</tr>
+<tr>
+<td>não encerra e liquida dentro dos dias dos cenários</td>
+<td>o Manual prevê "tratamentos específicos" depois de D+T, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a>, ainda não implementados</td>
+</tr>
+<tr>
+<td>vence antes do fim do encerramento</td>
+<td>o fator de juro do contrato deixa de existir no meio da conta</td>
+</tr>
+<tr>
+<td>precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele</td>
+<td>ainda não implementado (<a href="https://github.com/guilhermegor/purecore-b3/issues/5">#5</a>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Como conferir:</strong> <code>test_position_outside_the_scope_raises</code>, em <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py"><code>test_core0.py</code></a>, tem um caso
+para cada motivo.</p>
+<h3 id="fatores-e-conjuntos-independentes-sao-declarados-por-quem-chama">Fatores e conjuntos independentes são declarados por quem chama<a class="headerlink" href="#fatores-e-conjuntos-independentes-sao-declarados-por-quem-chama" title="Permanent link">&para;</a></h3>
+<p>Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362">Manual, seção 7.10.2, p. 362</a>. O pacote não lê arquivo, então <code>Future</code> exige <code>independent_factors</code> e <code>independent_set</code>,
+sem valor padrão. Um fator declarado é calculado pelos envelopes, e um conjunto declarado, pelo seu
+próprio pior cenário. A marca é do mapeamento do grupo de instrumentos, e a carteira em que dois
+contratos declaram coisas diferentes sobre o mesmo fator é recusada, como diz a tabela abaixo. Rejeitado: valor
+padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro <code>XFI</code>
+(<code>XFIG27</code>, <code>XFIJ27</code>), e o de conjunto, o futuro <code>BIT</code>. Acompanhe em <a href="https://github.com/guilhermegor/purecore-b3/issues/11">#11</a>.</p>
+<p><strong>Como conferir:</strong> <code>test_independent_factor_matches_the_simulator</code> e
+<code>test_each_independent_set_picks_its_own_worst_scenario</code>, em <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py"><code>test_core0.py</code></a>.</p>
+<h3 id="como-o-fator-independente-e-calculado">Como o fator independente é calculado<a class="headerlink" href="#como-o-fator-independente-e-calculado" title="Permanent link">&para;</a></h3>
+<p>O cálculo segue a equação 7.45, em <code>independent.py</code>. Cada subcarteira calcula a própria exposição, porque
+o Manual a define "para cada portfólio". O que o Manual não
+diz foi lido assim:</p>
+<table>
+<thead>
+<tr>
+<th>Leitura</th>
+<th>Evidência</th>
+<th>Rejeitado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a exposição de um futuro é a quantidade que recebe o ajuste do dia, antes do que se encerra no dia</td>
+<td>com o que sobra depois, a exposição é zero no último dia e uma posição comprada passaria à ponta superior, ganhando ao encerrar</td>
+<td>o que sobra no fim do dia</td>
+</tr>
+<tr>
+<td>a exposição dos demais instrumentos é a quantidade negociada em cada dia, e não o que falta negociar</td>
+<td>o texto diz "quantidade a ser liquidamente comprada [...] ou vendida [...] em cada data", e o preço do dia só afeta o que se negocia nele</td>
+<td>o acumulado a negociar</td>
+</tr>
+<tr>
+<td>os envelopes por dia são argumento, e não o maior e o menor cenário</td>
+<td>o Manual diz que os cenários são cortados no envelope, e não que o alcançam, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334">seção 7.5.1, p. 334</a></td>
+<td>tirar o envelope da matriz de cenários</td>
+</tr>
+<tr>
+<td>o pior cenário do conjunto é o de maior perda agregada dos fluxos dele, e esses fluxos se somam aos outros dia a dia</td>
+<td>o Manual usa os preços desse cenário nas posições do conjunto, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364">seção 7.10.2.2, p. 364</a>, e o simulador deu 2,40 a menos que a soma dos riscos</td>
+<td>somar o risco do conjunto ao do resto</td>
+</tr>
+<tr>
+<td>só um termo que multiplica o preço pode ser independente (preço à vista e juro nas fórmulas 1 e 8, curva forward na 10); os demais, e todas as outras fórmulas, levantam <code>UncoveredPositionError</code></td>
+<td>a equação 7.45 dá a ponta inferior à posição comprada, que é a ponta que perde só quando o preço sobe com o fator. Na taxa do DI1, ela daria ganho e uma margem menor sem aviso. O único futuro marcado no <code>MP</code> é o <code>XFI</code></td>
+<td>aplicar a equação a qualquer termo, ou inverter as pontas por conta própria. Nas outras fórmulas, nenhum contrato está marcado, e o efeito do termo não é sempre do mesmo sinal: o câmbio que converte o ajuste (5, 11, 15 e 20) multiplica um ajuste positivo ou negativo, o índice corrige o preço de ontem (6, 7, 9, 16 e 17), e nas demais (2, 3, 4, 12, 21 e 22) não há medida</td>
+</tr>
+<tr>
+<td>o documento soma "quantidade" (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363">seção 7.10.2.1, p. 363</a>); o pacote só soma contratos de mesma fórmula, mesmo tamanho (<code>multiplier × trading_unit</code>) e mesmos fatores, e senão levanta <code>UncoveredPositionError</code></td>
+<td>com contratos diferentes, o sinal da contagem pode ser o contrário do sinal da exposição em dinheiro, e a margem sairia menor sem aviso. O <code>MP</code> de 23/12/2026 não tem um par de futuros de tamanhos diferentes no mesmo fator para o simulador decidir</td>
+<td>somar as quantidades como estão, ou somar em dinheiro sem documento que o diga</td>
+</tr>
+<tr>
+<td>têm a maior perda os cenários do conjunto a até R$ 0,01 dela, e vale em cada dia o menor saldo acumulado entre eles; o conjunto que perde menos de um centavo não soma fluxo nenhum, e o que perde um centavo conta. A soma em <code>float64</code> de perdas iguais no papel difere por muito menos que isso, a margem é publicada em centavos, e um cenário a mais no empate só pode aumentar a margem</td>
+<td>o Manual não diz como desempatar. Sem perda, todos os cenários empatam em zero, e o ganho de um deles pagaria perda de outra posição</td>
+<td>pegar a primeira linha, o que faz a margem depender da ordem dos cenários</td>
+</tr>
+<tr>
+<td><code>Scenarios</code> recusa um envelope de tamanho errado, invertido, ou com algum cenário do fator fora dele</td>
+<td>o Manual corta os cenários no envelope, e nos 8 arquivos de curva e de preço conferidos, de 23/12/2026 (<code>XFI</code>, <code>BIT</code>, <code>PRE</code>, <code>CUPOM</code>, <code>FCYBR</code>, dólar, IDI e Ibovespa), nenhum valor dos 9.998 outros cenários fica fora das linhas 9999 e 10000. Um envelope estreito demais, de outro prazo ou outra unidade, daria uma margem menor sem aviso</td>
+<td>aceitar o envelope como vier</td>
+</tr>
+<tr>
+<td>dois contratos que usam o mesmo fator têm de declarar o mesmo sobre ele: independente ou não, e o mesmo conjunto ou nenhum; senão <code>UncoveredPositionError</code></td>
+<td>a declaração é por contrato, e uma diferença pode ser engano de quem chama. O <code>MP</code> marca por grupo de instrumentos, e o mesmo fator é independente num grupo e dependente em outro (621 dos 638, em ações e balcão): essa carteira é recusada mesmo estando certa, até haver uma medida de como a B3 a calcula. Nos futuros cobertos hoje isso não acontece</td>
+<td>calcular cada contrato pela própria declaração</td>
+</tr>
+<tr>
+<td>a soma das quantidades é arredondada em 8 casas</td>
+<td><code>0.1 + 0.2 - 0.3</code> em binário não é zero e trocaria a ponta</td>
+<td>comparar a soma bruta com zero</td>
+</tr>
+</tbody>
+</table>
+<p>Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os
+instrumentos mapeados" nele, e cada vencimento de uma curva é um fator. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.</p>
+<p>Não testados: <code>ETH</code>, <code>SOL</code> e a carteira com dois conjuntos, coberta só com dados sintéticos.</p>
+<p><strong>Como conferir:</strong> <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py"><code>test_independent.py</code></a>. A B3 não imprime um exemplo numérico. A coluna
+<code>INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO</code> do arquivo <code>MP</code> de 23/12/2026 marca 638 grupos: 637 de renda
+variável (ETFs e fundos) e o do futuro <code>XFI</code>.</p>
+<h4 id="o-que-o-simulador-da-b3-mostrou">O que o simulador da B3 mostrou<a class="headerlink" href="#o-que-o-simulador-da-b3-mostrou" title="Permanent link">&para;</a></h4>
+<p>Margens sem recurso de liquidez e sem garantia, medidas em 28/12/2026 com os arquivos de 23/12/2026.
+A coluna "esperado" é a conta feita antes da medida.</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>Esperado (R$)</th>
+<th>Simulador (R$)</th>
+<th>O que mostra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+1 <code>XFIG27</code></td>
+<td>10.121,91</td>
+<td>10.121,9185</td>
+<td>confirma a ponta inferior</td>
+</tr>
+<tr>
+<td>-1 <code>XFIG27</code></td>
+<td>9.992,67</td>
+<td>9.992,6744</td>
+<td>confirma a ponta superior</td>
+</tr>
+<tr>
+<td>+1 <code>XFIG27</code>, -1 <code>XFIJ27</code></td>
+<td>69,41</td>
+<td>20.184,0085</td>
+<td><strong>refuta</strong> a compensação: é a soma das pontas</td>
+</tr>
+<tr>
+<td>+2 <code>XFIG27</code>, -1 <code>XFIJ27</code></td>
+<td>10.181,75</td>
+<td>30.305,9271</td>
+<td><strong>refuta</strong> a compensação</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, +1 <code>XFIG27</code></td>
+<td></td>
+<td>16.312,8300</td>
+<td>soma exata das duas</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, -1 <code>XFIG27</code></td>
+<td></td>
+<td>16.148,9162</td>
+<td>34,67 abaixo da soma</td>
+</tr>
+<tr>
+<td>+1 <code>BITF27</code>, -1 <code>BITG27</code></td>
+<td></td>
+<td>7,5863</td>
+<td>o <code>BIT</code> compensa entre vencimentos</td>
+</tr>
+<tr>
+<td>+2 <code>BITF27</code>, -1 <code>BITG27</code></td>
+<td></td>
+<td>1.357,7138</td>
+<td>idem</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, +1 <code>BITF27</code></td>
+<td></td>
+<td>7.541,0390</td>
+<td>soma exata das duas</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, -1 <code>BITF27</code></td>
+<td></td>
+<td>7.531,4360</td>
+<td>2,40 abaixo da soma</td>
+</tr>
+</tbody>
+</table>
+<p>O que se lê disso, sem que o Manual diga:</p>
+<ul>
+<li><strong>Cada vencimento da curva é um fator <code>f</code> da equação 7.45.</strong> A exposição não se soma pelo nome <code>XFI</code>.
+  O Manual fala só em "f-ésimo FPR",
+  <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362">seção 7.10.2.1, p. 362</a>.</li>
+<li><strong>O envelope são os cenários 9999 (superior) e 10000 (inferior) do arquivo de curva</strong>
+  (<code>CenariosTipoCurva</code>), no prazo que o contrato tem em cada dia.</li>
+<li><strong>As partes se somam dia a dia, e não pelo risco de cada uma.</strong> A ponta vendida de <code>XFIG27</code> perde
+  9.992,6744 acumulados em D+1 e 9.958,0047 em D+2. Sozinha, vale o pior dia, D+1. Com o <code>WING27</code>, o pior
+  dia da soma é D+2, e por isso o total é o do <code>WING27</code> mais 9.958,0047: 34,67 a menos. Com o <code>BITF27</code>
+  vendido é igual: 1.342,9238 em D+1 e 1.340,5245 em D+2, 2,40 a menos.</li>
+<li><strong>O <code>BIT</code> se comporta como o conjunto independente da seção 7.10.2.2:</strong> compensa por cenário entre os
+  seus contratos e tem o pior cenário escolhido separado do resto. O arquivo <code>MP</code> não o marca no indicador
+  de fator independente. <code>ETH</code> e <code>SOL</code> não foram testados.</li>
+</ul>
+<p>A conta que refaz as margens de <code>XFIG27</code>, <code>BITF27</code> e <code>BITG27</code> usa os arquivos de curva, com interpolação
+exponencial entre os vértices, o preço de referência do arquivo <code>MT</code>, multiplicador 10 (<code>XFI</code>) e 0,01
+(<code>BIT</code>). O prazo hoje é de 38 (<code>XFIG27</code>), 25 (<code>BITF27</code>) e 43 (<code>BITG27</code>) dias úteis de juros, e em D+1 e
+D+2 caem 2 e 3 dias, porque 24/12 é dia útil sem pregão.</p>
+<h3 id="os-dados-entram-como-argumento">Os dados entram como argumento<a class="headerlink" href="#os-dados-entram-como-argumento" title="Permanent link">&para;</a></h3>
+<p>O pacote não baixa nem lê arquivo. Assim um teste pode usar cenários sintéticos, e uma mudança de layout da
+B3 não altera o cálculo. <code>Future</code> e <code>Scenarios</code> guardam uma cópia do que recebem, para que uma matriz
+reaproveitada depois não misture cenários de versões diferentes. A cópia é só de leitura. Isso evita um
+engano, e não quem reativa a escrita de propósito pelo NumPy.</p>
+<p><strong>Como conferir:</strong> <code>test_scenarios_keep_their_own_levels</code> e <code>test_levels_refuse_a_write</code>, em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_portfolio.py"><code>test_portfolio.py</code></a>. Nenhum módulo de <code>src/</code> importa rede ou abre arquivo.</p>
+<h3 id="o-preco-vem-do-documento-da-b3-e-nao-de-outra-biblioteca">O preço vem do documento da B3, e não de outra biblioteca<a class="headerlink" href="#o-preco-vem-do-documento-da-b3-e-nao-de-outra-biblioteca" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> define o preço de cada instrumento, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32">Fórmulas, seção 3, p. 32</a> a 68, e até a
+matemática auxiliar: a normal acumulada com os coeficientes, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=88">Fórmulas, seção 7.1 a, p. 88</a>, e o
+código da bivariada, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=89">Fórmulas, seção 7.1 c, p. 89</a>.</p>
+<p><strong>Escolha:</strong> implementar aqui essas fórmulas. Foram descartadas duas alternativas:</p>
+<ul>
+<li><strong>Depender de uma biblioteca de preços</strong>, como as planejadas <code>purepricing</code>
+  (<a href="https://github.com/guilhermegor/greenfield/issues/50">greenfield#50</a>) e <code>purepricing-br</code>
+  (<a href="https://github.com/guilhermegor/greenfield/issues/51">greenfield#51</a>). Elas dizem quanto vale o
+  instrumento, e este pacote diz quanto a B3 pede de margem. Um método melhor lá afastaria a margem daqui.</li>
+<li><strong>Receber a função de preço como argumento.</strong> Só a do documento é válida, e outra daria uma margem errada
+  sem aviso.</li>
+</ul>
+<p><strong>Custo:</strong> uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
+cópia segue um dono diferente.</p>
+<p><strong>Uso previsto:</strong> quando houver opções (<a href="https://github.com/guilhermegor/purecore-b3/issues/8">#8</a>), uma
+biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
+desenvolvimento.</p>
+<p><strong>Como conferir:</strong> as dependências de execução em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/pyproject.toml"><code>pyproject.toml</code></a> não têm nenhuma
+biblioteca de preços.</p>
+<h3 id="os-cenarios-sao-niveis-nao-choques">Os cenários são níveis, não choques<a class="headerlink" href="#os-cenarios-sao-niveis-nao-choques" title="Permanent link">&para;</a></h3>
+<p>É o que a equação 7.4 define: a realização do fator em cada dia, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336">Manual, seção 7.5.1, p. 336</a>. Choques obrigariam o
+pacote a saber se cada fator varia em percentual ou em pontos-base.</p>
+<p><strong>Como conferir:</strong> a coluna <code>FORMATO_DE_VARIACAO</code> do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip"><code>FP</code></a> traz os dois formatos.</p>
+<h3 id="float64-na-conta-e-decimal-nas-pontas"><code>float64</code> na conta e <code>Decimal</code> nas pontas<a class="headerlink" href="#float64-na-conta-e-decimal-nas-pontas" title="Permanent link">&para;</a></h3>
+<p>São 10 mil cenários por até 10 dias (<a href="https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=6">Nota técnica, seção 2, p. 6</a>), e o resultado é uma estimativa por natureza. Os
+parâmetros do contrato e o resultado são <code>Decimal</code>, porque são valores exatos. Um valor grande demais para
+<code>float64</code> levanta <code>ValueError</code>, e nunca vira uma margem <code>NaN</code>.</p>
+<p>A soma e o corte usam um contexto decimal próprio, de 400 dígitos, que comporta qualquer <code>float64</code> finito com
+8 casas. Assim a precisão que o programa chamador configurou no <code>decimal</code> não altera a margem
+(<code>test_precision_of_the_caller_does_not_change_the_margin</code>).</p>
+<p><strong>Como conferir:</strong> <code>test_amount_stored_just_below_the_cent_keeps_it</code>,
+<code>test_amount_just_below_a_cent_is_not_rounded_up</code> e <code>test_portfolio_too_large_for_a_float_raises</code>, em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py"><code>test_core0.py</code></a>.</p>
+<h3 id="as-etapas-ficam-privadas">As etapas ficam privadas<a class="headerlink" href="#as-etapas-ficam-privadas" title="Permanent link">&para;</a></h3>
+<p>O resultado de uma etapa sozinha parece uma margem e não é. Só <code>calculate_risk</code> é público. <code>core0</code> é um
+subpacote para que <code>core1</code> e <code>core2</code> possam ter uma função de mesmo nome.</p>
+<p><strong>Como conferir:</strong> as etapas estão em <code>src/purecore_b3/_internal/closeout/</code>, e nenhuma aparece no
+<a href="../api/reference/">índice de nomes públicos</a>.</p>
+<h3 id="o-prazo-de-cada-dia-vem-de-datas">O prazo de cada dia vem de datas<a class="headerlink" href="#o-prazo-de-cada-dia-vem-de-datas" title="Permanent link">&para;</a></h3>
+<p><strong>Decisão do dono, 28/12/2026:</strong> <code>count_closeout_terms</code> recebe a data do cálculo, o vencimento e o último dia
+do encerramento, e conta os prazos. O <code>purecalendars</code> é dependência <strong>obrigatória</strong>, e só
+<code>_internal/utils/dates.py</code> o importa. Contar à mão é fácil de errar: com o prazo caindo um dia útil
+por dia, 76 de 742 margens de <code>DI1</code> do arquivo <code>MT</code> batiam; com o calendário, as 742
+(<a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>).</p>
+<p><strong>Leitura, nenhum documento a escreve:</strong> o dia <code>t</code> dos cenários é a <code>t</code>-ésima sessão de negociação, e
+o prazo de uma taxa em D+t conta os dias úteis a partir da data dessa sessão. Por que <code>days_to_maturity</code>
+conta sessões, e o que não se sabe de <code>near_maturity_days</code>, está
+<a href="#days_to_maturity-conta-sessoes">abaixo</a>.</p>
+<p><strong>Vencimento:</strong> um que não é dia útil da taxa, como 25/12 ou um sábado, levanta <code>ValueError</code>: quase
+sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado: os prazos de uma
+curva existem nessa data, e um contrato sem sessão pela frente não passa calado, porque <code>Future</code> recusa
+<code>days_to_maturity=0</code>. No arquivo de instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de
+hoje em diante vence num dia assim.</p>
+<p><strong>Conferência com o mesmo arquivo:</strong> os dias úteis da taxa batem com <code>WDRWL_DAYS</code> nos 624 futuros. As
+sessões batem com <code>WRKG_DAYS</code> em 622: no <code>DAPK55</code> e no <code>DAPQ60</code>, que vencem em 2055 e 2060, a B3 conta 2
+e 3 sessões a mais.</p>
+<p><strong>Como conferir:</strong> no arquivo de instrumentos de 23/12/2026, o <code>DOLG27</code> tem <code>WDRWL_DAYS</code> 26 e
+<code>WRKG_DAYS</code> 24, o <code>DI1F27</code> 6 e 4, e o <code>DI1F28</code> 257 e 253. São os casos de
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_calendar.py"><code>test_calendar.py</code></a>.</p>
+<p><strong>Limites:</strong> o calendário é calculado por regra (feriados nacionais, 24/12 e o último dia útil do ano),
+não é o publicado pela B3. Um fechamento extraordinário não aparece. Até 2021 a B3 também fechava em
+feriados de São Paulo, que ele não tira: datas de cálculo antigas não foram conferidas.</p>
+<p><strong>Rejeitado:</strong> dependência opcional; receber o prazo já contado; um campo novo em <code>Scenarios</code>; o prazo
+<code>n - t</code>; o prazo <code>n - t - 1</code>, que só coincide com o calendário nos primeiros dias depois de 23/12; e
+deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+(<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6">Fórmulas 1.22, seção 2.2 g, p. 6</a>).
+Os resultados contra o <code>MT</code> estão em <a href="../validation/">Validação</a>.</p>
+<p><strong>Custo:</strong> o <code>purecalendars</code> traz o <code>pandas</code>. Numa instalação limpa do Python 3.11 no Linux, o
+<code>site-packages</code> passou de 109 MB para 210 MB. <code>import purecore_b3.core0</code> continua sem carregar o
+<code>pandas</code>; importar <code>purecore_b3.calendar</code> custa perto de um segundo, medido numa máquina de
+desenvolvimento.</p>
+<h2 id="days_to_maturity-conta-sessoes"><code>days_to_maturity</code> conta sessões<a class="headerlink" href="#days_to_maturity-conta-sessoes" title="Permanent link">&para;</a></h2>
+<p><strong>Decisão (leitura, nenhum documento lido a escreve):</strong> <code>days_to_maturity</code> é o número de sessões de
+negociação até o vencimento (<code>WRKG_DAYS</code>), e não o de dias úteis da taxa (<code>WDRWL_DAYS</code>). Em 23/12/2026
+o <code>DOLG27</code> tem 24 sessões e 26 dias úteis.</p>
+<p>São dois usos do número, e a evidência vale só para o primeiro.</p>
+<p><strong>1. Checagem do vencimento no encerramento: sessões.</strong> O <code>core0</code> compara o número com o último dia do
+encerramento, que é contado nas colunas dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24
+faz um contrato parecer mais longe do vencimento do que está: perto de um feriado, a checagem pode passar
+quando deveria recusar.</p>
+<p><strong>2. Subcarteira de vencimento próximo (<code>near_maturity_days</code>): não se sabe.</strong> O Manual conta "dias" sem
+nomear o calendário
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">seção 7.6.8, p. 341-342</a>),
+e nada lido diz em que calendário está o <code>PRAZO_PARA_SUBCARTEIRA</code>. O pacote usa o mesmo
+<code>days_to_maturity</code>, em sessões. Como toda sessão é um dia útil da taxa, a contagem em sessões nunca é
+maior, e pode pôr <strong>mais</strong> contratos perto do vencimento. Isso pode aumentar ou diminuir a margem: a
+segunda carteira do máximo passa a deixar de fora também esses contratos, no lugar da carteira que a B3
+mediria, e some quando todos ficam perto.</p>
+<p><strong>Teste em aberto:</strong> na sessão de 28/12/2026, o <code>DI1F27</code> tem 3 sessões e 4 dias úteis até o vencimento, e o
+limite dele é 3. A carteira de <code>DI1F27</code> contra <code>DI1F28</code> então difere entre os dois calendários. Quando o
+simulador passar a essa sessão, enviar o par e comparar com o <code>DI1F28</code> sozinho
+(<a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>).</p>
+<p>A transição de liquidez também é contada em "dias" sem calendário nomeado
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">seção 7.4.1, p. 253</a>).</p>
+<p><strong>Como conferir os contadores:</strong> o arquivo de instrumentos da B3 traz os dois por vencimento, e o
+<code>purecalendars</code> os reproduz (<code>DatesBRB3</code> e <code>DatesBRAnbima</code>).</p>
+<h2 id="transicao-de-liquidez-do-1o-vencimento">Transição de liquidez do 1º vencimento<a class="headerlink" href="#transicao-de-liquidez-do-1o-vencimento" title="Permanent link">&para;</a></h2>
+<p><strong>Leitura (nenhum documento lido a escreve):</strong> em 23/12/2026 o 1º vencimento é daqui a 4 sessões. O do
+<code>DDI</code>, com transição de 2 dias, perde a liquidez a partir de D+2. O do <code>DOL</code> e do <code>WDO</code>, com 1 dia, a
+partir de D+3, depois do encerramento em D+2. O <code>SCSF704</code> se comporta como o <code>DDIF27</code> mantido até o
+vencimento, embora a
+<a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela de parâmetros</a>
+(itens 18 e 19) não dê transição para o <code>SCS</code>.</p>
+<p><strong>Consequência:</strong> <code>DOLF27</code> e <code>WDOF27</code> são iguais ao <code>MT</code> do dia 2. O <code>SCS</code> ainda não é
+calculado. No <code>DDI</code> e no <code>DOL</code>, informe <code>liquidity_transition_day</code> no 1º vencimento dentro da transição: sem
+o limite novo, o encerramento que chega a esse dia é recusado. O valor do <code>DDIF27</code> não é igual a nenhum dia do <code>MT</code> e não tem explicação.</p>
+<p><strong>Como conferir:</strong> a tabela em <a href="../validation/">Validação</a>.</p>
+<h2 id="problemas-encontrados-nos-documentos">Problemas encontrados nos documentos<a class="headerlink" href="#problemas-encontrados-nos-documentos" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Onde</th>
+<th>Problema</th>
+<th>O que o pacote faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347">Manual, seção 7.7.1, p. 347</a></td>
+<td>soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144</td>
+<td>usa a soma certa</td>
+</tr>
+<tr>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.6, p. 341</a></td>
+<td>soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316">Manual, seção 7.4.2.6 (b), p. 316</a></td>
+<td>usa a soma certa</td>
+</tr>
+<tr>
+<td>arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip"><code>FR</code></a></td>
+<td>lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">1.22</a>, de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa (<a href="https://github.com/guilhermegor/purecore-b3/issues/27">#27</a>)</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="curvas-por-vertice">Curvas por vértice<a class="headerlink" href="#curvas-por-vertice" title="Permanent link">&para;</a></h2>
+<h3 id="duas-funcoes-e-os-dias-vem-de-quem-chama">Duas funções, e os dias vêm de quem chama<a class="headerlink" href="#duas-funcoes-e-os-dias-vem-de-quem-chama" title="Permanent link">&para;</a></h3>
+<p><strong>Escolha:</strong> <code>convert_rates</code> transforma a taxa de cada vértice em fator, e <code>interpolate_curve</code> lê a curva no
+prazo do contrato em cada cenário e dia. A entrada é <code>(cenários, dias, vértices)</code> e a saída é a matriz
+<code>(cenários, dias)</code> que <code>Scenarios</code> guarda. Uma curva forward de preços usa só a segunda função.</p>
+<p><strong>Por quê:</strong> as funções de curva recebem os prazos prontos e não dependem de <code>purecore_b3.calendar</code>. Quem
+chama dá os dias de cada vértice e o prazo que resta em cada coluna, que
+<a href="../api/calendar/"><code>count_closeout_terms</code></a> conta, e por isso elas não supõem que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip"><code>FP</code> de 23/12/2026</a> traz a curva <code>CUPOM</code> com base 360 e base de interpolação 252.</p>
+<p><strong>Descartado:</strong> uma função única, que receberia as duas contagens de dias de uma vez e não serviria à curva
+de preços.</p>
+<p><strong>Como conferir:</strong> o <a href="../examples/#do-vertice-a-margem">exemplo</a>.</p>
+<h3 id="a-interpolacao-e-a-forward-sobre-o-fator">A interpolação é a forward, sobre o fator<a class="headerlink" href="#a-interpolacao-e-a-forward-sobre-o-fator" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> a versão 1.22 define quatro interpolações (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96">Fórmulas 1.22, seção 6.4, p. 96</a>) e não diz qual vale para cada curva.</p>
+<p><strong>Leitura:</strong> a forward (a) é a que o documento escreve para "preço ou fator ao período". A (b) entrega uma
+taxa contínua, a (c), linear, é nova e está na seção seguinte, e a (d), spline, é a das curvas de
+volatilidade.</p>
+<p><strong>Evidência que falta:</strong> os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
+não distinguem um método do outro. Entre vértices ficam os dias do encerramento.</p>
+<h3 id="curvas-de-taxa-simples-em-base-360-o-metodo-esta-em-aberto">Curvas de taxa simples em base 360: o método está em aberto<a class="headerlink" href="#curvas-de-taxa-simples-em-base-360-o-metodo-esta-em-aberto" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> a versão 1.22 acrescenta a interpolação "Linear (360)", para taxa de juros linear em base
+360 (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97">Fórmulas 1.22, seção 6.4 c, p. 97</a>). Ela não diz quais curvas a usam. A conversão de taxas e a forward não mudaram em
+relação à 1.19.</p>
+<p><strong>A curva afetada:</strong> <code>CUPOM</code> é uma taxa simples em base 360. Mas o arquivo <code>FP</code> de 23/12/2026 traz para ela
+<code>BASE_DE_INTERPOLACAO</code> 252, em dias de saque, e a fórmula linear conta dias corridos. Nenhuma curva de taxa
+simples dos cenários tem base de interpolação 360.</p>
+<p><strong>A fórmula impressa:</strong> o último fator é <code>(n − DCa) / 360</code>. Uma interpolação linear dividiria por
+<code>DCp − DCa</code>. Como está impressa, o valor quase não sai do vértice anterior.</p>
+<p><strong>Escolha:</strong> manter a forward e não implementar a linear. Descartado: implementar a fórmula impressa, ou
+corrigir o denominador por conta própria.</p>
+<p><strong>Quanto muda</strong>, no cenário 9998 de 23/12/2026, para o prazo de 25 dias úteis (37 corridos), entre os
+vértices de 12 e 40 dias corridos, com a curva <code>PRE</code> e o dólar do mesmo cenário:</p>
+<table>
+<thead>
+<tr>
+<th>Leitura</th>
+<th>Fator do cupom</th>
+<th>Preço do dólar futuro</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>forward, em dias úteis</td>
+<td>1,006041</td>
+<td>5.685,65</td>
+</tr>
+<tr>
+<td>linear com o denominador corrigido</td>
+<td>1,005809</td>
+<td>5.686,96</td>
+</tr>
+<tr>
+<td>linear como impressa</td>
+<td>1,002465</td>
+<td>5.705,93</td>
+</tr>
+</tbody>
+</table>
+<p>Entre a forward e a linear corrigida, a maior diferença de fator no primeiro ano é 0,054% (5 dias corridos),
+e na curva toda é 0,12%.</p>
+<p><strong>O que falta:</strong> um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.</p>
+<h3 id="os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo">Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo<a class="headerlink" href="#os-dias-de-um-vertice-em-d1-d2-e-seguintes-os-do-arquivo" title="Permanent link">&para;</a></h3>
+<p><strong>Leitura, nenhum documento lido a escreve:</strong> o arquivo <code>CN</code> traz um valor por vértice, sem a data de cada
+dia do encerramento. Os dias de cada vértice, inclusive os corridos da <code>CUPOM</code>, são os do arquivo em todos os
+dias. Só o prazo do contrato é contado por sessão.</p>
+<p><strong>Como se sabe:</strong> com os cenários de 23/12/2026 e um contrato de cada, encerrando em D+2:</p>
+<table>
+<thead>
+<tr>
+<th>Posição</th>
+<th>Dias do arquivo</th>
+<th>Corridos contados de novo</th>
+<th>B3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DDIG27</code> comprado</td>
+<td>34.923,34</td>
+<td>34.711,97</td>
+<td>34.925,51</td>
+</tr>
+<tr>
+<td><code>CHFG27</code> comprado</td>
+<td>42.586,52</td>
+<td>42.452,90</td>
+<td>42.590,74</td>
+</tr>
+<tr>
+<td><code>T10M27</code> vendido</td>
+<td>25.786,49</td>
+<td>25.320,98</td>
+<td>25.780,78</td>
+</tr>
+</tbody>
+</table>
+<p>A primeira coluna fica dentro do que as casas decimais publicadas explicam, e a segunda, fora. O
+<code>GBPG27</code> também confere com os dias do arquivo. Veja
+<a href="../validation/#formulas-2-3-5-e-7-um-contrato-de-cada">Validação</a>.</p>
+<p><strong>Rejeitado:</strong> manter fixos os dias de saque do vértice e contar os corridos a partir de cada sessão.</p>
+<p><strong>Limite:</strong> medido em uma sessão e quatro contratos, um por fórmula. Os vértices contados em dias de saque não mudam nas duas
+leituras, e outra leitura não foi testada.</p>
+<h3 id="no-dia-do-vencimento-o-fator-e-1">No dia do vencimento o fator é 1<a class="headerlink" href="#no-dia-do-vencimento-o-fator-e-1" title="Permanent link">&para;</a></h3>
+<p><strong>O que o documento diz:</strong> o fator é <code>i × t / T + 1</code> ou <code>(1 + i)^(t / T)</code>
+(<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96">Fórmulas 1.22, seção 6.3 b e c, p. 96</a>), e os dois valem 1 com <code>t = 0</code>.</p>
+<p><strong>Escolha do pacote:</strong> nenhum documento lido diz o que pôr na coluna do dia do vencimento. A nossa leitura é
+que o fator de juro e o de custo de carregamento são 1. Repetir a coluna anterior muda a margem sem aviso:
+num índice que vence no último dia do encerramento, com fator de 1,005 na véspera, ela sai pela metade.
+<code>interpolate_curve</code> continua a recusar o prazo zero, e quem chama preenche a coluna.</p>
+<p><strong>Limite:</strong> um preço forward não tem valor definido por essa conta.</p>
+<h3 id="o-que-a-conta-nao-consegue-distinguir-levanta-erro">O que a conta não consegue distinguir levanta erro<a class="headerlink" href="#o-que-a-conta-nao-consegue-distinguir-levanta-erro" title="Permanent link">&para;</a></h3>
+<p><strong>Taxa simples perto do limite:</strong> o documento dá o valor mínimo para <code>i ≤ −T / t</code>, e só então o pacote o usa.
+Logo acima do limite, <code>i × t / T + 1</code> se cancela: o que sobra é ruído binário, ou zero. Um fator abaixo de
+<code>1e-7</code> com a taxa acima do limite levanta <code>ValueError</code>. <strong>Descartado:</strong> trocar pelo mínimo, que seria um
+número cerca de um bilhão de vezes maior que o verdadeiro.</p>
+<p><strong>Vértices muito distantes:</strong> entre dois vértices, uma razão <code>Vj+1 / Vj</code> que não é um número normal do
+<code>float64</code> perdeu precisão, e levanta <code>ValueError</code>. <strong>Descartado:</strong> interpolar em logaritmos, que mudaria o
+último dígito dos resultados comuns. No prazo exato de um vértice vale o valor guardado, sem a razão.</p>
+<p><strong>Como conferir:</strong> <code>test_a_simple_rate_just_above_the_limit_is_refused</code> e
+<code>test_vertices_too_far_apart_are_refused</code>, em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py"><code>test_curves.py</code></a>.</p>
+<h3 id="fora-dos-vertices-levanta-erro">Fora dos vértices levanta erro<a class="headerlink" href="#fora-dos-vertices-levanta-erro" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> a fórmula usa o vértice "imediatamente anterior" e o "imediatamente posterior" ao prazo
+(<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97">Fórmulas 1.22, seção 6.4 a, p. 97</a>), e não diz o que fazer quando falta um deles. A regra de repetir o primeiro ou o último
+valor aparece só na spline (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99">Fórmulas 1.22, seção 6.4 d, p. 99</a>).</p>
+<p><strong>Escolha:</strong> <code>UncoveredPositionError</code>. <strong>Descartado:</strong> repetir a ponta, que daria um fator de outro prazo sem
+aviso.</p>
+<h3 id="a-taxa-entra-em-fracao">A taxa entra em fração<a class="headerlink" href="#a-taxa-entra-em-fracao" title="Permanent link">&para;</a></h3>
+<p>O documento fala em taxa "em percentual", e a função recebe <code>0,1366</code> para 13,66%, como o arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip"><code>CN</code></a>. Passar <code>13.66</code> não levanta erro e dá um fator errado.</p>
+<h3 id="conferencia-com-os-precos-de-referencia-de-23122026">Conferência com os preços de referência de 23/12/2026<a class="headerlink" href="#conferencia-com-os-precos-de-referencia-de-23122026" title="Permanent link">&para;</a></h3>
+<p>Cenário 9998 do arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip"><code>CN</code></a>, contra o preço de referência do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code></a>. Os códigos de capitalização do
+<code>FP</code> (0 composta, 1 simples) são leitura deste confronto.</p>
+<table>
+<thead>
+<tr>
+<th>Contratos</th>
+<th>Curvas</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dólar, até 1.258 dias úteis</td>
+<td><code>PRE</code> composta 252 e <code>CUPOM</code> simples 360</td>
+<td><code>DOLG27</code> dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto</td>
+</tr>
+<tr>
+<td>DI1</td>
+<td><code>PRE</code></td>
+<td>de 0 a 22 pontos de PU, sempre acima; é o que se espera se o <code>CN</code> corta a taxa na quarta casa</td>
+</tr>
+<tr>
+<td><code>IND</code> e <code>WIN</code>, 36 a 493 dias úteis</td>
+<td><code>PRE</code> e <code>FCYBR</code> compostas 252</td>
+<td>não fecha com o <code>IBVSP</code> do <code>CN</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>O índice:</strong> com o <code>IBVSP</code> 9998 (166.987), o <code>INDG27</code> sai cerca de 0,19% acima do preço da B3. O mesmo
+desvio aparece em todos os vencimentos: os 13 de <code>IND</code> fecham com um preço à vista entre 166.658 e 166.682.
+A leitura mais provável é que a curva <code>FCYBR</code> está certa e que o preço à vista é outro: o desvio é o mesmo
+em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
+(<a href="../validation/">Validação</a>). <strong>O que falta:</strong> um documento
+ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
+arquivos conferidos, e o pacote não o calcula.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Imagem de capa: <a href="https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/">Rafael Minguet Delgado no Pexels</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

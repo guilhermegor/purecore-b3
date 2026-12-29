@@ -1,0 +1,2747 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Implementação independente, em Python, do CORE, o método de margem da câmara da B3">
+      
+      
+      
+      
+        <link rel="prev" href="../decisions/">
+      
+      
+        <link rel="next" href="../api/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/hero.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Validação - purecore-b3</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#validacao" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href=".." title="purecore-b3" class="md-header__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            purecore-b3
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Validação
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="purecore-b3" class="md-nav__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../assets/hero.jpg" alt="logo">
+
+    </a>
+    purecore-b3
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../method/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Método
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validação
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#exemplo-do-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exemplo do Manual
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preco-de-ajuste-do-dolg27-em-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de ajuste do DOLG27 em 23/12/2026
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multiplicador-do-futuro-de-indice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multiplicador do futuro de índice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preco-de-cada-formula-contra-o-arquivo-mt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de cada fórmula contra o arquivo MT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#simulador-de-margem-da-b3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Simulador de margem da B3
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Simulador de margem da B3">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#formulas-2-3-5-e-7-um-contrato-de-cada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fórmulas 2, 3, 5 e 7: um contrato de cada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#um-instrumento-sozinho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Um instrumento sozinho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compra-a-liquidar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compra a liquidar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#core0-com-os-cenarios-da-sessao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        core0 com os cenários da sessão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#que-prazo-vale-em-cada-dia-leituras-testadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Que prazo vale em cada dia: leituras testadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#todas-as-sessoes-de-dezembro-de-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Todas as sessões de dezembro de 2026
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-do-dolar-com-o-mt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência do dólar com o MT
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contratos-com-liquidez-em-que-dia-o-simulador-encerra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contratos com liquidez: em que dia o simulador encerra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fatores-independentes-xfi-e-bit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fatores independentes (XFI) e BIT
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#core0-com-fatores-e-conjuntos-independentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        core0 com fatores e conjuntos independentes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sinal-do-di1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sinal do DI1
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#falta-conferir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Falta conferir
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/core0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    core0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/calendar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calendário
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/portfolio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Erros
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Índice de nomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançando a 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../incidents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incidentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#exemplo-do-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exemplo do Manual
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preco-de-ajuste-do-dolg27-em-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de ajuste do DOLG27 em 23/12/2026
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#multiplicador-do-futuro-de-indice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Multiplicador do futuro de índice
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#preco-de-cada-formula-contra-o-arquivo-mt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de cada fórmula contra o arquivo MT
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#simulador-de-margem-da-b3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Simulador de margem da B3
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Simulador de margem da B3">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#formulas-2-3-5-e-7-um-contrato-de-cada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fórmulas 2, 3, 5 e 7: um contrato de cada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#um-instrumento-sozinho" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Um instrumento sozinho
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#compra-a-liquidar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compra a liquidar
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#core0-com-os-cenarios-da-sessao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        core0 com os cenários da sessão
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#que-prazo-vale-em-cada-dia-leituras-testadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Que prazo vale em cada dia: leituras testadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#todas-as-sessoes-de-dezembro-de-2026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Todas as sessões de dezembro de 2026
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-do-dolar-com-o-mt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência do dólar com o MT
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contratos-com-liquidez-em-que-dia-o-simulador-encerra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contratos com liquidez: em que dia o simulador encerra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fatores-independentes-xfi-e-bit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fatores independentes (XFI) e BIT
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#core0-com-fatores-e-conjuntos-independentes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        core0 com fatores e conjuntos independentes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sinal-do-di1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sinal do DI1
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#falta-conferir" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Falta conferir
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="validacao"><strong>Validação</strong><a class="headerlink" href="#validacao" title="Permanent link">&para;</a></h1>
+<p>O que foi conferido com números que a B3 publica, como repetir a conferência e o que ainda falta.</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../method/">Método</a> · <a href="../decisions/">Decisões</a></p>
+</blockquote>
+<hr />
+<h2 id="exemplo-do-manual">Exemplo do Manual<a class="headerlink" href="#exemplo-do-manual" title="Permanent link">&para;</a></h2>
+<p>A carteira da seção 7.4.2.6 (b) começa em <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=313">Manual, seção 7.4.2.6 (b), p. 313</a>. Os testes estão em <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py"><code>test_core0.py</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>O que</th>
+<th>Número da B3</th>
+<th>Onde</th>
+<th>Pacote</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ajustes da posição vendida em dólar</td>
+<td>109.651 e 113.009</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=314">Manual, seção 7.4.2.6 (b), p. 314</a></td>
+<td>222.660,00, a soma</td>
+</tr>
+<tr>
+<td>Saldo até D+3, a maior falta de caixa</td>
+<td>−131.144</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316">Manual, seção 7.4.2.6 (b), p. 316</a></td>
+<td>entrada do teste</td>
+</tr>
+<tr>
+<td>Perda permanente</td>
+<td>−63.066</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=340">Manual, seção 7.6.6, p. 340</a></td>
+<td>−63.066</td>
+</tr>
+<tr>
+<td>Perda transitória</td>
+<td>−68.078</td>
+<td><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=340">Manual, seção 7.6.6, p. 340</a></td>
+<td>−68.078</td>
+</tr>
+</tbody>
+</table>
+<p>No teste do dólar, os preços foram escolhidos para dar os ajustes que a B3 imprime. Ele confere o sinal, a
+quantidade e a regra dos dois dias, não o cenário da B3.</p>
+<h2 id="preco-de-ajuste-do-dolg27-em-23122026">Preço de ajuste do <code>DOLG27</code> em 23/12/2026<a class="headerlink" href="#preco-de-ajuste-do-dolg27-em-23122026" title="Permanent link">&para;</a></h2>
+<p>O preço sai da fórmula 1, <code>S × i / c</code>, com os fatores neutros do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip"><code>CN</code></a> (cenário 9998), e é comparado com o preço de referência do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Termo</th>
+<th>Fator da B3</th>
+<th>Valor</th>
+<th>Fator para o prazo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>S</code></td>
+<td><code>DOLAR</code></td>
+<td>5,6478 por dólar</td>
+<td>× 1.000</td>
+</tr>
+<tr>
+<td><code>i</code></td>
+<td><code>PRE</code>, vértice 26</td>
+<td>13,66% ao ano</td>
+<td><code>1,1366 ^ (26 / 252)</code></td>
+</tr>
+<tr>
+<td><code>c</code></td>
+<td><code>CUPOM</code>, vértice 40</td>
+<td>5,62% ao ano</td>
+<td><code>1 + 0,0562 × 40 / 360</code></td>
+</tr>
+</tbody>
+</table>
+<p>O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas dos fatores publicados.</p>
+<p><strong>O que não fechou:</strong> a mesma leitura não reproduz o preço do <code>INDG27</code> com a curva <code>FCYBR</code>. A causa ainda não
+é conhecida (<a href="https://github.com/guilhermegor/purecore-b3/issues/12">#12</a>).</p>
+<h2 id="multiplicador-do-futuro-de-indice">Multiplicador do futuro de índice<a class="headerlink" href="#multiplicador-do-futuro-de-indice" title="Permanent link">&para;</a></h2>
+<p>No arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code> de 23/12/2026</a>, dia 2, a margem teórica máxima de um
+contrato comprado é 30.954,5575 no <code>INDG27</code> e 6.190,9115 no <code>WING27</code>. A segunda é um quinto da primeira, a
+razão entre os multiplicadores (1 e 0,2). Sem <code>M</code>, as duas seriam iguais.</p>
+<h2 id="preco-de-cada-formula-contra-o-arquivo-mt">Preço de cada fórmula contra o arquivo <code>MT</code><a class="headerlink" href="#preco-de-cada-formula-contra-o-arquivo-mt" title="Permanent link">&para;</a></h2>
+<p>O preço de cada fórmula foi calculado com os níveis neutros do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=CN261223.zip"><code>CN</code></a> (cenário 9998) e
+comparado com o preço de referência do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code></a>, os dois de 23/12/2026.
+Isto confere o apreçamento e as unidades, <strong>não a margem</strong>. A margem das fórmulas 2, 3, 5 e 7 está
+conferida <a href="#formulas-2-3-5-e-7-um-contrato-de-cada">mais abaixo</a>, e a das 15, 16 e 22 não foi.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula</th>
+<th>Contrato</th>
+<th>Pacote</th>
+<th>B3</th>
+<th>Diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>15</td>
+<td><code>ISPH27</code></td>
+<td>7449,47</td>
+<td>7449,5</td>
+<td>0,0004%</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>OC1F28</code></td>
+<td>87.900</td>
+<td>87.894,11</td>
+<td>0,007%</td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>ARBN27</code></td>
+<td>3,1625</td>
+<td>3,163</td>
+<td>0,015%</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>DDIF28</code></td>
+<td>94.057</td>
+<td>93.795,9</td>
+<td>0,28%</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>GBPG27</code></td>
+<td>7262,5</td>
+<td>7268,113</td>
+<td>0,08%</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>CHFG27</code></td>
+<td>6619,9</td>
+<td>6629,105</td>
+<td>0,14%</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>T05H27</code></td>
+<td>105,27</td>
+<td>104,2243</td>
+<td>1,0%</td>
+</tr>
+</tbody>
+</table>
+<p>As diferenças de <strong>preço</strong> das fórmulas 2, 3, 5 e 7 não têm causa conhecida. A margem, medida à parte,
+confere.</p>
+<p>Para repetir as linhas das fórmulas 2, 3 e 5, com o cenário 9998 do <code>CN</code> e os prazos a partir de
+23/12/2026. O <code>GBPG27</code> e o <code>CHFG27</code> vencem em 15/02/2027 (54 dias corridos, 34 de saque), e o <code>T05H27</code> em
+26/02/2027 (65 e 43). Os vértices do <code>SGP</code> e do <code>SCF</code> são em <strong>dias corridos</strong>, como o da <code>CUPOM</code>; o da <code>PRE</code>,
+em dias de saque. Entre vértices vale a interpolação forward, em dias de saque.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">forward</span><span class="p">(</span><span class="n">near</span><span class="p">,</span> <span class="n">far</span><span class="p">,</span> <span class="n">near_days</span><span class="p">,</span> <span class="n">far_days</span><span class="p">,</span> <span class="n">days</span><span class="p">):</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="k">return</span> <span class="n">near</span> <span class="o">*</span> <span class="p">(</span><span class="n">far</span> <span class="o">/</span> <span class="n">near</span><span class="p">)</span> <span class="o">**</span> <span class="p">((</span><span class="n">days</span> <span class="o">-</span> <span class="n">near_days</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">far_days</span> <span class="o">-</span> <span class="n">near_days</span><span class="p">))</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">coupon</span><span class="p">(</span><span class="n">days</span><span class="p">):</span>  <span class="c1"># CUPOM: 5,62% em 40 dias corridos (26 de saque), 5,60% em 68 (44)</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="k">return</span> <span class="n">forward</span><span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="mf">0.0562</span> <span class="o">*</span> <span class="mi">40</span> <span class="o">/</span> <span class="mi">360</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="mf">0.0560</span> <span class="o">*</span> <span class="mi">68</span> <span class="o">/</span> <span class="mi">360</span><span class="p">,</span> <span class="mi">26</span><span class="p">,</span> <span class="mi">44</span><span class="p">,</span> <span class="n">days</span><span class="p">)</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">rate</span> <span class="o">=</span> <span class="mf">1.1366</span> <span class="o">**</span> <span class="p">(</span><span class="mi">34</span> <span class="o">/</span> <span class="mi">252</span><span class="p">)</span>  <span class="c1"># PRE, 13,66% composta em 252</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">gbpg27</span> <span class="o">=</span> <span class="mi">1000</span> <span class="o">*</span> <span class="mf">5.6478</span> <span class="o">*</span> <span class="mf">1.2738</span> <span class="o">*</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">coupon</span><span class="p">(</span><span class="mi">34</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mf">0.0021</span> <span class="o">*</span> <span class="mi">54</span> <span class="o">/</span> <span class="mi">360</span><span class="p">)</span>  <span class="c1"># SGP, -0,21%</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">chfg27</span> <span class="o">=</span> <span class="mi">1000</span> <span class="o">*</span> <span class="mf">5.6478</span> <span class="o">/</span> <span class="mf">0.8668</span> <span class="o">*</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">coupon</span><span class="p">(</span><span class="mi">34</span><span class="p">)</span> <span class="o">/</span> <span class="mf">0.9933</span>  <span class="c1"># SCF já é fator</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">t05h27</span> <span class="o">=</span> <span class="mf">104.1946</span> <span class="o">*</span> <span class="n">coupon</span><span class="p">(</span><span class="mi">43</span><span class="p">)</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="nb">print</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">gbpg27</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">chfg27</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">t05h27</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># 7262.5 6619.9 105.27</span>
+</span></code></pre></div>
+<p>O que se tentou na fórmula 5, sem achar a causa:</p>
+<ul>
+<li>O arquivo <code>MP</code> dá o mesmo mapeamento aos cinco grupos, sem intervalo de vencimento: <code>S</code> é o fator do
+  título (<code>T02Y</code>, <code>T05Y</code>, <code>T10Y</code>, <code>T10UY</code>, <code>T30Y</code>), <code>c</code> é o <code>CUPOM</code> (taxa, base 360) e <code>H</code> é o <code>DOLAR</code>.
+  Não há outra curva para o qualificador <code>2</code>.</li>
+<li>Os dez contratos têm o preço de referência entre −0,6% e +0,1% de <code>S</code>. No <code>T10H27</code> os dois são iguais:
+  105,8906.</li>
+<li>Com <code>c</code> igual ao fator do <code>CUPOM</code> para o prazo, o preço fica acima de <code>S</code> em cerca de 1% nos
+  vencimentos de fevereiro, e 2,5% nos de maio (<code>T10M27</code>: 108,56 contra 105,7968).</li>
+</ul>
+<p><strong>Leitura sem prova:</strong> o fator do título já parece ser um preço futuro, e o <code>c</code> do preço de referência
+estaria perto de 1. <strong>A margem não:</strong> com <code>S × c</code> ela confere com a B3, e com <code>c = 1</code> não (16.794,15 contra
+17.909,97 no <code>T10M27</code> comprado). O pacote segue a fórmula, e o <code>c</code> é o que quem chama passar. Os testes das fórmulas
+15, 16 e 22 estão em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py"><code>test_market_risk.py</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmulas</th>
+<th>Conferidas só contra o documento, porque</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4, 12 e 21</td>
+<td>nenhum contrato dos arquivos usa a fórmula</td>
+</tr>
+<tr>
+<td>17</td>
+<td>o arquivo <code>MT</code> não tem contrato dela</td>
+</tr>
+<tr>
+<td>9, 11 e 20</td>
+<td>o preço é <code>I × N / c</code> ou o próprio <code>v</code>, e nada além disso foi comparado</td>
+</tr>
+</tbody>
+</table>
+<h2 id="simulador-de-margem-da-b3">Simulador de margem da B3<a class="headerlink" href="#simulador-de-margem-da-b3" title="Permanent link">&para;</a></h2>
+<p>Comparação feita em 28/12/2026, das 09h48 às 10h01 UTC (carteiras de <code>XFI</code> e <code>BIT</code> depois das 10h15), no <a href="https://simulador.b3.com.br/">simulador de margem</a>
+por meio do cliente <code>integrations_b3.margin_simulator</code> (<code>integrations-b3</code> 0.1.3), só com posições
+sintéticas. O simulador não informa a data da sessão. Fora o dólar, os valores são os do arquivo
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code> de 23/12/2026</a>, dia 2 (o de 24/12 tem as mesmas
+margens para estes instrumentos).</p>
+<p>O teste <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/integration/test_margin_simulator.py"><code>test_margin_simulator.py</code></a> repete as relações que não
+dependem da sessão. Ele chama a B3, por isso só roda com <code>PURECORE_B3_SIMULATOR=1</code> e o <code>integrations-b3</code>,
+que não é dependência do pacote, instalado.</p>
+<h3 id="formulas-2-3-5-e-7-um-contrato-de-cada">Fórmulas 2, 3, 5 e 7: um contrato de cada<a class="headerlink" href="#formulas-2-3-5-e-7-um-contrato-de-cada" title="Permanent link">&para;</a></h3>
+<p>28/12/2026, 21:02 UTC, um contrato, sem recurso de liquidez. Os cenários são os de 23/12/2026 (arquivos
+<code>CenariosTipoSpot261223.zip</code>, fatores 2906, 2910, 2911, 2924 e 2936, e <code>CenariosTipoCurva261223.zip</code>,
+fatores 2945, 2962, 2965 e 2969), <strong>sem as linhas 9999 e 10000</strong>, com o prazo de cada dia contado da sessão
+daquele dia. Multiplicador, unidade e sessões vêm do arquivo de instrumentos, e o limite, do <code>LD</code>, os dois de
+23/12. O "limite da conta" é o quanto a margem do pacote muda quando cada dado publicado erra em meia unidade
+da última casa (4 casas), com o nível de hoje no sentido contrário ao dos dias seguintes.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula</th>
+<th>Contrato</th>
+<th>Lado</th>
+<th>Pacote</th>
+<th>Simulador = <code>MT</code>, dia 2</th>
+<th>Diferença</th>
+<th>Limite da conta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td><code>GBPG27</code></td>
+<td>comprado</td>
+<td>35.104,81</td>
+<td>35.113,54</td>
+<td>−8,73 (−0,025%)</td>
+<td>32,59</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>GBPG27</code></td>
+<td>vendido</td>
+<td>35.167,52</td>
+<td>35.162,57</td>
+<td>+4,95 (+0,014%)</td>
+<td>36,37</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>CHFG27</code></td>
+<td>comprado</td>
+<td>42.586,52</td>
+<td>42.590,74</td>
+<td>−4,22 (−0,010%)</td>
+<td>80,38</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>CHFG27</code></td>
+<td>vendido</td>
+<td>53.588,05</td>
+<td>53.613,29</td>
+<td>−25,24 (−0,047%)</td>
+<td>93,83</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>T10M27</code></td>
+<td>comprado</td>
+<td>17.913,94</td>
+<td>17.909,97</td>
+<td>+3,97 (+0,022%)</td>
+<td>28,70</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>T10M27</code></td>
+<td>vendido</td>
+<td>25.786,49</td>
+<td>25.780,78</td>
+<td>+5,71 (+0,022%)</td>
+<td>26,45</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>DDIG27</code></td>
+<td>comprado</td>
+<td>34.923,34</td>
+<td>34.925,51</td>
+<td>−2,17 (−0,006%)</td>
+<td>7,72</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>DDIG27</code></td>
+<td>vendido</td>
+<td>34.997,34</td>
+<td>34.999,64</td>
+<td>−2,30 (−0,007%)</td>
+<td>8,10</td>
+</tr>
+</tbody>
+</table>
+<p>As oito diferenças cabem no limite da conta.</p>
+<p><strong>As linhas 9999 e 10000.</strong> Com os 10 mil registros em <code>levels</code>, o <code>GBPG27</code> sai 55.250,71 e 60.767,40, e o
+<code>T10M27</code>, 22.006,95 e 29.187,13. No <code>CHFG27</code> e no <code>DDIG27</code> o resultado não muda. São posições simples: com um
+conjunto independente, incluir as duas linhas também pode <strong>baixar</strong> a margem.</p>
+<p><strong>Os dias do vértice.</strong> A tabela usa os dias que o arquivo de curva dá a cada vértice, iguais em todos os
+dias do encerramento: corridos no <code>SGP</code>, no <code>SCF</code> e na <code>CUPOM</code>, e de saque na <code>PRE</code>. Recontar os corridos a partir de cada sessão não reproduz a B3: o <code>DDIG27</code> comprado
+sairia 34.711,97, o <code>CHFG27</code> comprado 42.452,90 e o <code>T10M27</code> vendido 25.320,98, todos fora do limite da
+conta.</p>
+<p><strong>O que isto não cobre:</strong> um contrato por fórmula, uma sessão, um contrato de quantidade, encerramento em
+D+2. Não foram medidos a transição de liquidez, o primeiro vencimento, posições maiores, outras moedas e
+spreads, os demais títulos da fórmula 5, o <code>DDIF28</code> e o <code>T05H27</code>.</p>
+<h3 id="um-instrumento-sozinho">Um instrumento sozinho<a class="headerlink" href="#um-instrumento-sozinho" title="Permanent link">&para;</a></h3>
+<p>"Nosso" é a regra da margem por unidade (<a href="https://github.com/guilhermegor/purecore-b3/issues/13">#13</a>,
+ainda fora da <code>main</code>) aplicada ao <code>MT</code>. Valores em reais; a diferença é simulador menos nosso.</p>
+<table>
+<thead>
+<tr>
+<th>Caso</th>
+<th>Nosso</th>
+<th>Simulador</th>
+<th>Diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BOVA11</code> comprado liquidado, 100</td>
+<td>0,00</td>
+<td>0,00</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> vendido (emprestado), 100</td>
+<td>19.433,42</td>
+<td>19.433,42</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>PETR4</code> comprado liquidado, 100</td>
+<td>0,00</td>
+<td>0,00</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>PETR4</code> vendido, 100</td>
+<td>5.130,00</td>
+<td>5.130,00</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>DI1F29</code> comprado / vendido, 1</td>
+<td>3.334,31 / 2.739,62</td>
+<td>3.334,31 / 2.739,62</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>INDG27</code> comprado / vendido, 1</td>
+<td>30.954,56 / 30.452,22</td>
+<td>30.954,56 / 30.452,22</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>WING27</code> comprado / vendido, 1</td>
+<td>6.190,91 / 6.090,44</td>
+<td>6.190,91 / 6.090,44</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>CCMH27</code> comprado / vendido, 1</td>
+<td>2.464,92 / 2.097,67</td>
+<td>2.464,92 / 2.097,67</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>BGIG27</code> comprado / vendido, 1</td>
+<td>7.636,13 / 7.166,59</td>
+<td>7.636,13 / 7.166,59</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>DOLG27</code> comprado, 1</td>
+<td>35.591,90</td>
+<td>35.800,85</td>
+<td>+208,94</td>
+</tr>
+<tr>
+<td><code>DOLG27</code> vendido, 1</td>
+<td>35.431,87</td>
+<td>35.901,99</td>
+<td>+470,12</td>
+</tr>
+<tr>
+<td><code>WDOG27</code> comprado / vendido, 1</td>
+<td>7.118,38 / 7.086,37</td>
+<td>7.703,66 / 9.010,31</td>
+<td>+585,28 / +1.923,94</td>
+</tr>
+<tr>
+<td><code>PETRA469W4</code> comprada / vendida, 100</td>
+<td>0 / 652,92</td>
+<td>0 / 652,93</td>
+<td>0 / +0,01</td>
+</tr>
+<tr>
+<td><code>PETRM469W4</code> comprada / vendida, 100</td>
+<td>0 / 1.771,87</td>
+<td>0 / 1.771,88</td>
+<td>0 / +0,01</td>
+</tr>
+</tbody>
+</table>
+<p>O <code>WDOG27</code> do simulador é o <code>MT</code> do <strong>dia 3</strong>, não do dia 2. O <code>DOLG27</code> não é nenhum dos dias do
+<code>MT</code>. O arquivo de limites de liquidez de 23/12 traz 0 para <code>DOLG27</code> e <code>DOLH27</code>, e o simulador os
+encerra por uma estratégia que não foi reproduzida. A causa do <code>WDOG27</code> não é conhecida.</p>
+<h3 id="compra-a-liquidar">Compra a liquidar<a class="headerlink" href="#compra-a-liquidar" title="Permanent link">&para;</a></h3>
+<p>O simulador trata um preço informado na posição como uma compra ainda não paga. A regra do pacote,
+<code>quantidade × max(preço − valor no pior cenário, 0)</code>, é igual ao tamanho do déficit (<code>−totalDeficitSurplus</code>)
+quando há recurso de liquidez (R$ 1.000.000 no teste). Sem recurso, a margem é o pagamento inteiro.
+Isto confirma o aviso de que a regra pode ficar abaixo da B3.</p>
+<table>
+<thead>
+<tr>
+<th>Caso, 100 ações</th>
+<th>Nosso</th>
+<th>Simulador com recurso</th>
+<th>Simulador sem recurso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BOVA11</code> a 130,00</td>
+<td>0,00</td>
+<td>0,00</td>
+<td>13.000,00</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> a 164,69</td>
+<td>2.964,42</td>
+<td>2.964,42</td>
+<td>16.469,00</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> a 170,00</td>
+<td>3.495,42</td>
+<td>3.495,42</td>
+<td>17.000,00</td>
+</tr>
+<tr>
+<td><code>PETR4</code> a 50,00</td>
+<td>2.127,20</td>
+<td>2.127,20</td>
+<td>5.000,00</td>
+</tr>
+</tbody>
+</table>
+<p>Os dois campos da resposta, o risco antes do recurso (<code>riskWithoutCollateral</code>) e o que falta depositar
+(o negativo de <code>totalDeficitSurplus</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>Recurso pedido</th>
+<th>Antes do recurso</th>
+<th>A depositar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100 <code>BOVA11</code> a 170,00</td>
+<td>5.000</td>
+<td>17.000,00</td>
+<td>12.000,00</td>
+</tr>
+<tr>
+<td>1 <code>WING27</code> comprado</td>
+<td>1.000.000</td>
+<td>6.190,91</td>
+<td>6.190,91</td>
+</tr>
+<tr>
+<td>as duas juntas</td>
+<td>1.000.000</td>
+<td>23.190,91</td>
+<td>9.686,33</td>
+</tr>
+<tr>
+<td>as duas juntas</td>
+<td>0</td>
+<td>23.190,91</td>
+<td>23.190,91</td>
+</tr>
+</tbody>
+</table>
+<p>O recurso cobre no máximo o valor de venda da ação no pior cenário (13.504,58), e o pagamento soma à
+perda do futuro sem compensação.</p>
+<p>Uma <strong>venda</strong> com preço reduz a margem para <code>max(valor do lado vendido no</code>MT<code>− quantidade × preço, 0)</code>.
+O pacote não cobre esse caso. O preço informado num futuro (<code>DI1F29</code>, <code>DOLG27</code>, <code>INDG27</code>) não muda o
+resultado.</p>
+<h3 id="core0-com-os-cenarios-da-sessao"><code>core0</code> com os cenários da sessão<a class="headerlink" href="#core0-com-os-cenarios-da-sessao" title="Permanent link">&para;</a></h3>
+<p>Os 10 mil cenários são públicos, um arquivo por fator dentro dos ZIP
+<code>https://download.bmfbovespa.com.br/FTP/IPNv2/RISCO/CenariosTipoCurva261223.zip</code> e
+<code>CenariosTipoSpot261223.zip</code>.</p>
+<p><strong>Como os arquivos foram lidos.</strong> O <code>MT</code>, o <code>CN</code>, o <code>FP</code>, os limites de liquidez e o arquivo de
+instrumentos vieram dos leitores públicos do <code>opendata-b3</code> (0.6.0), o CDI publicado do <code>opendata-bcb</code>
+(série SGS 12) e os calendários do <code>purecalendars</code>. Para os cenários não há leitor público
+(<code>opendata-b3#435</code>): foram lidos por um módulo privado do <code>opendata-b3</code> (<code>_internal.utils.remote_zip</code>),
+que baixa só o fator pedido, e para esta
+conferência só os fatores <code>PRE</code> e CDI de cada sessão de dezembro. O simulador foi chamado pelo <code>integrations-b3</code>.</p>
+<p>O <code>core0</code> da <code>main</code> rodou fora do pacote, com os fatores de prazo do
+<a href="https://github.com/guilhermegor/purecore-b3/issues/12">#12</a>, o prazo de cada dia
+pelo calendário (ver <a href="../decisions/">Decisões</a>) e encerramento a partir de D+2.</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th><code>core0</code></th>
+<th>Simulador</th>
+<th>Diferença</th>
+<th>Cenário <code>core0</code> / B3 (a partir de 0)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DI1F29</code> comprado, 1</td>
+<td>3.332,48</td>
+<td>3.334,31</td>
+<td>+1,83</td>
+<td>8525 / 8525</td>
+</tr>
+<tr>
+<td><code>DI1F29</code> vendido, 1</td>
+<td>2.735,58</td>
+<td>2.739,62</td>
+<td>+4,04</td>
+<td>16 / 1231</td>
+</tr>
+<tr>
+<td><code>DI1F28</code> comprado, 1</td>
+<td>1.412,77</td>
+<td>1.415,46</td>
+<td>+2,69</td>
+<td>0 / 1227</td>
+</tr>
+<tr>
+<td><code>DI1F28</code> vendido, 1</td>
+<td>1.440,50</td>
+<td>1.441,49</td>
+<td>+0,99</td>
+<td>16 / 1231</td>
+</tr>
+<tr>
+<td><code>DI1F28</code> comprado + <code>DI1F29</code> vendido</td>
+<td>1.659,79</td>
+<td>1.670,04</td>
+<td>+10,25</td>
+<td>8834 / 8834</td>
+</tr>
+<tr>
+<td><code>DOLG27</code> e <code>DOLH27</code>, sozinhos ou em par</td>
+<td>recusado</td>
+<td>ver acima e abaixo</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>XFI</code>, <code>BIT</code> e <code>WING27</code></td>
+<td>tabela própria abaixo</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>As diferenças do DI1 cabem no arredondamento das taxas dos cenários, que têm 4 casas. Cenários de
+número diferente (16 e 1231, por exemplo) dão o mesmo valor: são cenários repetidos.</p>
+<p><strong>Dólar recusado.</strong> O arquivo de limites de liquidez da B3 traz 0 para <code>DOLG27</code> e <code>DOLH27</code>, e com 0 o
+pacote levanta <code>UncoveredPositionError</code>. Um contrato sem liquidez precisa da estratégia de encerramento
+otimizada
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317">Manual, seção 7.4.2, p. 317-324</a>),
+que o pacote não tem (<a href="https://github.com/guilhermegor/purecore-b3/issues/5">#5</a>).</p>
+<h3 id="que-prazo-vale-em-cada-dia-leituras-testadas">Que prazo vale em cada dia: leituras testadas<a class="headerlink" href="#que-prazo-vale-em-cada-dia-leituras-testadas" title="Permanent link">&para;</a></h3>
+<p>Sessão de 23/12/2026, as 84 margens de DI1 do <code>MT</code> (dia 2, comprada e vendida), com o máximo dos 10 mil
+cenários e o índice de CDI dos cenários. Uma margem conta como reproduzida quando a diferença cabe no
+que ±0,00005 nas taxas dos cenários pode mover. <code>n</code> é o prazo de hoje em dias úteis.</p>
+<table>
+<thead>
+<tr>
+<th>Leitura testada</th>
+<th>Reproduzidas</th>
+<th>Mediana da diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>prazo <code>n - t</code>, CDI em todos os dias (a primeira montagem)</td>
+<td>17 de 84</td>
+<td>R$ 36,84</td>
+</tr>
+<tr>
+<td>prazo <code>n - t</code>, sem CDI no primeiro dia</td>
+<td>69 de 84</td>
+<td>R$ 4,49</td>
+</tr>
+<tr>
+<td>prazo <code>n - t</code>, sem CDI no segundo dia</td>
+<td>68 de 84</td>
+<td>R$ 5,09</td>
+</tr>
+<tr>
+<td>prazo <code>n - t</code>, sem CDI em nenhum dia</td>
+<td>21 de 84</td>
+<td>R$ 36,15</td>
+</tr>
+<tr>
+<td>prazo <code>n - t + 1</code></td>
+<td>6 de 84</td>
+<td>R$ 70,81</td>
+</tr>
+<tr>
+<td>prazo <code>n - t - 2</code></td>
+<td>20 de 84</td>
+<td>R$ 36,14</td>
+</tr>
+<tr>
+<td>prazo <code>n - t - 1</code></td>
+<td>84 de 84</td>
+<td>R$ 3,24</td>
+</tr>
+<tr>
+<td><strong>prazo pelo calendário</strong></td>
+<td><strong>84 de 84</strong></td>
+<td><strong>R$ 3,24</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>O que se pensou primeiro, e caiu.</strong> A leitura "o primeiro ajuste não é corrigido pelo CDI" reproduzia
+69 margens e foi abandonada: com o prazo certo, a fórmula 6 como está escrita reproduz todas. Não é
+preciso mudar a fórmula.</p>
+<p><strong>Por que <code>n - t - 1</code> também dá 84, e onde erra.</strong> Depois de 23/12, D+1, D+2 e D+3 estão a 2, 3 e 4 dias
+úteis, o mesmo que <code>t + 1</code>. A partir de D+4 o calendário dá um dia a mais (6, e não 5). Nas 574 margens
+de 4 a 10 dias de encerramento, o calendário reproduz 574, e <code>n - t - 1</code>, 138.</p>
+<h3 id="todas-as-sessoes-de-dezembro-de-2026">Todas as sessões de dezembro de 2026<a class="headerlink" href="#todas-as-sessoes-de-dezembro-de-2026" title="Permanent link">&para;</a></h3>
+<p>As 17 sessões de 01 a 23/12, cada uma com o <code>PRE</code>, o índice de CDI dos cenários e o <code>MT</code> do próprio
+dia, dias 2 a 10 de encerramento. Os prazos vêm do <code>purecalendars</code>: <code>DatesBRB3().is_working_day</code> diz
+se há sessão e <code>DatesBRAnbima().is_working_day</code>, se o dia conta para a taxa. O prazo de cada contrato
+hoje é o número de dias úteis até a primeira sessão do mês do vencimento. Cada célula traz quantas
+margens cabem no arredondamento e, entre parênteses, a diferença mediana e a pior, em reais. A de
+28/12 ainda não estava no servidor da B3.</p>
+<p>Sem dia útil sem sessão no horizonte, o calendário e <code>n - t</code> são a mesma leitura:</p>
+<table>
+<thead>
+<tr>
+<th>Sessão</th>
+<th>1º dia útil sem sessão no horizonte</th>
+<th>Margens</th>
+<th>calendário</th>
+<th><code>n - t</code></th>
+<th><code>n - t - 1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,62 / 23,91)</td>
+<td>756 (2,62 / 23,91)</td>
+<td>144 (36,66 / 66,28)</td>
+</tr>
+<tr>
+<td>02/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,81 / 23,31)</td>
+<td>756 (2,81 / 23,31)</td>
+<td>136 (37,27 / 66,45)</td>
+</tr>
+<tr>
+<td>03/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,85 / 22,71)</td>
+<td>756 (2,85 / 22,71)</td>
+<td>158 (36,58 / 67,33)</td>
+</tr>
+<tr>
+<td>04/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,78 / 20,03)</td>
+<td>756 (2,78 / 20,03)</td>
+<td>178 (36,73 / 65,51)</td>
+</tr>
+<tr>
+<td>07/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (3,01 / 20,38)</td>
+<td>756 (3,01 / 20,38)</td>
+<td>154 (36,91 / 67,14)</td>
+</tr>
+<tr>
+<td>08/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,86 / 22,46)</td>
+<td>756 (2,86 / 22,46)</td>
+<td>159 (36,94 / 67,08)</td>
+</tr>
+<tr>
+<td>09/12</td>
+<td>nenhum</td>
+<td>756</td>
+<td>756 (2,83 / 23,30)</td>
+<td>756 (2,83 / 23,30)</td>
+<td>148 (36,77 / 65,36)</td>
+</tr>
+</tbody>
+</table>
+<p>Com um dia útil sem sessão no horizonte:</p>
+<table>
+<thead>
+<tr>
+<th>Sessão</th>
+<th>1º dia útil sem sessão no horizonte</th>
+<th>Margens</th>
+<th>calendário</th>
+<th><code>n - t</code></th>
+<th><code>n - t - 1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10/12</td>
+<td>D+10</td>
+<td>756</td>
+<td>756 (3,03 / 23,43)</td>
+<td>693 (3,83 / 69,12)</td>
+<td>196 (35,23 / 65,02)</td>
+</tr>
+<tr>
+<td>11/12</td>
+<td>D+9</td>
+<td>756</td>
+<td>756 (2,63 / 20,64)</td>
+<td>624 (4,19 / 68,74)</td>
+<td>284 (31,78 / 62,90)</td>
+</tr>
+<tr>
+<td>14/12</td>
+<td>D+8</td>
+<td>756</td>
+<td>755 (2,79 / 19,12)</td>
+<td>568 (5,20 / 64,05)</td>
+<td>334 (27,50 / 62,89)</td>
+</tr>
+<tr>
+<td>15/12</td>
+<td>D+7</td>
+<td>754</td>
+<td>754 (2,95 / 23,28)</td>
+<td>488 (9,97 / 126,02)</td>
+<td>330 (26,91 / 63,29)</td>
+</tr>
+<tr>
+<td>16/12</td>
+<td>D+6</td>
+<td>752</td>
+<td>752 (3,05 / 22,00)</td>
+<td>404 (16,29 / 129,66)</td>
+<td>341 (26,41 / 66,63)</td>
+</tr>
+<tr>
+<td>17/12</td>
+<td>D+5</td>
+<td>750</td>
+<td>750 (2,73 / 23,27)</td>
+<td>341 (27,93 / 126,78)</td>
+<td>346 (25,43 / 64,42)</td>
+</tr>
+<tr>
+<td>18/12</td>
+<td>D+4</td>
+<td>748</td>
+<td>748 (3,18 / 22,74)</td>
+<td>266 (38,80 / 126,27)</td>
+<td>353 (23,04 / 64,11)</td>
+</tr>
+<tr>
+<td>21/12</td>
+<td>D+3</td>
+<td>746</td>
+<td>746 (2,95 / 23,28)</td>
+<td>170 (45,71 / 129,13)</td>
+<td>362 (22,32 / 66,43)</td>
+</tr>
+<tr>
+<td>22/12</td>
+<td>D+2</td>
+<td>744</td>
+<td>741 (2,90 / 25,03)</td>
+<td>109 (53,31 / 129,54)</td>
+<td>362 (22,07 / 66,49)</td>
+</tr>
+<tr>
+<td>23/12</td>
+<td>D+1</td>
+<td>742</td>
+<td>742 (3,10 / 24,30)</td>
+<td>76 (57,80 / 127,15)</td>
+<td>306 (28,41 / 65,07)</td>
+</tr>
+</tbody>
+</table>
+<p>No total, o calendário reproduz 12792 de 12796 margens, <code>n - t</code>
+9031 e <code>n - t - 1</code> 4291. As quatro margens que o calendário não reproduz
+(uma em 14/12 e três em 22/12) passam do arredondamento em no máximo R$ 0,05.</p>
+<p><strong>De onde vem o nível de hoje do CDI.</strong> O dia 0 do índice de CDI dos cenários (fator 2924) é, nas 17
+sessões, o <code>IDIDI2009</code> que a B3 publica para a sessão, lido com o <code>BdiEconomicIndicatorsReader</code> do
+<code>opendata-b3</code>. Os dias seguintes mudam de um cenário para o outro. Por isso um CDI constante não
+reproduz todas as margens: em 18/12, com o CDI publicado repetido em todos os dias, o calendário
+reproduzia 486 de 748.</p>
+<h3 id="conferencia-do-dolar-com-o-mt">Conferência do dólar com o <code>MT</code><a class="headerlink" href="#conferencia-do-dolar-com-o-mt" title="Permanent link">&para;</a></h3>
+<p>Cada dia de <code>holdingDay</code> do <code>MT</code> é um contrato encerrado naquele dia, sem estratégia. Isto confere a
+montagem do preço fora do pacote, que continua a recusar o dólar.</p>
+<table>
+<thead>
+<tr>
+<th>Conjunto, sessão de 23/12, prazo pelo calendário</th>
+<th>Reproduzido</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOLG27</code> e <code>DOLH27</code>, dia 2</td>
+<td>diferença de até R$ 4</td>
+</tr>
+<tr>
+<td>DOL, dias 2 a 10, prazo até 500 dias úteis</td>
+<td>210 de 270 a menos de R$ 10, pior R$ 44,58</td>
+</tr>
+<tr>
+<td>DOL, dias 2 a 10, prazo acima de 500 dias úteis</td>
+<td>12 de 72 a menos de R$ 10, pior R$ 156,79</td>
+</tr>
+</tbody>
+</table>
+<p>O par <code>DOLG27</code> comprado e <code>DOLH27</code> vendido, mantido até D+10
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319">parâmetro 17 e seção 7.4.2, p. 317-319</a>),
+perde no fim, no pior cenário, 2.325,63 no cenário 2419. O simulador responde 2.326,00 no mesmo
+cenário.</p>
+<h3 id="contratos-com-liquidez-em-que-dia-o-simulador-encerra">Contratos com liquidez: em que dia o simulador encerra<a class="headerlink" href="#contratos-com-liquidez-em-que-dia-o-simulador-encerra" title="Permanent link">&para;</a></h3>
+<p>28/12/2026, 1 contrato, comprado / vendido. O limite é o do arquivo <code>LD</code> de 23/12, e o dia é o
+<code>holdingDay</code> do <code>MT</code> de 23/12 igual ao simulador ao centavo.</p>
+<table>
+<thead>
+<tr>
+<th>Contrato</th>
+<th>Fórmula</th>
+<th>Limite</th>
+<th>Transição</th>
+<th>Simulador</th>
+<th>Dia do <code>MT</code> igual</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOLF27</code></td>
+<td>1</td>
+<td>53.000</td>
+<td>D+3</td>
+<td>34.006,58 / 34.310,50</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>WDOF27</code></td>
+<td>1</td>
+<td>265.000</td>
+<td>D+3</td>
+<td>6.801,32 / 6.862,10</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>DDIF27</code></td>
+<td>7</td>
+<td>280</td>
+<td>D+2</td>
+<td>33.810,02 / 34.552,30</td>
+<td>nenhum</td>
+</tr>
+<tr>
+<td><code>SCSF704</code></td>
+<td>18</td>
+<td>280</td>
+<td>—</td>
+<td>49.432,94 / 38.066,90</td>
+<td>4 (o do vencimento)</td>
+</tr>
+<tr>
+<td><code>DDIG27</code></td>
+<td>7</td>
+<td>15.180</td>
+<td>—</td>
+<td>34.925,51 / 34.999,64</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>SCSG701</code></td>
+<td>18</td>
+<td>15.180</td>
+<td>—</td>
+<td>34.999,64 / 34.925,44</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>ESTU27</code></td>
+<td>23</td>
+<td>3.750</td>
+<td>—</td>
+<td>583,15 / 624,55</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>SFRU27</code></td>
+<td>23</td>
+<td>3.750</td>
+<td>—</td>
+<td>346,38 / 505,88</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>DAPF27</code></td>
+<td>9</td>
+<td>500</td>
+<td>—</td>
+<td>1.142,87 / 1.253,91</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>DAPK27</code></td>
+<td>9</td>
+<td>3.000</td>
+<td>—</td>
+<td>1.146,24 / 1.887,37</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<p>O <code>DDIF27</code> fica 18,43 (comprado) e 177,70 (vendido) acima do dia 2 (33.791,60 e 34.374,59). Dez contratos
+de <code>DDIF27</code> e de <code>SCSF704</code> dão dez vezes um. Não há <code>DCO</code> nos arquivos de 23/12.</p>
+<p><strong>Leitura, não é texto da B3:</strong> o 1º vencimento é daqui a 4 sessões. A transição de liquidez do DDI é de 2
+dias (itens 18 e 19 da
+<a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela de parâmetros</a>),
+então o <code>DDIF27</code> perderia a liquidez já em D+2 e não seria encerrado nesse dia. A do DOL e do WDO é de 1
+dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
+vencimento, e o valor intermediário do <code>DDIF27</code> não tem explicação.</p>
+<p>O <code>SCS</code> (fórmula 18) levanta <code>UncoveredPositionError</code>. O <code>DDI</code> (fórmula 7) é calculado com a transição que
+quem chama informar: com <code>liquidity_transition_day</code> 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+ao dia da transição e levanta <code>UncoveredPositionError</code>; com <code>None</code>, o pacote aceita a afirmação de que o
+limite vale em todos os dias. Veja
+<a href="../decisions/#a-transicao-de-liquidez-e-informada-no-contrato">Decisões</a>.</p>
+<h3 id="fatores-independentes-xfi-e-bit">Fatores independentes (<code>XFI</code>) e <code>BIT</code><a class="headerlink" href="#fatores-independentes-xfi-e-bit" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>Simulador</th>
+<th>Soma das pernas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>XFIG27</code> comprado / vendido</td>
+<td>10.121,92 / 9.992,67</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>XFIG27</code> comprado + <code>XFIJ27</code> vendido</td>
+<td>20.184,01</td>
+<td>20.184,01</td>
+</tr>
+<tr>
+<td>2 <code>XFIG27</code> comprados + <code>XFIJ27</code> vendido</td>
+<td>30.305,93</td>
+<td>30.305,93</td>
+</tr>
+<tr>
+<td><code>BITF27</code> comprado + <code>BITG27</code> vendido</td>
+<td>7,59</td>
+<td>2.695,63</td>
+</tr>
+<tr>
+<td><code>WING27</code> comprado + <code>XFIG27</code> comprado</td>
+<td>16.312,83</td>
+<td>16.312,83</td>
+</tr>
+<tr>
+<td><code>WING27</code> comprado + <code>XFIG27</code> vendido</td>
+<td>16.148,92</td>
+<td>16.183,59</td>
+</tr>
+<tr>
+<td><code>WING27</code> comprado + <code>BITF27</code> vendido</td>
+<td>7.531,44</td>
+<td>7.533,84</td>
+</tr>
+</tbody>
+</table>
+<p>Os dois vencimentos de <code>XFI</code> não se compensam; os de <code>BIT</code> se compensam quase por inteiro.</p>
+<h3 id="core0-com-fatores-e-conjuntos-independentes"><code>core0</code> com fatores e conjuntos independentes<a class="headerlink" href="#core0-com-fatores-e-conjuntos-independentes" title="Permanent link">&para;</a></h3>
+<p>As mesmas carteiras de <code>XFI</code> e <code>BIT</code>, e o <code>WING27</code>, agora calculadas pelo pacote. Simulador em 28/12/2026, com os arquivos de 23/12/2026, sem recurso de liquidez e sem garantia. O pacote
+calcula com os 10 mil cenários públicos e trunca em centavos.</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>Simulador (R$)</th>
+<th>Pacote (R$)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>+1 <code>XFIG27</code></td>
+<td>10.121,9185</td>
+<td>10.121,91</td>
+</tr>
+<tr>
+<td>-1 <code>XFIG27</code></td>
+<td>9.992,6744</td>
+<td>9.992,67</td>
+</tr>
+<tr>
+<td>+1 ou -1 <code>XFIJ27</code></td>
+<td>10.062,0900</td>
+<td>10.062,09</td>
+</tr>
+<tr>
+<td>+1 <code>XFIG27</code>, -1 <code>XFIJ27</code></td>
+<td>20.184,0085</td>
+<td>20.184,00</td>
+</tr>
+<tr>
+<td>+2 <code>XFIG27</code>, -1 <code>XFIJ27</code></td>
+<td>30.305,9271</td>
+<td>30.305,92</td>
+</tr>
+<tr>
+<td>+1 <code>BITF27</code></td>
+<td>1.350,1275</td>
+<td>1.350,12</td>
+</tr>
+<tr>
+<td>-1 <code>BITF27</code></td>
+<td>1.342,9238</td>
+<td>1.342,92</td>
+</tr>
+<tr>
+<td>+1 <code>BITG27</code></td>
+<td>1.342,7879</td>
+<td>1.342,78</td>
+</tr>
+<tr>
+<td>-1 <code>BITG27</code></td>
+<td>1.345,5009</td>
+<td>1.345,50</td>
+</tr>
+<tr>
+<td>+1 <code>BITF27</code>, -1 <code>BITG27</code></td>
+<td>7,5863</td>
+<td>7,58</td>
+</tr>
+<tr>
+<td>+2 <code>BITF27</code>, -1 <code>BITG27</code></td>
+<td>1.357,7138</td>
+<td>1.357,71</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code></td>
+<td>6.190,9115</td>
+<td>6.190,79</td>
+</tr>
+<tr>
+<td>-1 <code>WING27</code></td>
+<td>6.090,4438</td>
+<td>6.090,56</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, +1 <code>XFIG27</code></td>
+<td>16.312,8300</td>
+<td>16.312,71</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, -1 <code>XFIG27</code></td>
+<td>16.148,9162</td>
+<td>16.148,80</td>
+</tr>
+<tr>
+<td>-1 <code>WING27</code>, -1 <code>XFIG27</code></td>
+<td>16.048,4485</td>
+<td>16.048,56</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, +1 <code>BITF27</code></td>
+<td>7.541,0390</td>
+<td>7.540,92</td>
+</tr>
+<tr>
+<td>+1 <code>WING27</code>, -1 <code>BITF27</code></td>
+<td>7.531,4360</td>
+<td>7.531,32</td>
+</tr>
+</tbody>
+</table>
+<p>As carteiras com <code>WING27</code> diferem em até 12 centavos. As taxas são publicadas com 4 casas, e meia unidade na
+quarta casa de uma delas já move esta margem em cerca de 20 centavos. As demais diferem só pelo corte em centavos. O número do pior
+cenário das carteiras com <code>WING27</code> difere em 1 ou 2 do que o simulador informa, e isso não foi investigado.</p>
+<p><strong>Como os arquivos foram lidos</strong> (os cenários, com o mesmo módulo privado do <code>opendata-b3</code> citado acima):</p>
+<table>
+<thead>
+<tr>
+<th>Entrada</th>
+<th>Arquivo</th>
+<th>Leitura</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>preço à vista do Ibovespa</td>
+<td><code>CenariosTipoSpot</code>, fator 2923</td>
+<td>o nível de cada dia, com o fechamento (166.987) como nível de hoje</td>
+</tr>
+<tr>
+<td>juro (<code>PRE</code>) e custo (<code>FCYBR</code>)</td>
+<td><code>CenariosTipoCurva</code>, fatores 2962 e 2951</td>
+<td><code>convert_rates</code> (252, composta) e <code>interpolate_curve</code></td>
+</tr>
+<tr>
+<td><code>XFI</code> e <code>BIT</code></td>
+<td><code>CenariosTipoCurva</code>, fatores 11250 e 12867</td>
+<td><code>interpolate_curve</code> sobre o preço; os envelopes do <code>XFI</code> são os cenários 10000 e 9999</td>
+</tr>
+</tbody>
+</table>
+<p>O prazo de hoje, em dias úteis de juros, é 36 (<code>WING27</code>), 38 (<code>XFIG27</code>), 77 (<code>XFIJ27</code>), 25 (<code>BITF27</code>) e
+43 (<code>BITG27</code>), e nos pregões seguintes cai 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12. Os multiplicadores são 0,2
+(<code>WING27</code>), 10 (<code>XFI</code>) e 0,01 (<code>BIT</code>). A primeira rodada usou 75 para o <code>XFIJ27</code>, que são as sessões; com 77 as
+margens são as mesmas.</p>
+<h3 id="sinal-do-di1">Sinal do DI1<a class="headerlink" href="#sinal-do-di1" title="Permanent link">&para;</a></h3>
+<p>"Comprado" no <code>MT</code> e no simulador é comprado em <strong>PU</strong>, como o pacote supõe. Nos vencimentos a partir
+de 320 dias úteis, o lado comprado do <code>MT</code> de 23/12 perde quase o mesmo que o PU perde no extremo de
+alta da taxa (envelope do arquivo <code>CN</code>); no <code>DI1F29</code>, 3.334 contra 3.392 (alta) e 2.724 (queda). Nos
+vencimentos curtos o envelope não separa os dois lados.</p>
+<h2 id="falta-conferir">Falta conferir<a class="headerlink" href="#falta-conferir" title="Permanent link">&para;</a></h2>
+<p>A estratégia das posições simples em dólar, o <code>WDO</code>, os fatores atrasados das fórmulas 9, 15 e 17, o <code>INDG27</code> e o futuro de fórmula 10 sem fator
+independente nem conjunto no <code>core0</code>, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
+Acompanhe em <a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>.</p>
+<p>Os envelopes do arquivo <code>CN</code> não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
+cenários completos.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Imagem de capa: <a href="https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/">Rafael Minguet Delgado no Pexels</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
