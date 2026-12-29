@@ -99,5 +99,5 @@ A B3 define os instrumentos elegíveis. O pacote não confere: veja [Decisões](
 | `margin_call` | `Decimal` | o déficit, zero se não houver |
 | `permanent_loss` | `Decimal` | parte da chamada que continua perdida no fim do encerramento |
 | `transitory_loss` | `Decimal` | parte da chamada que é falta temporária de caixa |
-| `worst_scenario` | `int` | linha dos cenários de onde vem o saldo |
+| `worst_scenario` | `int` | linha dos fluxos somados de onde vem o saldo; com fatores ou conjuntos independentes, não refaz o saldo sozinha, como em `RiskResult.worst_scenario` |
 | `left_out` | `tuple[str, ...]` | contratos perto do vencimento fora da pior carteira |

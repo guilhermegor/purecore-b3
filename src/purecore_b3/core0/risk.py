@@ -40,13 +40,19 @@ from purecore_b3._internal.closeout.market_risk import (
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
-from purecore_b3.core0.collateral import CollateralBalance, LiquidityResource
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Position, RiskResult, Scenarios
+from purecore_b3.portfolio import (
+    CollateralBalance,
+    LiquidityResource,
+    Position,
+    RiskResult,
+    Scenarios,
+)
 
 
 _DECIMAL_CENT = Decimal("0.01")
 _DECIMAL_ZERO = Decimal(0)
+_DECIMAL_NOISE = Decimal("0.00000001")
 _CLS_CONTEXT = Context(prec=400)
 
 
@@ -391,6 +397,9 @@ def _find_worst_case(
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
+    The scenarios are ordered without the collateral: an amount equal in every row moves no
+    row ahead of another, and as a float it would round the losses.
+
     Parameters
     ----------
     positions : Sequence[Position]
@@ -414,7 +423,6 @@ def _find_worst_case(
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_scenarios)
     cls_losses = measure_losses(
         list_flows,
-        collateral=float(decimal_collateral),
         eligible=[
             list_flows[int_place]
             for int_place, cls_position in enumerate(positions)
@@ -423,16 +431,21 @@ def _find_worst_case(
         limit=float_limit,
     )
     int_worst = find_worst_scenario(cls_losses)
-    decimal_deficit = _to_decimal(
-        cls_losses.worst_positions[int_worst] + cls_losses.resource[int_worst]
+    float_permanent = cls_losses.permanent[int_worst]
+    decimal_over = max(
+        _CLS_CONTEXT.add(decimal_collateral, Decimal(float(float_permanent))), _DECIMAL_ZERO
+    )
+    decimal_balance = _CLS_CONTEXT.add(
+        decimal_collateral,
+        Decimal(float(cls_losses.worst_positions[int_worst] + cls_losses.resource[int_worst])),
     )
     return _WorstCase(
-        permanent=_to_decimal(cls_losses.permanent[int_worst]),
-        transitory=_to_decimal(cls_losses.transitory[int_worst]),
+        permanent=_to_decimal(float_permanent, cover=decimal_collateral),
+        transitory=_to_decimal(cls_losses.transitory[int_worst], cover=decimal_over),
         scenario=int_worst,
         left_out=tuple_left_out,
-        balance=_CLS_CONTEXT.subtract(decimal_collateral, decimal_deficit),
-        loss=_add_once(cls_losses, int_scenario=int_worst),
+        balance=_read_amount(decimal_balance),
+        loss=_add_once(cls_losses, int_scenario=int_worst, cover=decimal_collateral),
     )
 
 
@@ -458,7 +471,7 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
 
 
 @type_checker
-def _add_once(cls_losses: Losses, *, int_scenario: int) -> Decimal:
+def _add_once(cls_losses: Losses, *, int_scenario: int, cover: Decimal = _DECIMAL_ZERO) -> Decimal:
     """Return the aggregate loss of one scenario, read as a decimal after the two are added.
 
     Parameters
@@ -467,31 +480,54 @@ def _add_once(cls_losses: Losses, *, int_scenario: int) -> Decimal:
         The losses per scenario.
     int_scenario : int
         The row.
+    cover : Decimal
+        Collateral that pays it.
 
     Returns
     -------
     Decimal
         Reais, zero or positive.
     """
-    return _to_decimal(cls_losses.permanent[int_scenario] + cls_losses.transitory[int_scenario])
+    float_loss = cls_losses.permanent[int_scenario] + cls_losses.transitory[int_scenario]
+    return _to_decimal(float_loss, cover=cover)
 
 
 @type_checker
-def _to_decimal(float_loss: float) -> Decimal:
-    """Return a loss as a positive amount, without the noise of binary fractions.
+def _to_decimal(float_loss: float, *, cover: Decimal = _DECIMAL_ZERO) -> Decimal:
+    """Return what the collateral leaves of a loss, as a positive amount.
 
     Parameters
     ----------
     float_loss : float
         Reais, zero or negative.
+    cover : Decimal
+        Collateral that pays it, never turned into a float.
 
     Returns
     -------
     Decimal
-        The amount with 8 decimals: ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again,
-        and ``0.0099996`` stays below a cent.
+        The amount, read after the collateral is subtracted.
     """
-    return Decimal(f"{float_loss:.8f}").copy_abs()
+    decimal_left = _CLS_CONTEXT.subtract(Decimal(float(float_loss)).copy_negate(), cover)
+    return _read_amount(max(decimal_left, _DECIMAL_ZERO)).copy_abs()
+
+
+@type_checker
+def _read_amount(decimal_amount: Decimal) -> Decimal:
+    """Return an amount with 8 decimals, without the noise of binary fractions.
+
+    Parameters
+    ----------
+    decimal_amount : Decimal
+        Reais, with the exact digits of a float.
+
+    Returns
+    -------
+    Decimal
+        ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again, and ``0.0099996`` stays
+        below a cent.
+    """
+    return decimal_amount.quantize(_DECIMAL_NOISE, context=_CLS_CONTEXT)
 
 
 @type_checker
@@ -506,6 +542,9 @@ def _truncate_to_cents(decimal_amount: Decimal) -> Decimal:
     Returns
     -------
     Decimal
-        The amount in cents.
+        The amount in cents, never ``-0.00``.
     """
-    return decimal_amount.quantize(_DECIMAL_CENT, rounding=ROUND_DOWN, context=_CLS_CONTEXT)
+    decimal_cents = decimal_amount.quantize(
+        _DECIMAL_CENT, rounding=ROUND_DOWN, context=_CLS_CONTEXT
+    )
+    return _CLS_CONTEXT.plus(decimal_cents)

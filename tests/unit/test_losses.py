@@ -145,3 +145,9 @@ def test_resource_on_an_unsettled_purchase_matches_the_simulator(
     arr_flows = _flows(0, -50000, -50000, -21272)
     cls_losses = measure_losses([arr_flows], eligible=[arr_flows], limit=float_limit)
     assert (cls_losses.permanent + cls_losses.transitory).item() == float_loss
+
+
+def test_scenarios_equal_to_eight_decimals_give_the_first_row() -> None:
+    """``0.1 + 0.2`` is not below ``0.3``: noise does not pick the scenario."""
+    arr_flows = np.array([[-0.3, 0.0], [-0.1, -0.2]])
+    assert find_worst_scenario(measure_losses([arr_flows])) == 0
