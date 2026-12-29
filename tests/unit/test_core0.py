@@ -9,7 +9,7 @@ import pytest
 
 import purecore_b3
 from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
-from purecore_b3._internal.closeout.losses import Losses, measure_losses
+from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3.core0 import (
@@ -18,7 +18,7 @@ from purecore_b3.core0 import (
     calculate_balance,
     calculate_risk,
 )
-from purecore_b3.core0.risk import _add_once
+from purecore_b3.core0.risk import _to_decimal
 
 
 FORWARD = Future(
@@ -1159,15 +1159,7 @@ def test_real_scenarios_add_before_they_read(
     str_risk : str
         Cents of their sum.
     """
-    arr_zero = np.zeros(1)
-    cls_losses = Losses(
-        permanent=np.array([-float_permanent]),
-        transitory=np.array([-float_transitory]),
-        worst_positions=arr_zero,
-        resource=arr_zero,
-        balance=arr_zero,
-    )
-    decimal_loss = _add_once(cls_losses, int_scenario=0)
+    decimal_loss = _to_decimal(-float_permanent - float_transitory)
     assert decimal_loss.quantize(Decimal("0.01"), rounding=ROUND_DOWN) == Decimal(str_risk)
 
 
@@ -1276,6 +1268,23 @@ def test_collateral_is_subtracted_before_the_loss_is_read(
         cls_result.margin_call,
         cls_result.permanent_loss + cls_result.transitory_loss,
     ) == (Decimal(str_balance), decimal_call, decimal_call)
+
+
+def test_resource_limit_is_subtracted_before_the_loss_is_read() -> None:
+    """A dip of 1,000,000,000 with a resource of 999,999,999.99 still calls one cent."""
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, -1e9, 0, 0),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(
+            limit=Decimal("999999999.99"), eligible=frozenset({UNIT.symbol})
+        ),
+    )
+    assert (cls_result.balance, cls_result.margin_call, cls_result.transitory_loss) == (
+        Decimal("-0.01"),
+        Decimal("0.01"),
+        Decimal("0.01"),
+    )
 
 
 def test_collateral_types_are_public_at_the_root() -> None:

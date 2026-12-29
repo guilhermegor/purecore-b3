@@ -34,7 +34,6 @@ from purecore_b3._internal.closeout.independent import (
     pick_set_paths,
 )
 from purecore_b3._internal.closeout.losses import (
-    Losses,
     find_worst_scenario,
     measure_losses,
     settle_next_day,
@@ -254,7 +253,7 @@ def _find_worst_portfolio(
     set_assets = _find_symbols(tuple_assets, set_futures=frozenset(set_symbols))
     _require_same_factors(tuple_positions, asset_positions=tuple_assets)
     _require_usable_loans(tuple_assets, horizon=cls_scenarios.horizon)
-    set_eligible, float_limit = _read_liquidity(
+    set_eligible, decimal_limit = _read_liquidity(
         cls_liquidity,
         list_sets=[p.future.independent_set for p in tuple_positions]
         + [p.asset.independent_set for p in tuple_assets],
@@ -276,7 +275,7 @@ def _find_worst_portfolio(
             tuple_left_out=tuple_out,
             decimal_collateral=decimal_collateral,
             set_eligible=set_eligible,
-            float_limit=float_limit,
+            decimal_limit=decimal_limit,
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
             tuple_positions, asset_positions=tuple_assets
@@ -386,7 +385,7 @@ def _require_one_side(
 @type_checker
 def _read_liquidity(
     cls_liquidity: LiquidityResource | None, *, list_sets: Sequence[str | None]
-) -> tuple[frozenset[str], float]:
+) -> tuple[frozenset[str], Decimal]:
     """Return the eligible symbols and the resource available.
 
     Parameters
@@ -398,13 +397,13 @@ def _read_liquidity(
 
     Returns
     -------
-    tuple[frozenset[str], float]
+    tuple[frozenset[str], Decimal]
         No symbol and no resource when there is none.
     """
     if cls_liquidity is None:
-        return frozenset(), 0.0
+        return frozenset(), _DECIMAL_ZERO
     _require_no_set(list_sets)
-    return cls_liquidity.eligible, float(cls_liquidity.limit)
+    return cls_liquidity.eligible, cls_liquidity.limit
 
 
 @type_checker
@@ -579,12 +578,13 @@ def _find_worst_case(
     tuple_left_out: tuple[str, ...],
     decimal_collateral: Decimal,
     set_eligible: frozenset[str],
-    float_limit: float,
+    decimal_limit: Decimal,
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
     The scenarios are ordered without the collateral: an amount equal in every row moves no
-    row ahead of another, and as a float it would round the losses.
+    row ahead of another, and as a float it would round the losses. The limit of the liquidity
+    resource is a float only for that order, and is subtracted in ``Decimal``.
 
     Parameters
     ----------
@@ -600,7 +600,7 @@ def _find_worst_case(
         Cash deposited.
     set_eligible : frozenset[str]
         Contracts eligible for the liquidity resource. Empty when some contract is in a set.
-    float_limit : float
+    decimal_limit : Decimal
         Largest liquidity resource available.
 
     Returns
@@ -623,24 +623,26 @@ def _find_worst_case(
             if cls_position.future.symbol in set_eligible
         ]
         + [dict_assets[str_symbol] for str_symbol in set_eligible & dict_assets.keys()],
-        limit=float_limit,
+        limit=float(decimal_limit),
     )
     int_worst = find_worst_scenario(cls_losses)
     float_permanent = cls_losses.permanent[int_worst]
+    float_dip = cls_losses.worst_positions[int_worst] - float_permanent
+    decimal_resource = min(Decimal(float(cls_losses.needed[int_worst])), decimal_limit)
+    decimal_cover = _CLS_CONTEXT.add(decimal_collateral, decimal_resource)
     decimal_over = max(
         _CLS_CONTEXT.add(decimal_collateral, Decimal(float(float_permanent))), _DECIMAL_ZERO
     )
     decimal_balance = _CLS_CONTEXT.add(
-        decimal_collateral,
-        Decimal(float(cls_losses.worst_positions[int_worst] + cls_losses.resource[int_worst])),
+        decimal_cover, Decimal(float(cls_losses.worst_positions[int_worst]))
     )
     return _WorstCase(
         permanent=_to_decimal(float_permanent, cover=decimal_collateral),
-        transitory=_to_decimal(cls_losses.transitory[int_worst], cover=decimal_over),
+        transitory=_to_decimal(float_dip, cover=_CLS_CONTEXT.add(decimal_over, decimal_resource)),
         scenario=int_worst,
         left_out=tuple_left_out,
         balance=_read_amount(decimal_balance),
-        loss=_add_once(cls_losses, int_scenario=int_worst, cover=decimal_collateral),
+        loss=_to_decimal(float_permanent + float_dip, cover=decimal_cover),
     )
 
 
@@ -666,28 +668,6 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
 
 
 @type_checker
-def _add_once(cls_losses: Losses, *, int_scenario: int, cover: Decimal = _DECIMAL_ZERO) -> Decimal:
-    """Return the aggregate loss of one scenario, read as a decimal after the two are added.
-
-    Parameters
-    ----------
-    cls_losses : Losses
-        The losses per scenario.
-    int_scenario : int
-        The row.
-    cover : Decimal
-        Collateral that pays it.
-
-    Returns
-    -------
-    Decimal
-        Reais, zero or positive.
-    """
-    float_loss = cls_losses.permanent[int_scenario] + cls_losses.transitory[int_scenario]
-    return _to_decimal(float_loss, cover=cover)
-
-
-@type_checker
 def _to_decimal(float_loss: float, *, cover: Decimal = _DECIMAL_ZERO) -> Decimal:
     """Return what the collateral leaves of a loss, as a positive amount.
 
@@ -696,7 +676,7 @@ def _to_decimal(float_loss: float, *, cover: Decimal = _DECIMAL_ZERO) -> Decimal
     float_loss : float
         Reais, zero or negative.
     cover : Decimal
-        Collateral that pays it, never turned into a float.
+        Collateral and liquidity resource that pay it, never turned into a float.
 
     Returns
     -------
