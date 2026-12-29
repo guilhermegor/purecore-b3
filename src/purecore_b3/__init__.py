@@ -6,6 +6,7 @@ the one that counts. The calculation is in :mod:`purecore_b3.core0`.
 
 from importlib.metadata import PackageNotFoundError, version
 
+from purecore_b3.curves import convert_rates, interpolate_curve
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
 from purecore_b3.portfolio import Future, Position, RiskResult, Scenarios
 from purecore_b3.theoretical_margin import (
@@ -17,6 +18,7 @@ from purecore_b3.theoretical_margin import (
 from purecore_b3.unit_margin import (
     Holding,
     InstrumentClass,
+    Market,
     MaximumMargin,
     Measure,
     UnitMargin,
@@ -38,12 +40,15 @@ __all__ = [
     "calculate_required_margin",
     "calculate_theoretical_margin",
     "calculate_worst_scenario_loss",
+    "convert_rates",
     "Future",
     "GrossTheoreticalMargin",
     "Holding",
     "InstrumentClass",
+    "interpolate_curve",
     "MarginLine",
     "MarginPosition",
+    "Market",
     "MaximumMargin",
     "Measure",
     "Position",

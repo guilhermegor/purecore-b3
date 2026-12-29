@@ -4,7 +4,7 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from purecore_b3 import MaximumMargin, UnitMargin
+from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
 from purecore_b3.theoretical_margin import MarginPosition, calculate_theoretical_margin
 from purecore_b3.unit_margin import calculate_required_margin
 
@@ -66,6 +66,7 @@ def test_borrowed_stock_of_the_technical_note() -> None:
         reference_price=Decimal(1),
         long_value=Decimal("0.61"),
         short_value=Decimal("1.39"),
+        market="round_lot",
     )
     cls_position = MarginPosition(instrument_id="USIM5", holding="borrowed", quantity=5_000_000)
 
@@ -98,33 +99,42 @@ def test_positions_add_up_without_offsetting() -> None:
     assert result.total == Decimal(42)
 
 
-def test_position_without_margin_is_listed() -> None:
-    """Never count a position without a margin per unit as zero in silence."""
-    cls_unknown = _held(str_id="DOL")
+def test_position_without_margin_stops_the_sum() -> None:
+    """Never answer a partial sum, and name every position left without a margin."""
+    with pytest.raises(UncoveredPositionError, match="DOL short.*EUR short"):
+        calculate_theoretical_margin(
+            [_held(), _held(str_id="DOL"), _held(str_id="EUR")], unit_margins=[_unit("10")]
+        )
 
-    result = calculate_theoretical_margin([_held(), cls_unknown], unit_margins=[_unit("10")])
 
-    assert result.missing == (cls_unknown,)
+def test_one_instrument_of_two_classes_is_refused() -> None:
+    """A future side and a stock holding for one instrument contradict each other."""
+    cls_stock = UnitMargin(
+        instrument_id="DI",
+        holding="borrowed",
+        holding_day=2,
+        measure="required_margin",
+        amount=Decimal(1),
+    )
+
+    with pytest.raises(ValueError, match="two classes"):
+        calculate_theoretical_margin([], unit_margins=[_unit("10"), cls_stock])
 
 
-@pytest.mark.parametrize(
-    ("list_positions", "bool_expected"), [([], False), ([_held(str_id="DOL")], True)]
-)
-def test_total_says_when_it_is_partial(
-    *, list_positions: list[MarginPosition], bool_expected: bool
-) -> None:
-    """Flag a total that leaves a position out.
+def test_refusal_of_a_unit_margin_names_the_instrument() -> None:
+    """The caller learns which position cannot be calculated."""
+    cls_row = MaximumMargin(
+        instrument_id="DI1F27",
+        instrument_class="future",
+        holding_day=2,
+        reference_price=Decimal("99695.73"),
+        long_value=Decimal(0),
+        short_value=Decimal("-58.8652"),
+        market=None,
+    )
 
-    Parameters
-    ----------
-    list_positions : list[MarginPosition]
-        The positions.
-    bool_expected : bool
-        Whether the total is partial.
-    """
-    result = calculate_theoretical_margin(list_positions, unit_margins=[_unit("10")])
-
-    assert result.is_partial is bool_expected
+    with pytest.raises(UncoveredPositionError, match="DI1F27"):
+        calculate_required_margin(cls_row, holding="long")
 
 
 @pytest.mark.parametrize(

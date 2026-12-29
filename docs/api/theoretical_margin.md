@@ -7,11 +7,15 @@ Módulo `purecore_b3.theoretical_margin`: a margem que cada posição exigiria s
 ---
 
 !!! warning "Para que serve, e o que não é"
-    É uma referência **por cima** para conferir uma chamada de margem, só como teste de sanidade. Nenhuma
-    posição compensa outra. **Não** é a margem da B3 para a carteira (`core0`), que compensa posições, usa o
-    recurso de liquidez e pode cobrar adicional de concentração. Também não é um teto rigoroso: uma posição
-    acima do limite de liquidez diária, ou com adicional de concentração, pode exigir mais. Ainda não foi
-    comparada com o simulador da B3.
+    É uma referência para conferir uma chamada de margem, só como teste de sanidade. **Não** é a margem da B3
+    para a carteira (`core0`), e **pode errar para os dois lados**:
+
+    - **para cima**, quando posições se compensam: comprado em 1 `DOLF27` e vendido em 5 `WDOF27`, a soma dá
+      68.317,08 e a B3 pede 0;
+    - **para baixo**, quando a posição passa do limite de liquidez diária (ou tem adicional de concentração):
+      200.000 `DOLF27` pedem 8% (comprado) e 27% (vendido) mais que 200.000 vezes um contrato.
+
+    Os dois casos foram medidos no simulador ([Validação](../validation.md#margem-teorica-bruta)).
 
 ## Uso
 
@@ -31,6 +35,7 @@ bova11 = MaximumMargin(
     reference_price=Decimal("164.69"),
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
+    market="round_lot",
 )
 
 result = calculate_theoretical_margin(
@@ -39,7 +44,7 @@ result = calculate_theoretical_margin(
 )
 
 print(result.total)  # 19433.4200
-print(result.is_partial)  # False
+print(len(result.lines))  # 1
 ```
 
 ## Duas compras do mesmo ativo, ainda não liquidadas
@@ -65,6 +70,7 @@ bova11 = MaximumMargin(
     reference_price=Decimal("164.69"),
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
+    market="round_lot",
 )
 
 # 100 a 170,00 e 300 a 150,00, com a mesma data de liquidação e recurso de liquidez
@@ -103,8 +109,10 @@ muda o número.
 |-------|-----------|
 | `total` | soma das linhas |
 | `lines` | uma `MarginLine` por posição: quantidade, `unit_margin`, `holding_day` e o produto (`amount`) |
-| `missing` | posições sem margem por unidade; **não** contam como zero |
-| `is_partial` | verdadeiro quando `total` deixa posições de fora |
 
-Levanta `ValueError` para margem por unidade de outra medida ou repetida, e para posição que só tem margem
-de outro prazo.
+**Não há total parcial.** Se uma posição não tem margem por unidade, por exemplo porque
+`calculate_required_margin` a recusou, a chamada inteira levanta `UncoveredPositionError` e nomeia todas
+elas.
+
+Levanta `ValueError` para margem por unidade de outra medida ou repetida, para um instrumento com margens de
+futuro ou opção e também de ação, e para posição que só tem margem de outro prazo.

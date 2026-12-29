@@ -1,10 +1,10 @@
-"""Sum of the margins that each position would require alone: an upper reference for a margin call.
+"""Sum of the margins that each position would require alone, a reference for a margin call.
 
-It is for a sanity check only. It is **not** B3's margin of the portfolio (``CORE0``), which
-offsets positions, uses the liquidity resource and can add a concentration charge. It is not a
-strict ceiling either: the margin per unit is for a portfolio with one unit, so a position above
-the daily liquidity limit, or one with a concentration charge, can require more. Nothing here was
-compared with B3's simulator yet.
+It is for a sanity check only. It is **not** B3's margin of the portfolio (``CORE0``). With
+positions that offset each other the sum is above it, and B3 can ask nothing. With a position
+larger than the daily liquidity limit, or with a concentration charge, B3 can ask **more** than
+the sum. So it is neither a ceiling nor a floor. ``docs/validation.md`` has one case of each on
+B3's simulator.
 
 References
 ----------
@@ -25,6 +25,7 @@ from decimal import Context, Decimal, localcontext
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.unit_margin import Holding, UnitMargin
 
 
@@ -97,31 +98,17 @@ class GrossTheoreticalMargin(metaclass=TypeChecker):
     Attributes
     ----------
     total : Decimal
-        Sum of the ``amount`` of the lines. It leaves out every position in ``missing``.
+        Sum of the ``amount`` of the lines.
     lines : tuple[MarginLine, ...]
-        One per position that has a margin per unit, in the order given.
-    missing : tuple[MarginPosition, ...]
-        Positions without a margin per unit. They are not counted as zero.
+        One per position, in the order given.
     """
 
     total: Decimal
     lines: tuple[MarginLine, ...]
-    missing: tuple[MarginPosition, ...]
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type."""
         validate_fields(self)
-
-    @property
-    def is_partial(self) -> bool:
-        """Whether the total leaves a position out.
-
-        Returns
-        -------
-        bool
-            True when ``missing`` is not empty.
-        """
-        return bool(self.missing)
 
 
 @type_checker
@@ -133,8 +120,9 @@ def calculate_theoretical_margin(
 ) -> GrossTheoreticalMargin:
     """Return the required margin of each position alone, and the sum.
 
-    The result is an upper reference for a margin call, for a sanity check only. It is not B3's
-    margin of the portfolio (``CORE0``) and it is not a strict ceiling.
+    The result is a reference for a margin call, for a sanity check only. It is not B3's margin
+    of the portfolio (``CORE0``): B3 can ask less, or more for a large position. Every position
+    is in the total; one without a margin per unit stops the whole call.
 
     The default of 2 business days is a choice of this package for a sanity check, not a rule
     published by B3. A longer holding period changes the number.
@@ -153,13 +141,18 @@ def calculate_theoretical_margin(
     Returns
     -------
     GrossTheoreticalMargin
-        One line per position with a margin per unit, the missing positions and the total.
+        One line per position, and the total.
 
     Raises
     ------
+    UncoveredPositionError
+        If a position has no margin per unit, for instance because
+        :func:`~purecore_b3.unit_margin.calculate_required_margin` refused it. Every such
+        position is named, and no partial total is returned.
     ValueError
-        If a margin per unit is of another measure or repeated, or a position has a margin per
-        unit only for another holding day.
+        If a margin per unit is of another measure or repeated, one instrument has margins of a
+        future or option and of a stock, or a position has a margin per unit only for another
+        holding day.
 
     References
     ----------
@@ -169,20 +162,55 @@ def calculate_theoretical_margin(
     require(holding_day >= 0, message="holding_day cannot be negative")
     dict_margins = _index_margins(unit_margins)
     tuple_found = tuple(
-        (cls_position, _find_margin(cls_position, dict_margins=dict_margins, day=holding_day))
+        (
+            cls_position,
+            _find_margin(cls_position, dict_margins=dict_margins, int_holding_day=holding_day),
+        )
         for cls_position in positions
     )
     tuple_lines = tuple(
         _multiply(cls_position, cls_margin=cls_margin)
-        for cls_position, cls_margin in tuple_found
-        if cls_margin is not None
+        for cls_position, cls_margin in _require_every_margin(tuple_found)
     )
     with localcontext(_EXACT):
         decimal_total = sum((cls_line.amount for cls_line in tuple_lines), start=Decimal(0))
-    return GrossTheoreticalMargin(
-        total=decimal_total,
-        lines=tuple_lines,
-        missing=tuple(cls_position for cls_position, cls_margin in tuple_found if not cls_margin),
+    return GrossTheoreticalMargin(total=decimal_total, lines=tuple_lines)
+
+
+@type_checker
+def _require_every_margin(
+    tuple_found: tuple[tuple[MarginPosition, UnitMargin | None], ...],
+) -> tuple[tuple[MarginPosition, UnitMargin], ...]:
+    """Refuse the whole sum when a position has no margin per unit.
+
+    Parameters
+    ----------
+    tuple_found : tuple[tuple[MarginPosition, UnitMargin | None], ...]
+        Each position with the margin found for it.
+
+    Returns
+    -------
+    tuple[tuple[MarginPosition, UnitMargin], ...]
+        The same pairs, all with a margin.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If any position has none.
+    """
+    list_names = [
+        f"{cls_position.instrument_id} {cls_position.holding}"
+        for cls_position, cls_margin in tuple_found
+        if cls_margin is None
+    ]
+    if list_names:
+        raise UncoveredPositionError(
+            f"no margin per unit for {', '.join(list_names)}; no partial total is returned"
+        )
+    return tuple(
+        (cls_position, cls_margin)
+        for cls_position, cls_margin in tuple_found
+        if cls_margin is not None
     )
 
 
@@ -191,7 +219,7 @@ def _find_margin(
     cls_position: MarginPosition,
     *,
     dict_margins: dict[tuple[str, str, int], UnitMargin],
-    day: int,
+    int_holding_day: int,
 ) -> UnitMargin | None:
     """Return the margin per unit of a position, refusing one of another holding day only.
 
@@ -201,7 +229,7 @@ def _find_margin(
         The position.
     dict_margins : dict[tuple[str, str, int], UnitMargin]
         The margins per unit, by instrument, holding and day.
-    day : int
+    int_holding_day : int
         Holding day of the call, for a position without its own.
 
     Returns
@@ -209,7 +237,7 @@ def _find_margin(
     UnitMargin or None
         None when there is no margin per unit for the instrument and holding.
     """
-    int_day = day if cls_position.holding_day is None else cls_position.holding_day
+    int_day = int_holding_day if cls_position.holding_day is None else cls_position.holding_day
     tuple_held = (cls_position.instrument_id, cls_position.holding)
     cls_margin = dict_margins.get((*tuple_held, int_day))
     require(
@@ -222,13 +250,13 @@ def _find_margin(
 
 @type_checker
 def _index_margins(
-    unit_margins: Sequence[UnitMargin],
+    list_margins: Sequence[UnitMargin],
 ) -> dict[tuple[str, str, int], UnitMargin]:
     """Return each margin per unit under its instrument, holding and day.
 
     Parameters
     ----------
-    unit_margins : Sequence[UnitMargin]
+    list_margins : Sequence[UnitMargin]
         The margins per unit.
 
     Returns
@@ -237,7 +265,7 @@ def _index_margins(
         The same margins, by key.
     """
     dict_margins: dict[tuple[str, str, int], UnitMargin] = {}
-    for cls_margin in unit_margins:
+    for cls_margin in list_margins:
         _add_margin(cls_margin, dict_margins=dict_margins)
     return dict_margins
 
@@ -246,7 +274,7 @@ def _index_margins(
 def _add_margin(
     cls_margin: UnitMargin, *, dict_margins: dict[tuple[str, str, int], UnitMargin]
 ) -> None:
-    """Add one margin per unit, refusing the wrong measure and a second one for the same key.
+    """Add one margin per unit, refusing the wrong measure, a second class and a repeated key.
 
     Parameters
     ----------
@@ -259,6 +287,15 @@ def _add_margin(
         cls_margin.measure == "required_margin",
         message=f"{cls_margin.instrument_id}: only the required margin is summed, not "
         f"{cls_margin.measure}",
+    )
+    set_sides = {
+        str_holding in {"long", "short"}
+        for str_id, str_holding, _ in dict_margins
+        if str_id == cls_margin.instrument_id
+    }
+    require(
+        set_sides <= {cls_margin.holding in {"long", "short"}},
+        message=f"{cls_margin.instrument_id}: margins of two classes for one instrument",
     )
     tuple_key = (cls_margin.instrument_id, cls_margin.holding, cls_margin.holding_day)
     require(

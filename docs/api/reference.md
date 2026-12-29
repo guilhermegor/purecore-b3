@@ -10,6 +10,10 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | Nome | O que é | Página |
 |------|---------|--------|
 | `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `calendar.count_closeout_terms` | conta os prazos até um vencimento | [Calendário](calendar.md) |
+| `calendar.CloseoutTerms` | os prazos de cada dia | [Calendário](calendar.md) |
+| `curves.convert_rates` | taxa ao ano em fator ao período | [Curvas](curves.md) |
+| `curves.interpolate_curve` | curva por vértice no prazo do contrato | [Curvas](curves.md) |
 | `Future` | um contrato futuro e os parâmetros dele | [Tipos](portfolio.md) |
 | `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
 | `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
@@ -17,7 +21,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `unit_margin.calculate_required_margin` | margem requerida por unidade | [Margem por unidade](unit_margin.md) |
 | `unit_margin.calculate_worst_scenario_loss` | perda por unidade no pior cenário | [Margem por unidade](unit_margin.md) |
 | `unit_margin.calculate_haircut` | deságio de um ativo em garantia | [Margem por unidade](unit_margin.md) |
-| `Holding`, `InstrumentClass`, `Measure` | valores aceitos de posição, classe e medida | [Margem por unidade](unit_margin.md) |
+| `Holding`, `InstrumentClass`, `Market`, `Measure` | valores aceitos de posição, classe e medida | [Margem por unidade](unit_margin.md) |
 | `MaximumMargin` | um registro do arquivo `MT` | [Margem por unidade](unit_margin.md) |
 | `UnitMargin` | margem por unidade | [Margem por unidade](unit_margin.md) |
 | `calculate_theoretical_margin` | soma da margem de cada posição sozinha | [Margem teórica bruta](theoretical_margin.md) |

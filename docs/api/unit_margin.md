@@ -25,6 +25,19 @@ ele nunca vira 0.
 | `reference_price` | preço de referência |
 | `long_value` | margem teórica máxima, comprada, `phi1` |
 | `short_value` | margem teórica máxima, vendida, `phi1` |
+| `market` | não está no arquivo: mercado do registro, no cadastro de instrumentos. Obrigatório para ação (`round_lot`, `odd_lot` ou `block_lot`); `None` para futuro e opção. **Não há padrão** |
+
+| `market` | Código de mercado da B3 | Sufixo |
+|---|---|---|
+| `round_lot`, lote padrão | 10 (5 nos ETFs de renda fixa) | |
+| `odd_lot`, fracionário | 20 | `F` |
+| `block_lot`, grandes lotes (`BLOCK LOT`) | 21 | `M` e `Q` ([FAQ da B3](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf)) |
+
+No cadastro de 23/12/2026, o mercado 21 também tem 79 códigos terminados em `R`, que o FAQ não explica.
+Vale o código de mercado: são `block_lot`.
+
+A perda no pior cenário de `odd_lot` e `block_lot` levanta `UncoveredPositionError`: o preço de referência
+deles é antigo. A margem requerida não usa esse preço e é respondida.
 
 ## `calculate_required_margin` e `calculate_worst_scenario_loss`
 
@@ -37,9 +50,15 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 | `long` | futuro | `−long_value` | igual |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
 | `short` | futuro ou opção | `−short_value` | igual |
-| `settled` | ação | 0 | `max(referência − long_value, 0)` |
-| `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)` |
-| `borrowed` | ação | `short_value` | `max(short_value − referência, 0)` |
+| `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
+| `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
+| `borrowed` | ação | `short_value` | `max(short_value − referência, 0)`; com referência 0, levanta `UncoveredPositionError` |
+
+Em todas as linhas, levantam `UncoveredPositionError`: um `holding` que não é da classe, e um registro com 0
+nas colunas comprada e vendida ([abaixo](#zero-nos-dois-lados)), menos na margem requerida que não lê o
+arquivo. Num futuro, levanta o lado que o arquivo traz como 0, como o comprado do `DI1F27` a poucos dias
+do vencimento. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
+`long_value` acima dele, ou `short_value` abaixo, na tomada em empréstimo.
 
 A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
 menos o valor no pior cenário, e o arquivo não traz esse valor.
@@ -74,6 +93,7 @@ bova11 = MaximumMargin(
     reference_price=Decimal("164.69"),
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
+    market="round_lot",
 )
 
 print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342
@@ -88,8 +108,15 @@ print(
 )  # 34.9542
 ```
 
+## Zero nos dois lados
+
+Um registro com 0 nas colunas comprada e vendida não é uma margem calculada, e levanta
+`UncoveredPositionError`. A exceção é a margem requerida que não lê o arquivo: opção comprada, ação
+liquidada e compra não liquidada sem recurso. Numa opção, `long_value` diferente de 0 também é recusado. Veja [Decisões](../decisions.md).
+
 ## `calculate_haircut`
 
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
-Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`.
+Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
+não vale nada como garantia.

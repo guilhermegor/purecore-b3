@@ -9,7 +9,8 @@ purchase not yet settled, and of a settled one, was compared with B3's simulator
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3, p. 147-148
-   (maximum theoretical margin) and section 7.4.2.2, p. 263-265 (purchase not yet settled).
+   (maximum theoretical margin), section 7.4.2.2, p. 263-265 (purchase not yet settled), and
+   section 7.4.2, p. 304 (no liquidity resource).
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
 .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16 (borrowed stock).
    https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
@@ -20,7 +21,7 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Context, Decimal, localcontext
+from decimal import ROUND_UP, Context, Decimal, localcontext
 from typing import Literal
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -31,6 +32,7 @@ from purecore_b3.errors import UncoveredPositionError
 InstrumentClass = Literal["future", "option", "equity"]
 Holding = Literal["long", "short", "settled", "unsettled", "borrowed"]
 Measure = Literal["required_margin", "worst_scenario_loss"]
+Market = Literal["round_lot", "odd_lot", "block_lot"]
 
 _HOLDINGS: dict[str, tuple[str, ...]] = {
     "future": ("long", "short"),
@@ -38,7 +40,7 @@ _HOLDINGS: dict[str, tuple[str, ...]] = {
     "equity": ("settled", "unsettled", "borrowed"),
 }
 _EXACT = Context(prec=400)
-_RATIO = Context(prec=28)
+_RATIO = Context(prec=28, rounding=ROUND_UP)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -59,6 +61,11 @@ class MaximumMargin(metaclass=TypeChecker):
         ``Margem Teórica Máxima - comprada - phi1``, with B3's sign.
     short_value : Decimal
         ``Margem Teórica Máxima - vendida - phi1``, with B3's sign.
+    market : {"round_lot", "odd_lot", "block_lot"} or None
+        Market of an equity record, as B3's instrument file gives it: code 10 (or 5, for an ETF
+        of fixed income) is ``round_lot``, 20 is ``odd_lot`` (suffix ``F``) and 21, B3's ``BLOCK
+        LOT``, is ``block_lot`` (suffixes ``M`` and ``Q``). Required for an equity, without a
+        default, and None for a future or an option.
     """
 
     instrument_id: str
@@ -67,6 +74,7 @@ class MaximumMargin(metaclass=TypeChecker):
     reference_price: Decimal
     long_value: Decimal
     short_value: Decimal
+    market: Market | None
 
     def __post_init__(self) -> None:
         """Refuse missing or infinite amounts, and signs that fit no known convention.
@@ -75,9 +83,18 @@ class MaximumMargin(metaclass=TypeChecker):
         ------
         UncoveredPositionError
             If the signs do not fit the class of the instrument.
+        ValueError
+            If the identification is empty, the holding day negative, an amount not finite, the
+            reference price negative, or ``market`` missing for an equity or given otherwise.
+        TypeError
+            If a field is missing or of another type.
         """
         validate_fields(self)
         require(self.instrument_id != "", message="instrument_id cannot be empty")
+        require(
+            (self.market is not None) == (self.instrument_class == "equity"),
+            message=f"{self.instrument_id}: market is required for an equity, and only for it",
+        )
         require(self.holding_day >= 0, message=f"{self.instrument_id}: negative holding_day")
         tuple_amounts = (self.reference_price, self.long_value, self.short_value)
         require(
@@ -90,7 +107,7 @@ class MaximumMargin(metaclass=TypeChecker):
         )
         dict_fits = {
             "future": max(self.long_value, self.short_value) <= 0,
-            "option": max(self.long_value, self.short_value) <= 0,
+            "option": self.long_value == 0 and self.short_value <= 0,
             "equity": 0 <= self.long_value <= self.short_value,
         }
         if not dict_fits[self.instrument_class]:
@@ -135,7 +152,7 @@ class UnitMargin(metaclass=TypeChecker):
 
 @type_checker
 def calculate_required_margin(
-    cls_margin: MaximumMargin,
+    margin: MaximumMargin,
     *,
     holding: Holding,
     purchase_price: Decimal | None = None,
@@ -148,9 +165,15 @@ def calculate_required_margin(
     the liquidity resource covers the whole sale, and ``purchase_price`` when there is no
     resource (manual, p. 264, 265 and 304). A resource that covers only a part is not accepted.
 
+    A long option requires 0 only while it is an option. Once exercised, report the stock and not
+    the option: an exercised call is an ``unsettled`` purchase at the strike, which calls margin,
+    and an exercised put is an unsettled sale, which this package does not cover. The manual
+    (p. 281-283) says nothing on the early exercise of American options. B3's simulator answered
+    0 for five of them on 2026-12-28; exercise on the same day was not tried.
+
     Parameters
     ----------
-    cls_margin : MaximumMargin
+    margin : MaximumMargin
         The record of the instrument on the holding day.
     holding : Holding
         ``long`` or ``short`` for a future or an option; the other three for an equity.
@@ -165,15 +188,25 @@ def calculate_required_margin(
     UnitMargin
         The amount, zero or positive.
 
+    Raises
+    ------
+    UncoveredPositionError
+        If the holding does not fit the class, or the amount depends on a record with 0 on both
+        sides. A long option, a settled stock and a purchase with no resource do not. Also if
+        the column of the side held in a future is 0.
+    ValueError
+        If ``purchase_price`` or ``sale_covered_by_liquidity`` is missing for an unsettled
+        purchase, given for another holding, or the price is not positive and finite.
+
     References
     ----------
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 5.3 and
-       7.4.2.2, p. 147 and 264.
+       7.4.2.2, p. 147-148, 264 and 265, and section 7.4.2, p. 304 (no liquidity resource).
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264
     .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
        https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
     """
-    _require_holding(cls_margin, holding=holding)
+    _require_holding(margin, str_holding=holding)
     require(
         (purchase_price is not None) == (holding == "unsettled"),
         message="purchase_price is required for an unsettled purchase, and only for it",
@@ -187,22 +220,30 @@ def calculate_required_margin(
         message="sale_covered_by_liquidity is required for an unsettled purchase, and only "
         "for it: pass True if a liquidity resource covers the whole sale, False if there is none",
     )
+    tuple_reads_nothing = (holding == "settled", sale_covered_by_liquidity is False)
+    _require_computed_value(
+        margin, str_holding=holding, bool_reads_file=not any(tuple_reads_nothing)
+    )
+    _require_side_of_future(margin, str_holding=holding)
     decimal_price = Decimal(0) if purchase_price is None else purchase_price
-    decimal_recovered = cls_margin.long_value if sale_covered_by_liquidity else Decimal(0)
+    decimal_recovered = margin.long_value if sale_covered_by_liquidity else Decimal(0)
     dict_amounts = {
-        "long": cls_margin.long_value,
-        "short": cls_margin.short_value,
+        "long": margin.long_value,
+        "short": margin.short_value,
         "settled": Decimal(0),
         "unsettled": _floor_difference(decimal_from=decimal_price, decimal_take=decimal_recovered),
-        "borrowed": cls_margin.short_value,
+        "borrowed": margin.short_value,
     }
     return _build(
-        cls_margin, holding=holding, measure="required_margin", amount=dict_amounts[holding]
+        margin,
+        str_holding=holding,
+        str_measure="required_margin",
+        decimal_amount=dict_amounts[holding],
     )
 
 
 @type_checker
-def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
+def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
     """Return what one unit loses in the worst scenario.
 
     For a future or a short option it is the same number as the required margin. A stock that
@@ -210,9 +251,10 @@ def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding
     one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
     0, but the holder can lose the premium, and the file has no value in the worst scenario.
 
+
     Parameters
     ----------
-    cls_margin : MaximumMargin
+    margin : MaximumMargin
         The record of the instrument on the holding day.
     holding : Holding
         ``long`` or ``short`` for a future or an option; the other three for an equity.
@@ -225,33 +267,42 @@ def calculate_worst_scenario_loss(cls_margin: MaximumMargin, *, holding: Holding
     Raises
     ------
     UncoveredPositionError
-        If the holding is a long option or does not fit the class, or an equity has a reference
-        price of zero.
+        If the holding is a long option or does not fit the class, the record has 0 on both
+        sides, the side held in a future is 0, or an equity is of the odd lot or the block lot,
+        has a reference price of zero or a worst-case value beyond it.
 
     References
     ----------
-    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3, p. 147.
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3,
+       p. 147-148.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
     .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
        https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
     """
-    _require_holding(cls_margin, holding=holding)
-    _require_loss_in_file(cls_margin, holding=holding)
-    _require_reference_price(cls_margin)
+    _require_holding(margin, str_holding=holding)
+    _require_loss_in_file(margin, str_holding=holding)
+    _require_computed_value(margin, str_holding=holding, bool_reads_file=True)
+    _require_side_of_future(margin, str_holding=holding)
+    _require_round_lot(margin)
+    _require_reference_price(margin)
+    _require_within_reference(margin, str_holding=holding)
     decimal_bought = _floor_difference(
-        decimal_from=cls_margin.reference_price, decimal_take=cls_margin.long_value
+        decimal_from=margin.reference_price, decimal_take=margin.long_value
     )
     dict_amounts = {
-        "long": cls_margin.long_value,
-        "short": cls_margin.short_value,
+        "long": margin.long_value,
+        "short": margin.short_value,
         "settled": decimal_bought,
         "unsettled": decimal_bought,
         "borrowed": _floor_difference(
-            decimal_from=cls_margin.short_value, decimal_take=cls_margin.reference_price
+            decimal_from=margin.short_value, decimal_take=margin.reference_price
         ),
     }
     return _build(
-        cls_margin, holding=holding, measure="worst_scenario_loss", amount=dict_amounts[holding]
+        margin,
+        str_holding=holding,
+        str_measure="worst_scenario_loss",
+        decimal_amount=dict_amounts[holding],
     )
 
 
@@ -272,12 +323,15 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
     Returns
     -------
     Decimal
-        Between 0 and 1, with 28 significant digits.
+        Between 0 and 1, with 28 significant digits, rounded up so that the discount is never
+        understated.
 
     Raises
     ------
     UncoveredPositionError
         If the price is zero, where the haircut is undefined, or below the minimum value.
+    ValueError
+        If an amount is not finite or is negative.
 
     References
     ----------
@@ -297,19 +351,20 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
             f"no haircut for a reference price of {reference_price} and a minimum value of "
             f"{minimum_value}"
         )
+    decimal_discount = _floor_difference(decimal_from=reference_price, decimal_take=minimum_value)
     with localcontext(_RATIO):
-        return 1 - minimum_value / reference_price
+        return decimal_discount / reference_price
 
 
 @type_checker
-def _require_holding(cls_margin: MaximumMargin, *, holding: str) -> None:
+def _require_holding(cls_margin: MaximumMargin, *, str_holding: str) -> None:
     """Refuse a holding that does not exist for the class of the instrument.
 
     Parameters
     ----------
     cls_margin : MaximumMargin
         The record of the instrument.
-    holding : str
+    str_holding : str
         The kind of position.
 
     Raises
@@ -317,22 +372,138 @@ def _require_holding(cls_margin: MaximumMargin, *, holding: str) -> None:
     UncoveredPositionError
         If the class has no such holding.
     """
-    if holding not in _HOLDINGS[cls_margin.instrument_class]:
+    if str_holding not in _HOLDINGS[cls_margin.instrument_class]:
         raise UncoveredPositionError(
-            f"{cls_margin.instrument_id}: no holding {holding!r} for the class "
+            f"{cls_margin.instrument_id}: no holding {str_holding!r} for the class "
             f"{cls_margin.instrument_class}"
         )
 
 
 @type_checker
-def _require_loss_in_file(cls_margin: MaximumMargin, *, holding: str) -> None:
+def _require_computed_value(
+    cls_margin: MaximumMargin, *, str_holding: str, bool_reads_file: bool
+) -> None:
+    """Refuse a record with 0 on both sides, which is not a computed margin of zero.
+
+    What does not depend on the file is not refused: a long option, a settled stock and a
+    purchase with no liquidity resource.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    str_holding : str
+        The kind of position.
+    bool_reads_file : bool
+        Whether the amount depends on the two columns.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If both columns are 0, the amount depends on them and it is not a long option.
+    """
+    tuple_values = (cls_margin.long_value, cls_margin.short_value)
+    tuple_exempt = (
+        not bool_reads_file,
+        (cls_margin.instrument_class, str_holding) == ("option", "long"),
+    )
+    if tuple_values == (0, 0) and not any(tuple_exempt):
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the file has 0 on both sides, which is not a computed "
+            "margin"
+        )
+
+
+@type_checker
+def _require_round_lot(cls_margin: MaximumMargin) -> None:
+    """Refuse the loss of a record whose reference price is old.
+
+    The odd lot and the block lot carry the margins of the round lot with a reference price of
+    their own, which does not follow the market.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is an equity of the odd lot or the block lot.
+    """
+    if cls_margin.market in {"odd_lot", "block_lot"}:
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the reference price of the {cls_margin.market} is old; "
+            "use the record of the round lot"
+        )
+
+
+@type_checker
+def _require_within_reference(cls_margin: MaximumMargin, *, str_holding: str) -> None:
+    """Refuse a stock whose worst-case value is better than its reference price.
+
+    The loss would be floored at zero with no sign that the two numbers do not match.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    str_holding : str
+        The kind of position.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a bought stock is worth more, or a borrowed one less, than the reference price.
+    """
+    dict_beyond = {
+        "settled": cls_margin.long_value > cls_margin.reference_price,
+        "unsettled": cls_margin.long_value > cls_margin.reference_price,
+        "borrowed": cls_margin.short_value < cls_margin.reference_price,
+    }
+    if dict_beyond.get(str_holding, False):
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the value in the worst scenario is beyond the reference "
+            f"price of {cls_margin.reference_price}"
+        )
+
+
+@type_checker
+def _require_side_of_future(cls_margin: MaximumMargin, *, str_holding: str) -> None:
+    """Refuse the side of a future that the file has as 0.
+
+    Such rows are contracts a few days from maturity, and no document of B3 says that the 0 is a
+    computed margin.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+    str_holding : str
+        The kind of position.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is a future and the column of the side held is 0.
+    """
+    dict_sides = {"long": cls_margin.long_value, "short": cls_margin.short_value}
+    if cls_margin.instrument_class == "future" and dict_sides[str_holding] == 0:
+        raise UncoveredPositionError(
+            f"{cls_margin.instrument_id}: the file has 0 for the {str_holding} side of a future, "
+            "which is not confirmed as a computed margin"
+        )
+
+
+@type_checker
+def _require_loss_in_file(cls_margin: MaximumMargin, *, str_holding: str) -> None:
     """Refuse the loss of a long option, which the file does not give.
 
     Parameters
     ----------
     cls_margin : MaximumMargin
         The record of the instrument.
-    holding : str
+    str_holding : str
         The kind of position.
 
     Raises
@@ -340,7 +511,7 @@ def _require_loss_in_file(cls_margin: MaximumMargin, *, holding: str) -> None:
     UncoveredPositionError
         If it is a long option.
     """
-    if (cls_margin.instrument_class, holding) == ("option", "long"):
+    if (cls_margin.instrument_class, str_holding) == ("option", "long"):
         raise UncoveredPositionError(
             f"{cls_margin.instrument_id}: the holder of a long option can lose the premium, and "
             "the file gives no value of the option in the worst scenario"
@@ -389,7 +560,11 @@ def _floor_difference(*, decimal_from: Decimal, decimal_take: Decimal) -> Decima
 
 @type_checker
 def _build(
-    cls_margin: MaximumMargin, *, holding: Holding, measure: Measure, amount: Decimal
+    cls_margin: MaximumMargin,
+    *,
+    str_holding: Holding,
+    str_measure: Measure,
+    decimal_amount: Decimal,
 ) -> UnitMargin:
     """Return the result, with the sign of a loss removed without rounding.
 
@@ -397,11 +572,11 @@ def _build(
     ----------
     cls_margin : MaximumMargin
         The record the amount comes from.
-    holding : Holding
+    str_holding : Holding
         The kind of position.
-    measure : Measure
+    str_measure : Measure
         What the amount is.
-    amount : Decimal
+    decimal_amount : Decimal
         The amount, with any sign.
 
     Returns
@@ -411,8 +586,8 @@ def _build(
     """
     return UnitMargin(
         instrument_id=cls_margin.instrument_id,
-        holding=holding,
+        holding=str_holding,
         holding_day=cls_margin.holding_day,
-        measure=measure,
-        amount=amount.copy_abs(),
+        measure=str_measure,
+        amount=decimal_amount.copy_abs(),
     )

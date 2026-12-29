@@ -1,5 +1,7 @@
 """Margin per unit and haircut, with rows of B3's ``MT`` file of 23/12/2026."""
 
+from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal, localcontext
 
 import pytest
@@ -8,6 +10,7 @@ from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
 from purecore_b3.unit_margin import (
     Holding,
     InstrumentClass,
+    Market,
     calculate_haircut,
     calculate_required_margin,
     calculate_worst_scenario_loss,
@@ -35,6 +38,7 @@ def _row_of(tuple_row: tuple[InstrumentClass, str, str, str]) -> MaximumMargin:
         reference_price=Decimal(str_reference),
         long_value=Decimal(str_long),
         short_value=Decimal(str_short),
+        market="round_lot" if str_class == "equity" else None,
     )
 
 
@@ -101,12 +105,13 @@ def test_unsettled_purchase(*, str_price: str, str_expected: str) -> None:
     ("tuple_row", "str_holding", "str_expected"),
     [
         (_DI1F29, "long", "3334.305"),
+        (_DI1F29, "short", "2739.6157"),
         (_PETRA469W4, "short", "6.5292"),
         (_BOVA11, "settled", "29.6442"),
         (_BOVA11, "unsettled", "29.6442"),
         (_BOVA11, "borrowed", "29.6442"),
-        (("equity", "100", "137.9915", "183.1968"), "settled", "0"),
-        (("equity", "100", "9.702", "66.15"), "borrowed", "0"),
+        (("equity", "100", "100", "183.1968"), "settled", "0"),
+        (("equity", "100", "9.702", "100"), "borrowed", "0"),
     ],
 )
 def test_worst_scenario_loss(
@@ -274,6 +279,54 @@ def test_unusable_amounts_raise(*, str_reference: str, str_long: str, str_short:
         _row_of(("equity", str_reference, str_long, str_short))
 
 
+@pytest.mark.parametrize("str_market", ["odd_lot", "block_lot"])
+def test_loss_outside_the_round_lot_raises(*, str_market: Market) -> None:
+    """Never compare with the old reference price of the odd lot or the block lot.
+
+    Parameters
+    ----------
+    str_market : Market
+        Market of the record.
+    """
+    cls_margin = replace(_row_of(_BOVA11), market=str_market)
+
+    with pytest.raises(UncoveredPositionError, match="round lot"):
+        calculate_worst_scenario_loss(cls_margin, holding="settled")
+
+
+@pytest.mark.parametrize("str_market", ["odd_lot", "block_lot"])
+def test_required_margin_outside_the_round_lot_is_answered(*, str_market: Market) -> None:
+    """The required margin does not read the reference price.
+
+    Parameters
+    ----------
+    str_market : Market
+        Market of the record.
+    """
+    cls_margin = replace(_row_of(_BOVA11), market=str_market)
+
+    result = calculate_required_margin(cls_margin, holding="borrowed")
+
+    assert result.amount == Decimal("194.3342")
+
+
+@pytest.mark.parametrize(("str_class", "obj_market"), [("equity", None), ("future", "round_lot")])
+def test_market_out_of_place_raises(
+    *, str_class: InstrumentClass, obj_market: Market | None
+) -> None:
+    """Ask for the market of an equity record, and only of it.
+
+    Parameters
+    ----------
+    str_class : InstrumentClass
+        Class of the instrument.
+    obj_market : Market or None
+        Market given.
+    """
+    with pytest.raises(ValueError, match="market is required"):
+        replace(_row_of((str_class, "10", "0", "0")), market=obj_market)
+
+
 def test_empty_field_is_not_zero() -> None:
     """Refuse a missing column."""
     with pytest.raises(TypeError):
@@ -284,6 +337,7 @@ def test_empty_field_is_not_zero() -> None:
             reference_price=Decimal(1),
             long_value=None,
             short_value=Decimal(1),
+            market="round_lot",
         )
 
 
@@ -332,6 +386,180 @@ def test_holding_of_another_class_raises(
         calculate_required_margin(_row_of(tuple_row), holding=str_holding)
 
 
+@pytest.mark.parametrize(
+    ("str_class", "str_holding"),
+    [
+        ("future", "long"),
+        ("future", "short"),
+        ("option", "short"),
+        ("equity", "borrowed"),
+    ],
+)
+def test_record_with_zero_on_both_sides_raises(
+    *, str_class: InstrumentClass, str_holding: Holding
+) -> None:
+    """Never take two zeros of the file for a margin of zero.
+
+    Parameters
+    ----------
+    str_class : InstrumentClass
+        Class of the instrument.
+    str_holding : Holding
+        Kind of position.
+    """
+    cls_margin = _row_of((str_class, "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_required_margin(cls_margin, holding=str_holding)
+
+
+def test_long_option_with_zero_on_both_sides_requires_nothing() -> None:
+    """A long option requires no margin, whatever the file has for the short side."""
+    cls_margin = _row_of(("option", "10", "0", "0"))
+
+    result = calculate_required_margin(cls_margin, holding="long")
+
+    assert result.amount == 0
+
+
+def test_loss_of_a_record_with_zero_on_both_sides_raises() -> None:
+    """Never answer a loss of zero from two zeros of the file."""
+    cls_margin = _row_of(("equity", "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_worst_scenario_loss(cls_margin, holding="borrowed")
+
+
+def test_option_with_a_long_value_raises() -> None:
+    """A long option column other than zero is not an option's."""
+    with pytest.raises(UncoveredPositionError, match="convention"):
+        _row_of(("option", "10", "-1", "-2"))
+
+
+def test_matches_the_simulator_of_petr4() -> None:
+    """Give B3's simulator amount for 100 ``PETR4`` bought at 50.00 and not settled."""
+    result = calculate_required_margin(
+        _row_of(("equity", "41.04", "28.728", "51.3")),
+        holding="unsettled",
+        purchase_price=Decimal("50.00"),
+        sale_covered_by_liquidity=True,
+    )
+
+    assert result.amount * 100 == Decimal("2127.20")
+
+
+@pytest.mark.parametrize(
+    ("tuple_row", "str_holding"),
+    [
+        (("equity", "100", "137.9915", "183.1968"), "settled"),
+        (("equity", "100", "137.9915", "183.1968"), "unsettled"),
+        (("equity", "100", "9.702", "66.15"), "borrowed"),
+    ],
+)
+def test_loss_with_a_value_beyond_the_reference_price_raises(
+    *, tuple_row: tuple[InstrumentClass, str, str, str], str_holding: Holding
+) -> None:
+    """Never answer zero when the reference price does not match the worst scenario.
+
+    Parameters
+    ----------
+    tuple_row : tuple
+        Class and amounts of the record.
+    str_holding : Holding
+        Kind of position.
+    """
+    cls_margin = _row_of(tuple_row)
+
+    with pytest.raises(UncoveredPositionError, match="beyond the reference price"):
+        calculate_worst_scenario_loss(cls_margin, holding=str_holding)
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "obj_price", "obj_covered", "str_expected"),
+    [("settled", None, None, "0"), ("unsettled", Decimal(50), False, "50")],
+)
+def test_amount_that_reads_no_value_ignores_the_two_zeros(
+    *,
+    str_holding: Holding,
+    obj_price: Decimal | None,
+    obj_covered: bool | None,
+    str_expected: str,
+) -> None:
+    """Answer what does not depend on the file, as for a long option.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    obj_price : Decimal or None
+        Purchase price.
+    obj_covered : bool or None
+        Whether the resource covers the sale.
+    str_expected : str
+        Margin per unit.
+    """
+    result = calculate_required_margin(
+        _row_of(("equity", "10", "0", "0")),
+        holding=str_holding,
+        purchase_price=obj_price,
+        sale_covered_by_liquidity=obj_covered,
+    )
+
+    assert result.amount == Decimal(str_expected)
+
+
+def test_covered_purchase_with_two_zeros_raises() -> None:
+    """The covered purchase reads the value of the sale."""
+    cls_margin = _row_of(("equity", "10", "0", "0"))
+
+    with pytest.raises(UncoveredPositionError, match="both sides"):
+        calculate_required_margin(
+            cls_margin,
+            holding="unsettled",
+            purchase_price=Decimal(50),
+            sale_covered_by_liquidity=True,
+        )
+
+
+def test_minimum_value_of_zero_is_a_whole_haircut() -> None:
+    """An asset with no collateral value is discounted whole."""
+    decimal_haircut = calculate_haircut(reference_price=Decimal(10), minimum_value=Decimal(0))
+
+    assert decimal_haircut == 1
+
+
+_DI1F27 = ("future", "99695.73", "0", "-58.8652")
+
+
+@pytest.mark.parametrize("fn_measure", [calculate_required_margin, calculate_worst_scenario_loss])
+def test_future_side_with_zero_raises(*, fn_measure: Callable[..., UnitMargin]) -> None:
+    """Never take a single zero of a future for a margin of zero.
+
+    Parameters
+    ----------
+    fn_measure : Callable
+        One of the two measures.
+    """
+    cls_margin = _row_of(_DI1F27)
+
+    with pytest.raises(UncoveredPositionError, match="long side"):
+        fn_measure(cls_margin, holding="long")
+
+
+@pytest.mark.parametrize("fn_measure", [calculate_required_margin, calculate_worst_scenario_loss])
+def test_future_side_with_a_value_is_answered(*, fn_measure: Callable[..., UnitMargin]) -> None:
+    """The other side of the same record is a computed margin.
+
+    Parameters
+    ----------
+    fn_measure : Callable
+        One of the two measures.
+    """
+    result = fn_measure(_row_of(_DI1F27), holding="short")
+
+    assert result.amount == Decimal("58.8652")
+
+
 def test_loss_of_a_long_option_raises() -> None:
     """Never answer 0 for a long option: the holder can lose the premium."""
     cls_margin = _row_of(_PETRA469W4)
@@ -369,6 +597,15 @@ def test_haircut(*, str_reference: str, str_minimum: str, str_expected: str) -> 
     )
 
     assert decimal_haircut == Decimal(str_expected)
+
+
+def test_haircut_keeps_28_digits_of_a_small_discount() -> None:
+    """Subtract before dividing, so a small discount loses no digits."""
+    decimal_haircut = calculate_haircut(
+        reference_price=Decimal("3"), minimum_value=Decimal("2.99")
+    )
+
+    assert decimal_haircut == Decimal("0.003333333333333333333333333334")
 
 
 @pytest.mark.parametrize(("str_reference", "str_minimum"), [("0", "1"), ("14.495", "57.3251")])
