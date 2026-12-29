@@ -16,7 +16,7 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -29,8 +29,10 @@ from purecore_b3._internal.closeout.assets import (
     find_borrowed_return_day,
     find_forward_purchase_day,
     find_lent_return_day,
+    find_trades,
     measure_forward_shortfall,
 )
+from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount, validate_fields
 from purecore_b3.errors import UncoveredPositionError
@@ -54,12 +56,22 @@ class Asset(metaclass=TypeChecker):
         Settlement days of a spot trade: ``2`` for stocks and ``1`` for fixed income ETF shares.
     daily_liquidity_limit : Decimal
         Units that can be traded on one day. A fraction of a unit is dropped.
+    independent : bool
+        Whether B3 marks the factor of its price as independent, as in
+        :attr:`~purecore_b3.portfolio.Future.independent_factors`. There is no default. A
+        declared factor needs an entry in :attr:`~purecore_b3.portfolio.Scenarios.envelopes`.
+    independent_set : str | None
+        Label of the independent set of factors it belongs to, as in
+        :attr:`~purecore_b3.portfolio.Future.independent_set`. ``None`` states there is none;
+        there is no default.
     """
 
     symbol: str
     risk_factor: str
     settlement_days: int
     daily_liquidity_limit: Decimal
+    independent: bool
+    independent_set: str | None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -68,6 +80,11 @@ class Asset(metaclass=TypeChecker):
         require(
             self.settlement_days in {1, 2},
             message=f"{self.symbol}: settlement_days must be 1 or 2",
+        )
+        require(
+            self.independent_set is None
+            or (self.independent_set == self.independent_set.strip() != ""),
+            message=f"{self.symbol}: independent_set cannot be blank or have surrounding spaces",
         )
 
 
@@ -573,6 +590,7 @@ def _close_positions(
     positions: Sequence[AssetPosition],
     *,
     scenarios: Scenarios,
+    prices: NDArray[np.float64],
     sold: NDArray[np.int64] | None = None,
 ) -> NDArray[np.float64]:
     """Return the cash of closing the positions of one asset together.
@@ -582,7 +600,9 @@ def _close_positions(
     positions : Sequence[AssetPosition]
         Positions of one asset, at least one.
     scenarios : Scenarios
-        The scenarios, with the price of the asset.
+        The scenarios, with the interest factors.
+    prices : NDArray[np.float64]
+        Price of the asset in this portfolio: a row per scenario, and a column per day from today.
     sold : NDArray[np.int64] | None
         Units of the same asset that the collateral sells on each day from D+1.
 
@@ -599,7 +619,7 @@ def _close_positions(
         If the closeout needs a rule this version does not have.
     """
     cls_asset = positions[0].asset
-    arr_prices = _find_levels(cls_asset.risk_factor, cls_scenarios=scenarios, cls_asset=cls_asset)
+    arr_prices = prices
     list_projections = [
         cls_position.project(horizon=scenarios.horizon) for cls_position in positions
     ]
@@ -625,6 +645,302 @@ def _close_positions(
         )
         int_limit -= int_quantity
     return arr_flows
+
+
+@type_checker
+def _close_assets(
+    positions: Sequence[AssetPosition],
+    *,
+    scenarios: Scenarios,
+    deposits: Mapping[str, tuple[Asset, NDArray[np.int64]]] | None = None,
+) -> tuple[dict[str, NDArray[np.float64]], dict[str, NDArray[np.float64]]]:
+    """Return the flows and the prices of the assets of one portfolio.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The positions this portfolio keeps.
+    scenarios : Scenarios
+        The scenarios.
+    deposits : Mapping[str, tuple[Asset, NDArray[np.int64]]] | None
+        By symbol, each asset deposited as collateral and the units sold on each day.
+
+    Returns
+    -------
+    tuple[dict[str, NDArray[np.float64]], dict[str, NDArray[np.float64]]]
+        Flows by symbol of the positions, and prices by symbol of positions and deposits.
+    """
+    dict_deposits = dict(deposits or {})
+    dict_kept: dict[str, list[AssetPosition]] = {}
+    for cls_position in positions:
+        dict_kept.setdefault(cls_position.asset.symbol, []).append(cls_position)
+    dict_prices = _price_assets(dict_kept, deposits=dict_deposits, scenarios=scenarios)
+    dict_flows = {
+        str_symbol: _close_positions(
+            list_kept,
+            scenarios=scenarios,
+            prices=dict_prices[str_symbol],
+            sold=_find_sold(str_symbol, deposits=dict_deposits),
+        )
+        for str_symbol, list_kept in dict_kept.items()
+    }
+    return dict_flows, dict_prices
+
+
+@type_checker
+def _find_sold(
+    str_symbol: str, *, deposits: dict[str, tuple[Asset, NDArray[np.int64]]]
+) -> NDArray[np.int64] | None:
+    """Return what the collateral sells of one asset.
+
+    Parameters
+    ----------
+    str_symbol : str
+        The asset.
+    deposits : dict[str, tuple[Asset, NDArray[np.int64]]]
+        The assets deposited and their sales.
+
+    Returns
+    -------
+    NDArray[np.int64] | None
+        The sales, or ``None`` when the asset is not collateral.
+    """
+    if str_symbol not in deposits:
+        return None
+    return deposits[str_symbol][1]
+
+
+@type_checker
+def _price_assets(
+    dict_kept: dict[str, list[AssetPosition]],
+    *,
+    deposits: dict[str, tuple[Asset, NDArray[np.int64]]],
+    scenarios: Scenarios,
+) -> dict[str, NDArray[np.float64]]:
+    """Return the price of each asset, at the envelope for the independent ones.
+
+    Parameters
+    ----------
+    dict_kept : dict[str, list[AssetPosition]]
+        Positions of the portfolio by symbol.
+    deposits : dict[str, tuple[Asset, NDArray[np.int64]]]
+        The assets deposited and their sales.
+    scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        A row per scenario, and a column per day from today.
+    """
+    dict_assets = {str_symbol: list_kept[0].asset for str_symbol, list_kept in dict_kept.items()}
+    dict_assets |= {str_symbol: tuple_said[0] for str_symbol, tuple_said in deposits.items()}
+    dict_prices = {
+        str_symbol: _find_levels(
+            cls_asset.risk_factor, cls_scenarios=scenarios, cls_asset=cls_asset
+        )
+        for str_symbol, cls_asset in dict_assets.items()
+    }
+    dict_sold = _collect_sales(dict_kept, deposits=deposits, int_horizon=scenarios.horizon)
+    dict_fixed = {
+        str_factor: _fix_price(str_factor, list_sold=list_sold, scenarios=scenarios)
+        for str_factor, list_sold in dict_sold.items()
+    }
+    dict_prices.update(
+        {
+            str_symbol: dict_fixed[cls_asset.risk_factor]
+            for str_symbol, cls_asset in dict_assets.items()
+            if cls_asset.independent
+        }
+    )
+    return dict_prices
+
+
+@type_checker
+def _collect_sales(
+    dict_kept: dict[str, list[AssetPosition]],
+    *,
+    deposits: dict[str, tuple[Asset, NDArray[np.int64]]],
+    int_horizon: int,
+) -> dict[str, list[NDArray[np.int64]]]:
+    """Return what positions and collateral sell on each day, by independent factor.
+
+    Parameters
+    ----------
+    dict_kept : dict[str, list[AssetPosition]]
+        Positions of the portfolio by symbol.
+    deposits : dict[str, tuple[Asset, NDArray[np.int64]]]
+        The assets deposited and their sales.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    dict[str, list[NDArray[np.int64]]]
+        One array of daily sales for each asset of the factor.
+    """
+    dict_sold = _collect_deposit_sales(deposits)
+    for str_symbol, list_kept in dict_kept.items():
+        _add_sales(
+            list_kept,
+            dict_sold=dict_sold,
+            int_horizon=int_horizon,
+            sold=_find_sold(str_symbol, deposits=deposits),
+        )
+    return dict_sold
+
+
+@type_checker
+def _collect_deposit_sales(
+    deposits: dict[str, tuple[Asset, NDArray[np.int64]]],
+) -> dict[str, list[NDArray[np.int64]]]:
+    """Return what the collateral sells on each day, by independent factor.
+
+    Parameters
+    ----------
+    deposits : dict[str, tuple[Asset, NDArray[np.int64]]]
+        The assets deposited and their sales.
+
+    Returns
+    -------
+    dict[str, list[NDArray[np.int64]]]
+        One array of daily sales for each independent asset of the factor.
+    """
+    dict_sold: dict[str, list[NDArray[np.int64]]] = {}
+    for cls_asset, arr_sold in deposits.values():
+        _add_deposit_sales(cls_asset, dict_sold=dict_sold, sold=arr_sold)
+    return dict_sold
+
+
+@type_checker
+def _add_deposit_sales(
+    cls_asset: Asset,
+    *,
+    dict_sold: dict[str, list[NDArray[np.int64]]],
+    sold: NDArray[np.int64],
+) -> None:
+    """Add what the collateral sells of an independent asset to its factor.
+
+    Parameters
+    ----------
+    cls_asset : Asset
+        The asset deposited.
+    dict_sold : dict[str, list[NDArray[np.int64]]]
+        Sales by factor, changed in place.
+    sold : NDArray[np.int64]
+        Units sold on each day.
+    """
+    if cls_asset.independent:
+        dict_sold.setdefault(cls_asset.risk_factor, []).append(sold)
+
+
+@type_checker
+def _add_sales(
+    positions: Sequence[AssetPosition],
+    *,
+    dict_sold: dict[str, list[NDArray[np.int64]]],
+    int_horizon: int,
+    sold: NDArray[np.int64] | None,
+) -> None:
+    """Add what the positions of an independent asset sell on each day to its factor.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        Positions of one asset.
+    dict_sold : dict[str, list[NDArray[np.int64]]]
+        Sales by factor, changed in place.
+    int_horizon : int
+        Last day of the closeout.
+    sold : NDArray[np.int64] | None
+        Units of the same asset that the collateral sells, which take the daily limit first.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a forward purchase closes a position of an independent asset.
+    """
+    cls_asset = positions[0].asset
+    if not cls_asset.independent:
+        return
+    list_projections = [cls_position.project(horizon=int_horizon) for cls_position in positions]
+    _require_no_forward(list_projections, str_symbol=cls_asset.symbol)
+    dict_sold.setdefault(cls_asset.risk_factor, []).append(
+        -find_trades(
+            [cls_item for cls_group in list_projections for cls_item in cls_group.movements],
+            horizon=int_horizon,
+            lag=cls_asset.settlement_days,
+            daily_limit=_leave_limit(int(cls_asset.daily_liquidity_limit), sold=sold),
+        )
+    )
+
+
+@type_checker
+def _require_no_forward(projections: Sequence[_Projection], *, str_symbol: str) -> None:
+    """Refuse a forward purchase of an independent asset.
+
+    Parameters
+    ----------
+    projections : Sequence[_Projection]
+        What the positions of the asset bring.
+    str_symbol : str
+        The asset, for the message.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a forward purchase closes one of them.
+    """
+    if any(cls_group.forwards for cls_group in projections):
+        raise UncoveredPositionError(
+            f"{str_symbol}: a forward purchase of an independent asset is not covered"
+        )
+
+
+@type_checker
+def _fix_price(
+    str_factor: str, *, list_sold: Sequence[NDArray[np.int64]], scenarios: Scenarios
+) -> NDArray[np.float64]:
+    """Return the price of an independent factor, equation 7.45.
+
+    The exposure of a spot instrument on a day is what the closeout trades that day, not what is
+    still open: "cujo valor e dado pela quantidade a ser liquidamente comprada (valor negativo de
+    exposicao) ou vendida (valor positivo de exposicao) dos instrumentos, em cada data D+t, de
+    acordo com a estrategia de encerramento do portfolio" (p. 363). A day with no trade has no
+    exposure, so it takes the superior envelope. That also prices the principal of a late
+    borrowed asset, which is our reading: no example shows it.
+
+    Parameters
+    ----------
+    str_factor : str
+        Name of the factor in the scenarios.
+    list_sold : Sequence[NDArray[np.int64]]
+        Units each asset of the factor sells on each day from D+1, negative when bought.
+    scenarios : Scenarios
+        The scenarios, with the envelopes.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Today's level of each scenario, and the same envelope level in all of them from D+1.
+
+    Raises
+    ------
+    ValueError
+        If the factor has no envelope.
+    """
+    require(
+        str_factor in scenarios.envelopes,
+        message=f"{str_factor}: an independent factor needs a scenario and an envelope",
+    )
+    arr_inferior, arr_superior = scenarios.envelopes[str_factor]
+    arr_levels = scenarios.levels[str_factor].copy()
+    arr_levels[:, 1:] = fix_levels(
+        measure_exposure([arr_sold.astype(float) for arr_sold in list_sold]),
+        arr_inferior=arr_inferior,
+        arr_superior=arr_superior,
+    )
+    return arr_levels
 
 
 @type_checker

@@ -238,15 +238,13 @@ def _require_prices(prices: NDArray[np.float64]) -> None:
 
 
 @type_checker
-def sell_collateral(
-    *, prices: NDArray[np.float64], quantity: int, lag: int, daily_limit: int
-) -> tuple[NDArray[np.int64], NDArray[np.float64]]:
-    """Return the sales of an asset deposited as collateral, and what they bring.
+def plan_sales(*, horizon: int, quantity: int, lag: int, daily_limit: int) -> NDArray[np.int64]:
+    """Return the sales of an asset deposited as collateral. They do not depend on its price.
 
     Parameters
     ----------
-    prices : NDArray[np.float64]
-        Price of the asset: a row per scenario, and a column per day from today to ``T``.
+    horizon : int
+        Last day of the closeout, ``T``.
     quantity : int
         Units deposited.
     lag : int
@@ -256,26 +254,93 @@ def sell_collateral(
 
     Returns
     -------
-    tuple[NDArray[np.int64], NDArray[np.float64]]
-        Units sold on each day from D+1, and the reais of each scenario.
+    NDArray[np.int64]
+        Units sold on each day from D+1.
 
     Raises
     ------
-    ValueError
-        If a price is not positive and finite.
     UncoveredPositionError
         If the sales do not settle by the last day.
     """
-    _require_prices(prices)
-    int_horizon = prices.shape[1] - 1
-    arr_sold = np.zeros(int_horizon, dtype=np.int64)
-    int_days = max(int_horizon - lag - _INT_FIRST_DAY + 1, 0)
+    arr_sold = np.zeros(horizon, dtype=np.int64)
+    int_days = max(horizon - lag - _INT_FIRST_DAY + 1, 0)
     int_daily = min(daily_limit, quantity)
     arr_sold[_INT_FIRST_DAY - 1 : _INT_FIRST_DAY - 1 + int_days] = np.clip(
         quantity - int_daily * np.arange(int_days), 0, int_daily
     )
     _require_closed(quantity - int(arr_sold.sum()))
-    return arr_sold, prices[:, 1:] @ arr_sold
+    return arr_sold
+
+
+@type_checker
+def value_sales(prices: NDArray[np.float64], *, sold: NDArray[np.int64]) -> NDArray[np.float64]:
+    """Return what the sales of an asset bring in each scenario.
+
+    Parameters
+    ----------
+    prices : NDArray[np.float64]
+        Price of the asset: a row per scenario, and a column per day from today to ``T``.
+    sold : NDArray[np.int64]
+        Units sold on each day from D+1.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais of each scenario.
+
+    Raises
+    ------
+    ValueError
+        If a price is not positive and finite.
+    """
+    _require_prices(prices)
+    return prices[:, 1:] @ sold
+
+
+@type_checker
+def find_trades(
+    movements: Sequence[Movement],
+    *,
+    horizon: int,
+    lag: int,
+    daily_limit: int | NDArray[np.int64],
+) -> NDArray[np.int64]:
+    """Return the spot trades that close one asset. They do not depend on its price.
+
+    Parameters
+    ----------
+    movements : Sequence[Movement]
+        The settlements the positions and the collateral already have.
+    horizon : int
+        Last day of the closeout, ``T``.
+    lag : int
+        Settlement days of a spot trade.
+    daily_limit : int | NDArray[np.int64]
+        Units that can be traded on one day.
+
+    Returns
+    -------
+    NDArray[np.int64]
+        Units traded on each day from D+1, positive when bought.
+
+    Raises
+    ------
+    ValueError
+        If a movement settles after the last day.
+    UncoveredPositionError
+        If the asset does not close by ``T``.
+    """
+    require(
+        all(cls_movement.day <= horizon for cls_movement in movements),
+        message="a movement settles after the last day",
+    )
+    arr_net = np.zeros(horizon, dtype=np.int64)
+    np.add.at(
+        arr_net,
+        np.array([cls_movement.day - 1 for cls_movement in movements], dtype=np.int64),
+        np.array([cls_movement.quantity for cls_movement in movements], dtype=np.int64),
+    )
+    return plan_trades(np.cumsum(arr_net), lag=lag, daily_limit=daily_limit)
 
 
 @type_checker
@@ -324,19 +389,12 @@ def close_asset(
         message="lag must be positive, and daily_limit zero or more",
     )
     int_horizon = prices.shape[1] - 1
-    list_days = [cls_movement.day for cls_movement in movements]
-    list_days += [int_day for int_day, _ in cash]
+    list_days = [int_day for int_day, _ in cash]
     require(
         all(0 < int_day <= int_horizon for int_day in list_days),
         message="a movement settles after the last day",
     )
-    arr_net = np.zeros(int_horizon, dtype=np.int64)
-    np.add.at(
-        arr_net,
-        np.array([cls_movement.day - 1 for cls_movement in movements], dtype=np.int64),
-        np.array([cls_movement.quantity for cls_movement in movements], dtype=np.int64),
-    )
-    arr_trades = plan_trades(np.cumsum(arr_net), lag=lag, daily_limit=daily_limit)
+    arr_trades = find_trades(movements, horizon=int_horizon, lag=lag, daily_limit=daily_limit)
     arr_flows = _pay_trades(arr_trades, prices=prices, lag=lag)
     arr_flows += _pay_receipts(movements, int_horizon=int_horizon)
     arr_flows += _place_cash(cash, int_horizon=int_horizon)

@@ -25,6 +25,8 @@ STOCK = Asset(
     risk_factor="petr4",
     settlement_days=2,
     daily_liquidity_limit=Decimal(100),
+    independent=False,
+    independent_set=None,
 )
 OTHER = replace(STOCK, symbol="VALE3", risk_factor="vale3")
 PRICES = Scenarios(
@@ -353,3 +355,45 @@ def test_assets_and_positions_are_added_before_they_are_read() -> None:
         collateral_assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)],
     )
     assert cls_result.margin_call == Decimal("1.00")
+
+
+ALONE = replace(STOCK, independent=True)
+FIXED = Scenarios(
+    {"petr4": np.full((1, 11), 10.0), "vale3": np.full((1, 11), 5.0)},
+    envelopes={"petr4": (np.full(10, 8.0), np.full(10, 12.0))},
+)
+
+
+def test_independent_collateral_is_sold_at_the_inferior_envelope() -> None:
+    """Section 7.10.2.1, p. 363: a day with a sale takes the inferior envelope."""
+    cls_result = calculate_balance(
+        [],
+        scenarios=FIXED,
+        collateral=Decimal(0),
+        asset_positions=[_short()],
+        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
+    )
+    assert cls_result.balance == Decimal("760.00")
+
+
+def test_collateral_and_a_position_net_their_trades_on_one_independent_factor() -> None:
+    """Sold at 12 because 200 are bought back on two days: apart, it would be sold at 8."""
+    cls_pair = replace(ALONE, symbol="PETR3")
+    cls_short = SpotTrade(
+        asset=cls_pair, quantity=-200, settled=False, settlement_day=2, price=Decimal(1)
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=FIXED,
+        collateral=Decimal(0),
+        asset_positions=[cls_short],
+        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
+    )
+    assert cls_result.balance == Decimal("-1000.00")
+
+
+def test_collateral_of_an_asset_in_a_set_raises() -> None:
+    """No page says in which measure of a set the sale of a collateral enters."""
+    cls_in_set = replace(STOCK, independent_set="x")
+    with pytest.raises(UncoveredPositionError, match="independent set"):
+        _balance(CollateralAsset(asset=cls_in_set, quantity=1, liquid=True))

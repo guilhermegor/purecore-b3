@@ -207,5 +207,6 @@ def find_worst_scenario(cls_losses: Losses) -> int:
         Its row, counted from 0.
     """
     arr_aggregate = cls_losses.permanent + cls_losses.transitory
+    arr_aggregate = np.where(np.round(arr_aggregate, 8) == 0, 0.0, arr_aggregate)
     arr_tie = np.where(arr_aggregate == 0, cls_losses.balance, 0.0)
     return int(np.lexsort((arr_tie, arr_aggregate))[0])
