@@ -7,11 +7,17 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
+import purecore_b3
 from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
 from purecore_b3._internal.closeout.losses import Losses, measure_losses
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3._internal.closeout.strategy import open_quantities
-from purecore_b3.core0 import LiquidityResource, calculate_balance, calculate_risk
+from purecore_b3.core0 import (
+    CollateralBalance,
+    LiquidityResource,
+    calculate_balance,
+    calculate_risk,
+)
 from purecore_b3.core0.risk import _add_once
 
 
@@ -1231,3 +1237,61 @@ def test_losses_of_a_balance_count_the_collateral() -> None:
         [Position(FORWARD, 1)], scenarios=_corn(70, 67, 69, 69), collateral=Decimal(500)
     )
     assert (cls_result.permanent_loss, cls_result.transitory_loss) == (0, 850)
+
+
+UNIT = replace(FORWARD, multiplier=Decimal(1))
+
+
+@pytest.mark.parametrize(
+    ("float_price", "str_collateral", "str_balance"),
+    [
+        (-1.014999994, "0.004999994", "-1.01"),
+        (-1e16, "9999999999999999", "-1"),
+        (-100000000.02, "100000000.01", "-0.01"),
+    ],
+    ids=["finer_than_the_reading", "beyond_a_float", "cents_on_a_large_deposit"],
+)
+def test_collateral_is_subtracted_before_the_loss_is_read(
+    *, float_price: float, str_collateral: str, str_balance: str
+) -> None:
+    """The balance, the margin call and the two losses say the same amount.
+
+    Parameters
+    ----------
+    float_price : float
+        Price after the fall from zero, which is also what one contract loses.
+    str_collateral : str
+        Cash deposited.
+    str_balance : str
+        Deficit.
+    """
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, float_price, float_price, float_price),
+        collateral=Decimal(str_collateral),
+    )
+    decimal_call = -Decimal(str_balance)
+    assert (
+        cls_result.balance,
+        cls_result.margin_call,
+        cls_result.permanent_loss + cls_result.transitory_loss,
+    ) == (Decimal(str_balance), decimal_call, decimal_call)
+
+
+def test_collateral_types_are_public_at_the_root() -> None:
+    """Data classes live in ``portfolio.py``, and ``core0`` keeps the same names."""
+    assert (purecore_b3.LiquidityResource, purecore_b3.CollateralBalance) == (
+        LiquidityResource,
+        CollateralBalance,
+    )
+
+
+def test_balance_paid_to_the_cent_is_not_minus_zero() -> None:
+    """The fall is one binary step past 0.30, which is what was deposited."""
+    float_price = -(0.1 + 0.2)
+    cls_result = calculate_balance(
+        [Position(UNIT, 1)],
+        scenarios=_corn(0, float_price, float_price, float_price),
+        collateral=Decimal("0.30"),
+    )
+    assert str(cls_result.balance) == "0.00"
