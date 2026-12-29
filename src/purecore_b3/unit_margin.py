@@ -21,7 +21,7 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_UP, Context, Decimal, localcontext
+from decimal import ROUND_DOWN, ROUND_UP, Context, Decimal, localcontext
 from typing import Literal
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -41,7 +41,7 @@ _HOLDINGS: dict[str, tuple[str, ...]] = {
 }
 _MAX_INTEGER_DIGITS = 20
 _MIN_EXPONENT = -40
-_EXACT = Context(prec=400)
+_EXACT = Context(prec=400, rounding=ROUND_DOWN)
 _RATIO = Context(prec=28, rounding=ROUND_UP)
 
 
@@ -58,7 +58,8 @@ class MaximumMargin(metaclass=TypeChecker):
     holding_day : int
         ``holdingDay`` of the record, in business days.
     reference_price : Decimal
-        ``Preço de Referência``. Zero in some instruments of the file.
+        ``Preço de Referência``. Zero in some instruments of the file. It is the price of
+        ``price_factor`` units.
     long_value : Decimal
         ``Margem Teórica Máxima - comprada - phi1``, with B3's sign.
     short_value : Decimal
@@ -68,6 +69,11 @@ class MaximumMargin(metaclass=TypeChecker):
         of fixed income) is ``round_lot``, 20 is ``odd_lot`` (suffix ``F``) and 21, B3's ``BLOCK
         LOT``, is ``block_lot`` (suffixes ``M`` and ``Q``). Required for an equity, without a
         default, and None for a future or an option.
+    price_factor : int
+        Field ``PRIC_FCTR`` (``PricFctr``) of B3's instrument file, ``IN{yymmdd}.zip``: how many
+        units the reference price is quoted for. Required, without a default. One unit is worth
+        ``reference_price / price_factor``, truncated at 400 significant digits when the quotient
+        does not end.
     """
 
     instrument_id: str
@@ -77,6 +83,7 @@ class MaximumMargin(metaclass=TypeChecker):
     long_value: Decimal
     short_value: Decimal
     market: Market | None
+    price_factor: int
 
     def __post_init__(self) -> None:
         """Refuse missing or infinite amounts, and signs that fit no known convention.
@@ -88,7 +95,8 @@ class MaximumMargin(metaclass=TypeChecker):
         ValueError
             If the identification is empty, the holding day negative, an amount not finite or
             with more than 20 integer digits or 40 decimal places, the
-            reference price negative, or ``market`` missing for an equity or given otherwise.
+            reference price negative, ``price_factor`` not positive, or ``market`` missing for an
+            equity or given otherwise.
         TypeError
             If a field is missing or of another type.
         """
@@ -99,6 +107,10 @@ class MaximumMargin(metaclass=TypeChecker):
             message=f"{self.instrument_id}: market is required for an equity, and only for it",
         )
         require(self.holding_day >= 0, message=f"{self.instrument_id}: negative holding_day")
+        require(
+            self.price_factor > 0,
+            message=f"{self.instrument_id}: price_factor must be positive",
+        )
         tuple_amounts = (self.reference_price, self.long_value, self.short_value)
         require(
             all(decimal_amount.is_finite() for decimal_amount in tuple_amounts),
@@ -294,17 +306,14 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     _require_round_lot(margin)
     _require_reference_price(margin)
     _require_within_reference(margin, str_holding=holding)
-    decimal_bought = _floor_difference(
-        decimal_from=margin.reference_price, decimal_take=margin.long_value
-    )
+    decimal_price = _price_of_one_unit(margin)
+    decimal_bought = _floor_difference(decimal_from=decimal_price, decimal_take=margin.long_value)
     dict_amounts = {
         "long": margin.long_value,
         "short": margin.short_value,
         "settled": decimal_bought,
         "unsettled": decimal_bought,
-        "borrowed": _floor_difference(
-            decimal_from=margin.short_value, decimal_take=margin.reference_price
-        ),
+        "borrowed": _floor_difference(decimal_from=margin.short_value, decimal_take=decimal_price),
     }
     return _build(
         margin,
@@ -320,6 +329,9 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
 
     The ``MT`` file has two minimum values, ``phi1`` and ``phi2``; the caller chooses one. The
     result is a fraction, such as ``0.18``, and is not the ``PercDeságio`` of the manual.
+
+    Both amounts are the price of one unit: divide each by the ``PRIC_FCTR`` of the record when
+    it is not 1.
 
     Parameters
     ----------
@@ -466,15 +478,16 @@ def _require_within_reference(cls_margin: MaximumMargin, *, str_holding: str) ->
     UncoveredPositionError
         If a bought stock is worth more, or a borrowed one less, than the reference price.
     """
+    decimal_price = _price_of_one_unit(cls_margin)
     dict_beyond = {
-        "settled": cls_margin.long_value > cls_margin.reference_price,
-        "unsettled": cls_margin.long_value > cls_margin.reference_price,
-        "borrowed": cls_margin.short_value < cls_margin.reference_price,
+        "settled": cls_margin.long_value > decimal_price,
+        "unsettled": cls_margin.long_value > decimal_price,
+        "borrowed": cls_margin.short_value < decimal_price,
     }
     if dict_beyond.get(str_holding, False):
         raise UncoveredPositionError(
             f"{cls_margin.instrument_id}: the value in the worst scenario is beyond the reference "
-            f"price of {cls_margin.reference_price}"
+            f"price of {decimal_price} per unit"
         )
 
 
@@ -571,6 +584,24 @@ def _require_in_bounds(tuple_amounts: tuple[Decimal, ...], *, str_who: str) -> N
         message=f"{str_who}: an amount takes at most {_MAX_INTEGER_DIGITS} integer digits and "
         f"{-_MIN_EXPONENT} decimal places",
     )
+
+
+@type_checker
+def _price_of_one_unit(cls_margin: MaximumMargin) -> Decimal:
+    """Return the reference price of one unit, whatever the caller's context.
+
+    Parameters
+    ----------
+    cls_margin : MaximumMargin
+        The record of the instrument.
+
+    Returns
+    -------
+    Decimal
+        ``reference_price / price_factor``, truncated at 400 significant digits.
+    """
+    with localcontext(_EXACT):
+        return cls_margin.reference_price / int(cls_margin.price_factor)
 
 
 @type_checker

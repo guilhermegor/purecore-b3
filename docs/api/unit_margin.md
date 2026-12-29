@@ -22,10 +22,14 @@ ele nunca vira 0. Um valor com mais de 20 dígitos inteiros ou 40 casas decimais
 | `instrument_id` | identificação do instrumento. O código de negociação **não** é chave |
 | `instrument_class` | não está no arquivo: `future`, `option` ou `equity` (ação, unit, ETF, BDR) |
 | `holding_day` | `holdingDay` |
-| `reference_price` | preço de referência |
+| `reference_price` | preço de referência, cotado para `price_factor` unidades |
 | `long_value` | margem teórica máxima, comprada, `phi1` |
 | `short_value` | margem teórica máxima, vendida, `phi1` |
 | `market` | não está no arquivo: mercado do registro, no cadastro de instrumentos. Obrigatório para ação (`round_lot`, `odd_lot` ou `block_lot`); `None` para futuro e opção. **Não há padrão** |
+| `price_factor` | não está no arquivo: campo `PRIC_FCTR` do cadastro de instrumentos (`IN`). **Não há padrão** |
+
+O preço de uma unidade é `reference_price / price_factor`. Quando a divisão não termina, o quociente é
+truncado em 400 dígitos, sem depender do contexto decimal de quem chama.
 
 | `market` | Código de mercado da B3 | Sufixo |
 |---|---|---|
@@ -94,6 +98,7 @@ bova11 = MaximumMargin(
     long_value=Decimal("135.0458"),
     short_value=Decimal("194.3342"),
     market="round_lot",
+    price_factor=1,
 )
 
 print(calculate_required_margin(bova11, holding="borrowed").amount)  # 194.3342
@@ -119,4 +124,5 @@ liquidada e compra não liquidada sem recurso. Numa opção, `long_value` difere
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
 Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
-não vale nada como garantia.
+não vale nada como garantia. Os dois valores são o preço de **uma** unidade: divida pelo `PRIC_FCTR` quando
+ele não for 1.

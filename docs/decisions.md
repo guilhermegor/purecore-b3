@@ -308,7 +308,8 @@ referência, e a tomada em empréstimo com `short_value` abaixo dele. Antes o re
 21 do cadastro (sufixos `M` e `Q`) trazem as margens do código principal (425 de 425 e 2.532 de 2.532), mas um
 preço de referência próprio, que não anda entre as sessões. Exemplo: `TECK11` tem referência 131,20 e
 `TECK11Q`, com as mesmas margens, tem 50,00. Das linhas além da referência, 471 são desses códigos; as outras
-9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`).
+9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`), quase
+todos com fator de cotação diferente de 1: veja a seção seguinte.
 
 **O mercado é informado (dono do pacote, 28/12/2026):** a mesma referência velha pode ficar **dentro** da faixa,
 e aí nada a denuncia: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. Por
@@ -371,6 +372,20 @@ Entre as compradas, cinco são americanas, e o simulador respondeu 0 para as cin
 
 **Limites:** o simulador não tem como receber "exercida"; **o exercício no mesmo dia não foi testado**, e o
 vencimento mais próximo foi 30/12; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
+
+### O preço de referência é de `PRIC_FCTR` unidades
+
+**Escolha:** o registro exige `price_factor`, sem padrão, e a perda usa `reference_price / price_factor`.
+
+**Fonte:** campo `PRIC_FCTR` (`PricFctr`) do [cadastro de instrumentos de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip). Não encontramos um
+documento que liste os valores possíveis, então qualquer inteiro positivo é aceito. No arquivo aparecem 1, 10,
+100 e 1000.
+
+**Evidência**, [`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), prazo 2: 7 ações do mercado principal têm fator diferente de 1, e sem a divisão a
+perda saía errada sem aviso. `IBOV11`, fator 100: referência 166.987,43, ou 1.669,87 por unidade, com o pior
+cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 164,75 e 237,08.
+
+**Conta:** o quociente é truncado em 400 dígitos quando não termina.
 
 ### Zero em um lado só
 

@@ -39,6 +39,7 @@ def _row_of(tuple_row: tuple[InstrumentClass, str, str, str]) -> MaximumMargin:
         long_value=Decimal(str_long),
         short_value=Decimal(str_short),
         market="round_lot" if str_class == "equity" else None,
+        price_factor=1,
     )
 
 
@@ -338,6 +339,7 @@ def test_empty_field_is_not_zero() -> None:
             long_value=None,
             short_value=Decimal(1),
             market="round_lot",
+            price_factor=1,
         )
 
 
@@ -601,6 +603,52 @@ def test_purchase_price_outside_the_bounds_is_refused() -> None:
             purchase_price=Decimal("1E-1000399"),
             sale_covered_by_liquidity=True,
         )
+
+
+_IBOV11 = ("equity", "166987.43", "1369.2969", "1970.4516")
+
+
+@pytest.mark.parametrize(
+    ("str_holding", "str_expected"), [("settled", "300.5774"), ("borrowed", "300.5773")]
+)
+def test_loss_of_a_price_quoted_per_hundred(*, str_holding: Holding, str_expected: str) -> None:
+    """``IBOV11`` of 23/12/2026 has a quotation factor of 100.
+
+    Parameters
+    ----------
+    str_holding : Holding
+        Kind of position.
+    str_expected : str
+        Loss per unit.
+    """
+    cls_margin = replace(_row_of(_IBOV11), price_factor=100)
+
+    result = calculate_worst_scenario_loss(cls_margin, holding=str_holding)
+
+    assert result.amount == Decimal(str_expected)
+
+
+def test_quotient_does_not_follow_the_context_of_the_caller() -> None:
+    """Divide the reference price under the package's own context."""
+    cls_margin = replace(_row_of(_IBOV11), price_factor=100)
+
+    with localcontext(prec=3):
+        result = calculate_worst_scenario_loss(cls_margin, holding="settled")
+
+    assert result.amount == Decimal("300.5774")
+
+
+@pytest.mark.parametrize("int_factor", [0, -1])
+def test_price_factor_must_be_positive(*, int_factor: int) -> None:
+    """Refuse a factor that cannot divide a price.
+
+    Parameters
+    ----------
+    int_factor : int
+        Quotation factor.
+    """
+    with pytest.raises(ValueError, match="price_factor"):
+        replace(_row_of(_BOVA11), price_factor=int_factor)
 
 
 def test_loss_of_a_long_option_raises() -> None:
