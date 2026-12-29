@@ -1,0 +1,926 @@
+"""Stocks, forwards and securities lending of one customer.
+
+Each position says what it delivers, receives and pays. The positions of one asset are closed
+together. Days count from D+1 as ``1``.
+
+A spot trade whose collateral the broker posts is left out of the customer's portfolio.
+
+References
+----------
+.. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 1.2.1,
+   p. 12-13, 7.4.2.2, p. 263-279, 7.4.2.4, p. 281-294, 7.4.2.6, p. 300-312, and 7.6.7, p. 341.
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=305
+
+   ``docs/method.md`` has the literal quote and the link of each rule.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+import numpy as np
+from numpy.typing import NDArray
+
+from purecore_b3._internal.closeout.assets import (
+    Movement,
+    close_asset,
+    find_borrowed_return_day,
+    find_forward_purchase_day,
+    find_lent_return_day,
+    find_trades,
+    measure_forward_shortfall,
+)
+from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.validation import require, require_amount, validate_fields
+from purecore_b3.errors import UncoveredPositionError
+from purecore_b3.portfolio import Scenarios
+
+
+_INT_LARGEST_QUANTITY = 10**15
+
+
+@dataclass(frozen=True, kw_only=True)
+class Asset(metaclass=TypeChecker):
+    """A stock, or a share of a fixed income ETF, that positions deliver or receive.
+
+    Attributes
+    ----------
+    symbol : str
+        Trading code, such as ``PETR4``.
+    risk_factor : str
+        The scenario of its price.
+    settlement_days : int
+        Settlement days of a spot trade: ``2`` for stocks and ``1`` for fixed income ETF shares.
+    daily_liquidity_limit : Decimal
+        Units that can be traded on one day. A fraction of a unit is dropped.
+    independent : bool
+        Whether B3 marks the factor of its price as independent, as in
+        :attr:`~purecore_b3.portfolio.Future.independent_factors`. There is no default. A
+        declared factor needs an entry in :attr:`~purecore_b3.portfolio.Scenarios.envelopes`.
+    independent_set : str | None
+        Label of the independent set of factors it belongs to, as in
+        :attr:`~purecore_b3.portfolio.Future.independent_set`. ``None`` states there is none;
+        there is no default.
+    """
+
+    symbol: str
+    risk_factor: str
+    settlement_days: int
+    daily_liquidity_limit: Decimal
+    independent: bool
+    independent_set: str | None
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        validate_fields(self)
+        require_amount(self.daily_liquidity_limit, name=f"{self.symbol}: daily_liquidity_limit")
+        require(
+            self.settlement_days in {1, 2},
+            message=f"{self.symbol}: settlement_days must be 1 or 2",
+        )
+        require(
+            self.independent_set is None
+            or (self.independent_set == self.independent_set.strip() != ""),
+            message=f"{self.symbol}: independent_set cannot be blank or have surrounding spaces",
+        )
+
+
+@dataclass(frozen=True)
+class _Projection(metaclass=TypeChecker):
+    """What one position brings to the closeout of its asset.
+
+    Attributes
+    ----------
+    movements : tuple[Movement, ...]
+        Settlements of the asset.
+    cash : tuple[tuple[int, float], ...]
+        Day and amount of what settles in money only.
+    forwards : tuple[tuple[int, float, str], ...]
+        Quantity, price and interest factor of each sale that a forward purchase closes.
+    """
+
+    movements: tuple[Movement, ...] = ()
+    cash: tuple[tuple[int, float], ...] = ()
+    forwards: tuple[tuple[int, float, str], ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpotTrade(metaclass=TypeChecker):
+    """A trade in the spot market, or a delivery failure position.
+
+    A purchase that has settled requires no margin and takes part in nothing: the stock it
+    brought covers no other position unless a sale is marked as covered.
+
+    Attributes
+    ----------
+    asset : Asset
+        What was traded.
+    quantity : int
+        Units, positive when bought and negative when sold.
+    settled : bool
+        Whether the trade has already settled. There is no default.
+    settlement_day : int | None
+        Day it settles, from ``1`` to the settlement days. Required when not settled.
+    price : Decimal | None
+        Reais per unit. Required when not settled.
+    covered : bool
+        Whether a sale has the asset set aside for it.
+    """
+
+    asset: Asset
+    quantity: int
+    settled: bool
+    settlement_day: int | None = None
+    price: Decimal | None = None
+    covered: bool = False
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type, a missing term or a term out of range."""
+        validate_fields(self)
+        _require_quantity(self.quantity, str_symbol=self.asset.symbol)
+        require(
+            not self.covered or self.quantity < 0,
+            message=f"{self.asset.symbol}: only a sale can be covered",
+        )
+        if not self.settled:
+            _find_terms(self)
+
+    @property
+    def settles_first_day(self) -> bool:
+        """Whether it settles on D+1.
+
+        Returns
+        -------
+        bool
+            It does.
+        """
+        return not self.settled and self.settlement_day == 1
+
+    def project(self, *, horizon: int) -> _Projection:
+        """Return what the trade brings to the closeout.
+
+        Parameters
+        ----------
+        horizon : int
+            Last day of the closeout.
+
+        Returns
+        -------
+        _Projection
+            Nothing when it has settled.
+        """
+        if self.settled:
+            return _Projection()
+        return _project_open_trade(self)
+
+
+@type_checker
+def _require_quantity(int_quantity: int, *, str_symbol: str) -> None:
+    """Refuse a quantity of zero, or too large to add up exactly.
+
+    Parameters
+    ----------
+    int_quantity : int
+        Units.
+    str_symbol : str
+        The asset, for the message.
+    """
+    require(
+        0 < abs(int_quantity) <= _INT_LARGEST_QUANTITY,
+        message=f"{str_symbol}: quantity cannot be zero or above 10**15",
+    )
+
+
+@type_checker
+def _find_terms(cls_trade: SpotTrade) -> tuple[int, float]:
+    """Return when and at what price a trade not settled settles.
+
+    Parameters
+    ----------
+    cls_trade : SpotTrade
+        The trade.
+
+    Returns
+    -------
+    tuple[int, float]
+        Settlement day, and reais per unit.
+
+    Raises
+    ------
+    ValueError
+        If either is missing or out of range.
+    """
+    int_day = cls_trade.settlement_day
+    decimal_price = cls_trade.price
+    str_symbol = cls_trade.asset.symbol
+    if int_day is None or decimal_price is None:
+        raise ValueError(f"{str_symbol}: a trade not settled needs settlement_day and price")
+    require_amount(decimal_price, name=f"{str_symbol}: price")
+    require(
+        0 < int_day <= cls_trade.asset.settlement_days,
+        message=f"{str_symbol}: settlement_day is from 1 to the settlement days",
+    )
+    return int_day, float(decimal_price)
+
+
+@type_checker
+def _project_open_trade(cls_trade: SpotTrade) -> _Projection:
+    """Return what a trade not settled brings to the closeout.
+
+    Parameters
+    ----------
+    cls_trade : SpotTrade
+        The trade.
+
+    Returns
+    -------
+    _Projection
+        A covered sale is money only: its cover delivers.
+    """
+    int_day, float_price = _find_terms(cls_trade)
+    if cls_trade.covered:
+        return _Projection(cash=((int_day, -cls_trade.quantity * float_price),))
+    return _Projection(
+        movements=(Movement(day=int_day, quantity=cls_trade.quantity, price=float_price),)
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Forward(metaclass=TypeChecker):
+    """A forward in the stock market.
+
+    Attributes
+    ----------
+    asset : Asset
+        What is traded.
+    quantity : int
+        Units, positive when bought and negative when sold.
+    price : Decimal
+        Reais per unit, paid at maturity.
+    maturity : int
+        Days to maturity.
+    covered : bool
+        Whether a sale has the asset set aside for it.
+    interest_factor : str | None
+        The scenario of ``1 + i`` up to the maturity. Required by an uncovered sale that matures
+        after the closeout.
+    """
+
+    asset: Asset
+    quantity: int
+    price: Decimal
+    maturity: int
+    covered: bool = False
+    interest_factor: str | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        validate_fields(self)
+        _require_quantity(self.quantity, str_symbol=self.asset.symbol)
+        require_amount(self.price, name=f"{self.asset.symbol}: price")
+        require(self.maturity > 0, message=f"{self.asset.symbol}: maturity must be positive")
+        require(
+            not self.covered or self.quantity < 0,
+            message=f"{self.asset.symbol}: only a sale can be covered",
+        )
+
+    @property
+    def settles_first_day(self) -> bool:
+        """Whether it settles on D+1.
+
+        Returns
+        -------
+        bool
+            It does.
+        """
+        return self.maturity == 1
+
+    def project(self, *, horizon: int) -> _Projection:
+        """Return what the forward brings to the closeout.
+
+        Parameters
+        ----------
+        horizon : int
+            Last day of the closeout.
+
+        Returns
+        -------
+        _Projection
+            A purchase settles early, on D+4 at the latest.
+
+        Raises
+        ------
+        ValueError
+            If a long uncovered sale has no interest factor.
+        """
+        if self.quantity > 0:
+            return _Projection(
+                movements=(
+                    Movement(
+                        day=find_forward_purchase_day(maturity=self.maturity),
+                        quantity=self.quantity,
+                        price=float(self.price),
+                    ),
+                )
+            )
+        return _project_forward_sale(self, int_horizon=horizon)
+
+
+@type_checker
+def _project_forward_sale(cls_forward: Forward, *, int_horizon: int) -> _Projection:
+    """Return what a sold forward brings to the closeout.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The sale.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        A covered sale that matures after the closeout brings nothing.
+    """
+    if cls_forward.covered:
+        return _project_covered_sale(cls_forward, int_horizon=int_horizon)
+    return _project_open_sale(cls_forward, int_horizon=int_horizon)
+
+
+@type_checker
+def _project_open_sale(cls_forward: Forward, *, int_horizon: int) -> _Projection:
+    """Return what an uncovered forward sale brings to the closeout.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The sale.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        A delivery at maturity, or a sale that a forward purchase closes.
+    """
+    if cls_forward.maturity <= int_horizon:
+        return _Projection(
+            movements=(
+                Movement(
+                    day=cls_forward.maturity,
+                    quantity=cls_forward.quantity,
+                    price=float(cls_forward.price),
+                ),
+            )
+        )
+    return _project_long_sale(cls_forward)
+
+
+@type_checker
+def _project_covered_sale(cls_forward: Forward, *, int_horizon: int) -> _Projection:
+    """Return the money of a covered forward sale.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The sale.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        Nothing when it matures after the closeout.
+    """
+    if cls_forward.maturity > int_horizon:
+        return _Projection()
+    float_amount = -cls_forward.quantity * float(cls_forward.price)
+    return _Projection(cash=((cls_forward.maturity, float_amount),))
+
+
+@type_checker
+def _project_long_sale(cls_forward: Forward) -> _Projection:
+    """Return an uncovered forward sale that a forward purchase closes.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The sale.
+
+    Returns
+    -------
+    _Projection
+        Its quantity, price and interest factor.
+    """
+    str_factor = cls_forward.interest_factor
+    if str_factor is None:
+        raise ValueError(
+            f"{cls_forward.asset.symbol}: a forward sale this long needs interest_factor"
+        )
+    return _Projection(forwards=((-cls_forward.quantity, float(cls_forward.price), str_factor),))
+
+
+@dataclass(frozen=True, kw_only=True)
+class Loan(metaclass=TypeChecker):
+    """A securities lending contract.
+
+    Corporate events of a borrowed asset cannot be informed, and the package cannot notice them:
+    the borrower pays them, so the margin comes out below B3's (Manual, section 7.4.2.4, p. 294).
+
+    Attributes
+    ----------
+    asset : Asset
+        What is lent.
+    quantity : int
+        Units, positive when the holder lent them and negative when the holder borrowed them.
+    maturity : int
+        Days to maturity.
+    grace : int | None
+        Days to the end of the grace period, ``0`` when it has ended, and ``None`` when the
+        lender cannot recall the asset. There is no default.
+    covered : bool
+        Whether a borrowed asset has its return set aside.
+    to_collateral : bool
+        Whether a lent asset returns straight into a collateral portfolio, which is not covered.
+    """
+
+    asset: Asset
+    quantity: int
+    maturity: int
+    grace: int | None
+    covered: bool = False
+    to_collateral: bool = False
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        validate_fields(self)
+        _require_quantity(self.quantity, str_symbol=self.asset.symbol)
+        require(self.maturity > 0, message=f"{self.asset.symbol}: maturity must be positive")
+        require(
+            self.grace is None or self.grace >= 0,
+            message=f"{self.asset.symbol}: grace cannot be negative",
+        )
+        require(
+            not self.covered or self.quantity < 0,
+            message=f"{self.asset.symbol}: only a borrowed asset can be covered",
+        )
+
+    @property
+    def settles_first_day(self) -> bool:
+        """Whether it settles on D+1.
+
+        Returns
+        -------
+        bool
+            It does.
+        """
+        return self.maturity == 1
+
+    def project(self, *, horizon: int) -> _Projection:
+        """Return what the loan brings to the closeout.
+
+        Parameters
+        ----------
+        horizon : int
+            Last day of the closeout.
+
+        Returns
+        -------
+        _Projection
+            The return of the asset, when it is of use.
+        """
+        if self.quantity > 0:
+            return _project_lent(self, int_horizon=horizon)
+        return _project_borrowed(self, int_horizon=horizon)
+
+
+@type_checker
+def _project_lent(cls_loan: Loan, *, int_horizon: int) -> _Projection:
+    """Return when a lent asset comes back.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        The loan.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        Nothing when it comes back too late.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it returns into a collateral portfolio.
+    """
+    if cls_loan.to_collateral:
+        raise UncoveredPositionError(
+            f"{cls_loan.asset.symbol}: a loan that returns into a collateral portfolio "
+            "is not covered"
+        )
+    int_day = find_lent_return_day(
+        maturity=cls_loan.maturity,
+        grace=cls_loan.grace,
+        lag=cls_loan.asset.settlement_days,
+        horizon=int_horizon,
+    )
+    return _receive(int_day, int_quantity=cls_loan.quantity)
+
+
+@type_checker
+def _receive(int_day: int | None, *, int_quantity: int) -> _Projection:
+    """Return a receipt with no money, or nothing when it has no day.
+
+    Parameters
+    ----------
+    int_day : int | None
+        Day of the receipt.
+    int_quantity : int
+        Units.
+
+    Returns
+    -------
+    _Projection
+        The receipt.
+    """
+    if int_day is None:
+        return _Projection()
+    return _Projection(movements=(Movement(day=int_day, quantity=int_quantity),))
+
+
+@type_checker
+def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
+    """Return when a borrowed asset is due.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        The loan.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        Nothing when it is covered.
+    """
+    if cls_loan.covered:
+        return _Projection()
+    int_day = find_borrowed_return_day(
+        maturity=cls_loan.maturity,
+        grace=cls_loan.grace,
+        lag=cls_loan.asset.settlement_days,
+        horizon=int_horizon,
+    )
+    return _Projection(
+        movements=(Movement(day=int_day, quantity=cls_loan.quantity, borrowed=True),)
+    )
+
+
+AssetPosition = SpotTrade | Forward | Loan
+
+
+@type_checker
+def _close_positions(
+    positions: Sequence[AssetPosition],
+    *,
+    scenarios: Scenarios,
+    prices: NDArray[np.float64],
+) -> NDArray[np.float64]:
+    """Return the cash of closing the positions of one asset together.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        Positions of one asset, at least one.
+    scenarios : Scenarios
+        The scenarios, with the interest factors.
+    prices : NDArray[np.float64]
+        Price of the asset in this portfolio: a row per scenario, and a column per day from today.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais: a row per scenario, and a column per day from D+1.
+
+    Raises
+    ------
+    ValueError
+        If a scenario is missing, a level is not positive or a settlement is after the last day.
+    UncoveredPositionError
+        If the closeout needs a rule this version does not have.
+    """
+    cls_asset = positions[0].asset
+    arr_prices = prices
+    list_projections = [
+        cls_position.project(horizon=scenarios.horizon) for cls_position in positions
+    ]
+    int_limit = int(cls_asset.daily_liquidity_limit)
+    arr_flows = close_asset(
+        [cls_item for cls_group in list_projections for cls_item in cls_group.movements],
+        prices=arr_prices,
+        lag=cls_asset.settlement_days,
+        daily_limit=int_limit,
+        cash=[tuple_item for cls_group in list_projections for tuple_item in cls_group.cash],
+    )
+    for int_quantity, float_price, str_factor in [
+        tuple_item for cls_group in list_projections for tuple_item in cls_group.forwards
+    ]:
+        arr_factor = _find_levels(str_factor, cls_scenarios=scenarios, cls_asset=cls_asset)
+        arr_flows += measure_forward_shortfall(
+            prices=arr_prices,
+            quantity=int_quantity,
+            price=float_price,
+            factor=arr_factor[:, 2],
+            daily_limit=int_limit,
+        )
+        int_limit -= int_quantity
+    return arr_flows
+
+
+@type_checker
+def _close_assets(
+    positions: Sequence[AssetPosition], *, scenarios: Scenarios
+) -> dict[str, NDArray[np.float64]]:
+    """Return the flows of every asset of one portfolio.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The positions this portfolio keeps.
+    scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        Flows by symbol.
+    """
+    dict_kept: dict[str, list[AssetPosition]] = {}
+    for cls_position in positions:
+        dict_kept.setdefault(cls_position.asset.symbol, []).append(cls_position)
+    dict_prices = _price_assets(dict_kept, scenarios=scenarios)
+    return {
+        str_symbol: _close_positions(
+            list_kept, scenarios=scenarios, prices=dict_prices[str_symbol]
+        )
+        for str_symbol, list_kept in dict_kept.items()
+    }
+
+
+@type_checker
+def _price_assets(
+    dict_kept: dict[str, list[AssetPosition]], *, scenarios: Scenarios
+) -> dict[str, NDArray[np.float64]]:
+    """Return the price of each asset, at the envelope for the independent ones.
+
+    Parameters
+    ----------
+    dict_kept : dict[str, list[AssetPosition]]
+        Positions of the portfolio by symbol.
+    scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    dict[str, NDArray[np.float64]]
+        A row per scenario, and a column per day from today.
+    """
+    dict_prices = {
+        str_symbol: _find_levels(
+            list_kept[0].asset.risk_factor,
+            cls_scenarios=scenarios,
+            cls_asset=list_kept[0].asset,
+        )
+        for str_symbol, list_kept in dict_kept.items()
+    }
+    dict_sold: dict[str, list[NDArray[np.int64]]] = {}
+    for list_kept in [
+        list_own for list_own in dict_kept.values() if list_own[0].asset.independent
+    ]:
+        _add_sales(list_kept, dict_sold=dict_sold, int_horizon=scenarios.horizon)
+    dict_fixed = {
+        str_factor: _fix_price(str_factor, list_sold=list_sold, scenarios=scenarios)
+        for str_factor, list_sold in dict_sold.items()
+    }
+    dict_prices.update(
+        {
+            str_symbol: dict_fixed[list_kept[0].asset.risk_factor]
+            for str_symbol, list_kept in dict_kept.items()
+            if list_kept[0].asset.independent
+        }
+    )
+    return dict_prices
+
+
+@type_checker
+def _add_sales(
+    positions: Sequence[AssetPosition],
+    *,
+    dict_sold: dict[str, list[NDArray[np.int64]]],
+    int_horizon: int,
+) -> None:
+    """Add what an independent asset sells on each day to its factor.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        Positions of one asset.
+    dict_sold : dict[str, list[NDArray[np.int64]]]
+        Sales by factor, changed in place.
+    int_horizon : int
+        Last day of the closeout.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a forward purchase closes a position of an independent asset.
+    """
+    cls_asset = positions[0].asset
+    list_projections = [cls_position.project(horizon=int_horizon) for cls_position in positions]
+    if any(cls_group.forwards for cls_group in list_projections):
+        raise UncoveredPositionError(
+            f"{cls_asset.symbol}: a forward purchase of an independent asset is not covered"
+        )
+    dict_sold.setdefault(cls_asset.risk_factor, []).append(
+        -find_trades(
+            [cls_item for cls_group in list_projections for cls_item in cls_group.movements],
+            horizon=int_horizon,
+            lag=cls_asset.settlement_days,
+            daily_limit=int(cls_asset.daily_liquidity_limit),
+        )
+    )
+
+
+@type_checker
+def _fix_price(
+    str_factor: str, *, list_sold: Sequence[NDArray[np.int64]], scenarios: Scenarios
+) -> NDArray[np.float64]:
+    """Return the price of an independent factor, equation 7.45.
+
+    The exposure of a spot instrument on a day is what the closeout trades that day, not what is
+    still open: "cujo valor e dado pela quantidade a ser liquidamente comprada (valor negativo de
+    exposicao) ou vendida (valor positivo de exposicao) dos instrumentos, em cada data D+t, de
+    acordo com a estrategia de encerramento do portfolio" (p. 363). A day with no trade has no
+    exposure, so it takes the superior envelope. That also prices the principal of a late
+    borrowed asset, which is our reading: no example shows it.
+
+    Parameters
+    ----------
+    str_factor : str
+        Name of the factor in the scenarios.
+    list_sold : Sequence[NDArray[np.int64]]
+        Units each asset of the factor sells on each day from D+1, negative when bought.
+    scenarios : Scenarios
+        The scenarios, with the envelopes.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Today's level of each scenario, and the same envelope level in all of them from D+1.
+
+    Raises
+    ------
+    ValueError
+        If the factor has no envelope.
+    """
+    require(
+        str_factor in scenarios.envelopes,
+        message=f"{str_factor}: an independent factor needs a scenario and an envelope",
+    )
+    arr_inferior, arr_superior = scenarios.envelopes[str_factor]
+    arr_levels = scenarios.levels[str_factor].copy()
+    arr_levels[:, 1:] = fix_levels(
+        measure_exposure([arr_sold.astype(float) for arr_sold in list_sold]),
+        arr_inferior=arr_inferior,
+        arr_superior=arr_superior,
+    )
+    return arr_levels
+
+
+@type_checker
+def _find_levels(
+    str_factor: str, *, cls_scenarios: Scenarios, cls_asset: Asset
+) -> NDArray[np.float64]:
+    """Return the levels of one risk factor.
+
+    Parameters
+    ----------
+    str_factor : str
+        Name of the scenario.
+    cls_scenarios : Scenarios
+        The scenarios.
+    cls_asset : Asset
+        The asset that needs it, for the message.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario, and a column per day from today.
+    """
+    require(
+        str_factor in cls_scenarios.levels and cls_scenarios.horizon > 1,
+        message=f"{cls_asset.symbol}: no scenario for risk factor {str_factor}, up to D+2 or more",
+    )
+    return cls_scenarios.levels[str_factor]
+
+
+@type_checker
+def _require_usable_loans(positions: Sequence[AssetPosition], *, horizon: int) -> None:
+    """Refuse a lent asset that only helps a loan due after the closeout.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The whole portfolio.
+    horizon : int
+        Last day of the closeout.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If such a pair is in the portfolio.
+    """
+    list_late = [
+        cls_item
+        for cls_item in positions
+        if isinstance(cls_item, Loan) and cls_item.maturity > horizon
+    ]
+    dict_due = {
+        cls_item.asset.symbol: cls_item.maturity
+        for cls_item in sorted(list_late, key=lambda cls_loan: cls_loan.maturity)
+        if _is_due_at_the_end(cls_item, int_horizon=horizon)
+    }
+    list_symbols = [
+        cls_item.asset.symbol
+        for cls_item in list_late
+        if _is_ignored(cls_item, int_horizon=horizon)
+        and cls_item.maturity <= dict_due.get(cls_item.asset.symbol, 0)
+    ]
+    if list_symbols:
+        raise UncoveredPositionError(
+            f"{list_symbols[0]}: a lent asset that returns after the closeout, for a loan due "
+            "after it, is not covered"
+        )
+
+
+@type_checker
+def _is_due_at_the_end(cls_loan: Loan, *, int_horizon: int) -> bool:
+    """Return whether an uncovered borrowed asset is only due on the last day.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        A loan that matures after the closeout.
+    int_horizon : int
+        Last day.
+
+    Returns
+    -------
+    bool
+        It is.
+    """
+    return (
+        cls_loan.quantity < 0
+        and not cls_loan.covered
+        and find_borrowed_return_day(
+            maturity=cls_loan.maturity,
+            grace=cls_loan.grace,
+            lag=cls_loan.asset.settlement_days,
+            horizon=int_horizon,
+        )
+        == int_horizon
+    )
+
+
+@type_checker
+def _is_ignored(cls_loan: Loan, *, int_horizon: int) -> bool:
+    """Return whether a lent asset does not come back within the closeout.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        A loan that matures after the closeout.
+    int_horizon : int
+        Last day.
+
+    Returns
+    -------
+    bool
+        It does not.
+    """
+    return (
+        cls_loan.quantity > 0
+        and find_lent_return_day(
+            maturity=cls_loan.maturity,
+            grace=cls_loan.grace,
+            lag=cls_loan.asset.settlement_days,
+            horizon=int_horizon,
+        )
+        is None
+    )
