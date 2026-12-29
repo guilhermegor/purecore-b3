@@ -39,6 +39,8 @@ _HOLDINGS: dict[str, tuple[str, ...]] = {
     "option": ("long", "short"),
     "equity": ("settled", "unsettled", "borrowed"),
 }
+_MAX_INTEGER_DIGITS = 20
+_MIN_EXPONENT = -40
 _EXACT = Context(prec=400)
 _RATIO = Context(prec=28, rounding=ROUND_UP)
 
@@ -84,7 +86,8 @@ class MaximumMargin(metaclass=TypeChecker):
         UncoveredPositionError
             If the signs do not fit the class of the instrument.
         ValueError
-            If the identification is empty, the holding day negative, an amount not finite, the
+            If the identification is empty, the holding day negative, an amount not finite or
+            with more than 20 integer digits or 40 decimal places, the
             reference price negative, or ``market`` missing for an equity or given otherwise.
         TypeError
             If a field is missing or of another type.
@@ -101,6 +104,7 @@ class MaximumMargin(metaclass=TypeChecker):
             all(decimal_amount.is_finite() for decimal_amount in tuple_amounts),
             message=f"{self.instrument_id}: every amount must be a finite number",
         )
+        _require_in_bounds(tuple_amounts, str_who=self.instrument_id)
         require(
             self.reference_price >= 0,
             message=f"{self.instrument_id}: reference_price cannot be negative",
@@ -196,7 +200,8 @@ def calculate_required_margin(
         the column of the side held in a future is 0.
     ValueError
         If ``purchase_price`` or ``sale_covered_by_liquidity`` is missing for an unsettled
-        purchase, given for another holding, or the price is not positive and finite.
+        purchase, given for another holding, or the price is not positive and finite, or has more
+        than 20 integer digits or 40 decimal places.
 
     References
     ----------
@@ -214,6 +219,9 @@ def calculate_required_margin(
     require(
         purchase_price is None or (purchase_price.is_finite() and purchase_price > 0),
         message="purchase_price must be positive and finite",
+    )
+    _require_in_bounds(
+        () if purchase_price is None else (purchase_price,), str_who=margin.instrument_id
     )
     require(
         (sale_covered_by_liquidity is not None) == (holding == "unsettled"),
@@ -331,7 +339,8 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
     UncoveredPositionError
         If the price is zero, where the haircut is undefined, or below the minimum value.
     ValueError
-        If an amount is not finite or is negative.
+        If an amount is not finite, is negative, or has more than 20 integer digits or 40
+        decimal places.
 
     References
     ----------
@@ -346,6 +355,7 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
         min(reference_price, minimum_value) >= 0,
         message="reference_price and minimum_value cannot be negative",
     )
+    _require_in_bounds((reference_price, minimum_value), str_who="haircut")
     if reference_price == 0 or minimum_value > reference_price:
         raise UncoveredPositionError(
             f"no haircut for a reference price of {reference_price} and a minimum value of "
@@ -536,6 +546,31 @@ def _require_reference_price(cls_margin: MaximumMargin) -> None:
         raise UncoveredPositionError(
             f"{cls_margin.instrument_id}: the loss is undefined with a reference price of zero"
         )
+
+
+@type_checker
+def _require_in_bounds(tuple_amounts: tuple[Decimal, ...], *, str_who: str) -> None:
+    """Refuse an amount so large or so fine that a subtraction could round it.
+
+    B3's layout gives at most 14 integer digits and 7 decimal places. The bounds leave a wide
+    margin, also for an average price the caller computed, and keep every difference exact.
+
+    Parameters
+    ----------
+    tuple_amounts : tuple[Decimal, ...]
+        Finite amounts.
+    str_who : str
+        What the amounts belong to, for the message.
+    """
+    require(
+        all(
+            decimal_amount.adjusted() < _MAX_INTEGER_DIGITS
+            and int(decimal_amount.as_tuple().exponent) >= _MIN_EXPONENT
+            for decimal_amount in tuple_amounts
+        ),
+        message=f"{str_who}: an amount takes at most {_MAX_INTEGER_DIGITS} integer digits and "
+        f"{-_MIN_EXPONENT} decimal places",
+    )
 
 
 @type_checker

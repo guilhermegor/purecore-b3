@@ -319,6 +319,22 @@ atualizado em 02/04/2026). No cadastro de 23/12/2026 o mercado 21 tem 2.821 cód
 `Q` e **79 com `R`, que o FAQ não explica**. Eles entram em `block_lot` pelo código de mercado, não pelo sufixo.
 Foi descartado deduzir o mercado do código de negociação, que o pacote não recebe.
 
+### Prêmio de opção comprada e ainda não liquidada
+
+**Escolha:** a margem requerida de uma opção comprada é 0, com o prêmio pago ou não, e a função não pergunta.
+
+**O documento:** o Manual descreve o encerramento da posição titular como uma venda da mesma opção, com o
+prêmio dessa venda como saldo positivo ([Manual, seção 7.4.2.1 (b), p. 257](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257)). Ele não fala do
+prêmio da compra original ainda a pagar.
+
+**Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
+recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
+`PETRA6`, no mesmo envio, pede 1.800,20. Nas ações, o preço informado muda o resultado; nas opções, não muda.
+
+**Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
+resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
+levantaria erro.
+
 ### Opção comprada que pode ser exercida dentro do encerramento
 
 **Os dois casos:** a opção americana, exercível em qualquer dia, e a europeia que vence em 10 pregões ou menos.
@@ -413,7 +429,8 @@ chamador ver. Um recurso que cobre só uma parte também fica de fora.
 ### Deságio: `1 − valor mínimo / preço de referência`
 
 **Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. A diferença
-`preço − valor mínimo` é exata, e só a divisão arredonda: 28 dígitos significativos, **para cima**
+`preço − valor mínimo` é exata, porque um valor com mais de 20 dígitos inteiros ou 40 casas é recusado
+(o layout do arquivo tem no máximo 14 e 7), e só a divisão arredonda: 28 dígitos significativos, **para cima**
 (`ROUND_UP`). Uma dízima, como preço 3 e valor 2,99, sai arredondada.
 
 **Por que não truncar:** a regra de truncar vale para valores em reais, para não inflar um número. O deságio
@@ -450,9 +467,9 @@ um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta 
 conta com a margem requerida, que é 0, e a perda dela, que o arquivo não traz, nunca entra como zero em uma
 soma de perdas, porque o pacote não soma perdas.
 
-**Posição sem margem por unidade:** a chamada inteira levanta `UncoveredPositionError`, com o nome de todas.
-Foi descartado o total parcial, com as posições de fora em uma lista: quem lê só o total veria um número menor
-sem saber. Uma recusa da margem por unidade nunca vira uma parcela que falta.
+**Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro; o total cobre só as
+linhas listadas. Quem usa decide o que fazer com um contrato que a B3 não cobre. Foi descartado levantar erro,
+que jogaria fora o total das outras posições. Um erro das regras continua levantando erro.
 
 **Entradas que se contradizem:** um instrumento com margem de `long` ou `short` e também de ação levanta
 `ValueError`. Duas posições iguais são dois lotes, e somam.

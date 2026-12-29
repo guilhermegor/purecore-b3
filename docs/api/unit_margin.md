@@ -15,7 +15,7 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ## `MaximumMargin`
 
 Um instrumento em um prazo (`holdingDay`). Importe de `purecore_b3`. Um campo vazio levanta `TypeError`:
-ele nunca vira 0.
+ele nunca vira 0. Um valor com mais de 20 dígitos inteiros ou 40 casas decimais levanta `ValueError`.
 
 | Campo | No arquivo `MT` |
 |-------|-----------------|

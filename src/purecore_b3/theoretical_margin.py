@@ -25,7 +25,6 @@ from decimal import Context, Decimal, localcontext
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
-from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.unit_margin import Holding, UnitMargin
 
 
@@ -98,17 +97,32 @@ class GrossTheoreticalMargin(metaclass=TypeChecker):
     Attributes
     ----------
     total : Decimal
-        Sum of the ``amount`` of the lines.
+        Sum of the ``amount`` of the lines. When ``is_partial`` is true it covers only those
+        lines: the positions in ``missing`` are not in it.
     lines : tuple[MarginLine, ...]
-        One per position, in the order given.
+        One per position that has a margin per unit, in the order given.
+    missing : tuple[MarginPosition, ...]
+        Positions without a margin per unit. They are not counted as zero.
     """
 
     total: Decimal
     lines: tuple[MarginLine, ...]
+    missing: tuple[MarginPosition, ...]
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type."""
         validate_fields(self)
+
+    @property
+    def is_partial(self) -> bool:
+        """Whether the total leaves a position out.
+
+        Returns
+        -------
+        bool
+            True when ``missing`` is not empty; ``total`` then covers only ``lines``.
+        """
+        return bool(self.missing)
 
 
 @type_checker
@@ -121,8 +135,9 @@ def calculate_theoretical_margin(
     """Return the required margin of each position alone, and the sum.
 
     The result is a reference for a margin call, for a sanity check only. It is not B3's margin
-    of the portfolio (``CORE0``): B3 can ask less, or more for a large position. Every position
-    is in the total; one without a margin per unit stops the whole call.
+    of the portfolio (``CORE0``): B3 can ask less, or more for a large position. A position
+    without a margin per unit is listed in ``missing`` and is not in the total, which then
+    covers only ``lines``: read ``is_partial`` with ``total``.
 
     The default of 2 business days is a choice of this package for a sanity check, not a rule
     published by B3. A longer holding period changes the number.
@@ -141,14 +156,11 @@ def calculate_theoretical_margin(
     Returns
     -------
     GrossTheoreticalMargin
-        One line per position, and the total.
+        One line per position with a margin per unit, the missing positions and the total. An
+        empty list of positions gives a total of 0.
 
     Raises
     ------
-    UncoveredPositionError
-        If a position has no margin per unit, for instance because
-        :func:`~purecore_b3.unit_margin.calculate_required_margin` refused it. Every such
-        position is named, and no partial total is returned.
     ValueError
         If a margin per unit is of another measure or repeated, one instrument has margins of a
         future or option and of a stock, or a position has a margin per unit only for another
@@ -170,47 +182,15 @@ def calculate_theoretical_margin(
     )
     tuple_lines = tuple(
         _multiply(cls_position, cls_margin=cls_margin)
-        for cls_position, cls_margin in _require_every_margin(tuple_found)
+        for cls_position, cls_margin in tuple_found
+        if cls_margin is not None
     )
     with localcontext(_EXACT):
         decimal_total = sum((cls_line.amount for cls_line in tuple_lines), start=Decimal(0))
-    return GrossTheoreticalMargin(total=decimal_total, lines=tuple_lines)
-
-
-@type_checker
-def _require_every_margin(
-    tuple_found: tuple[tuple[MarginPosition, UnitMargin | None], ...],
-) -> tuple[tuple[MarginPosition, UnitMargin], ...]:
-    """Refuse the whole sum when a position has no margin per unit.
-
-    Parameters
-    ----------
-    tuple_found : tuple[tuple[MarginPosition, UnitMargin | None], ...]
-        Each position with the margin found for it.
-
-    Returns
-    -------
-    tuple[tuple[MarginPosition, UnitMargin], ...]
-        The same pairs, all with a margin.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If any position has none.
-    """
-    list_names = [
-        f"{cls_position.instrument_id} {cls_position.holding}"
-        for cls_position, cls_margin in tuple_found
-        if cls_margin is None
-    ]
-    if list_names:
-        raise UncoveredPositionError(
-            f"no margin per unit for {', '.join(list_names)}; no partial total is returned"
-        )
-    return tuple(
-        (cls_position, cls_margin)
-        for cls_position, cls_margin in tuple_found
-        if cls_margin is not None
+    return GrossTheoreticalMargin(
+        total=decimal_total,
+        lines=tuple_lines,
+        missing=tuple(cls_position for cls_position, cls_margin in tuple_found if not cls_margin),
     )
 
 

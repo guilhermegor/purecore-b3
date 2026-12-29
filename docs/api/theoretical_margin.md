@@ -13,7 +13,8 @@ Módulo `purecore_b3.theoretical_margin`: a margem que cada posição exigiria s
     - **para cima**, quando posições se compensam: comprado em 1 `DOLF27` e vendido em 5 `WDOF27`, a soma dá
       68.317,08 e a B3 pede 0;
     - **para baixo**, quando a posição passa do limite de liquidez diária (ou tem adicional de concentração):
-      200.000 `DOLF27` pedem 8% (comprado) e 27% (vendido) mais que 200.000 vezes um contrato.
+      200.000 `DOLF27`, contra um limite de 53.000 por dia, pedem 8% (comprado) e 27% (vendido) mais que
+      200.000 vezes um contrato.
 
     Os dois casos foram medidos no simulador ([Validação](../validation.md#margem-teorica-bruta)).
 
@@ -43,8 +44,7 @@ result = calculate_theoretical_margin(
     unit_margins=[calculate_required_margin(bova11, holding="borrowed")],
 )
 
-print(result.total)  # 19433.4200
-print(len(result.lines))  # 1
+print(result.total, result.is_partial)  # 19433.4200 False
 ```
 
 ## Duas compras do mesmo ativo, ainda não liquidadas
@@ -108,11 +108,15 @@ muda o número.
 | Campo | Descrição |
 |-------|-----------|
 | `total` | soma das linhas |
-| `lines` | uma `MarginLine` por posição: quantidade, `unit_margin`, `holding_day` e o produto (`amount`) |
+| `lines` | uma `MarginLine` por posição com margem por unidade: quantidade, `unit_margin`, `holding_day` e o produto (`amount`) |
+| `missing` | posições sem margem por unidade; **não** contam como zero |
+| `is_partial` | verdadeiro quando `total` deixa posições de fora |
 
-**Não há total parcial.** Se uma posição não tem margem por unidade, por exemplo porque
-`calculate_required_margin` a recusou, a chamada inteira levanta `UncoveredPositionError` e nomeia todas
-elas.
+**Leia `is_partial` junto com `total`.** Quando ele é verdadeiro, `total` cobre só as linhas listadas em
+`lines`. Uma posição que a margem por unidade recusou, e que por isso não foi passada, aparece em `missing`;
+o que fazer com um contrato que a B3 não cobre é decisão de quem chama.
+
+Uma lista vazia de posições devolve `total` 0, sem nada em `missing`.
 
 Levanta `ValueError` para margem por unidade de outra medida ou repetida, para um instrumento com margens de
 futuro ou opção e também de ação, e para posição que só tem margem de outro prazo.

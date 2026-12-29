@@ -99,12 +99,40 @@ def test_positions_add_up_without_offsetting() -> None:
     assert result.total == Decimal(42)
 
 
-def test_position_without_margin_stops_the_sum() -> None:
-    """Never answer a partial sum, and name every position left without a margin."""
-    with pytest.raises(UncoveredPositionError, match="DOL short.*EUR short"):
-        calculate_theoretical_margin(
-            [_held(), _held(str_id="DOL"), _held(str_id="EUR")], unit_margins=[_unit("10")]
-        )
+def test_position_without_margin_is_listed() -> None:
+    """Never count a position without a margin per unit as zero in silence."""
+    cls_unknown = _held(str_id="DOL")
+
+    result = calculate_theoretical_margin([_held(), cls_unknown], unit_margins=[_unit("10")])
+
+    assert result.missing == (cls_unknown,)
+
+
+@pytest.mark.parametrize(
+    ("list_positions", "bool_expected"), [([], False), ([_held(str_id="DOL")], True)]
+)
+def test_total_says_when_it_is_partial(
+    *, list_positions: list[MarginPosition], bool_expected: bool
+) -> None:
+    """Flag a total that leaves a position out.
+
+    Parameters
+    ----------
+    list_positions : list[MarginPosition]
+        The positions.
+    bool_expected : bool
+        Whether the total is partial.
+    """
+    result = calculate_theoretical_margin(list_positions, unit_margins=[_unit("10")])
+
+    assert result.is_partial is bool_expected
+
+
+def test_empty_list_sums_to_zero() -> None:
+    """No position, nothing to require and nothing left out."""
+    result = calculate_theoretical_margin([], unit_margins=[])
+
+    assert (result.total, result.is_partial) == (0, False)
 
 
 def test_one_instrument_of_two_classes_is_refused() -> None:
