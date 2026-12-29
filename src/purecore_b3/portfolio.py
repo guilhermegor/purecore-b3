@@ -9,6 +9,9 @@ References
    (closeout parameters) and section 7.5.1, p. 333-337 (scenarios).
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253
 
+.. [2] B3, the same manual, section 7.6.5.1, p. 339-340 (liquidity resource), and 7.7.2,
+   p. 347-348 (balance).
+
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
@@ -24,10 +27,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.levels import check_envelopes, copy_levels
-from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker, validate_type
 from purecore_b3._internal.validation import (
     copy_risk_factor,
     require,
+    require_amount,
     store_fields,
     validate_fields,
 )
@@ -336,6 +340,88 @@ class RiskResult(metaclass=TypeChecker):
     """
 
     risk: Decimal
+    permanent_loss: Decimal
+    transitory_loss: Decimal
+    worst_scenario: int
+    left_out: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type."""
+        validate_fields(self)
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiquidityLimit(metaclass=TypeChecker):
+    """Liquidity resource of the customer, when no position is eligible for it.
+
+    Illiquid collateral counts only up to this amount.
+
+    Attributes
+    ----------
+    limit : Decimal
+        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
+    """
+
+    limit: Decimal
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a bad limit."""
+        validate_fields(self)
+        require_amount(self.limit, name="limit")
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiquidityResource(LiquidityLimit):
+    """Liquidity resource (RL) available for one group of eligible positions.
+
+    B3's risk model parameter table says which instruments are eligible, and in which group.
+    Only one group is covered.
+
+    Attributes
+    ----------
+    limit : Decimal
+        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
+    eligible : frozenset[str]
+        Symbols of the positions in the eligible group.
+    """
+
+    eligible: frozenset[str]
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type, a bad limit or an empty group."""
+        super().__post_init__()
+        for str_symbol in self.eligible:
+            validate_type(str_symbol, expected_type=str, param_name="eligible")
+        require(len(self.eligible) > 0, message="eligible cannot be empty")
+
+
+@dataclass(frozen=True, kw_only=True)
+class CollateralBalance(metaclass=TypeChecker):
+    """Collateral balance of a customer, in reais.
+
+    Amounts are truncated to cents.
+
+    Attributes
+    ----------
+    balance : Decimal
+        Excess of collateral when positive, and deficit when negative, B3's ``S``.
+    margin_call : Decimal
+        The deficit as a positive amount, zero when there is none. B3's residual risk.
+    permanent_loss : Decimal
+        Part of the margin call still lost when the closeout ends.
+    transitory_loss : Decimal
+        Part of the margin call that is only a temporary need of cash during the closeout.
+    worst_scenario : int
+        Row of the summed cash flows that gives this balance, counted from 0. With independent
+        factors or sets it does not rebuild the balance on its own, as in
+        :attr:`RiskResult.worst_scenario`.
+    left_out : tuple[str, ...]
+        Symbols of the contracts near maturity, and of the assets with a settlement on D+1, that
+        the worst portfolio leaves out; empty when it is the whole one.
+    """
+
+    balance: Decimal
+    margin_call: Decimal
     permanent_loss: Decimal
     transitory_loss: Decimal
     worst_scenario: int

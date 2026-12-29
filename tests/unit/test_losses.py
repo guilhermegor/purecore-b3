@@ -156,3 +156,9 @@ def test_flow_settles_one_day_later_and_one_past_the_last_day_stays_on_it() -> N
     """Section 7.4.1, p. 253: what would settle after D+T is represented on D+T."""
     arr_flows = settle_next_day(np.array([[1.0, 2.0, 4.0]]))
     assert arr_flows.tolist() == [[0.0, 1.0, 6.0]]
+
+
+def test_scenarios_equal_to_eight_decimals_give_the_first_row() -> None:
+    """``0.1 + 0.2`` is not below ``0.3``: noise does not pick the scenario."""
+    arr_flows = np.array([[-0.3, 0.0], [-0.1, -0.2]])
+    assert find_worst_scenario(measure_losses([arr_flows])) == 0

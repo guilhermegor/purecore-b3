@@ -1,4 +1,4 @@
-"""Collateral, liquidity resource and collateral balance of CORE0.
+"""Assets deposited as collateral in CORE0.
 
 References
 ----------
@@ -12,10 +12,9 @@ References
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 
-from purecore_b3._internal.utils.typing import TypeChecker, validate_type
-from purecore_b3._internal.validation import require, require_amount, validate_fields
+from purecore_b3._internal.utils.typing import TypeChecker
+from purecore_b3._internal.validation import require, validate_fields
 from purecore_b3.core0.assets import Asset
 
 
@@ -50,84 +49,3 @@ class CollateralAsset(metaclass=TypeChecker):
             0 < self.quantity <= 10**15,
             message=f"{self.asset.symbol}: collateral quantity must be from 1 to 10**15",
         )
-
-
-@dataclass(frozen=True, kw_only=True)
-class LiquidityLimit(metaclass=TypeChecker):
-    """Liquidity resource of the customer, when no position is eligible for it.
-
-    Illiquid collateral counts only up to this amount.
-
-    Attributes
-    ----------
-    limit : Decimal
-        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
-    """
-
-    limit: Decimal
-
-    def __post_init__(self) -> None:
-        """Refuse a field of the wrong type or a bad limit."""
-        validate_fields(self)
-        require_amount(self.limit, name="limit")
-
-
-@dataclass(frozen=True, kw_only=True)
-class LiquidityResource(LiquidityLimit):
-    """Liquidity resource (RL) available for one group of eligible positions.
-
-    B3's risk model parameter table says which instruments are eligible, and in which group.
-    Only one group is covered.
-
-    Attributes
-    ----------
-    limit : Decimal
-        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
-    eligible : frozenset[str]
-        Symbols of the positions in the eligible group.
-    """
-
-    eligible: frozenset[str]
-
-    def __post_init__(self) -> None:
-        """Refuse a field of the wrong type, a bad limit or an empty group."""
-        super().__post_init__()
-        for str_symbol in self.eligible:
-            validate_type(str_symbol, expected_type=str, param_name="eligible")
-        require(len(self.eligible) > 0, message="eligible cannot be empty")
-
-
-@dataclass(frozen=True, kw_only=True)
-class CollateralBalance(metaclass=TypeChecker):
-    """Collateral balance of a customer, in reais.
-
-    Amounts are truncated to cents.
-
-    Attributes
-    ----------
-    balance : Decimal
-        Excess of collateral when positive, and deficit when negative, B3's ``S``.
-    margin_call : Decimal
-        The deficit as a positive amount, zero when there is none. B3's residual risk.
-    permanent_loss : Decimal
-        Part of the margin call still lost when the closeout ends.
-    transitory_loss : Decimal
-        Part of the margin call that is only a temporary need of cash during the closeout.
-    worst_scenario : int
-        Row of :attr:`~purecore_b3.portfolio.Scenarios.levels` the balance comes from, counted
-        from 0.
-    left_out : tuple[str, ...]
-        Symbols of the contracts near maturity, and of the assets with a settlement on D+1, that
-        the worst portfolio leaves out; empty when it is the whole one.
-    """
-
-    balance: Decimal
-    margin_call: Decimal
-    permanent_loss: Decimal
-    transitory_loss: Decimal
-    worst_scenario: int
-    left_out: tuple[str, ...]
-
-    def __post_init__(self) -> None:
-        """Refuse a field of the wrong type."""
-        validate_fields(self)

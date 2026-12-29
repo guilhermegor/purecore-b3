@@ -312,7 +312,7 @@ pior cenário é escolhido só para eles, separado do resto da carteira.
 
 ## 7. Garantias, recurso de liquidez e saldo
 
-Código: [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py), [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py) e [`collateral.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/collateral.py).
+Código: [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py), [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py) e [`portfolio.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/portfolio.py).
 
 ### 7.1 Garantia em dinheiro entra no primeiro dia
 
