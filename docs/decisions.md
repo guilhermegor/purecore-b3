@@ -33,8 +33,10 @@ soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que es
 **O documento:** exclui as posições "a X dias dos respectivos vencimentos", sem dizer se o próprio X
 entra, [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342).
 
-**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). É a leitura que pode aumentar a margem, e
-nunca a que pode diminuí-la, porque fica o pior dos dois resultados.
+**Escolha:** incluir (`days_to_maturity <= near_maturity_days`). Incluir põe mais contratos perto do
+vencimento, o que pode aumentar ou diminuir a margem em relação a não incluir, porque muda quais contratos
+a segunda carteira deixa de fora. A carteira inteira é sempre calculada, e o resultado nunca fica abaixo
+dela.
 
 **Caso sem segunda carteira:** quando todos os contratos estão perto do vencimento, retirar todos deixa a
 carteira vazia, de risco zero. Só a carteira inteira é calculada.
@@ -76,20 +78,92 @@ Quem está comprado em taxa tem quantidade negativa aqui.
 **A confirmar:** a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
 ela chama de comprado ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-### O encerramento otimizado é decidido contrato a contrato
+### O encerramento otimizado é decidido contrato a contrato, dentro do grupo
 
 **O documento:** a dispensa vale quando todas as posições do grupo podem encerrar no dia,
 [Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318).
 
 **Escolha:** testar cada contrato. O resultado é o mesmo: se um contrato do grupo não encerra no primeiro
-dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos puderem encerrar a partir
-do mesmo dia, então primeiros dias diferentes também levantam erro.
+dia possível, ele levanta erro, e o cálculo inteiro para. Isso só vale se todos do grupo puderem encerrar
+a partir do mesmo dia, então primeiros dias diferentes no mesmo grupo também levantam erro.
 
-**Limite:** o contrato não diz a que grupo pertence. A comparação é entre todos os contratos com
-encerramento otimizado da carteira, e recusa também dois grupos que tenham primeiros dias diferentes.
+**Como o grupo é informado:** `closeout_group`, um rótulo do principal fator de risco (PFR). O Manual diz
+que os instrumentos e os fatores constam na tabela de parâmetros do modelo de risco,
+[Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318). A
+[tabela](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) lista três PFR: dólar à vista, juro prefixado e cupom de IPCA. O arquivo
+[`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip) não tem coluna
+de PFR nem de estratégia otimizada, então não há código da B3 para copiar. Sem o rótulo, o contrato é
+tratado como se fosse de qualquer grupo, que é a leitura que recusa mais.
 
-**Evidência:** no arquivo [`PG` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=PG261223.zip),
-os 116 grupos das fórmulas cobertas têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+**Descartado:** trocar `optimized_closeout` pelo nome do grupo (quebraria quem já o usa) e supor grupos
+diferentes quando o rótulo falta (calcularia sem poder conferir a condição).
+
+**Como conferir:** [`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
+No mesmo `PG`, os 116 grupos das fórmulas cobertas têm `PRAZO_MINIMO_PARA_ENCERRAMENTO` igual a 2.
+
+### A estratégia otimizada não é montada
+
+O contrato que não sai no primeiro dia continua levantando erro: a estratégia ainda não foi implementada, e
+nenhuma função objetivo foi inventada.
+
+**O que a tabela de parâmetros traz.** A B3 publica a
+[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF criado em 25/04/2025), na página
+[Parâmetros do modelo de risco](https://www.b3.com.br/pt_br/produtos-e-servicos/compensacao-e-liquidacao/clearing/administracao-de-riscos/risco-intradiario/parametros-do-modelo-de-risco/):
+
+| Item | O que diz |
+|------|-----------|
+| 17, data máxima do encerramento | D+10 |
+| 18 e 19, transição de liquidez | DOL e WDO 1 dia, DDI 2 dias, um vencimento; não se aplica aos demais |
+| 20, dia de rolagem | nenhuma operação de rolagem |
+| 21, PFR dólar à vista | futuros de DOL, WDO, DDI e DCO e swaps cambiais de SCS; imunização pelo DOL 1º vencimento |
+| 22, PFR juro prefixado | futuro de DI1; sem imunização |
+| 23, PFR cupom de IPCA | futuro de DAP com vencimento em 1 ano ou mais; sem imunização |
+
+Nos três PFR, a tabela diz que nenhuma operação estruturada e nenhuma de rolagem será incluída. O exemplo do
+Manual, [p. 320-332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320), usa as duas, então não descreve os parâmetros dessa tabela.
+
+**Dados que vêm da tabela e que o pacote ainda não usa:** os instrumentos de cada PFR e o instrumento de
+imunização. A transição de liquidez, que muda o limite diário perto do vencimento, é aplicada quando
+informada, como diz "A transição de liquidez é informada no contrato".
+
+**Regras que o texto do Manual deixa em aberto:**
+
+| O que falta | Onde |
+|-------------|------|
+| a exposição unitária ao PFR é definida como uma derivada, sem fórmula por instrumento (item B.iii) | [p. 318-319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) |
+| a ordem entre instrumentos quando mais de um pode reduzir a exposição (itens B.vi e B.viii) | [p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319) |
+| o arredondamento das quantidades | [p. 324](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324) |
+| quando a operação estruturada só reduz o descasamento (D+2) e quando usa o máximo (D+3); não se aplica enquanto a tabela não incluir estruturadas | [p. 326](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=326) e [p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330) |
+
+**Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
+`test_position_of_the_manual_that_outlasts_the_first_day_raises`.
+
+### A transição de liquidez é informada no contrato
+
+**O documento:** o limite passa ao vencimento seguinte alguns dias antes do primeiro vencimento, e quem o
+perde "também pode ter" o seu atualizado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). O arquivo
+`LD` de 23/12/2026 traz um limite por instrumento, sem a mudança.
+
+**Escolha:** dois campos, o dia D+t a partir do qual o limite muda e o limite novo. O dia não tem padrão:
+`None` é a afirmação de que o limite vale em todos os dias. O dia vale
+para os dois contratos, o que perde e o que recebe. Sem o limite novo, o encerramento que chega a esse dia
+levanta `UncoveredPositionError`: o Manual não diz o valor, e o zero do exemplo é "neste exemplo"
+([p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)). Com o dia `None`, o limite dado vale sempre.
+
+**Descartado:** um padrão `None` no dia (quem o esquecesse perto do vencimento receberia uma margem errada
+sem aviso), deduzir a transição do código de negociação, supor zero ou o limite antigo, e somar o limite
+transferido ao que o contrato já tinha (o exemplo troca 5.000 por 50.000).
+
+**O DDI, de prazo 2:** na tabela 7.4, a ponta curta da FRC, o DDI 1º vencimento de 5 dias, muda "dois dias
+antes de seu vencimento (D+3)", [Manual, seção 7.4.2.7, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321). Ela mostra o dia da
+troca do instrumento, e não imprime o limite depois dele.
+
+**Limite:** o pacote não confere se um `None` está certo para o contrato. Se ela já
+aconteceu e não se sabe se o limite recebido está atualizado, informe o dia 1. Dois contratos de DOL com dias de transição
+diferentes também não são detectados: nada no contrato diz que são da mesma mercadoria.
+
+**Como conferir:** os testes com `liquidity_transition_day` em
+[`test_strategy.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_strategy.py).
 
 ### Os qualificadores de cada fórmula vêm do arquivo `MP`
 
@@ -130,14 +204,17 @@ Um termo zero ou negativo pode dar uma margem zero ou de sinal errado, sem aviso
 | Termo | Regra |
 |-------|-------|
 | `1`, `2`, `3`, `5`, `6`, `8` | sempre positivo |
-| `0` | positivo nas fórmulas 2, 3, 5, 7, 9, 17, 21 e 22 |
+| `0` | positivo nas fórmulas 1, 2, 3, 5, 7, 8, 9, 17, 21 e 22 |
 | `7` | positivo nas fórmulas 12, 15 e 21; na 22 não pode ser negativo, e zero vira o valor mínimo |
 | `9` e `10` (índices) | não negativo hoje e positivo de D+1 em diante |
 
 **O que nenhum documento diz:** quais termos recusar. O documento só trata o índice e o `v` iguais a
 zero. Um índice zero depois de hoje apagaria a correção do dia, por isso é recusado.
 
-**Limite:** o `S` das fórmulas 1 e 8 e o `v` das fórmulas 10, 11 e 20 aceitam qualquer sinal.
+**Limite:** o `v` das fórmulas 10, 11 e 20 aceita qualquer sinal.
+
+**O `S` das fórmulas 1 e 8:** é o preço de um ativo ou o nível de um índice. No arquivo `CN` de 23/12/2026,
+os 49 fatores que o `MP` usa nelas (o dólar na 1, índices e ações na 8) têm todos o menor nível positivo.
 
 **Como conferir:** `test_level_that_would_hide_an_error_raises`, em
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
@@ -230,19 +307,17 @@ Acompanhado em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
 **O que se viu:** o preço calculado com os níveis do arquivo `CN` difere do preço de referência do
-arquivo `MT`, de 0,28% a 1,5%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+arquivo `MT`, de 0,08% a 1,0%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
-**Escolha:** calcular, porque a fórmula é a do documento.
+**Escolha:** calcular, porque a fórmula é a do documento e a margem confere.
 
-**Por quê:** a diferença pode vir de como os níveis foram lidos do `CN`, e os níveis são entrada de quem
-chama o pacote. Nada prova que a fórmula esteja errada, e nada prova que esteja certa: a margem dessas
-quatro fórmulas não foi comparada com a B3.
+**Por quê:** em um contrato de cada fórmula, comprado e vendido, a margem do pacote fica a no máximo 0,047%
+da B3, dentro do que as casas publicadas explicam, [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+A diferença de preço continua sem causa conhecida, e não muda essa conta.
 
-**Descartado:** levantar `UncoveredPositionError`. Deixaria sem cálculo nenhum posições cuja fórmula o
-documento define por inteiro.
+**Descartado:** levantar `UncoveredPositionError`.
 
-**Como conferir:** repetir a tabela de [Validação](validation.md) e comparar a margem com o simulador
-([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+**Como conferir:** a tabela e os passos em [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
 ### As fórmulas cobertas são iguais nas versões 1.19 e 1.22
 
@@ -278,45 +353,89 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
-| precisa do encerramento otimizado, ou mistura primeiros dias diferentes nele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
+| precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
 
-### Fatores de risco independentes não são detectados
+### Fatores e conjuntos independentes são declarados por quem chama
 
-Alguns instrumentos usam o pior extremo do próprio fator, sem relação com os outros, [Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
-O pacote ainda não faz isso e **não tem como perceber**. Antes de usar o resultado, confira a coluna
-`INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` da sessão, como o
-[de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip). Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
+Alguns fatores usam o extremo do próprio envelope, sem relação com os outros,
+[Manual, seção 7.10.2, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362). O pacote não lê arquivo, então `Future` exige `independent_factors` e `independent_set`,
+sem valor padrão. Um fator declarado é calculado pelos envelopes, e um conjunto declarado, pelo seu
+próprio pior cenário. A marca é do mapeamento do grupo de instrumentos, e a carteira em que dois
+contratos declaram coisas diferentes sobre o mesmo fator é recusada, como diz a tabela abaixo. Rejeitado: valor
+padrão vazio, porque esquecer daria uma margem errada sem aviso. O caso conhecido de fator é o futuro `XFI`
+(`XFIG27`, `XFIJ27`), e o de conjunto, o futuro `BIT`. Acompanhe em [#11](https://github.com/guilhermegor/purecore-b3/issues/11).
 
-### A transição de liquidez não é aplicada
+**Como conferir:** `test_independent_factor_matches_the_simulator` e
+`test_each_independent_set_picks_its_own_worst_scenario`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
-**O documento:** perto do primeiro vencimento, a B3 transfere o limite de liquidez diária para o vencimento
-seguinte, e o contrato que a perdeu também pode ter o limite alterado, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253).
-No exemplo do Manual, o limite dele vai a zero, [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320). A
-[tabela de parâmetros do modelo de risco](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf) (PDF de uma página, de 25/04/2025), itens 18 e 19, dá o prazo: 1 dia antes do
-vencimento para DOL e WDO, e 2 dias para DDI. Não se aplica aos demais. No exemplo do Manual, a ponta de DDI
-muda dois dias antes do vencimento, [Manual, seção 7.4.2.7, tabela 7.4, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321).
+### Como o fator independente é calculado
 
-**O que o pacote faz:** usa o `daily_liquidity_limit` recebido em todos os dias, e **não tem como perceber** a
-transição. O arquivo [`LD` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=LD261223.zip)
-traz um só limite por contrato, e também não a mostra.
+O cálculo segue a equação 7.45, em `independent.py`. Cada subcarteira calcula a própria exposição, porque
+o Manual a define "para cada portfólio". O que o Manual não
+diz foi lido assim:
 
-**Quando importa:** no DOL e no WDO a 3 dias úteis ou menos do vencimento, e no DDI a 4 ou menos. Ali o pacote pode supor um
-encerramento que a B3 não aceitaria. O prazo vem de três regras:
+| Leitura | Evidência | Rejeitado |
+|---------|-----------|-----------|
+| a exposição de um futuro é a quantidade que recebe o ajuste do dia, antes do que se encerra no dia | com o que sobra depois, a exposição é zero no último dia e uma posição comprada passaria à ponta superior, ganhando ao encerrar | o que sobra no fim do dia |
+| a exposição dos demais instrumentos é a quantidade negociada em cada dia, e não o que falta negociar | o texto diz "quantidade a ser liquidamente comprada [...] ou vendida [...] em cada data", e o preço do dia só afeta o que se negocia nele | o acumulado a negociar |
+| os envelopes por dia são argumento, e não o maior e o menor cenário | o Manual diz que os cenários são cortados no envelope, e não que o alcançam, [seção 7.5.1, p. 334](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=334) | tirar o envelope da matriz de cenários |
+| o pior cenário do conjunto é o de maior perda agregada dos fluxos dele, e esses fluxos se somam aos outros dia a dia | o Manual usa os preços desse cenário nas posições do conjunto, [seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364), e o simulador deu 2,40 a menos que a soma dos riscos | somar o risco do conjunto ao do resto |
+| só um termo que multiplica o preço pode ser independente (preço à vista e juro nas fórmulas 1 e 8, curva forward na 10); os demais, e todas as outras fórmulas, levantam `UncoveredPositionError` | a equação 7.45 dá a ponta inferior à posição comprada, que é a ponta que perde só quando o preço sobe com o fator. Na taxa do DI1, ela daria ganho e uma margem menor sem aviso. O único futuro marcado no `MP` é o `XFI` | aplicar a equação a qualquer termo, ou inverter as pontas por conta própria. Nas outras fórmulas, nenhum contrato está marcado, e o efeito do termo não é sempre do mesmo sinal: o câmbio que converte o ajuste (5, 11, 15 e 20) multiplica um ajuste positivo ou negativo, o índice corrige o preço de ontem (6, 7, 9, 16 e 17), e nas demais (2, 3, 4, 12, 21 e 22) não há medida |
+| o documento soma "quantidade" ([seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)); o pacote só soma contratos de mesma fórmula, mesmo tamanho (`multiplier × trading_unit`) e mesmos fatores, e senão levanta `UncoveredPositionError` | com contratos diferentes, o sinal da contagem pode ser o contrário do sinal da exposição em dinheiro, e a margem sairia menor sem aviso. O `MP` de 23/12/2026 não tem um par de futuros de tamanhos diferentes no mesmo fator para o simulador decidir | somar as quantidades como estão, ou somar em dinheiro sem documento que o diga |
+| têm a maior perda os cenários do conjunto a até R$ 0,01 dela, e vale em cada dia o menor saldo acumulado entre eles; o conjunto que perde menos de um centavo não soma fluxo nenhum, e o que perde um centavo conta. A soma em `float64` de perdas iguais no papel difere por muito menos que isso, a margem é publicada em centavos, e um cenário a mais no empate só pode aumentar a margem | o Manual não diz como desempatar. Sem perda, todos os cenários empatam em zero, e o ganho de um deles pagaria perda de outra posição | pegar a primeira linha, o que faz a margem depender da ordem dos cenários |
+| `Scenarios` recusa um envelope de tamanho errado, invertido, ou com algum cenário do fator fora dele | o Manual corta os cenários no envelope, e nos 8 arquivos de curva e de preço conferidos, de 23/12/2026 (`XFI`, `BIT`, `PRE`, `CUPOM`, `FCYBR`, dólar, IDI e Ibovespa), nenhum valor dos 9.998 outros cenários fica fora das linhas 9999 e 10000. Um envelope estreito demais, de outro prazo ou outra unidade, daria uma margem menor sem aviso | aceitar o envelope como vier |
+| dois contratos que usam o mesmo fator têm de declarar o mesmo sobre ele: independente ou não, e o mesmo conjunto ou nenhum; senão `UncoveredPositionError` | a declaração é por contrato, e uma diferença pode ser engano de quem chama. O `MP` marca por grupo de instrumentos, e o mesmo fator é independente num grupo e dependente em outro (621 dos 638, em ações e balcão): essa carteira é recusada mesmo estando certa, até haver uma medida de como a B3 a calcula. Nos futuros cobertos hoje isso não acontece | calcular cada contrato pela própria declaração |
+| a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
 
-- O encerramento começa em D+2, e a transição, um dia antes do vencimento (DDI, dois).
-- Os três contratos têm encerramento otimizado (item 21 da tabela). Quem leva mais de um dia para sair já
-  levanta `UncoveredPositionError`, então só o limite de D+2 entra na conta. Isso exige
-  `optimized_closeout=True`, como a tabela manda.
-- O vencimento seguinte passa a ter um limite **maior**. Com o limite antigo, ele sai em D+2 do mesmo jeito
-  ou levanta erro, e a margem não fica errada.
+Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os
+instrumentos mapeados" nele, e cada vencimento de uma curva é um fator. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
 
-**Descartado:** recusar todo DOL, WDO e DDI perto do vencimento, porque o pacote não reconhece contrato pelo
-nome.
+Não testados: `ETH`, `SOL` e a carteira com dois conjuntos, coberta só com dados sintéticos.
 
-**Como conferir:** a tabela e o arquivo `LD` nos links acima. Acompanhe em [#26](https://github.com/guilhermegor/purecore-b3/issues/26).
+**Como conferir:** [`test_independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_independent.py). A B3 não imprime um exemplo numérico. A coluna
+`INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` do arquivo `MP` de 23/12/2026 marca 638 grupos: 637 de renda
+variável (ETFs e fundos) e o do futuro `XFI`.
+
+#### O que o simulador da B3 mostrou
+
+Margens sem recurso de liquidez e sem garantia, medidas em 28/12/2026 com os arquivos de 23/12/2026.
+A coluna "esperado" é a conta feita antes da medida.
+
+| Carteira | Esperado (R$) | Simulador (R$) | O que mostra |
+|----------|---------------|----------------|--------------|
+| +1 `XFIG27` | 10.121,91 | 10.121,9185 | confirma a ponta inferior |
+| -1 `XFIG27` | 9.992,67 | 9.992,6744 | confirma a ponta superior |
+| +1 `XFIG27`, -1 `XFIJ27` | 69,41 | 20.184,0085 | **refuta** a compensação: é a soma das pontas |
+| +2 `XFIG27`, -1 `XFIJ27` | 10.181,75 | 30.305,9271 | **refuta** a compensação |
+| +1 `WING27`, +1 `XFIG27` | | 16.312,8300 | soma exata das duas |
+| +1 `WING27`, -1 `XFIG27` | | 16.148,9162 | 34,67 abaixo da soma |
+| +1 `BITF27`, -1 `BITG27` | | 7,5863 | o `BIT` compensa entre vencimentos |
+| +2 `BITF27`, -1 `BITG27` | | 1.357,7138 | idem |
+| +1 `WING27`, +1 `BITF27` | | 7.541,0390 | soma exata das duas |
+| +1 `WING27`, -1 `BITF27` | | 7.531,4360 | 2,40 abaixo da soma |
+
+O que se lê disso, sem que o Manual diga:
+
+- **Cada vencimento da curva é um fator `f` da equação 7.45.** A exposição não se soma pelo nome `XFI`.
+  O Manual fala só em "f-ésimo FPR",
+  [seção 7.10.2.1, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362).
+- **O envelope são os cenários 9999 (superior) e 10000 (inferior) do arquivo de curva**
+  (`CenariosTipoCurva`), no prazo que o contrato tem em cada dia.
+- **As partes se somam dia a dia, e não pelo risco de cada uma.** A ponta vendida de `XFIG27` perde
+  9.992,6744 acumulados em D+1 e 9.958,0047 em D+2. Sozinha, vale o pior dia, D+1. Com o `WING27`, o pior
+  dia da soma é D+2, e por isso o total é o do `WING27` mais 9.958,0047: 34,67 a menos. Com o `BITF27`
+  vendido é igual: 1.342,9238 em D+1 e 1.340,5245 em D+2, 2,40 a menos.
+- **O `BIT` se comporta como o conjunto independente da seção 7.10.2.2:** compensa por cenário entre os
+  seus contratos e tem o pior cenário escolhido separado do resto. O arquivo `MP` não o marca no indicador
+  de fator independente. `ETH` e `SOL` não foram testados.
+
+A conta que refaz as margens de `XFIG27`, `BITF27` e `BITG27` usa os arquivos de curva, com interpolação
+exponencial entre os vértices, o preço de referência do arquivo `MT`, multiplicador 10 (`XFI`) e 0,01
+(`BIT`). O prazo hoje é de 38 (`XFIG27`), 25 (`BITF27`) e 43 (`BITG27`) dias úteis de juros, e em D+1 e
+D+2 caem 2 e 3 dias, porque 24/12 é dia útil sem pregão.
 
 ### Os dados entram como argumento
 
@@ -384,6 +503,96 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
 
+### O prazo de cada dia vem de datas
+
+**Decisão do dono, 28/12/2026:** `count_closeout_terms` recebe a data do cálculo, o vencimento e o último dia
+do encerramento, e conta os prazos. O `purecalendars` é dependência **obrigatória**, e só
+`_internal/utils/dates.py` o importa. Contar à mão é fácil de errar: com o prazo caindo um dia útil
+por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, as 742
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+**Leitura, nenhum documento a escreve:** o dia `t` dos cenários é a `t`-ésima sessão de negociação, e
+o prazo de uma taxa em D+t conta os dias úteis a partir da data dessa sessão. Por que `days_to_maturity`
+conta sessões, e o que não se sabe de `near_maturity_days`, está
+[abaixo](#days_to_maturity-conta-sessoes).
+
+**Vencimento:** um que não é dia útil da taxa, como 25/12 ou um sábado, levanta `ValueError`: quase
+sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado: os prazos de uma
+curva existem nessa data, e um contrato sem sessão pela frente não passa calado, porque `Future` recusa
+`days_to_maturity=0`. No arquivo de instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de
+hoje em diante vence num dia assim.
+
+**Conferência com o mesmo arquivo:** os dias úteis da taxa batem com `WDRWL_DAYS` nos 624 futuros. As
+sessões batem com `WRKG_DAYS` em 622: no `DAPK55` e no `DAPQ60`, que vencem em 2055 e 2060, a B3 conta 2
+e 3 sessões a mais.
+
+**Como conferir:** no arquivo de instrumentos de 23/12/2026, o `DOLG27` tem `WDRWL_DAYS` 26 e
+`WRKG_DAYS` 24, o `DI1F27` 6 e 4, e o `DI1F28` 257 e 253. São os casos de
+[`test_calendar.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_calendar.py).
+
+**Limites:** o calendário é calculado por regra (feriados nacionais, 24/12 e o último dia útil do ano),
+não é o publicado pela B3. Um fechamento extraordinário não aparece. Até 2021 a B3 também fechava em
+feriados de São Paulo, que ele não tira: datas de cálculo antigas não foram conferidas.
+
+**Rejeitado:** dependência opcional; receber o prazo já contado; um campo novo em `Scenarios`; o prazo
+`n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias depois de 23/12; e
+deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
+Os resultados contra o `MT` estão em [Validação](validation.md).
+
+**Custo:** o `purecalendars` traz o `pandas`. Numa instalação limpa do Python 3.11 no Linux, o
+`site-packages` passou de 109 MB para 210 MB. `import purecore_b3.core0` continua sem carregar o
+`pandas`; importar `purecore_b3.calendar` custa perto de um segundo, medido numa máquina de
+desenvolvimento.
+
+## `days_to_maturity` conta sessões
+
+**Decisão (leitura, nenhum documento lido a escreve):** `days_to_maturity` é o número de sessões de
+negociação até o vencimento (`WRKG_DAYS`), e não o de dias úteis da taxa (`WDRWL_DAYS`). Em 23/12/2026
+o `DOLG27` tem 24 sessões e 26 dias úteis.
+
+São dois usos do número, e a evidência vale só para o primeiro.
+
+**1. Checagem do vencimento no encerramento: sessões.** O `core0` compara o número com o último dia do
+encerramento, que é contado nas colunas dos cenários, e uma coluna é uma sessão. Passar 26 no lugar de 24
+faz um contrato parecer mais longe do vencimento do que está: perto de um feriado, a checagem pode passar
+quando deveria recusar.
+
+**2. Subcarteira de vencimento próximo (`near_maturity_days`): não se sabe.** O Manual conta "dias" sem
+nomear o calendário
+([seção 7.6.8, p. 341-342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)),
+e nada lido diz em que calendário está o `PRAZO_PARA_SUBCARTEIRA`. O pacote usa o mesmo
+`days_to_maturity`, em sessões. Como toda sessão é um dia útil da taxa, a contagem em sessões nunca é
+maior, e pode pôr **mais** contratos perto do vencimento. Isso pode aumentar ou diminuir a margem: a
+segunda carteira do máximo passa a deixar de fora também esses contratos, no lugar da carteira que a B3
+mediria, e some quando todos ficam perto.
+
+**Teste em aberto:** na sessão de 28/12/2026, o `DI1F27` tem 3 sessões e 4 dias úteis até o vencimento, e o
+limite dele é 3. A carteira de `DI1F27` contra `DI1F28` então difere entre os dois calendários. Quando o
+simulador passar a essa sessão, enviar o par e comparar com o `DI1F28` sozinho
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+A transição de liquidez também é contada em "dias" sem calendário nomeado
+([seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+**Como conferir os contadores:** o arquivo de instrumentos da B3 traz os dois por vencimento, e o
+`purecalendars` os reproduz (`DatesBRB3` e `DatesBRAnbima`).
+
+## Transição de liquidez do 1º vencimento
+
+**Leitura (nenhum documento lido a escreve):** em 23/12/2026 o 1º vencimento é daqui a 4 sessões. O do
+`DDI`, com transição de 2 dias, perde a liquidez a partir de D+2. O do `DOL` e do `WDO`, com 1 dia, a
+partir de D+3, depois do encerramento em D+2. O `SCSF704` se comporta como o `DDIF27` mantido até o
+vencimento, embora a
+[tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
+(itens 18 e 19) não dê transição para o `SCS`.
+
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. O `SCS` ainda não é
+calculado. No `DDI` e no `DOL`, informe `liquidity_transition_day` no 1º vencimento dentro da transição: sem
+o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+
+**Como conferir:** a tabela em [Validação](validation.md).
+
 ## Problemas encontrados nos documentos
 
 | Onde | Problema | O que o pacote faz |
@@ -400,8 +609,9 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 prazo do contrato em cada cenário e dia. A entrada é `(cenários, dias, vértices)` e a saída é a matriz
 `(cenários, dias)` que `Scenarios` guarda. Uma curva forward de preços usa só a segunda função.
 
-**Por quê:** o pacote não tem calendário. Quem chama dá os dias de cada vértice e o prazo que resta em cada
-coluna, e por isso o pacote não supõe que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
+**Por quê:** as funções de curva recebem os prazos prontos e não dependem de `purecore_b3.calendar`. Quem
+chama dá os dias de cada vértice e o prazo que resta em cada coluna, que
+[`count_closeout_terms`](api/calendar.md) conta, e por isso elas não supõem que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
 [`FP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip) traz a curva `CUPOM` com base 360 e base de interpolação 252.
 
 **Descartado:** uma função única, que receberia as duas contagens de dias de uma vez e não serviria à curva
@@ -450,19 +660,28 @@ e na curva toda é 0,12%.
 
 **O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
 
-### Os dias de um vértice em D+1, D+2 e seguintes: em aberto
+### Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo
 
-**O que se sabe:** o arquivo `CN` traz um valor por vértice, sem a data de cada dia do encerramento. O vértice
-da `CUPOM` é contado em dias corridos, e o da `PRE`, em dias de saque. Se o vértice guarda a contagem de dias
-de saque, a contagem de dias corridos muda com a data: os vértices de 6 e 26 dias de saque ficam a 12 e 40
-dias corridos de 23/12/2026, e a 9 e 37 de 28/12/2026.
+**Leitura, nenhum documento lido a escreve:** o arquivo `CN` traz um valor por vértice, sem a data de cada
+dia do encerramento. Os dias de cada vértice, inclusive os corridos da `CUPOM`, são os do arquivo em todos os
+dias. Só o prazo do contrato é contado por sessão.
 
-**O que nenhuma fonte lida diz:** se, em D+t, o vértice é um prazo fixo ou uma data fixa. Foram consultados o
-Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
+**Como se sabe:** com os cenários de 23/12/2026 e um contrato de cada, encerrando em D+2:
 
-**Escolha:** o pacote não supõe nenhuma das duas. Cada chamada usa uma lista de dias, e quem chama converte
-cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
-Passar uma lista só para todos os dias é afirmar que a contagem não muda.
+| Posição | Dias do arquivo | Corridos contados de novo | B3 |
+|------------------|-----------------|---------------------------|----|
+| `DDIG27` comprado | 34.923,34 | 34.711,97 | 34.925,51 |
+| `CHFG27` comprado | 42.586,52 | 42.452,90 | 42.590,74 |
+| `T10M27` vendido | 25.786,49 | 25.320,98 | 25.780,78 |
+
+A primeira coluna fica dentro do que as casas decimais publicadas explicam, e a segunda, fora. O
+`GBPG27` também confere com os dias do arquivo. Veja
+[Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+
+**Rejeitado:** manter fixos os dias de saque do vértice e contar os corridos a partir de cada sessão.
+
+**Limite:** medido em uma sessão e quatro contratos, um por fórmula. Os vértices contados em dias de saque não mudam nas duas
+leituras, e outra leitura não foi testada.
 
 ### No dia do vencimento o fator é 1
 

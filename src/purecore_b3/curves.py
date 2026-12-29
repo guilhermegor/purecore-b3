@@ -92,8 +92,13 @@ def interpolate_curve(
     vertex_days : Sequence[int]
         Days of each vertex on the curve's interpolation base, increasing.
     target_days : Sequence[int]
-        Days left to maturity in each day of ``values``, on the same base. With business days and
-        a contract 26 days from maturity, today and the next two days are ``[26, 25, 24]``.
+        Days left to maturity in each day of ``values``, on the same base. Column ``t`` is B3's
+        ``t``-th trading session after the calculation date, and its term is counted from the date
+        of that session, so a business day with no session counts too. After 2026-12-23 a contract
+        26 business days from maturity takes ``[26, 24, 23, 22, 20]``, not
+        ``[26, 25, 24, 23, 22]``. This is a reading that no B3 document states: see
+        ``docs/decisions.md``. :func:`~purecore_b3.calendar.count_closeout_terms` counts these
+        terms from the dates.
 
     Returns
     -------

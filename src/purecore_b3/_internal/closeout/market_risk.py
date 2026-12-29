@@ -11,6 +11,9 @@ References
 .. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas 23 and 24, p. 7,
    13, p. 8, and 18, p. 10; pricing, p. 35-36.
    https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7
+.. [3] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
+   p. 362-363 (independent factors, equation 7.45), behind the refusals of an independent term.
+   https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
@@ -37,6 +40,14 @@ _TUPLE_INDICES = (9, 10)
 _FLOAT_MINIMUM = 1e-7
 _INT_OVERNIGHT = -1
 _TUPLE_ONE_DAY = (0.99, 1.01)
+_INT_UNDERLYING = 0
+_INT_RATE = 1
+_INT_FORWARD = 7
+_DICT_MULTIPLYING = {
+    1: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    8: frozenset({_INT_UNDERLYING, _INT_RATE}),
+    10: frozenset({_INT_FORWARD}),
+}
 
 _Levels = Mapping[int, NDArray[np.float64]]
 
@@ -84,7 +95,7 @@ class _Formula(metaclass=TypeChecker):
     outer: tuple[int, ...] = ()
 
 
-_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,))
+_CLS_CARRIED = _Formula(numerator=(0, 1), denominator=(2,), positive=(0,))
 _DICT_FORMULAS: dict[int, _Formula] = {
     1: _CLS_CARRIED,
     2: _Formula(numerator=(3, 0, 1), denominator=(2, 5), positive=(0,)),
@@ -142,14 +153,10 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
     Raises
     ------
     UncoveredPositionError
-        If this version does not have the contract's risk formula.
+        If this version does not have the contract's risk formula, or the contract declares
+        independent a term that does not multiply the price.
     """
-    dict_formulas = _DICT_BRANCHES[type(cls_future.start)]
-    if cls_future.formula_id not in dict_formulas:
-        raise UncoveredPositionError(
-            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
-        )
-    cls_formula = dict_formulas[cls_future.formula_id]
+    cls_formula = _select_formula(cls_future)
     require(
         cls_formula.has_unit or cls_future.trading_unit == 1,
         message=f"{cls_future.symbol}: formula {cls_future.formula_id}: trading_unit must be 1",
@@ -170,17 +177,150 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
             *cls_formula.outer,
         )
     }
-    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
-        arr_adjustments = (
-            _adjust_branch(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
-            * float(cls_future.multiplier)
-            * float(cls_future.trading_unit)
-        )
+    arr_adjustments = _scale_price(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
     require(
         bool(np.isfinite(arr_adjustments).all()),
         message=f"{cls_future.symbol}: an amount is too large",
     )
     return arr_adjustments
+
+
+@type_checker
+def check_source_levels(cls_future: Future, *, cls_scenarios: Scenarios) -> None:
+    """Check the caller's own matrices of the terms an envelope is going to replace.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+    cls_scenarios : Scenarios
+        The scenarios as the caller gave them.
+
+    Raises
+    ------
+    ValueError
+        If a factor is missing, or has a level its term cannot take.
+    """
+    for int_qualifier in sorted(cls_future.independent_factors):
+        _factor_levels(
+            cls_future,
+            int_qualifier=int_qualifier,
+            cls_formula=_select_formula(cls_future),
+            cls_scenarios=cls_scenarios,
+        )
+
+
+@type_checker
+def check_coverage(cls_future: Future) -> None:
+    """Refuse a risk formula or an independent term this version does not have.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the formula is not covered, or an independent term does not multiply the price.
+    """
+    _select_formula(cls_future)
+    _check_independent_terms(cls_future)
+
+
+@type_checker
+def _select_formula(cls_future: Future) -> _Formula:
+    """Return the formula of the contract, on its side of the start of accrual.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+
+    Returns
+    -------
+    _Formula
+        The formula.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If this version does not have it.
+    """
+    dict_formulas = _DICT_BRANCHES[type(cls_future.start)]
+    if cls_future.formula_id not in dict_formulas:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
+        )
+    return dict_formulas[cls_future.formula_id]
+
+
+@type_checker
+def _check_independent_terms(cls_future: Future) -> None:
+    """Refuse an independent factor in a term that does not multiply the price.
+
+    Equation 7.45 gives a long position the inferior envelope, which is its losing side only when
+    the price rises with the factor.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract, of a covered formula.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a declared qualifier divides the price, or its effect is not known.
+    """
+    set_others = cls_future.independent_factors - _DICT_MULTIPLYING.get(
+        cls_future.formula_id, frozenset()
+    )
+    if set_others:
+        raise UncoveredPositionError(
+            f"{cls_future.symbol}: an independent factor in a term that does not multiply the "
+            f"price is not covered: qualifiers {sorted(set_others)}"
+        )
+
+
+@type_checker
+def _scale_price(
+    cls_future: Future, *, cls_formula: _Formula, dict_levels: _Levels
+) -> NDArray[np.float64]:
+    """Return the daily change of the price times ``M`` and ``N``.
+
+    An overflow or underflow on the way is refused: a product that becomes infinite in a divisor,
+    or zero in a factor, would otherwise end as a margin of zero.
+
+    Parameters
+    ----------
+    cls_future : Future
+        The contract.
+    cls_formula : _Formula
+        The formula.
+    dict_levels : _Levels
+        The path of each of its terms, by qualifier.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A column per day from D+1.
+
+    Raises
+    ------
+    ValueError
+        If an intermediate amount is outside the range of a float.
+    """
+    try:
+        with np.errstate(divide="ignore", invalid="ignore", over="raise", under="raise"):
+            return (
+                _adjust_branch(cls_future, cls_formula=cls_formula, dict_levels=dict_levels)
+                * float(cls_future.multiplier)
+                * float(cls_future.trading_unit)
+            )
+    except FloatingPointError as err:
+        raise ValueError(
+            f"{cls_future.symbol}: an amount is too large or too small to calculate"
+        ) from err
 
 
 @type_checker

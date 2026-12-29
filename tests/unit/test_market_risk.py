@@ -53,6 +53,9 @@ def _future(
         days_to_maturity=54,
         near_maturity_days=3,
         optimized_closeout=False,
+        liquidity_transition_day=None,
+        independent_factors=frozenset(),
+        independent_set=None,
     )
 
 
@@ -527,7 +530,7 @@ def test_zero_factor_before_the_start_raises(int_qualifier: int) -> None:
         _swap(18, start=_PENDING, dict_paths=dict_paths)
 
 
-@pytest.mark.parametrize("str_factor", ["0", "-1", "Infinity", "NaN"])
+@pytest.mark.parametrize("str_factor", ["0", "-1", "Infinity", "NaN", "1e400", "1e-400"])
 def test_auction_factor_that_is_not_a_factor_raises(str_factor: str) -> None:
     """A factor is positive and finite.
 
@@ -538,3 +541,132 @@ def test_auction_factor_that_is_not_a_factor_raises(str_factor: str) -> None:
     """
     with pytest.raises(ValueError, match="auction_factor must be positive and finite"):
         replace(_PENDING, auction_factor=Decimal(str_factor))
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths"),
+    [
+        (2, {3: (1, 1), 0: (1, 1e200), 1: (1, 1), 2: (1, 1e200), 5: (1, 1e200)}),
+        (16, {1: (1, 1e200), 5: (1, 1e200), 9: (1, 1), 10: (1, 1)}),
+        (12, {7: (1, 1e-200), 5: (1, 1e-200)}),
+    ],
+)
+def test_product_outside_the_float_range_raises(*, int_formula: int, dict_paths: _Paths) -> None:
+    """An intermediate product must never end as a margin of zero.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : _Paths
+        Level of each qualifier.
+    """
+    with pytest.raises(ValueError, match="too large or too small"):
+        _adjust(int_formula, dict_paths=dict_paths)
+
+
+@pytest.mark.parametrize("int_formula", [1, 8])
+@pytest.mark.parametrize("float_spot", [0.0, -5.0])
+def test_spot_of_a_carried_price_at_or_below_zero_raises(
+    *, int_formula: int, float_spot: float
+) -> None:
+    """A price of zero or less would give no adjustment or one of the wrong sign.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    float_spot : float
+        Spot on both days.
+    """
+    with pytest.raises(ValueError, match="the level is zero or negative"):
+        _adjust(int_formula, dict_paths={0: (float_spot, float_spot), 1: (1, 1), 2: (1, 1)})
+
+
+@pytest.mark.parametrize("int_formula", [1, 2, 3, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22])
+def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
+    """``N`` scales every formula that has it.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    """
+    dict_paths = {
+        int_qualifier: (2.0 + int_qualifier, 2.5 + 2 * int_qualifier)
+        for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
+    }
+    float_one = _adjust(int_formula, dict_paths=dict_paths)
+    float_ten = _adjust(int_formula, dict_paths=dict_paths, int_unit=10)
+    np.testing.assert_allclose(float_ten / float_one, 10.0)
+
+
+_SWAP_SCENARIOS = Scenarios({name: np.ones((1, 4)) for name in ("q0", "q3", "q5", "q9", "q10")})
+
+
+def _first_maturity(int_formula: int) -> Future:
+    """Return a first maturity of a swap future, four sessions before it matures.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+
+    Returns
+    -------
+    Future
+        A contract already accruing, with no liquidity transition.
+    """
+    list_qualifiers = [0, 3, 9] if int_formula == 13 else [0, 3, 5, 9, 10]
+    return replace(
+        _future(int_formula, list_qualifiers=list_qualifiers),
+        start=AccrualStarted(),
+        days_to_maturity=4,
+    )
+
+
+@pytest.mark.parametrize("int_day", [1, 2])
+@pytest.mark.parametrize("decimal_after", [None, Decimal(0)])
+def test_first_maturity_of_a_swap_after_the_transition_raises(
+    *, int_day: int, decimal_after: Decimal | None
+) -> None:
+    """Nothing can be closed from the first closeout day on.
+
+    Parameters
+    ----------
+    int_day : int
+        Day of the liquidity transition.
+    decimal_after : Decimal | None
+        The limit after it.
+    """
+    cls_future = replace(
+        _first_maturity(18),
+        liquidity_transition_day=int_day,
+        daily_liquidity_limit_after_transition=decimal_after,
+    )
+    with pytest.raises(UncoveredPositionError):
+        calculate_risk([Position(cls_future, 10)], scenarios=_SWAP_SCENARIOS)
+
+
+def test_first_maturity_of_a_swap_without_a_transition_is_calculated() -> None:
+    """The refusal above comes from the transition."""
+    cls_result = calculate_risk([Position(_first_maturity(18), 10)], scenarios=_SWAP_SCENARIOS)
+    assert cls_result.risk == 0
+
+
+@pytest.mark.parametrize(("int_formula", "int_qualifier"), [(13, 0), (13, 3), (18, 0), (18, 5)])
+def test_swap_with_an_independent_factor_raises(*, int_formula: int, int_qualifier: int) -> None:
+    """No term of these formulas has a known sign under equation 7.45.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    int_qualifier : int
+        The qualifier declared independent.
+    """
+    cls_future = replace(
+        _first_maturity(int_formula), independent_factors=frozenset({int_qualifier})
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=_SWAP_SCENARIOS)
