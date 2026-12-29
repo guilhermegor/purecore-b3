@@ -121,6 +121,7 @@ def test_rounding_noise_does_not_count_as_a_loss() -> None:
         permanent=arr_zero,
         transitory=np.array([-1e-10, 0.0]),
         worst_positions=arr_zero,
+        needed=arr_zero,
         resource=arr_zero,
         balance=np.array([500.0, 100.0]),
     )
@@ -151,3 +152,9 @@ def test_scenarios_equal_to_eight_decimals_give_the_first_row() -> None:
     """``0.1 + 0.2`` is not below ``0.3``: noise does not pick the scenario."""
     arr_flows = np.array([[-0.3, 0.0], [-0.1, -0.2]])
     assert find_worst_scenario(measure_losses([arr_flows])) == 0
+
+
+def test_losses_near_the_largest_float_are_still_ordered() -> None:
+    """Rounding 1e301 to 8 decimals overflows, and two infinite losses would tie."""
+    arr_flows = np.array([[-1e301], [-2e301]])
+    assert find_worst_scenario(measure_losses([arr_flows])) == 1

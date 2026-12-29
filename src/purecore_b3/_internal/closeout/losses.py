@@ -22,6 +22,9 @@ from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 
 
+_LARGEST_WITH_DECIMALS = 1e15
+
+
 @dataclass(frozen=True, eq=False)
 class Losses(metaclass=TypeChecker):
     """Losses per scenario, zero or negative as in B3's formulas.
@@ -35,6 +38,8 @@ class Losses(metaclass=TypeChecker):
         equations 7.9 and 7.10.
     worst_positions : NDArray[np.float64]
         Worst accumulated flow of the positions alone, without the collateral.
+    needed : NDArray[np.float64]
+        Liquidity resource the eligible positions can use, zero or positive, before the limit.
     resource : NDArray[np.float64]
         Liquidity resource used, zero or positive, equation 7.14.
     balance : NDArray[np.float64]
@@ -44,6 +49,7 @@ class Losses(metaclass=TypeChecker):
     permanent: NDArray[np.float64]
     transitory: NDArray[np.float64]
     worst_positions: NDArray[np.float64]
+    needed: NDArray[np.float64]
     resource: NDArray[np.float64]
     balance: NDArray[np.float64]
 
@@ -79,16 +85,17 @@ def measure_losses(
     arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
     arr_permanent = np.minimum(arr_accumulated[:, -1] + collateral, 0.0)
     arr_transitory = np.minimum(arr_worst + collateral, 0.0) - arr_permanent
-    arr_resource = np.zeros_like(arr_worst)
+    arr_needed = np.zeros_like(arr_worst)
     if eligible:
         arr_needed = np.minimum(
             -_measure_dip(_accumulate(eligible)), -_measure_dip(arr_accumulated)
         )
-        arr_resource = np.minimum(arr_needed, limit)
+    arr_resource = np.minimum(arr_needed, limit)
     return Losses(
         permanent=arr_permanent,
         transitory=np.minimum(arr_transitory + arr_resource, 0.0),
         worst_positions=arr_worst,
+        needed=arr_needed,
         resource=arr_resource,
         balance=collateral + arr_worst + arr_resource,
     )
@@ -140,7 +147,8 @@ def find_worst_scenario(cls_losses: Losses) -> int:
     """Return the scenario with the largest aggregate loss, equations 7.11 and 7.13.
 
     When the collateral covers every loss, several scenarios have none: the one with the smallest
-    balance is returned.
+    balance is returned. Above 1e15 a float has no decimals to round, and rounding an amount near
+    the largest float would overflow.
 
     Parameters
     ----------
@@ -152,11 +160,8 @@ def find_worst_scenario(cls_losses: Losses) -> int:
     int
         Its row, counted from 0.
     """
-    with np.errstate(over="ignore"):
-        arr_aggregate = np.round(cls_losses.permanent + cls_losses.transitory, 8)
-    require(
-        bool(np.isfinite(arr_aggregate).all()),
-        message="the portfolio's amounts are too large to add up",
-    )
+    arr_aggregate = cls_losses.permanent + cls_losses.transitory
+    arr_fine = np.abs(arr_aggregate) < _LARGEST_WITH_DECIMALS
+    arr_aggregate[arr_fine] = np.round(arr_aggregate[arr_fine], 8)
     arr_tie = np.where(arr_aggregate == 0, cls_losses.balance, 0.0)
     return int(np.lexsort((arr_tie, arr_aggregate))[0])
