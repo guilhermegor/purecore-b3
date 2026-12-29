@@ -38,8 +38,8 @@ O que vale:
 - `permanent_loss` e `transitory_loss` são lidas e cortadas cada uma por si. A soma delas pode ficar um centavo
   **abaixo** do risco e, em um caso de fronteira, um centavo **acima**: perdas de 0,009999996 e 0,999999998 dão
   risco 1,00 e parcelas 0,01 e 1,00. Na medição com cenários reais a soma nunca passou do risco.
-- Sem garantia, a chamada de margem é o mesmo número que o risco, a menos do último bit do `float64`, porque as
-  duas somas são feitas por caminhos diferentes.
+- Sem garantia e sem recurso de liquidez usado, a chamada de margem é o mesmo número que o risco, a menos do
+  último bit do `float64`, porque as duas somas são feitas por caminhos diferentes.
 
 **Como conferir:** `test_losses_are_added_before_they_are_read`, `test_margin_call_adds_before_it_reads` e
 `test_real_scenarios_add_before_they_read`, em

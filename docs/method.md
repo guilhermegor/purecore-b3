@@ -379,19 +379,11 @@ O dinheiro não tem fator de risco, então a garantia não muda com eles e paga 
 qualquer outra.
 
 Com **fator** independente, o nível de cada dia é fixado pela exposição da carteira antes de haver fluxo, e o
-recurso de liquidez é aplicado depois, sobre os fluxos já fixados:
+recurso de liquidez é aplicado depois, sobre os fluxos já fixados (seção 6, com a citação da p. 363).
 
-> "é definido, para cada portfólio, com base na exposição comprada ou vendida"
->
-> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+Com **conjunto** independente, as medidas do conjunto são calculadas à parte, como descreve a seção 7.6 do
+Manual (seção 6, com a citação da p. 364).
 
-Com **conjunto** independente, as medidas do conjunto são calculadas à parte:
-
-> "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
-> medidas independentes daquelas calculadas para outros FPRs do portfólio."
->
-> [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364)
-
-A seção 7.6 inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
+A seção 7.6 do Manual inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
 resto. Por isso `liquidity` com um contrato em conjunto levanta `UncoveredPositionError`. **Leitura nossa:** o
 grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
