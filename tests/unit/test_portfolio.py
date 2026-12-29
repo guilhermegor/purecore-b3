@@ -30,6 +30,9 @@ def dict_future() -> dict[str, object]:
         "days_to_maturity": 54,
         "near_maturity_days": 3,
         "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
     }
 
 
@@ -40,6 +43,9 @@ def dict_future() -> dict[str, object]:
         ("multiplier", Decimal("Infinity")),
         ("multiplier", Decimal("NaN")),
         ("trading_unit", Decimal("1e400")),
+        ("trading_unit", Decimal("1e-400")),
+        ("multiplier", Decimal("1e-400")),
+        ("multiplier", Decimal("1e400")),
         ("daily_liquidity_limit", Decimal("Infinity")),
         ("trading_unit", Decimal(-1)),
         ("daily_liquidity_limit", Decimal(-1)),
@@ -49,6 +55,8 @@ def dict_future() -> dict[str, object]:
         ("days_to_maturity", 0),
         ("near_maturity_days", -1),
         ("closeout_group", "USD"),
+        ("liquidity_transition_day", 0),
+        ("daily_liquidity_limit_after_transition", Decimal(1)),
     ],
 )
 def test_future_refuses_a_parameter_outside_its_range(
@@ -80,6 +88,114 @@ def test_future_refuses_a_blank_closeout_group(dict_future: dict[str, object]) -
     dict_fields = {**dict_future, "optimized_closeout": True, "closeout_group": " "}
     with pytest.raises(ValueError, match="closeout_group cannot be blank"):
         Future(**dict_fields)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "decimal_limit", [Decimal(-1), Decimal("-1e-400"), Decimal("NaN"), Decimal("Infinity")]
+)
+def test_future_refuses_a_broken_limit_after_the_transition(
+    *, dict_future: dict[str, object], decimal_limit: Decimal
+) -> None:
+    """The new limit has the range of the old one.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    decimal_limit : Decimal
+        A limit out of range.
+    """
+    dict_fields = {
+        **dict_future,
+        "liquidity_transition_day": 2,
+        "daily_liquidity_limit_after_transition": decimal_limit,
+    }
+    with pytest.raises(ValueError, match="after_transition must be zero or more"):
+        Future(**dict_fields)  # type: ignore[arg-type]
+
+
+def test_future_needs_a_statement_on_the_liquidity_transition(
+    dict_future: dict[str, object],
+) -> None:
+    """A forgotten transition near maturity would give a wrong margin with no error.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    del dict_future["liquidity_transition_day"]
+    with pytest.raises(TypeError, match="liquidity_transition_day"):
+        Future(**dict_future)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("str_field", ["independent_factors", "independent_set"])
+def test_future_needs_a_statement_on_independence(
+    *, dict_future: dict[str, object], str_field: str
+) -> None:
+    """A forgotten independent factor would give a wrong margin with no error.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field left out.
+    """
+    del dict_future[str_field]
+    with pytest.raises(TypeError, match=str_field):
+        Future(**dict_future)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("str_field", "obj_value"),
+    [("independent_factors", frozenset({99})), ("independent_set", " ")],
+)
+def test_future_refuses_a_broken_statement_on_independence(
+    *, dict_future: dict[str, object], str_field: str, obj_value: object
+) -> None:
+    """A qualifier the contract lacks, or a blank set, states nothing.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field to change.
+    obj_value : object
+        A broken value.
+    """
+    with pytest.raises(ValueError, match=str_field):
+        Future(**{**dict_future, str_field: obj_value})  # type: ignore[arg-type]
+
+
+def test_future_refuses_one_factor_both_independent_and_not(
+    dict_future: dict[str, object],
+) -> None:
+    """The levels are replaced by name, so the name cannot serve a dependent term too.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    """
+    dict_fields = {
+        **dict_future,
+        "risk_factors": {0: "corn", 7: "corn"},
+        "independent_factors": frozenset({7}),
+    }
+    with pytest.raises(ValueError, match="cannot share a factor"):
+        Future(**dict_fields)  # type: ignore[arg-type]
+
+
+def test_scenarios_keep_their_own_envelopes() -> None:
+    """A matrix reused by the caller does not reach the object."""
+    arr_envelope = np.array([1.0])
+    cls_scenarios = Scenarios(
+        {"corn": np.ones((1, 2))}, envelopes={"corn": (arr_envelope, arr_envelope)}
+    )
+    arr_envelope[0] = 9.0
+    assert cls_scenarios.envelopes["corn"][0][0] == 1.0
 
 
 def test_future_refuses_a_float_multiplier(dict_future: dict[str, object]) -> None:
@@ -219,3 +335,57 @@ def test_result_refuses_a_text_amount() -> None:
     """The result is checked like the other types."""
     with pytest.raises(TypeError, match="(?i)risk"):
         RiskResult("bad", Decimal(0), Decimal(0), 0, ())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([4.0], [6.0, 6.0]),
+        ([6.0, 6.0], [4.0, 4.0]),
+        ([4.0, np.nan], [6.0, 6.0]),
+        ([4.0, 4.0], [6.0, 4.5]),
+        ([5.5, 4.0], [6.0, 6.0]),
+    ],
+    ids=["length", "inverted", "missing", "below-superior", "above-inferior"],
+)
+def test_scenarios_refuse_an_envelope_that_is_not_the_factor_s(*, tuple_case: tuple) -> None:
+    """A wrong term or unit would lower the margin with no error.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Inferior and superior ends for a factor that stays at 5.
+    """
+    list_inferior, list_superior = tuple_case
+    with pytest.raises(ValueError, match="corn:"):
+        Scenarios(
+            {"corn": np.full((1, 3), 5.0)},
+            envelopes={"corn": (np.array(list_inferior), np.array(list_superior))},
+        )
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ({"independent_set": "BIT "}, "independent_set cannot have surrounding spaces"),
+        (
+            {"optimized_closeout": True, "closeout_group": " USD"},
+            "closeout_group cannot have surrounding spaces",
+        ),
+    ],
+)
+def test_future_refuses_a_padded_label(
+    *, dict_future: dict[str, object], tuple_case: tuple
+) -> None:
+    """A typo would put the contract in another group or set.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    tuple_case : tuple
+        The fields and the message.
+    """
+    dict_change, str_message = tuple_case
+    with pytest.raises(ValueError, match=str_message):
+        Future(**{**dict_future, **dict_change})  # type: ignore[arg-type]

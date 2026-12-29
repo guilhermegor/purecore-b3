@@ -25,6 +25,9 @@ FORWARD = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 DOLLAR = replace(
     FORWARD,
@@ -120,7 +123,7 @@ def test_dollar_price_matches_the_settlement_of_b3() -> None:
     """The neutral levels of 2026-12-23 give the reference price of DOLG27, 5,687.41."""
     cls_scenarios = Scenarios(
         {
-            "dollar": _path(0, 5.6478),
+            "dollar": _path(1e-12, 5.6478),
             "rate": _path(1, 1.1366 ** (26 / 252)),
             "coupon": _path(1, 1 + 0.0562 * 40 / 360),
         }
@@ -265,9 +268,16 @@ def test_amount_stored_just_below_the_cent_keeps_it() -> None:
 
 def test_adjustment_too_large_for_a_float_raises() -> None:
     """An infinite adjustment would end as a margin that is not a number."""
-    cls_future = replace(FORWARD, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_future = replace(DOLLAR, multiplier=Decimal("1e200"), trading_unit=Decimal("1e200"))
+    cls_scenarios = Scenarios(
+        {
+            "dollar": _path(70, 69, 68, 68),
+            "rate": _path(1, 1, 1, 1),
+            "coupon": _path(1, 1, 1, 1),
+        }
+    )
     with pytest.raises(ValueError, match="amount is too large"):
-        daily_adjustments(cls_future, cls_scenarios=_corn(70, 69, 68, 68))
+        daily_adjustments(cls_future, cls_scenarios=cls_scenarios)
 
 
 def test_precision_of_the_caller_does_not_change_the_margin() -> None:
@@ -295,7 +305,7 @@ def test_amount_is_truncated_to_cents() -> None:
 @pytest.mark.parametrize(
     ("dict_change", "str_message"),
     [
-        ({"formula_id": 2}, "risk formula 2 is not covered"),
+        ({"formula_id": 13}, "risk formula 13 is not covered"),
         ({"daily_liquidity_limit": Decimal(0)}, "does not close and settle"),
         ({"daily_liquidity_limit": Decimal(5)}, "does not close and settle"),
         ({"days_to_maturity": 1}, "matures before the closeout ends"),
@@ -386,3 +396,561 @@ def test_portfolio_that_cannot_be_calculated_raises(
     """
     with pytest.raises(ValueError, match=str_message):
         calculate_risk(list_positions, scenarios=Scenarios(dict_levels))
+
+
+XFIG = replace(
+    FORWARD,
+    symbol="XFIG27",
+    risk_factors={7: "XFIG27"},
+    multiplier=Decimal(10),
+    daily_liquidity_limit=Decimal(999999999),
+    days_to_maturity=36,
+    independent_factors=frozenset({7}),
+)
+XFIJ = replace(XFIG, symbol="XFIJ27", risk_factors={7: "XFIJ27"}, days_to_maturity=75)
+_XFI_ENVELOPES = {
+    "XFIG27": (
+        np.array([2716.5009677353, 2714.5081466457, 2712.5167874867]),
+        np.array([4725.9674370189, 4722.5004743014, 4719.0360549427]),
+    ),
+    "XFIJ27": (np.full(3, 2720.491), np.full(3, 4732.909)),
+}
+_XFI = Scenarios(
+    {name: np.full((1, 4), 3726.7) for name in _XFI_ENVELOPES}, envelopes=_XFI_ENVELOPES
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(XFIG, 1)], "10121.91"),
+        ([(XFIG, -1)], "9992.67"),
+        ([(XFIJ, 1)], "10062.09"),
+        ([(XFIG, 1), (XFIJ, -1)], "20184.00"),
+        ([(XFIG, 2), (XFIJ, -1)], "30305.92"),
+    ],
+)
+def test_independent_factor_matches_the_simulator(*, tuple_case: tuple) -> None:
+    """B3's simulator on 28/12/2026, with the envelopes of the curve files of 23/12/2026.
+
+    The dependent scenarios are flat, as in B3's files for these factors. ``days_to_maturity``
+    counts sessions, B3's ``WRKG_DAYS``: 36 for ``XFIG27`` and 75 for ``XFIJ27``, which have 38
+    and 77 business days of a rate.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Contracts with their quantities, and the simulator's margin truncated to cents.
+    """
+    list_positions, str_margin = tuple_case
+    positions = [Position(cls_future, quantity) for cls_future, quantity in list_positions]
+    assert calculate_risk(positions, scenarios=_XFI).risk == Decimal(str_margin)
+
+
+INDEPENDENT = replace(FORWARD, independent_factors=frozenset({7}))
+
+
+def _independent_corn(*floats: float) -> Scenarios:
+    """Return one scenario of an independent factor that may lose 10 or gain 5 in a day."""
+    return Scenarios(
+        {"corn": _path(*floats)},
+        envelopes={"corn": (np.full(3, 60.0), np.full(3, 75.0))},
+    )
+
+
+def test_contracts_on_the_same_independent_factor_net_their_exposure() -> None:
+    """One exposure per factor chooses one end for both contracts, equation 7.45."""
+    cls_other = replace(INDEPENDENT, symbol="CCMK27")
+    positions = [Position(INDEPENDENT, 3), Position(cls_other, -1)]
+    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+    assert cls_result.risk == Decimal("9000.00")
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (INDEPENDENT, {"independent_factors": frozenset()}),
+        (INDEPENDENT, {"independent_factors": frozenset(), "multiplier": Decimal(90)}),
+        (FORWARD, {"independent_set": "one"}),
+        (replace(FORWARD, independent_set="one"), {"independent_set": "two"}),
+    ],
+    ids=["independent-or-not", "and-another-size", "set-or-none", "two-sets"],
+)
+def test_contracts_that_disagree_on_a_shared_factor_raise(*, tuple_case: tuple) -> None:
+    """One of the two statements may be a mistake of the caller.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A contract, and what the other one states differently.
+    """
+    cls_first, dict_change = tuple_case
+    cls_other = replace(cls_first, symbol="CCMK27", **dict_change)
+    positions = [Position(cls_first, 1), Position(cls_other, 1)]
+    with pytest.raises(UncoveredPositionError, match="contracts disagree"):
+        calculate_risk(positions, scenarios=_independent_corn(70, 69, 69, 69))
+
+
+def test_each_portfolio_chooses_the_end_by_its_own_exposure() -> None:
+    """Without the near contract the net exposure changes side, p. 363."""
+    cls_near = replace(INDEPENDENT, symbol="CCMF27", days_to_maturity=3)
+    positions = [Position(INDEPENDENT, -3), Position(cls_near, 4)]
+    cls_result = calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+    assert cls_result.risk == Decimal("6750.00")
+
+
+@pytest.mark.parametrize(
+    "cls_scenarios",
+    [_corn(70, 69, 69, 69), Scenarios({"corn": _path(70, 69, 69, 69)}, envelopes={})],
+)
+def test_declared_factor_without_envelope_raises(cls_scenarios: Scenarios) -> None:
+    """The dependent scenarios are never taken as the envelope."""
+    with pytest.raises(ValueError, match="needs a scenario and an envelope"):
+        calculate_risk([Position(INDEPENDENT, 1)], scenarios=cls_scenarios)
+
+
+def _set_contract(str_symbol: str, *, str_set: str | None) -> Future:
+    """Return a forward contract of 450 per point on its own factor."""
+    return replace(
+        FORWARD, symbol=str_symbol, risk_factors={7: str_symbol}, independent_set=str_set
+    )
+
+
+def _two_rows(float_first: float, *, float_second: float) -> NDArray[np.float64]:
+    """Return two scenarios that move from 70 on D+1 and stay there."""
+    return np.vstack([_path(70, value, value, value) for value in (float_first, float_second)])
+
+
+_SETS = Scenarios(
+    {
+        "A": _two_rows(69, float_second=72),
+        "B": _two_rows(72, float_second=67),
+        "C": _two_rows(68, float_second=71),
+    }
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([("A", "one", 1), ("B", "two", 1)], "1800.00"),
+        ([("A", "one", 1), ("B", "one", 1)], "450.00"),
+        ([("A", "one", 1), ("C", None, -1)], "900.00"),
+        ([("A", "one", 1), ("B", "two", 1), ("C", None, 1)], "2700.00"),
+    ],
+)
+def test_each_independent_set_picks_its_own_worst_scenario(*, tuple_case: tuple) -> None:
+    """Sets lose apart from each other and from the rest, and net inside, p. 364.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Symbol, set and quantity of each contract, and the margin.
+    """
+    list_contracts, str_margin = tuple_case
+    positions = [
+        Position(_set_contract(str_symbol, str_set=str_set), quantity)
+        for str_symbol, str_set, quantity in list_contracts
+    ]
+    assert calculate_risk(positions, scenarios=_SETS).risk == Decimal(str_margin)
+
+
+def test_an_independent_factor_inside_a_set_counts_with_the_set() -> None:
+    """The set adds its own worst scenario to the independent loss, then meets the rest."""
+    cls_independent = replace(INDEPENDENT, independent_set="one")
+    positions = [
+        Position(cls_independent, 1),
+        Position(_set_contract("C", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            **_SETS.levels,
+            "C": _two_rows(71, float_second=72),
+            "corn": _two_rows(70, float_second=70),
+        },
+        envelopes={"corn": (np.full(3, 60.0), np.full(3, 75.0))},
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("5400.00")
+
+
+def test_a_set_picks_again_without_the_contract_near_maturity() -> None:
+    """With the near hedge the set loses nothing, and without it the set has its own worst."""
+    cls_far = _set_contract("A", str_set="one")
+    cls_near = replace(cls_far, symbol="A-near", days_to_maturity=3)
+    positions = [
+        Position(cls_far, 1),
+        Position(cls_near, -1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_result = calculate_risk(positions, scenarios=_SETS)
+    assert (cls_result.left_out, cls_result.risk) == (("A-near",), Decimal("1800.00"))
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [(DI1, 1), (DI1, 9), (DOLLAR, 2)],
+    ids=["di1-rate", "di1-index", "carry"],
+)
+def test_independent_factor_that_divides_the_price_raises(*, tuple_case: tuple) -> None:
+    """The inferior end would be a gain for a long position.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A contract, and the qualifier declared independent.
+    """
+    cls_base, int_qualifier = tuple_case
+    cls_future = replace(cls_base, independent_factors=frozenset({int_qualifier}))
+    arr_flat = _path(1, 1, 1, 1)
+    cls_scenarios = Scenarios(
+        {name: arr_flat for name in cls_future.risk_factors.values()},
+        envelopes={name: (np.ones(3), np.ones(3)) for name in cls_future.risk_factors.values()},
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+def test_independent_rate_on_a_negative_underlying_raises() -> None:
+    """The inferior end of the rate would be a gain for a long position."""
+    cls_future = replace(DOLLAR, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios(
+        {
+            "dollar": _path(-100, -100, -100, -100),
+            "rate": _path(1, 1, 1, 1),
+            "coupon": _path(1, 1, 1, 1),
+        },
+        envelopes={"rate": (np.full(3, 0.9), np.full(3, 1.1))},
+    )
+    with pytest.raises(ValueError, match="the level is zero or negative"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+def test_contracts_of_different_sizes_on_one_independent_factor_raise() -> None:
+    """One long of 450 a point and two shorts of 90 count short and are long in money."""
+    cls_small = replace(INDEPENDENT, symbol="CCMK27", multiplier=Decimal(90))
+    positions = [Position(INDEPENDENT, 1), Position(cls_small, -2)]
+    with pytest.raises(UncoveredPositionError, match="different sizes or terms"):
+        calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (0, 1, "25000.00"),
+        (0, -1, "50000.00"),
+        (1, 1, "25000.00"),
+        (1, -1, "50000.00"),
+    ],
+    ids=["spot-long", "spot-short", "rate-long", "rate-short"],
+)
+def test_independent_spot_and_rate_of_a_carried_price(*, tuple_case: tuple) -> None:
+    """50,000 per unit of price; each end of the envelope moves it by 0.5 down or 1 up.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Independent qualifier, quantity and margin.
+    """
+    int_qualifier, quantity, str_margin = tuple_case
+    cls_future = replace(DOLLAR, independent_factors=frozenset({int_qualifier}))
+    tuple_ends = [(4.5, 6.0), (0.9, 1.2)][int_qualifier]
+    str_factor = cls_future.risk_factors[int_qualifier]
+    cls_scenarios = Scenarios(
+        {"dollar": _path(5, 5, 5, 5), "rate": _path(1, 1, 1, 1), "coupon": _path(1, 1, 1, 1)},
+        envelopes={str_factor: tuple(np.full(3, float_end) for float_end in tuple_ends)},
+    )
+    cls_result = calculate_risk([Position(cls_future, quantity)], scenarios=cls_scenarios)
+    assert cls_result.risk == Decimal(str_margin)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(70, 71, 71, 71), (70, 72, 72, 72)], "900.00"),
+        ([(70, 72, 72, 72), (70, 71, 71, 71)], "900.00"),
+        ([(70, 69, 70, 70), (70, 70, 69, 70)], "1350.00"),
+        ([(70, 70, 69, 70), (70, 69, 70, 70)], "1350.00"),
+    ],
+    ids=["gains", "gains-swapped", "tie", "tie-swapped"],
+)
+def test_the_order_of_a_set_scenarios_does_not_change_the_margin(*, tuple_case: tuple) -> None:
+    """A set that never loses pays for nothing, and tied losses count on every day.
+
+    The other contract loses 900 on D+1 in both scenarios.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        The two paths of the set's factor, and the margin.
+    """
+    list_paths, str_margin = tuple_case
+    positions = [
+        Position(_set_contract("A", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            "A": np.vstack([_path(*floats) for floats in list_paths]),
+            "B": _two_rows(68, float_second=68),
+        }
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal(str_margin)
+
+
+def test_coverage_is_checked_before_the_envelope() -> None:
+    """A term that is never covered does not ask for an envelope first."""
+    cls_future = replace(DI1, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios({"rate": _path(1, 1, 1, 1), "index": _path(1, 1, 1, 1)})
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (
+            [(70, 70, 69.6, 69.6), (70, 69.7, 69.7, 69.7)],
+            [(70, 70, 69.8, 69.8), (70, 69.7, 69.7, 69.7)],
+            (70, 68, 70, 70),
+            "1170.00",
+        ),
+        (
+            [(70, 70.1, 70.6, 70.6), (70, 70.2, 70.2, 70.2)],
+            [(70, 69.9, 69.9, 69.9), (70, 70, 70, 70)],
+            (70, 70, 68, 68),
+            "900.00",
+        ),
+    ],
+    ids=["equal-losses", "never-loses"],
+)
+def test_rounding_noise_does_not_lower_the_margin_of_a_set(*, tuple_case: tuple) -> None:
+    """Losses equal on paper differ in binary fractions, and a gain of noise is not a loss.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Paths of the two contracts of the set, path of the other contract, and the margin.
+    """
+    list_first, list_second, tuple_rest, str_margin = tuple_case
+    positions = [
+        Position(_set_contract("A", str_set="one"), 1),
+        Position(_set_contract("C", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            "A": np.vstack([_path(*floats) for floats in list_first]),
+            "C": np.vstack([_path(*floats) for floats in list_second]),
+            "B": np.vstack([_path(*tuple_rest)] * 2),
+        }
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal(str_margin)
+
+
+def _public_rows() -> Scenarios:
+    """Return the rows of B3's curve and spot files of 23/12/2026 that give these margins.
+
+    Days 0 to 3, at the term of each contract: rows 1 and 2 for BIT, rows 1 and 5234 for the
+    index and its factors.
+    """
+    return Scenarios(
+        {
+            "BITF27": np.array(
+                [
+                    [269545.35, 403837.730631, 403597.797444, 470584.341277],
+                    [269545.35, 134612.576877, 134532.599148, 67226.3344681],
+                ]
+            ),
+            "BITG27": np.array(
+                [
+                    [268656.22, 403132.300815, 403206.306596, 470493.713623],
+                    [268656.22, 134377.433605, 134402.102199, 67213.3876605],
+                ]
+            ),
+            "IBOV": np.array(
+                [
+                    [166987.0, 177507.181, 182015.83, 185021.596],
+                    [166987.0, 145946.638, 136929.34, 150292.463],
+                ]
+            ),
+            "PRE": np.array(
+                [
+                    [1.01845993781, 1.0179855164, 1.01771193201, 1.01738943517],
+                    [1.01845993781, 1.01757911855, 1.01724416734, 1.01643658764],
+                ]
+            ),
+            "FCY": np.array(
+                [
+                    [1.00027120781, 1.00028473045, 1.00029149184, 1.00029825327],
+                    [1.00027120781, 1.00122323431, 1.00158989453, 0.998991191626],
+                ]
+            ),
+        }
+    )
+
+
+def _bit(str_symbol: str) -> Future:
+    """Return a bitcoin future: 0.01 of the price, in the independent set."""
+    return replace(
+        FORWARD,
+        symbol=str_symbol,
+        risk_factors={7: str_symbol},
+        multiplier=Decimal("0.01"),
+        independent_set="BIT",
+    )
+
+
+WIN = replace(
+    FORWARD,
+    symbol="WING27",
+    formula_id=8,
+    risk_factors={0: "IBOV", 1: "PRE", 2: "FCY"},
+    multiplier=Decimal("0.2"),
+)
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        ([(_bit("BITF27"), 1), (_bit("BITG27"), -1)], "7.58"),
+        ([(WIN, 1), (_bit("BITF27"), -1)], "7531.32"),
+    ],
+    ids=["set-pair", "index-and-set"],
+)
+def test_independent_set_is_as_close_to_the_simulator_as_published_decimals_allow(
+    *, tuple_case: tuple
+) -> None:
+    """On 28/12/2026 the simulator gave 7.5863 and 7531.4360; see docs/validation.md.
+
+    The pair is equal, truncated to cents. With the index it is 0.12 below, because B3 publishes
+    the index rates with 4 decimals. Both show the netting inside the set, and the second the
+    day-by-day sum: it is below the two margins added.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        Contracts with their quantities, and the package's margin.
+    """
+    list_positions, str_margin = tuple_case
+    positions = [Position(cls_future, quantity) for cls_future, quantity in list_positions]
+    assert calculate_risk(positions, scenarios=_public_rows()).risk == Decimal(str_margin)
+
+
+def test_a_set_that_loses_one_cent_counts_it() -> None:
+    """The margin is in cents, so a cent is a loss."""
+    cls_set = replace(_set_contract("A", str_set="one"), multiplier=Decimal(1))
+    positions = [Position(cls_set, 1), Position(_set_contract("B", str_set=None), 1)]
+    cls_scenarios = Scenarios({"A": _path(70, 69.99, 69.99, 69.99), "B": _path(70, 68, 68, 68)})
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("900.01")
+
+
+_MULTIPLYING = {(1, 0), (1, 1), (8, 0), (8, 1), (10, 7)}
+
+
+@pytest.mark.parametrize(
+    "tuple_case",
+    [
+        (int_formula, int_qualifier)
+        for int_formula in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 20, 21, 22)
+        for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
+        if (int_formula, int_qualifier) not in _MULTIPLYING
+    ],
+    ids=str,
+)
+def test_every_other_term_of_every_formula_refuses_an_independent_factor(
+    *, tuple_case: tuple
+) -> None:
+    """Nothing is calculated by equation 7.45 without its sign being known.
+
+    Parameters
+    ----------
+    tuple_case : tuple
+        A risk formula, and the qualifier declared independent.
+    """
+    int_formula, int_qualifier = tuple_case
+    cls_future = replace(
+        FORWARD,
+        formula_id=int_formula,
+        risk_factors={int_qualifier: "factor"},
+        independent_factors=frozenset({int_qualifier}),
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=Scenarios({"factor": _path(1, 1)}))
+
+
+_DDI = replace(
+    FORWARD,
+    symbol="DDIF27",
+    formula_id=7,
+    risk_factors={0: "coupon", 3: "dollar", 9: "index"},
+)
+_DDI_SCENARIOS = Scenarios(
+    {
+        "coupon": _path(1, 1, 1, 1),
+        "dollar": _path(5, 5.1, 5.2, 5.2),
+        "index": _path(100, 100, 100, 100),
+    }
+)
+
+
+@pytest.mark.parametrize("decimal_limit", [None, Decimal(0)], ids=["unknown", "zero"])
+@pytest.mark.parametrize("int_day", [1, 2])
+def test_first_ddi_inside_the_liquidity_transition_raises(
+    *, int_day: int, decimal_limit: Decimal | None
+) -> None:
+    """Nothing is known to close from the day on.
+
+    Parameters
+    ----------
+    int_day : int
+        Day of the transition.
+    decimal_limit : Decimal | None
+        Limit after it.
+    """
+    cls_future = replace(
+        _DDI,
+        liquidity_transition_day=int_day,
+        daily_liquidity_limit_after_transition=decimal_limit,
+    )
+    with pytest.raises(UncoveredPositionError):
+        calculate_risk([Position(cls_future, 1)], scenarios=_DDI_SCENARIOS)
+
+
+def test_ddi_with_no_transition_is_calculated() -> None:
+    """``None`` is the caller's statement that the limit holds on every day."""
+    assert calculate_risk([Position(_DDI, -1)], scenarios=_DDI_SCENARIOS).risk > 0
+
+
+def test_sizes_that_differ_past_the_caller_s_precision_raise() -> None:
+    """With 4 digits, 45001 and 45002 are the same ``Decimal`` product."""
+    cls_first = replace(INDEPENDENT, multiplier=Decimal(45001))
+    cls_second = replace(INDEPENDENT, symbol="CCMK27", multiplier=Decimal(45002))
+    positions = [Position(cls_first, -1000), Position(cls_second, 1000)]
+    with localcontext() as cls_context:
+        cls_context.prec = 4
+        with pytest.raises(UncoveredPositionError, match="different sizes or terms"):
+            calculate_risk(positions, scenarios=_independent_corn(70, 70, 70, 70))
+
+
+def test_a_remainder_too_small_for_a_float_is_still_open() -> None:
+    """It reaches the transition day, and the limit after it is unknown."""
+    cls_future = replace(
+        FORWARD,
+        daily_liquidity_limit=Decimal("0." + "9" * 325),
+        minimum_closeout_day=1,
+        liquidity_transition_day=2,
+    )
+    with pytest.raises(UncoveredPositionError, match="after the liquidity transition"):
+        calculate_risk([Position(cls_future, 1)], scenarios=_corn(70, 69, 69, 69))
+
+
+def test_independent_rate_is_checked_before_the_envelope_replaces_it() -> None:
+    """A rate factor of the caller's matrix is positive even when it is not read."""
+    cls_future = replace(DOLLAR, independent_factors=frozenset({1}))
+    cls_scenarios = Scenarios(
+        {"dollar": _path(5, 5, 5, 5), "rate": _path(1, -1, 1, 1), "coupon": _path(1, 1, 1, 1)},
+        envelopes={"rate": (np.full(3, -2.0), np.full(3, 2.0))},
+    )
+    with pytest.raises(ValueError, match="rate or carry factor"):
+        calculate_risk([Position(cls_future, 1)], scenarios=cls_scenarios)

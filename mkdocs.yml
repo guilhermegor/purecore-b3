@@ -13,6 +13,7 @@ nav:
   - Referência da API:
       - Visão geral: api/index.md
       - core0: api/core0.md
+      - Calendário: api/calendar.md
       - Curvas: api/curves.md
       - Margem por unidade: api/unit_margin.md
       - Tipos: api/portfolio.md
