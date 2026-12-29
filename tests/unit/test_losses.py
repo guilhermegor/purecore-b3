@@ -112,3 +112,16 @@ def test_resource_never_covers_the_dip_of_positions_that_are_not_eligible() -> N
     list_flows = [ELIGIBLE, _flows(0, -10000, -10000, -10000, -10000, -10000, 0)]
     cls_losses = measure_losses(list_flows, eligible=[ELIGIBLE], limit=1e9)
     assert cls_losses.resource.item() == 35300
+
+
+def test_rounding_noise_does_not_count_as_a_loss() -> None:
+    """A loss of 1e-10 is zero on paper, so the smallest balance still decides."""
+    arr_zero = np.zeros(2)
+    cls_losses = Losses(
+        permanent=arr_zero,
+        transitory=np.array([-1e-10, 0.0]),
+        worst_positions=arr_zero,
+        resource=arr_zero,
+        balance=np.array([500.0, 100.0]),
+    )
+    assert find_worst_scenario(cls_losses) == 1

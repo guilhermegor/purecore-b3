@@ -34,6 +34,7 @@ classifiers = [
 python = ">=3.11,<4.0"
 beartype = ">=0.22"
 numpy = ">=1.26"
+purecalendars = ">=4.1.1"
 
 [tool.poetry.group.dev.dependencies]
 poethepoet = ">=0.35"

@@ -1,8 +1,9 @@
 """Margin of a customer's portfolio by CORE0.
 
-Covers listed futures of risk formulas 1, 6, 8 and 10, with cash collateral and one group of
-positions eligible for the liquidity resource. Every other position
-raises :class:`~purecore_b3.errors.UncoveredPositionError`.
+Covers listed futures of risk formulas 1 to 12, 15 to 17 and 20 to 22, with independent risk
+factors and sets, with cash collateral and one group of positions eligible for the liquidity
+resource, which is not covered together with an independent set. Every other position raises
+:class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
 one that counts.
@@ -18,19 +19,29 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
 
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.independent import (
+    check_same_statements,
+    fix_scenarios,
+    fix_set_flows,
+)
 from purecore_b3._internal.closeout.losses import Losses, find_worst_scenario, measure_losses
-from purecore_b3._internal.closeout.market_risk import daily_adjustments
+from purecore_b3._internal.closeout.market_risk import (
+    check_coverage,
+    check_source_levels,
+    daily_adjustments,
+)
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
 from purecore_b3.core0.collateral import CollateralBalance, LiquidityResource
+from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Position, RiskResult, Scenarios
 
 
@@ -199,30 +210,24 @@ def _find_worst_portfolio(
     tuple_positions = tuple(positions)
     require(len(tuple_positions) > 0, message="the portfolio has no position")
     check_common_first_day(tuple_positions)
-    dict_flows = {
-        cls_position.future.symbol: _cash_flows(cls_position, cls_scenarios=cls_scenarios)
-        for cls_position in tuple_positions
-    }
+    for cls_position in tuple_positions:
+        check_coverage(cls_position.future)
+        check_source_levels(cls_position.future, cls_scenarios=cls_scenarios)
+    check_same_statements(tuple_positions)
+    set_symbols = {p.future.symbol for p in tuple_positions}
     require(
-        len(dict_flows) == len(tuple_positions),
+        len(set_symbols) == len(tuple_positions),
         message="a contract appears twice: add its quantities first",
     )
-    set_eligible: frozenset[str] = frozenset()
-    float_limit = 0.0
-    if cls_liquidity is not None:
-        set_eligible = cls_liquidity.eligible
-        float_limit = float(cls_liquidity.limit)
+    set_eligible, float_limit = _read_liquidity(cls_liquidity, positions=tuple_positions)
     require(
-        set_eligible <= dict_flows.keys(),
-        message=f"eligible symbols with no position: {sorted(set_eligible - dict_flows.keys())}",
+        set_eligible <= set_symbols,
+        message=f"eligible symbols with no position: {sorted(set_eligible - set_symbols)}",
     )
     list_cases = [
         _find_worst_case(
-            {
-                str_symbol: arr_flows
-                for str_symbol, arr_flows in dict_flows.items()
-                if str_symbol not in tuple_out
-            },
+            [p for p in tuple_positions if p.future.symbol not in tuple_out],
+            cls_scenarios=cls_scenarios,
             tuple_left_out=tuple_out,
             decimal_collateral=decimal_collateral,
             set_eligible=set_eligible,
@@ -231,6 +236,53 @@ def _find_worst_portfolio(
         for tuple_out in _portfolios_to_measure(tuple_positions)
     ]
     return max(list_cases, key=_rank_case)
+
+
+@type_checker
+def _read_liquidity(
+    cls_liquidity: LiquidityResource | None, *, positions: Sequence[Position]
+) -> tuple[frozenset[str], float]:
+    """Return the eligible symbols and the resource available.
+
+    Parameters
+    ----------
+    cls_liquidity : LiquidityResource | None
+        The liquidity resource.
+    positions : Sequence[Position]
+        The whole portfolio.
+
+    Returns
+    -------
+    tuple[frozenset[str], float]
+        No symbol and no resource when there is none.
+    """
+    if cls_liquidity is None:
+        return frozenset(), 0.0
+    _require_no_set(positions)
+    return cls_liquidity.eligible, float(cls_liquidity.limit)
+
+
+@type_checker
+def _require_no_set(positions: Sequence[Position]) -> None:
+    """Refuse a liquidity resource in a portfolio with an independent set of factors.
+
+    A set has its own measures, and no page says how the resource is split between the set and
+    the rest.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The whole portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If some contract is in a set.
+    """
+    if any(p.future.independent_set is not None for p in positions):
+        raise UncoveredPositionError(
+            "a liquidity resource together with an independent set of factors is not covered"
+        )
 
 
 @type_checker
@@ -274,6 +326,36 @@ def _is_near_maturity(cls_position: Position) -> bool:
 
 
 @type_checker
+def _portfolio_flows(
+    positions: Sequence[Position], *, cls_scenarios: Scenarios
+) -> list[NDArray[np.float64]]:
+    """Return the cash flow of each position of one portfolio.
+
+    Independent factors are fixed by the exposure of this portfolio, and independent sets pick
+    their worst scenario among its contracts, so a portfolio that leaves contracts out is
+    calculated again.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        Reais: a row per scenario, and a column per day from D+1, for each position.
+    """
+    list_scenarios = fix_scenarios(positions, cls_scenarios=cls_scenarios)
+    list_flows = [
+        _cash_flows(cls_position, cls_scenarios=cls_own)
+        for cls_position, cls_own in zip(positions, list_scenarios, strict=True)
+    ]
+    return fix_set_flows(positions, list_flows=list_flows)
+
+
+@type_checker
 def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[np.float64]:
     """Return what the closeout of one position pays or receives.
 
@@ -298,8 +380,9 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 
 @type_checker
 def _find_worst_case(
-    dict_flows: Mapping[str, NDArray[np.float64]],
+    positions: Sequence[Position],
     *,
+    cls_scenarios: Scenarios,
     tuple_left_out: tuple[str, ...],
     decimal_collateral: Decimal,
     set_eligible: frozenset[str],
@@ -309,14 +392,16 @@ def _find_worst_case(
 
     Parameters
     ----------
-    dict_flows : Mapping[str, NDArray[np.float64]]
-        Cash flow of each contract: a row per scenario, and a column per day.
+    positions : Sequence[Position]
+        The positions of this portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
     tuple_left_out : tuple[str, ...]
         Contracts this portfolio leaves out.
     decimal_collateral : Decimal
         Cash deposited.
     set_eligible : frozenset[str]
-        Contracts eligible for the liquidity resource.
+        Contracts eligible for the liquidity resource. Empty when some contract is in a set.
     float_limit : float
         Largest liquidity resource available.
 
@@ -325,10 +410,15 @@ def _find_worst_case(
     _WorstCase
         The losses, not truncated yet.
     """
+    list_flows = _portfolio_flows(positions, cls_scenarios=cls_scenarios)
     cls_losses = measure_losses(
-        list(dict_flows.values()),
+        list_flows,
         collateral=float(decimal_collateral),
-        eligible=[dict_flows[str_symbol] for str_symbol in set_eligible & dict_flows.keys()],
+        eligible=[
+            list_flows[int_place]
+            for int_place, cls_position in enumerate(positions)
+            if cls_position.future.symbol in set_eligible
+        ],
         limit=float_limit,
     )
     int_worst = find_worst_scenario(cls_losses)
