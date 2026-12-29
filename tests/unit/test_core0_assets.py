@@ -39,6 +39,9 @@ CORN = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 EVERYTHING = LiquidityResource(limit=Decimal("1e12"), eligible=frozenset({"PETR4"}))
 
@@ -111,10 +114,14 @@ def test_whole_portfolio_of_the_manual() -> None:
 
 def test_manual_portfolio_is_measured_without_what_settles_on_the_first_day() -> None:
     """Section 7.6.7: without the 31,000 lent and the sale, both purchases are paid: 361,496."""
-    cls_result = calculate_risk(
-        [], scenarios=_scenarios(9.02), asset_positions=MANUAL, liquidity=EVERYTHING
+    cls_result = calculate_balance(
+        [],
+        scenarios=_scenarios(9.02),
+        collateral=Decimal(0),
+        asset_positions=MANUAL,
+        liquidity=EVERYTHING,
     )
-    assert (cls_result.left_out, cls_result.risk) == (("PETR4",), 361496)
+    assert (cls_result.left_out, cls_result.margin_call) == (("PETR4",), 361496)
 
 
 @pytest.mark.parametrize(
@@ -130,13 +137,14 @@ def test_unsettled_purchase_of_the_owner(*, float_price: float, str_risk: str) -
     str_risk : str
         Margin of one unit.
     """
-    cls_result = calculate_risk(
+    cls_result = calculate_balance(
         [],
         scenarios=_scenarios(164.69, 135.0458),
+        collateral=Decimal(0),
         asset_positions=[_purchase(1, price=Decimal(str(float_price)))],
         liquidity=EVERYTHING,
     )
-    assert cls_result.risk == Decimal(str_risk)
+    assert cls_result.margin_call == Decimal(str_risk)
 
 
 def test_unsettled_purchase_without_liquidity_requires_the_principal() -> None:
@@ -322,13 +330,14 @@ def test_portfolio_that_settles_whole_on_the_first_day_is_measured_whole() -> No
 
 def test_resource_of_a_future_and_an_asset_together() -> None:
     """The stock is eligible, and the future keeps its own loss."""
-    cls_result = calculate_risk(
+    cls_result = calculate_balance(
         [Position(CORN, 1)],
         scenarios=_scenarios(10, 9, corn=[70.0, 69.0]),
+        collateral=Decimal(0),
         asset_positions=[_purchase()],
         liquidity=EVERYTHING,
     )
-    assert cls_result.risk == 460
+    assert cls_result.margin_call == 460
 
 
 def test_long_forward_sale_provisions_the_deficit_with_interest() -> None:

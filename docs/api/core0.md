@@ -6,16 +6,33 @@ Módulo `purecore_b3.core0`: margem de posições alocadas, com garantia deposit
 
 ---
 
-## `calculate_risk(positions, *, scenarios, liquidity=None, asset_positions=())`
+## Qual função devolve o quê
 
-Calcula a margem de uma carteira antes de qualquer garantia e devolve um `RiskResult`. Os futuros vão em
-`positions`, que pode ser vazio, e as posições em ativos em `asset_positions`.
+| Função e campo | Campo da B3 | Recurso de liquidez | Garantia | Sinal |
+|----------------|-------------|---------------------|----------|-------|
+| `calculate_risk(...).risk` | `riskWithoutCollateral` | antes | antes | zero ou positivo |
+| `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
+| `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
+
+## `calculate_risk(positions, *, scenarios, asset_positions=())`
+
+Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um `RiskResult`.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `positions` | sequência de `Position` | a carteira, com cada contrato no máximo uma vez |
+| `positions` | sequência de `Position` | os futuros, com cada contrato no máximo uma vez; pode ser vazia |
+| `asset_positions` | sequência de `SpotTrade`, `Forward` e `Loan` | as [posições em ativos](#posicoes-em-ativos) |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
-| `liquidity` | `LiquidityResource` ou `None` | o recurso de liquidez, se alguma posição é elegível |
+
+`RiskResult.worst_scenario` é a linha dos fluxos somados da carteira que dá o risco, depois de tirar o
+que `left_out` lista. Sem fatores nem conjuntos independentes, é a linha de `Scenarios.levels` que produz a
+margem. Com eles, essa linha sozinha não refaz a margem:
+
+- o fator independente entra em todas as linhas com o nível do envelope, que depende da exposição da
+  carteira;
+- o conjunto independente entra com os fluxos do seu próprio pior cenário, que o resultado não informa.
+
+Uma carteira só de conjuntos e fatores independentes perde o mesmo em todas as linhas, e então a linha é 0.
 
 As posições já devem estar marcadas ao preço de ajuste de hoje: o ajuste de hoje não entra no
 resultado.
@@ -23,11 +40,17 @@ resultado.
 Levanta `ValueError` para carteira vazia, contrato repetido ou fator de risco ausente, e
 `UncoveredPositionError` para uma posição que precisa de uma regra que esta versão não tem.
 
+Um contrato com `optimized_closeout=True` só é calculado se sai no primeiro dia possível, e se
+todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
+[Método, 1.4](../method.md#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia).
+
 ## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
-`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. Os outros parâmetros são os de
-`calculate_risk`.
+`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. `positions` e `scenarios` são os
+de `calculate_risk`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
+junto com um conjunto independente. Só esta função recebe garantia e recurso: com `collateral` zero, o
+saldo é o que falta depositar depois do recurso.
 
 ```python
 from decimal import Decimal
@@ -48,6 +71,9 @@ corn = Future(
     days_to_maturity=54,
     near_maturity_days=3,
     optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
 )
 result = calculate_balance(
     [Position(corn, 1)],
@@ -88,7 +114,7 @@ from decimal import Decimal
 import numpy as np
 
 from purecore_b3 import Scenarios
-from purecore_b3.core0 import Asset, LiquidityResource, SpotTrade, calculate_risk
+from purecore_b3.core0 import Asset, LiquidityResource, SpotTrade, calculate_balance
 
 stock = Asset(
     symbol="BOVA11",
@@ -99,13 +125,14 @@ stock = Asset(
 purchase = SpotTrade(
     asset=stock, quantity=1, settled=False, settlement_day=2, price=Decimal("164.69")
 )
-result = calculate_risk(
+result = calculate_balance(
     [],
     scenarios=Scenarios({"bova11": np.array([[164.69] + [135.0458] * 10])}),
+    collateral=Decimal(0),
     asset_positions=[purchase],
     liquidity=LiquidityResource(limit=Decimal(1000), eligible=frozenset({"BOVA11"})),
 )
-print(result.risk)
+print(result.margin_call)
 ```
 
 | Tipo | Campos |

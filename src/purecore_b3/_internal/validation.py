@@ -94,6 +94,6 @@ def require_amount(decimal_amount: Decimal, *, name: str) -> None:
         If it is not zero or more, and finite.
     """
     require(
-        decimal_amount.is_finite() and 0 <= float(decimal_amount) < inf,
+        decimal_amount.is_finite() and decimal_amount >= 0 and float(decimal_amount) < inf,
         message=f"{name} must be zero or more, and finite",
     )
