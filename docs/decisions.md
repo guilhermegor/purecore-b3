@@ -30,8 +30,8 @@ projeto (28/12/2026). Foi descartado ler cada perda com 8 casas e depois somar.
 
 O que vale:
 
-- A garantia é subtraída em `Decimal`, antes da leitura com 8 casas, e nunca vira `float`. Se ela tiver mais de
-  8 casas, a nona é arredondada: 1,009999999999 sem nenhuma perda é lido como 1,01.
+- A garantia e o limite do recurso de liquidez são subtraídos em `Decimal`, antes da leitura com 8 casas. Se a
+  garantia tiver mais de 8 casas, a nona é arredondada: 1,009999999999 sem nenhuma perda é lido como 1,01.
 - O risco pode ficar até 0,000000005 acima da soma em `float64`, e isso só muda o centavo quando a soma está a
   essa distância, abaixo, de um centavo inteiro. Acontece em cenários reais: veja
   [Validação](validation.md#ordem-da-soma-e-do-arredondamento).

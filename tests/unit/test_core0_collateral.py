@@ -412,3 +412,35 @@ def test_position_waits_for_the_limit_the_collateral_takes_on_an_independent_fac
         collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
     )
     assert cls_result.permanent_loss == Decimal("400.00")
+
+
+_DEAR = Scenarios({"petr4": np.full((1, 11), 1e7), "vale3": np.full((1, 11), 1e7)})
+
+
+def test_limit_on_illiquid_collateral_is_subtracted_before_the_loss_is_read() -> None:
+    """The short costs 999,999,900 and the collateral counts one cent less."""
+    cls_result = calculate_balance(
+        [],
+        scenarios=_DEAR,
+        collateral=Decimal(0),
+        liquidity=LiquidityLimit(limit=Decimal("999999899.99")),
+        asset_positions=[_short(100)],
+        collateral_assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)],
+    )
+    assert (cls_result.balance, cls_result.permanent_loss) == (Decimal("-0.01"), Decimal("0.01"))
+
+
+def test_resource_left_by_illiquid_collateral_is_exact() -> None:
+    """A dip of 1,000,000,000, 100,000,000 of collateral and one cent less of resource."""
+    cls_purchase = SpotTrade(
+        asset=OTHER, quantity=100, settled=False, settlement_day=2, price=Decimal(10**7)
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=_DEAR,
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal("999999999.99"), eligible=frozenset({"VALE3"})),
+        asset_positions=[cls_purchase],
+        collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=False)],
+    )
+    assert (cls_result.balance, cls_result.transitory_loss) == (Decimal("-0.01"), Decimal("0.01"))
