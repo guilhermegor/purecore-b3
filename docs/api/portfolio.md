@@ -22,14 +22,31 @@ publica o dado.
 | `trading_unit` | unidade de apregoação ou valor nocional (`N`); nas fórmulas 10, 12 e 15, que não têm `N`, outro valor que não `1` levanta `ValueError` | cadastro de instrumentos |
 | `daily_liquidity_limit` | máximo de contratos encerrados por dia | `LD`, `LIMITE_DE_LIQUIDEZ` |
 | `minimum_closeout_day` | primeiro dia em que o contrato pode ser encerrado | `PG`, `PRAZO_MINIMO_PARA_ENCERRAMENTO` |
-| `days_to_maturity` | sessões de negociação até o vencimento, não dias úteis da taxa ([leitura](../decisions.md)) | arquivo de instrumentos, `WRKG_DAYS` |
-| `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento; o calendário [não é conhecido](../decisions.md) | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
+| `days_to_maturity` | sessões de negociação até o vencimento, não dias úteis da taxa ([leitura](../decisions.md)); [`count_closeout_terms`](calendar.md) conta | arquivo de instrumentos, `WRKG_DAYS` |
+| `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento. O pacote compara com as sessões; o calendário da B3 [não é conhecido](../decisions.md) | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
 | `closeout_group` | principal fator de risco (PFR) da estratégia otimizada, como `"USD"`; `None` se desconhecido | tabela de parâmetros do modelo de risco |
 | `liquidity_transition_day` | dia do encerramento, D+t, a partir do qual `daily_liquidity_limit` deixa de valer; obrigatório, e `None` afirma que vale em todos os dias | parâmetros do modelo de risco, item 18 |
 | `daily_liquidity_limit_after_transition` | limite a partir desse dia; `None` se desconhecido | |
 | `independent_factors` | qualificadores de `risk_factors` cujo fator é independente; obrigatório, e `frozenset()` afirma que não há nenhum | `MP`, `INDICADOR_FPR_INDEPENDENTE_MODELO_GENERICO` |
 | `independent_set` | rótulo do conjunto independente do contrato; obrigatório, e `None` afirma que não há | `MP`, [onde ler](../usage.md#fatores-e-conjuntos-independentes) |
+
+`liquidity_transition_day` é o número de dias até o 1º vencimento menos a transição da B3. No dia da
+transição, ou depois dele, a conta dá zero ou negativo, que `Future` recusa: se o limite ainda não foi
+atualizado, informe `1`. **Nunca use `None` para escapar do erro:** `None` afirma que o limite dado vale em
+todos os dias. Contar os dias em sessões, com [`count_closeout_terms`](calendar.md), é a mesma
+[leitura](../decisions.md) de `days_to_maturity`:
+
+```python
+from datetime import date
+
+from purecore_b3.calendar import count_closeout_terms
+
+# 1º vencimento do DOL, visto de 23/12/2026; a transição dele é de 1 dia
+first = count_closeout_terms(date(2026, 12, 23), maturity=date(2027, 1, 4), last_day=1)
+transition_day = max(first.trading_sessions[0] - 1, 1)
+print(transition_day)  # 3
+```
 
 `closeout_group` é um rótulo livre: use o mesmo para contratos do mesmo PFR. Sem ele, o contrato é
 tratado como se pudesse ser de qualquer grupo. Informá-lo num contrato sem `optimized_closeout`, ou em
@@ -101,18 +118,12 @@ coluna 0 é o nível de hoje, e a coluna `t` é o nível em D+t. A mesma linha �
 todas as matrizes.
 
 Os valores são **níveis**, não choques. Juro e custo de carregamento são fatores para o prazo que
-falta até o vencimento, como `1.0133`, e não taxas anuais. `horizon` devolve o último dia.
+falta até o vencimento, como `1.0133`, e não taxas anuais. O prazo de cada coluna vem de
+[`count_closeout_terms`](calendar.md), e não de `prazo de hoje - t`. `horizon` devolve o último dia.
 
 O fator é achado pelo nome, e juro, custo de carregamento e preço forward dependem do prazo: **contratos com
 vencimentos diferentes precisam de nomes diferentes**, ou um usa o fator do outro e a margem sai errada sem
 aviso. Por exemplo, `"juro DOLG27"` e `"juro DOLH27"`; o preço à vista `"dólar"` é um só para os dois.
-
-!!! warning "O prazo de cada dia é o do calendário"
-    A coluna `t` é a `t`-ésima sessão de negociação da B3, e o prazo de uma taxa nessa coluna é contado
-    em dias úteis a partir da data dessa sessão, não `prazo de hoje - t`. Depois de 23/12/2026, de D+1
-    a D+10, já passaram 2, 3, 4, 6, 7, 8, 9, 10, 11 e 12 dias úteis, porque 24/12 e 31/12 não têm
-    sessão. É uma leitura, que nenhum documento da B3 escreve, e o pacote não conhece o
-    calendário. Ver [Decisões](../decisions.md).
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
 carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do

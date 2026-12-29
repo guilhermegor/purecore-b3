@@ -232,19 +232,17 @@ Elas pedem dados que `Future` não tem, e por isso levantam `UncoveredPositionEr
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
 **O que se viu:** o preço calculado com os níveis do arquivo `CN` difere do preço de referência do
-arquivo `MT`, de 0,28% a 1,5%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+arquivo `MT`, de 0,08% a 1,0%. Veja [Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
 
-**Escolha:** calcular, porque a fórmula é a do documento.
+**Escolha:** calcular, porque a fórmula é a do documento e a margem confere.
 
-**Por quê:** a diferença pode vir de como os níveis foram lidos do `CN`, e os níveis são entrada de quem
-chama o pacote. Nada prova que a fórmula esteja errada, e nada prova que esteja certa: a margem dessas
-quatro fórmulas não foi comparada com a B3.
+**Por quê:** em um contrato de cada fórmula, comprado e vendido, a margem do pacote fica a no máximo 0,047%
+da B3, dentro do que as casas publicadas explicam, [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+A diferença de preço continua sem causa conhecida, e não muda essa conta.
 
-**Descartado:** levantar `UncoveredPositionError`. Deixaria sem cálculo nenhum posições cuja fórmula o
-documento define por inteiro.
+**Descartado:** levantar `UncoveredPositionError`.
 
-**Como conferir:** repetir a tabela de [Validação](validation.md) e comparar a margem com o simulador
-([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+**Como conferir:** a tabela e os passos em [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
 ### As fórmulas cobertas são iguais nas versões 1.19 e 1.22
 
@@ -419,27 +417,47 @@ subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
 [índice de nomes públicos](api/reference.md).
 
-## O prazo de cada dia do cenário
+### O prazo de cada dia vem de datas
 
-**Decisão (leitura, nenhum documento lido a escreve):** o dia `t` dos cenários é a `t`-ésima sessão de
-negociação da B3 depois da data do cálculo. O prazo que uma taxa ou um custo de carregamento tem em D+t
-é o prazo até o vencimento contado em dias úteis da taxa **a partir da data dessa sessão**, e não o de
-hoje menos `t`. Um dia útil sem sessão, como 24/12, conta para a taxa e não é um dia do cenário.
+**Decisão do dono, 28/12/2026:** `count_closeout_terms` recebe a data do cálculo, o vencimento e o último dia
+do encerramento, e conta os prazos. O `purecalendars` é dependência **obrigatória**, e só
+`_internal/utils/dates.py` o importa. Contar à mão é fácil de errar: com o prazo caindo um dia útil
+por dia, 76 de 742 margens de `DI1` do arquivo `MT` batiam; com o calendário, as 742
+([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
-**De onde vem:** o arquivo de instrumentos da B3 traz, por vencimento, os dois contadores:
-`WDRWL_DAYS` (dias de saque, os da taxa) e `WRKG_DAYS` (dias de negociação). Em 23/12/2026, o `DOLG27`
-tem 26 e 24.
+**Leitura, nenhum documento a escreve:** o dia `t` dos cenários é a `t`-ésima sessão de negociação, e
+o prazo de uma taxa em D+t conta os dias úteis a partir da data dessa sessão. Por que `days_to_maturity`
+conta sessões, e o que não se sabe de `near_maturity_days`, está
+[abaixo](#days_to_maturity-conta-sessoes).
 
-**Como conferir:** com o `purecalendars`, `DatesBRB3` dá as sessões e `DatesBRAnbima` os dias úteis da
-taxa entre a data do cálculo e cada sessão. Depois de 23/12/2026, de D+1 a D+10, são 2, 3, 4, 6, 7, 8,
-9, 10, 11 e 12; um contrato a 26 dias tem então 26, 24, 23, 22, 20 e assim por diante. Os resultados
-contra o `MT` estão em [Validação](validation.md).
+**Vencimento:** um que não é dia útil da taxa, como 25/12 ou um sábado, levanta `ValueError`: quase
+sempre é erro de digitação. Um dia útil sem sessão, como 24/12, é aceito e contado: os prazos de uma
+curva existem nessa data, e um contrato sem sessão pela frente não passa calado, porque `Future` recusa
+`days_to_maturity=0`. No arquivo de instrumentos de 23/12/2026, nenhum dos 624 futuros com vencimento de
+hoje em diante vence num dia assim.
 
-**O pacote não conhece o calendário:** quem monta os cenários passa o prazo de cada dia.
+**Conferência com o mesmo arquivo:** os dias úteis da taxa batem com `WDRWL_DAYS` nos 624 futuros. As
+sessões batem com `WRKG_DAYS` em 622: no `DAPK55` e no `DAPQ60`, que vencem em 2055 e 2060, a B3 conta 2
+e 3 sessões a mais.
 
-**Rejeitado:** o prazo `n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias
-depois de 23/12; e deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
+**Como conferir:** no arquivo de instrumentos de 23/12/2026, o `DOLG27` tem `WDRWL_DAYS` 26 e
+`WRKG_DAYS` 24, o `DI1F27` 6 e 4, e o `DI1F28` 257 e 253. São os casos de
+[`test_calendar.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_calendar.py).
+
+**Limites:** o calendário é calculado por regra (feriados nacionais, 24/12 e o último dia útil do ano),
+não é o publicado pela B3. Um fechamento extraordinário não aparece. Até 2021 a B3 também fechava em
+feriados de São Paulo, que ele não tira: datas de cálculo antigas não foram conferidas.
+
+**Rejeitado:** dependência opcional; receber o prazo já contado; um campo novo em `Scenarios`; o prazo
+`n - t`; o prazo `n - t - 1`, que só coincide com o calendário nos primeiros dias depois de 23/12; e
+deixar de corrigir o primeiro ajuste do DI1 pelo CDI, que a fórmula 6 manda corrigir
 ([Fórmulas 1.22, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6)).
+Os resultados contra o `MT` estão em [Validação](validation.md).
+
+**Custo:** o `purecalendars` traz o `pandas`. Numa instalação limpa do Python 3.11 no Linux, o
+`site-packages` passou de 109 MB para 210 MB. `import purecore_b3.core0` continua sem carregar o
+`pandas`; importar `purecore_b3.calendar` custa perto de um segundo, medido numa máquina de
+desenvolvimento.
 
 ## `days_to_maturity` conta sessões
 
@@ -505,8 +523,9 @@ o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF
 prazo do contrato em cada cenário e dia. A entrada é `(cenários, dias, vértices)` e a saída é a matriz
 `(cenários, dias)` que `Scenarios` guarda. Uma curva forward de preços usa só a segunda função.
 
-**Por quê:** o pacote não tem calendário. Quem chama dá os dias de cada vértice e o prazo que resta em cada
-coluna, e por isso o pacote não supõe que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
+**Por quê:** as funções de curva recebem os prazos prontos e não dependem de `purecore_b3.calendar`. Quem
+chama dá os dias de cada vértice e o prazo que resta em cada coluna, que
+[`count_closeout_terms`](api/calendar.md) conta, e por isso elas não supõem que o prazo cai um por coluna. As duas bases podem diferir: o arquivo
 [`FP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=FP261223.zip) traz a curva `CUPOM` com base 360 e base de interpolação 252.
 
 **Descartado:** uma função única, que receberia as duas contagens de dias de uma vez e não serviria à curva
@@ -555,19 +574,28 @@ e na curva toda é 0,12%.
 
 **O que falta:** um texto da B3 que diga o método de cada curva, ou um preço dela entre dois vértices.
 
-### Os dias de um vértice em D+1, D+2 e seguintes: em aberto
+### Os dias de um vértice em D+1, D+2 e seguintes: os do arquivo
 
-**O que se sabe:** o arquivo `CN` traz um valor por vértice, sem a data de cada dia do encerramento. O vértice
-da `CUPOM` é contado em dias corridos, e o da `PRE`, em dias de saque. Se o vértice guarda a contagem de dias
-de saque, a contagem de dias corridos muda com a data: os vértices de 6 e 26 dias de saque ficam a 12 e 40
-dias corridos de 23/12/2026, e a 9 e 37 de 28/12/2026.
+**Leitura, nenhum documento lido a escreve:** o arquivo `CN` traz um valor por vértice, sem a data de cada
+dia do encerramento. Os dias de cada vértice, inclusive os corridos da `CUPOM`, são os do arquivo em todos os
+dias. Só o prazo do contrato é contado por sessão.
 
-**O que nenhuma fonte lida diz:** se, em D+t, o vértice é um prazo fixo ou uma data fixa. Foram consultados o
-Manual de 06/07/2026, as Fórmulas 1.22 e os arquivos `CN` e `FP` de 23/12/2026.
+**Como se sabe:** com os cenários de 23/12/2026 e um contrato de cada, encerrando em D+2:
 
-**Escolha:** o pacote não supõe nenhuma das duas. Cada chamada usa uma lista de dias, e quem chama converte
-cada dia com os seus quando eles diferem, como no [exemplo](examples.md#dias-do-vertice-em-cada-data).
-Passar uma lista só para todos os dias é afirmar que a contagem não muda.
+| Posição | Dias do arquivo | Corridos contados de novo | B3 |
+|------------------|-----------------|---------------------------|----|
+| `DDIG27` comprado | 34.923,34 | 34.711,97 | 34.925,51 |
+| `CHFG27` comprado | 42.586,52 | 42.452,90 | 42.590,74 |
+| `T10M27` vendido | 25.786,49 | 25.320,98 | 25.780,78 |
+
+A primeira coluna fica dentro do que as casas decimais publicadas explicam, e a segunda, fora. O
+`GBPG27` também confere com os dias do arquivo. Veja
+[Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
+
+**Rejeitado:** manter fixos os dias de saque do vértice e contar os corridos a partir de cada sessão.
+
+**Limite:** medido em uma sessão e quatro contratos, um por fórmula. Os vértices contados em dias de saque não mudam nas duas
+leituras, e outra leitura não foi testada.
 
 ### No dia do vencimento o fator é 1
 

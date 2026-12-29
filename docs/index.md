@@ -50,8 +50,8 @@ se o investidor é pessoa física ou instituição.
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
-O preço das fórmulas 2, 3, 5 e 7 difere do da B3 sem causa conhecida: veja
-[Validação](validation.md#preco-de-cada-formula-contra-o-arquivo-mt).
+A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
+[Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
 A versão 1.19 não define as fórmulas 14, 23 e 24. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, define a 23 e a
 24, que ainda não são cobertas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não

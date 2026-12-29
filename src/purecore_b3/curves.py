@@ -97,7 +97,8 @@ def interpolate_curve(
         of that session, so a business day with no session counts too. After 2026-12-23 a contract
         26 business days from maturity takes ``[26, 24, 23, 22, 20]``, not
         ``[26, 25, 24, 23, 22]``. This is a reading that no B3 document states: see
-        ``docs/decisions.md``.
+        ``docs/decisions.md``. :func:`~purecore_b3.calendar.count_closeout_terms` counts these
+        terms from the dates.
 
     Returns
     -------

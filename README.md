@@ -33,15 +33,17 @@ nem chama sistema algum.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
   independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
   transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
+- **Prazos a partir de datas:** `count_closeout_terms` conta sessões, dias úteis e dias corridos de cada
+  dia do encerramento.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
 Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
-- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`);
-- **não comparadas:** as fórmulas 1, 2, 3, 4, 5, 7, 9, 11, 12, 15, 16, 17, 20, 21 e 22. Nas 2, 3, 5 e 7, o
-  preço também difere do da B3 sem causa conhecida.
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
+  de cada;
+- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
 
 Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
@@ -86,28 +88,15 @@ no lugar, rode o `init` por `bash bin/poe_exec.sh init`, para que o bundle de CA
 ### Uso
 
 ```python
+from datetime import date
 from decimal import Decimal
 
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 
-corn = Future(
-    symbol="CCMH27",
-    formula_id=10,  # futuro baseado em curva forward
-    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
-    multiplier=Decimal(450),
-    trading_unit=Decimal(1),
-    daily_liquidity_limit=Decimal(2000),
-    minimum_closeout_day=2,
-    days_to_maturity=54,
-    near_maturity_days=3,
-    optimized_closeout=False,
-    liquidity_transition_day=None,
-    independent_factors=frozenset(),
-    independent_set=None,
-)
 scenarios = Scenarios(
     {
         "milho": np.array(
@@ -119,6 +108,26 @@ scenarios = Scenarios(
     }
 )
 
+terms = count_closeout_terms(
+    date(2026, 12, 23),  # data do cálculo
+    maturity=date(2027, 3, 15),
+    last_day=scenarios.horizon,
+)
+corn = Future(
+    symbol="CCMH27",
+    formula_id=10,  # futuro baseado em curva forward
+    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(2000),
+    minimum_closeout_day=2,
+    days_to_maturity=terms.trading_sessions[0],  # em sessões de negociação
+    near_maturity_days=3,
+    optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
+)
 result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
 print(result.risk)  # 24660.00
 print(result.worst_scenario)  # 0

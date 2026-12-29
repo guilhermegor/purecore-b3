@@ -74,10 +74,14 @@ class Future(metaclass=TypeChecker):
     minimum_closeout_day : int
         First day of the closeout on which the contract can be traded.
     days_to_maturity : int
-        Trading sessions until the contract matures, not business days of the rate. This is a
-        reading that no B3 document states: see ``docs/decisions.md``.
+        Trading sessions of B3 from today until the contract matures, B3's ``WRKG_DAYS``: not
+        the business days of a rate. :func:`~purecore_b3.calendar.count_closeout_terms` gives it
+        as ``trading_sessions[0]``. A reading no document states, see ``docs/decisions.md``.
     near_maturity_days : int
-        A contract this close to maturity, or closer, is also left out in a second calculation.
+        A contract this many sessions from maturity, or fewer, is also left out in a second
+        calculation. The same scale as ``days_to_maturity``. Which calendar B3 uses here is not
+        known: sessions can put more contracts near maturity than business days would, which can
+        raise or lower the margin, see ``docs/decisions.md``.
     optimized_closeout : bool
         Whether B3's parameter table puts the contract in a group with optimised closeout.
     closeout_group : str | None
@@ -239,8 +243,10 @@ class Scenarios(metaclass=TypeChecker):
         One matrix per risk factor, all with the same shape: a row per scenario and a column per
         day. Column 0 is today's level and column ``t`` is the level on D+t, also after a contract
         matures: a rate or carry factor is always positive. These are levels,
-        not shocks. The same row is the same scenario in every matrix. The object keeps its own
-        read-only copy.
+        not shocks. The same row is the same scenario in every matrix. Scenarios 9999 and 10000 of
+        B3's files are the ends of the envelope, not scenarios: left in, they give a wrong margin.
+        In the outright positions measured it stayed equal or went up, by up to 73%; with an
+        independent set it can go down. The object keeps its own read-only copy.
     envelopes : Mapping[str, tuple[NDArray[np.float64], NDArray[np.float64]]]
         For each independent risk factor, by the name it has in ``levels``: the inferior and the
         superior envelope, each with one level per day from D+1. Every scenario of the factor

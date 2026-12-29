@@ -433,7 +433,9 @@ _XFI = Scenarios(
 def test_independent_factor_matches_the_simulator(*, tuple_case: tuple) -> None:
     """B3's simulator on 28/12/2026, with the envelopes of the curve files of 23/12/2026.
 
-    The dependent scenarios are flat, as in B3's files for these factors.
+    The dependent scenarios are flat, as in B3's files for these factors. ``days_to_maturity``
+    counts sessions, B3's ``WRKG_DAYS``: 36 for ``XFIG27`` and 75 for ``XFIJ27``, which have 38
+    and 77 business days of a rate.
 
     Parameters
     ----------
@@ -551,6 +553,38 @@ def test_each_independent_set_picks_its_own_worst_scenario(*, tuple_case: tuple)
         for str_symbol, str_set, quantity in list_contracts
     ]
     assert calculate_risk(positions, scenarios=_SETS).risk == Decimal(str_margin)
+
+
+def test_an_independent_factor_inside_a_set_counts_with_the_set() -> None:
+    """The set adds its own worst scenario to the independent loss, then meets the rest."""
+    cls_independent = replace(INDEPENDENT, independent_set="one")
+    positions = [
+        Position(cls_independent, 1),
+        Position(_set_contract("C", str_set="one"), 1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_scenarios = Scenarios(
+        {
+            **_SETS.levels,
+            "C": _two_rows(71, float_second=72),
+            "corn": _two_rows(70, float_second=70),
+        },
+        envelopes={"corn": (np.full(3, 60.0), np.full(3, 75.0))},
+    )
+    assert calculate_risk(positions, scenarios=cls_scenarios).risk == Decimal("5400.00")
+
+
+def test_a_set_picks_again_without_the_contract_near_maturity() -> None:
+    """With the near hedge the set loses nothing, and without it the set has its own worst."""
+    cls_far = _set_contract("A", str_set="one")
+    cls_near = replace(cls_far, symbol="A-near", days_to_maturity=3)
+    positions = [
+        Position(cls_far, 1),
+        Position(cls_near, -1),
+        Position(_set_contract("B", str_set=None), 1),
+    ]
+    cls_result = calculate_risk(positions, scenarios=_SETS)
+    assert (cls_result.left_out, cls_result.risk) == (("A-near",), Decimal("1800.00"))
 
 
 @pytest.mark.parametrize(
