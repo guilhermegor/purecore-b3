@@ -40,7 +40,8 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
+No cálculo de carteira (`core0`), garantias, opções, ações, empréstimo e balcão ainda não são cobertos (a
+margem por unidade, acima, é à parte), e o resultado só foi
 comparado com o simulador da B3 em parte:
 
 - **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato

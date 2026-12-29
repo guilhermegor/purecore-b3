@@ -560,6 +560,49 @@ def test_future_side_with_a_value_is_answered(*, fn_measure: Callable[..., UnitM
     assert result.amount == Decimal("58.8652")
 
 
+@pytest.mark.parametrize("str_amount", ["0." + "8" + "9" * 400, "1E-1000399", "1E+20", "0E-41"])
+def test_amount_outside_the_bounds_is_refused(*, str_amount: str) -> None:
+    """Never subtract an amount the decimal context would round.
+
+    Parameters
+    ----------
+    str_amount : str
+        An amount with too many digits or places.
+    """
+    with pytest.raises(ValueError, match="40 decimal places"):
+        _row_of(("equity", str_amount, "0", "0"))
+
+
+@pytest.mark.parametrize(
+    ("str_price", "str_minimum"), [("1", "0." + "8" + "9" * 400), ("1E-1000399", "0")]
+)
+def test_haircut_of_amounts_outside_the_bounds_is_refused(
+    *, str_price: str, str_minimum: str
+) -> None:
+    """Refuse the two cases where the subtraction was not exact.
+
+    Parameters
+    ----------
+    str_price : str
+        Reference price.
+    str_minimum : str
+        Minimum value.
+    """
+    with pytest.raises(ValueError, match="40 decimal places"):
+        calculate_haircut(reference_price=Decimal(str_price), minimum_value=Decimal(str_minimum))
+
+
+def test_purchase_price_outside_the_bounds_is_refused() -> None:
+    """The purchase price enters the same subtraction."""
+    with pytest.raises(ValueError, match="40 decimal places"):
+        calculate_required_margin(
+            _row_of(_BOVA11),
+            holding="unsettled",
+            purchase_price=Decimal("1E-1000399"),
+            sale_covered_by_liquidity=True,
+        )
+
+
 def test_loss_of_a_long_option_raises() -> None:
     """Never answer 0 for a long option: the holder can lose the premium."""
     cls_margin = _row_of(_PETRA469W4)
