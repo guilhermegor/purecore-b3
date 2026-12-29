@@ -48,7 +48,7 @@ se o investidor é pessoa física ou instituição.
 | Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
-| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, só a [compra liquidada e a não liquidada](validation.md#compra-nao-liquidada) |
+| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja

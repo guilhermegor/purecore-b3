@@ -330,7 +330,7 @@ prêmio da compra original ainda a pagar.
 
 **Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
 recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
-`PETRA6`, no mesmo envio, pede 1.800,20. Nas ações, o preço informado muda o resultado; nas opções, não muda.
+`PETRA6`, no mesmo envio, pede 1.800,20 (`PETRA6` é uma opção sobre `PETR3`). Nas ações, o preço informado muda o resultado; nas opções, não muda.
 
 **Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
 resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
@@ -386,6 +386,15 @@ perda saía errada sem aviso. `IBOV11`, fator 100: referência 166.987,43, ou 1.
 cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 164,75 e 237,08.
 
 **Conta:** o quociente é truncado em 400 dígitos quando não termina.
+
+### Em futuro, a margem e a perda são iguais
+
+**Escolha:** para futuros as duas medidas devolvem o mesmo número.
+
+**É uma leitura do pacote.** A Nota técnica define o risco de capital como o pior cenário menos o cenário neutro, e
+no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: entra o juro sobre o ajuste, −98.525
+([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
+deixa de fora esse carrego.
 
 ### Zero em um lado só
 

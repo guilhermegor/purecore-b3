@@ -476,5 +476,7 @@ O restante de `unit_margin` não foi comparado.
 
 Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de `PETRA6` e de `PETRE485`, com preço de compra
 informado e sem recurso de liquidez. A função responde o mesmo. No mesmo dia, outras 13 compradas, com
-calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. O que isso não prova está em
+calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. As 16 vendidas de controle (100 unidades) pediram 100 vezes o `short_value` do `MT` de
+23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
+sobre `PETR4`. O que isso não prova está em
 [Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).

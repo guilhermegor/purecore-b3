@@ -2,9 +2,9 @@
 
 The file mixes two conventions: futures and options carry a loss, zero or negative, and stocks,
 ETFs and BDRs carry the liquidation value in the worst scenario, zero or positive. This module
-turns both into amounts that are zero or positive. Of these rules, only the required margin of a
-purchase not yet settled, and of a settled one, was compared with B3's simulator
-(``docs/validation.md``).
+turns both into amounts that are zero or positive. Compared with B3's simulator: the required
+margin of a stock purchase, settled or not, and of long and short options, within the limits of
+``docs/validation.md``. Futures, borrowed stock, the loss and the haircut were not compared.
 
 References
 ----------

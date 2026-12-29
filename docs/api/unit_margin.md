@@ -8,9 +8,12 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Só a compra não liquidada e a liquidada foram comparadas com o simulador da B3
-    ([Validação](../validation.md#compra-nao-liquidada)). O resto ainda não
-    ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+    Comparadas com o simulador da B3, em 100 unidades e sem recurso de liquidez: a compra de ação liquidada
+    e a não liquidada, a opção comprada (15 opções, o simulador pede 0) e a vendida (16 opções, o simulador
+    pede o `short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
+    a resposta, o que não prova que um prêmio por pagar nunca é chamado. Futuros, ação emprestada, a perda no
+    pior cenário e o deságio **não** foram comparados ([Validação](../validation.md#opcao-comprada),
+    [#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ## `MaximumMargin`
 
