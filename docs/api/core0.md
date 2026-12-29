@@ -16,6 +16,9 @@ Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
 | `liquidity` | `LiquidityResource` ou `None` | o recurso de liquidez, se alguma posição é elegível; não é coberto junto com um conjunto independente |
 
+Com `liquidity`, `risk` é o valor **depois** do recurso. No simulador da B3, `riskWithoutCollateral` é o valor
+antes dele. Veja [Validação](../validation.md#recurso-de-liquidez-e-garantia-no-simulador).
+
 `RiskResult.worst_scenario` é a linha dos fluxos somados da carteira que dá o risco, depois de tirar o
 que `left_out` lista. Sem fatores nem conjuntos independentes, é a linha de `Scenarios.levels` que produz a
 margem. Com eles, essa linha sozinha não refaz a margem:

@@ -97,7 +97,9 @@ def calculate_risk(
     scenarios : Scenarios
         The path of every risk factor the contracts use.
     liquidity : LiquidityResource | None
-        The liquidity resource, when some position is eligible for it.
+        The liquidity resource, when some position is eligible for it. The risk is then after the
+        resource: B3's simulator calls ``riskWithoutCollateral`` the amount before it, and shows
+        this one as ``totalDeficitSurplus`` with no collateral.
 
     Returns
     -------

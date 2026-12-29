@@ -435,6 +435,30 @@ de 320 dias úteis, o lado comprado do `MT` de 23/12 perde quase o mesmo que o P
 alta da taxa (envelope do arquivo `CN`); no `DI1F29`, 3.334 contra 3.392 (alta) e 2.724 (queda). Nos
 vencimentos curtos o envelope não separa os dois lados.
 
+## Recurso de liquidez e garantia no simulador
+
+Consultado em 28/12/2026, com o [simulador](https://simulador.b3.com.br/):
+
+| Carteira | `VRL` | `riskWithoutCollateral` | `liquidityResource` | `totalDeficitSurplus` |
+|----------|-------|-------------------------|---------------------|-----------------------|
+| 10 `DI1F29` comprados | 0 | 33.343,05 | 0 | −33.343,05 |
+| 10 `DI1F29` comprados | 1.000.000.000 | 33.343,05 | 0 | −33.343,05 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 0 | 50.000,00 | 0 | −50.000,00 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 1.000 | 50.000,00 | 1.000,00 | −49.000,00 |
+| 1.000 `PETR4` a liquidar, a 50,00 | 1.000.000.000 | 50.000,00 | 28.728,00 | −21.272,00 |
+
+**O que conferiu:** um futuro não usa o recurso, e a compra a liquidar usa o menor entre o `VRL` e o que a venda
+recupera. O teste `test_resource_on_an_unsettled_purchase_matches_the_simulator` faz a mesma conta. O pacote
+ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.
+
+**O nome muda:** o `riskWithoutCollateral` da B3 é o valor **antes** do recurso. O que `calculate_risk` devolve
+com `liquidity`, e `calculate_balance` sem garantia, corresponde ao `totalDeficitSurplus` com o sinal trocado.
+Sem recurso usado, os dois são iguais.
+
+**Não conferido:** a garantia em dinheiro. O simulador recusou a linha `BRL` em garantia com
+`Collateral is required`, e não se sabe que campo ele espera. Os cenários do pacote também não foram
+comparados aqui.
+
 ## Ordem da soma e do arredondamento
 
 Medido em 28/12/2026 nos 10.000 cenários da B3 de 23/12/2026, com carteiras aleatórias de 1 a 4 futuros DI1,

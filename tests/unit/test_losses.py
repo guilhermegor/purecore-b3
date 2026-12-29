@@ -125,3 +125,23 @@ def test_rounding_noise_does_not_count_as_a_loss() -> None:
         balance=np.array([500.0, 100.0]),
     )
     assert find_worst_scenario(cls_losses) == 1
+
+
+@pytest.mark.parametrize(
+    ("float_limit", "float_loss"), [(0.0, -50000.0), (1000.0, -49000.0), (1e9, -21272.0)]
+)
+def test_resource_on_an_unsettled_purchase_matches_the_simulator(
+    *, float_limit: float, float_loss: float
+) -> None:
+    """B3's simulator on 2026-12-28: 1,000 PETR4 bought at 50, sold at 28.728 in the worst.
+
+    Parameters
+    ----------
+    float_limit : float
+        Liquidity resource.
+    float_loss : float
+        B3's ``totalDeficitSurplus``.
+    """
+    arr_flows = _flows(0, -50000, -50000, -21272)
+    cls_losses = measure_losses([arr_flows], eligible=[arr_flows], limit=float_limit)
+    assert (cls_losses.permanent + cls_losses.transitory).item() == float_loss
