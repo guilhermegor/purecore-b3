@@ -43,7 +43,12 @@ de liquidação** (166.675). A B3 escreve a relação:
 > "A partir da curva de Convenience Yield disponível é possível encontrar os preços dos futuros de IND, como
 > segue:"
 >
-> [Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)
+> [Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)
+
+O Manual põe essa equação no fim da seção 3.1.4, "Todos os vencimentos na data de vencimento do primeiro
+vencimento em aberto" ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 71](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=71)),
+sem título próprio, e não diz se ela vale fora desse dia. Nenhuma das quatro sessões comparadas abaixo é uma
+data de vencimento: **usá-la nelas é uma extensão nossa.**
 
 A equação 3.7 é `PA = IBVliq × (1 + TPre)^(DU/252) / (1 + CYI)^(DU/252)`, onde `IBVliq` é o "preço de
 liquidação do Ibovespa". No vencimento, o Ibovespa de liquidação é a média dos valores do índice a cada 30
@@ -78,7 +83,7 @@ cada sessão, em pontos e em percentual: ela não é uma constante que se possa 
 **O que a conta prova e o que não prova.** O Manual não pede a `CYI` do mesmo dia. Na equação 3.7 ela é o
 "custo de carregamento implícito no preço de ajuste do n-ésimo vencimento no dia útil imediatamente
 anterior, calculado pela equação (3.3), considerando os parâmetros do dia útil imediatamente anterior"
-([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). A equação 3.3 tira o custo dos próprios preços de ajuste, em relação ao primeiro
+([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). A equação 3.3 tira o custo dos próprios preços de ajuste, em relação ao primeiro
 vencimento ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 70](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=70)).
 
 A nossa leitura, que nenhum documento diz, é que a `CYI` do arquivo `TS` de um dia é tirada dos preços de
@@ -88,7 +93,9 @@ do dia sozinha. O Manual forma o primeiro vencimento pela média dos negócios (
 demais a partir dele.
 
 Com a `CYI` do dia útil anterior, no vértice do mesmo vencimento, a equação 3.7 erra os 13 vencimentos de
-`IND` por −620,9 a −495,7 pontos em 21/12, por 391,7 a 505,4 em 22/12 e por −211,6 a −171,3 em 23/12.
+`IND` por −620,9 a −495,7 pontos em 21/12, por 391,7 a 505,4 em 22/12 e por −211,6 a −171,3 em 23/12. Como a
+equação está na seção do dia do vencimento, esse erro não mostra, sozinho, como a B3 apreça os vencimentos
+longos em um dia comum, que é o assunto da seção 3.1.3 ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 68](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=68)).
 
 **Descartados como preço à vista**, em 23/12/2026: o fechamento (166.987,43), a média do dia (166.370,10), a
 abertura (165.946,42), a máxima (167.098,37), a mínima (165.299,13) e o fechamento anterior (165.944,87), todos
@@ -102,7 +109,8 @@ com os cenários que recebe, e o preço de ajuste não entra neles.
 **O que continua em aberto:**
 
 - que 166.675 é a média das três últimas horas: os arquivos lidos não trazem os valores a cada 30 segundos;
-- como a B3 forma a `CYI` do dia: com a do dia útil anterior, que o Manual pede, a conta não fecha;
+- como a B3 forma a `CYI` do dia e os vencimentos longos em um dia comum: a equação 3.7, com a `CYI` do dia útil
+  anterior, não fecha, mas o Manual a escreve na seção do dia do vencimento;
 - se há um Manual de Apreçamento de Futuros mais novo que a versão V59, a citada aqui.
 
 ## Multiplicador do futuro de índice
