@@ -482,8 +482,8 @@ e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q �
 
 A ação já liquidada só traz dinheiro, e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
 a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
-`test_settled_stock_requires_no_margin`. Ainda não conferido com o simulador da B3
-([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+`test_settled_stock_requires_no_margin`. Conferido com o simulador da B3 em dois
+ETFs: [Validação](validation.md#etfs-com-fator-independente).
 
 ### 8.7 A subcarteira sem o que liquida em D+1
 
