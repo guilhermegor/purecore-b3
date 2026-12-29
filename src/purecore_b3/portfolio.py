@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from math import inf
+from sys import float_info
 from types import MappingProxyType
 
 import numpy as np
@@ -160,10 +161,16 @@ def _check_ranges(cls_future: Future) -> None:
         The contract, with its fields already stored.
     """
     dict_valid = {
-        "multiplier must be positive and finite": 0 < float(cls_future.multiplier) < inf,
-        "trading_unit must be positive and finite": 0 < float(cls_future.trading_unit) < inf,
+        "multiplier must be positive and finite": (
+            cls_future.multiplier.is_finite() and 0 < float(cls_future.multiplier) < inf
+        ),
+        "trading_unit must be positive and finite": (
+            cls_future.trading_unit.is_finite() and 0 < float(cls_future.trading_unit) < inf
+        ),
         "daily_liquidity_limit must be zero or more, and finite": (
-            float(cls_future.daily_liquidity_limit) < inf and cls_future.daily_liquidity_limit >= 0
+            cls_future.daily_liquidity_limit.is_finite()
+            and float(cls_future.daily_liquidity_limit) < inf
+            and cls_future.daily_liquidity_limit >= 0
         ),
         "minimum_closeout_day must be positive": cls_future.minimum_closeout_day > 0,
         "days_to_maturity must be positive": cls_future.days_to_maturity > 0,
@@ -186,7 +193,8 @@ def _check_ranges(cls_future: Future) -> None:
             or cls_future.liquidity_transition_day is not None
         ),
         "daily_liquidity_limit_after_transition must be zero or more, and finite": (
-            0 <= float(cls_future.daily_liquidity_limit_after_transition or 0) < inf
+            (cls_future.daily_liquidity_limit_after_transition or Decimal(0)).is_finite()
+            and 0 <= float(cls_future.daily_liquidity_limit_after_transition or 0) < inf
             and (cls_future.daily_liquidity_limit_after_transition or 0) >= 0
         ),
         "independent_factors must be qualifiers of risk_factors": (
@@ -235,6 +243,10 @@ class Position(metaclass=TypeChecker):
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.future.symbol}: quantity cannot be zero")
+        require(
+            abs(self.quantity) <= float_info.max,
+            message=f"{self.future.symbol}: quantity is too large",
+        )
 
 
 @dataclass(frozen=True, eq=False)

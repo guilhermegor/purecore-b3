@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Sequence
 from fractions import Fraction
+from functools import reduce
 
 import numpy as np
 from numpy.typing import NDArray
@@ -376,7 +377,7 @@ def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
     cls_losses = measure_losses(list_flows)
     arr_total = cls_losses.permanent + cls_losses.transitory
     float_worst = float(np.min(arr_total))
-    arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[
+    arr_tied = np.cumsum(reduce(np.add, list_flows), axis=1)[
         arr_total <= float_worst + _FLOAT_CENT
     ]
     arr_path = np.where(round(float_worst, 8) <= -_FLOAT_CENT, np.min(arr_tied, axis=0), 0.0)

@@ -259,6 +259,31 @@ def _scale_price(
 
 
 @type_checker
+def scale_adjustments(
+    arr_adjustments: NDArray[np.float64], *, arr_open: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Return the adjustments of the contracts still open on each day.
+
+    An amount beyond a float is left infinite, for the sum of the portfolio to refuse, and one
+    below it is zero.
+
+    Parameters
+    ----------
+    arr_adjustments : NDArray[np.float64]
+        Reais per contract: a row per scenario, and a column per day.
+    arr_open : NDArray[np.float64]
+        Contracts open at the start of each day.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais: a row per scenario, and a column per day.
+    """
+    with np.errstate(over="ignore", under="ignore"):
+        return arr_open * arr_adjustments
+
+
+@type_checker
 def _factor_levels(
     cls_future: Future, *, int_qualifier: int, cls_scenarios: Scenarios
 ) -> NDArray[np.float64]:

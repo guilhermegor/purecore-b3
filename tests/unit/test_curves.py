@@ -415,3 +415,11 @@ def test_conversion_refuses_a_huge_vertex(int_days: int) -> None:
     """
     with pytest.raises(ValueError, match="too large"):
         convert_rates(np.array([0.1]), days=[int_days], year_base=252, compounding="simple")
+
+
+def test_days_too_close_for_a_float_weight_are_still_told_apart() -> None:
+    """One day before the far vertex is not the near one, although the weight rounds to 1."""
+    arr_result = interpolate_curve(
+        np.array([[[100.0, 121.0]]]), vertex_days=[1, 2**60], target_days=[2**60 - 1]
+    )
+    assert arr_result[0, 0] == pytest.approx(121)

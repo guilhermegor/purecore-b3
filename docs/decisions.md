@@ -338,6 +338,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | fórmula de risco 13, 18 ou 19 | pede dados que o contrato não tem |
 | fórmula de risco 14, 23 ou 24, ou outra fora da lista de futuros | a versão 1.19 do documento não a define como futuro; a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) define a 23 e a 24, ainda não implementadas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não lista mais a 4, que o pacote calcula pela 1.19 |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
+| chega à transição de liquidez sem o novo limite | o limite dado deixa de valer e o novo não se deduz |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 

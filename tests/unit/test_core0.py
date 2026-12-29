@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from decimal import ROUND_DOWN, Decimal, localcontext
+import tracemalloc
 
 import numpy as np
 from numpy.typing import NDArray
@@ -1295,3 +1296,68 @@ def test_balance_paid_to_the_cent_is_not_minus_zero() -> None:
         collateral=Decimal("0.30"),
     )
     assert str(cls_result.balance) == "0.00"
+
+
+def test_a_product_too_large_is_the_documented_error_under_strict_numpy() -> None:
+    """The caller's ``np.errstate`` does not replace the ValueError."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_scenarios = _corn(0, 1e308, 1e308, 1e308)
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="too large to add up"):
+        calculate_risk([Position(cls_future, 10)], scenarios=cls_scenarios)
+
+
+def test_a_product_too_small_is_zero_under_strict_numpy() -> None:
+    """Half of the last adjustment is below the smallest float, and that is no error."""
+    cls_future = replace(
+        FORWARD,
+        multiplier=Decimal(1),
+        daily_liquidity_limit=Decimal("0.5"),
+        minimum_closeout_day=1,
+    )
+    with np.errstate(all="raise"):
+        cls_result = calculate_risk(
+            [Position(cls_future, 1)], scenarios=_corn(0, 0, 1.5e-323, 1.5e-323)
+        )
+    assert cls_result.risk == 0
+
+
+def test_losses_too_large_to_rank_raise() -> None:
+    """Rounding them overflowed, every row tied and the smaller loss was returned."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_scenarios = Scenarios({"corn": _two_rows(-1e300, float_second=-2e300)})
+    with pytest.raises(ValueError, match="too large to add up"):
+        calculate_risk([Position(cls_future, 10)], scenarios=cls_scenarios)
+
+
+def _random_flows() -> list[NDArray[np.float64]]:
+    """Return forty matrices of amounts of very different sizes."""
+    cls_random = np.random.default_rng(18)
+    return [
+        cls_random.standard_normal((500, 10)) * 10.0 ** cls_random.integers(-3, 9, (500, 10))
+        for _ in range(40)
+    ]
+
+
+def test_losses_are_bit_for_bit_those_of_the_stacked_sum() -> None:
+    """Adding one position at a time changes no result."""
+    list_flows = _random_flows()
+    arr_expected = np.minimum(np.cumsum(np.sum(list_flows, axis=0), axis=1)[:, -1], 0.0)
+    assert np.array_equal(measure_losses(list_flows).permanent, arr_expected)
+
+
+def test_losses_leave_the_first_flow_as_it_was() -> None:
+    """The running sum never adds into a caller's array."""
+    list_flows = _random_flows()
+    arr_first = list_flows[0].copy()
+    measure_losses(list_flows)
+    assert np.array_equal(list_flows[0], arr_first)
+
+
+def test_losses_do_not_stack_the_positions() -> None:
+    """Forty positions do not take forty matrices of memory."""
+    list_flows = [np.ones((10_000, 10)) for _ in range(40)]
+    tracemalloc.start()
+    measure_losses(list_flows)
+    int_peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert int_peak < 10 * list_flows[0].nbytes

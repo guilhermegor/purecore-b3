@@ -196,3 +196,11 @@ def test_optimised_contract_that_the_new_limit_delays_raises() -> None:
     )
     with pytest.raises(UncoveredPositionError, match="needs the optimised closeout"):
         open_quantities(Position(cls_future, 5000), int_horizon=10)
+
+
+def test_different_first_days_name_the_contracts() -> None:
+    """Every error says which contracts it is about."""
+    list_positions = _pair("USD", str_other="USD")
+    str_symbols = ", ".join(sorted(cls.future.symbol for cls in list_positions))
+    with pytest.raises(UncoveredPositionError, match=f"^{str_symbols}: "):
+        check_common_first_day(list_positions)

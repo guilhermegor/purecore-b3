@@ -389,3 +389,47 @@ def test_future_refuses_a_padded_label(
     dict_change, str_message = tuple_case
     with pytest.raises(ValueError, match=str_message):
         Future(**{**dict_future, **dict_change})  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "str_field",
+    [
+        "multiplier",
+        "trading_unit",
+        "daily_liquidity_limit",
+        "daily_liquidity_limit_after_transition",
+    ],
+)
+def test_future_names_the_field_with_a_signalling_nan(
+    *, dict_future: dict[str, object], str_field: str
+) -> None:
+    """A signalling NaN refuses the conversion itself, and the message still names the field.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field to change.
+    """
+    dict_fields = {**dict_future, "liquidity_transition_day": 2, str_field: Decimal("sNaN")}
+    with pytest.raises(ValueError, match=f"{str_field} must be"):
+        Future(**dict_fields)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("int_quantity", [10**400, -(10**400)], ids=["long", "short"])
+def test_position_refuses_a_quantity_beyond_a_float(
+    *, dict_future: dict[str, object], int_quantity: int
+) -> None:
+    """The closeout counts contracts as floats, so the error comes early and names the field.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    int_quantity : int
+        More contracts than a float holds.
+    """
+    cls_future = Future(**dict_future)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="CCMH27: quantity is too large"):
+        Position(cls_future, int_quantity)

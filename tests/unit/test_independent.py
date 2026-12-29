@@ -1,9 +1,11 @@
 """Independent risk factors, Manual section 7.10.2; B3 prints no number for them."""
 
+import tracemalloc
+
 import numpy as np
 import pytest
 
-from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
+from purecore_b3._internal.closeout.independent import _worst_path, fix_levels, measure_exposure
 
 
 INFERIOR = np.array([90.0, 80.0, 70.0])
@@ -91,3 +93,13 @@ def test_levels_refuse_an_envelope_they_cannot_use(tuple_case: tuple) -> None:
     arr_exposure, arr_inferior, arr_superior = tuple_case
     with pytest.raises(ValueError, match="envelope"):
         fix_levels(arr_exposure, arr_inferior=arr_inferior, arr_superior=arr_superior)
+
+
+def test_a_set_does_not_stack_its_positions() -> None:
+    """Forty positions of one set do not take forty matrices of memory."""
+    list_flows = [-np.ones((10_000, 10)) for _ in range(40)]
+    tracemalloc.start()
+    _worst_path(list_flows)
+    int_peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert int_peak < 16 * list_flows[0].nbytes

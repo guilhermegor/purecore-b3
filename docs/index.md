@@ -39,7 +39,7 @@ se o investidor é pessoa física ou instituição.
 | Posição | Estado |
 |---------|--------|
 | Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 | coberto |
-| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
+| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice, com preços e fatores positivos |
 | Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
 | Conjunto independente de fatores | coberto, declarado no contrato |
 | Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |

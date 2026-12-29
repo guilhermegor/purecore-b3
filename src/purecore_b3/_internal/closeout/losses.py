@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import reduce
 
 import numpy as np
 from numpy.typing import NDArray
@@ -108,7 +109,7 @@ def _accumulate(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
         A row per scenario, and a column per day.
     """
     with np.errstate(invalid="ignore", over="ignore"):
-        arr_accumulated = np.cumsum(np.sum(list_flows, axis=0), axis=1)
+        arr_accumulated = np.cumsum(reduce(np.add, list_flows), axis=1)
     require(
         bool(np.isfinite(arr_accumulated).all()),
         message="the portfolio's amounts are too large to add up",
@@ -151,6 +152,11 @@ def find_worst_scenario(cls_losses: Losses) -> int:
     int
         Its row, counted from 0.
     """
-    arr_aggregate = np.round(cls_losses.permanent + cls_losses.transitory, 8)
+    with np.errstate(over="ignore"):
+        arr_aggregate = np.round(cls_losses.permanent + cls_losses.transitory, 8)
+    require(
+        bool(np.isfinite(arr_aggregate).all()),
+        message="the portfolio's amounts are too large to add up",
+    )
     arr_tie = np.where(arr_aggregate == 0, cls_losses.balance, 0.0)
     return int(np.lexsort((arr_tie, arr_aggregate))[0])

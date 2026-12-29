@@ -135,7 +135,8 @@ Depois que a primeira execução de `release-pypi.yaml` criar a branch `gh-pages
 ## Fatores e conjuntos independentes
 
 `Future` exige os dois campos, sem valor padrão. Os dois vêm do arquivo
-[`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) da sessão, nas linhas do
+`MP` **da sessão calculada** (exemplo:
+[o de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip)), nas linhas do
 grupo de instrumentos do contrato:
 
 | Campo | Onde ler | Sem nenhum |

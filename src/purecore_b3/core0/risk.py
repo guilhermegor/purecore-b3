@@ -36,6 +36,7 @@ from purecore_b3._internal.closeout.market_risk import (
     check_coverage,
     check_source_levels,
     daily_adjustments,
+    scale_adjustments,
 )
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
@@ -382,7 +383,8 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
         Reais: a row per scenario, and a column per day from D+1.
     """
     arr_open = open_quantities(cls_position, int_horizon=cls_scenarios.horizon)
-    return arr_open * daily_adjustments(cls_position.future, cls_scenarios=cls_scenarios)
+    arr_adjustments = daily_adjustments(cls_position.future, cls_scenarios=cls_scenarios)
+    return scale_adjustments(arr_adjustments, arr_open=arr_open)
 
 
 @type_checker
