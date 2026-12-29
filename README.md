@@ -31,7 +31,7 @@ nem chama sistema algum.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
-- **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem. As
+- **Garantia em dinheiro, ações e cotas de ETF de renda fixa, e recurso de liquidez**, com saldo de garantias e chamada de margem. As
   posições elegíveis são informadas por quem chama, e o pacote não confere.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
   independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
@@ -41,7 +41,7 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias em outros ativos que não dinheiro, opções, renda fixa, compromissadas, eventos corporativos,
+Garantias em outros ativos, opções, renda fixa, compromissadas, eventos corporativos,
 recompra e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
