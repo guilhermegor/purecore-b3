@@ -302,6 +302,19 @@ instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (neg
 >
 > [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
 
+Um ativo (`Asset`) declara a mesma marca que um contrato, em `independent` e `independent_set`. A
+exposição dele é o que o encerramento negocia em cada dia, e não o que falta negociar:
+
+> "cujo valor é dado pela quantidade a ser liquidamente comprada (valor negativo de exposição) ou
+> vendida (valor positivo de exposição) dos instrumentos, em cada data D+t, de acordo com a estratégia
+> de encerramento do portfólio"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um dia sem negócio tem exposição zero, e leva a ponta superior. **Leitura nossa:** o principal de um
+ativo tomado emprestado e entregue com atraso é avaliado por essa mesma regra; nenhum exemplo do
+Manual o mostra.
+
 Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
 pior cenário é escolhido só para eles, separado do resto da carteira.
 

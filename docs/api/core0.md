@@ -139,12 +139,13 @@ print(result.margin_call)
 
 | Tipo | Campos |
 |------|--------|
-| `Asset` | `symbol`, `risk_factor`, `settlement_days` (2 para ações, 1 para cotas de ETF de renda fixa), `daily_liquidity_limit` |
+| `Asset` | `symbol`, `risk_factor`, `settlement_days` (2 para ações, 1 para cotas de ETF de renda fixa), `daily_liquidity_limit`, `independent` e `independent_set` (as marcas do `MP`, sem valor padrão) |
 | `SpotTrade` | `asset`, `quantity` (positiva na compra), `settled`, `settlement_day` e `price` (obrigatórios se não liquidada), `covered` |
 | `Forward` | `asset`, `quantity`, `price`, `maturity`, `covered`, `interest_factor` (venda sem cobertura depois de D+T) |
 | `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral` |
 
-Os prazos são dias úteis contados de hoje: D+1 é `1`. Nenhum número foi comparado com o simulador da B3.
+Os prazos são dias úteis contados de hoje: D+1 é `1`. Do cálculo de ativos, só a marca de fator independente foi
+[comparada com o simulador](../validation.md#etfs-com-fator-independente).
 
 | Não coberto | O que acontece |
 |-------------|----------------|

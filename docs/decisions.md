@@ -480,6 +480,25 @@ diz foi lido assim:
 | dois contratos que usam o mesmo fator têm de declarar o mesmo sobre ele: independente ou não, e o mesmo conjunto ou nenhum; senão `UncoveredPositionError` | a declaração é por contrato, e uma diferença pode ser engano de quem chama. O `MP` marca por grupo de instrumentos, e o mesmo fator é independente num grupo e dependente em outro (621 dos 638, em ações e balcão): essa carteira é recusada mesmo estando certa, até haver uma medida de como a B3 a calcula. Nos futuros cobertos hoje isso não acontece | calcular cada contrato pela própria declaração |
 | a soma das quantidades é arredondada em 8 casas | `0.1 + 0.2 - 0.3` em binário não é zero e trocaria a ponta | comparar a soma bruta com zero |
 
+### Ativo com fator ou conjunto independente
+
+`Asset` exige `independent` e `independent_set`, sem valor padrão, pela mesma razão de `Future`. O que
+os documentos não dizem levanta `UncoveredPositionError`:
+
+| Recusado | Por quê |
+|----------|---------|
+| um futuro e um ativo no mesmo fator independente | contratos e unidades de um ativo não são uma quantidade que se some |
+| compra a termo de um ativo de fator independente | nenhuma página diz o que ela faz com a exposição |
+| recurso de liquidez com um ativo em conjunto | o mesmo caso dos contratos, acima |
+
+No simulador da B3, dois ETFs de fator independente não se compensam: veja
+[Validação](validation.md#etfs-com-fator-independente).
+
+**Como conferir:** `test_two_independent_assets_do_not_net`,
+`test_two_assets_on_one_independent_factor_net_their_trades` e
+`test_long_forward_sale_of_an_independent_asset_raises`, em
+[`test_core0_assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_assets.py).
+
 Os instrumentos de um mesmo fator independente se compensam, porque a exposição é de "todos os
 instrumentos mapeados" nele, e cada vencimento de uma curva é um fator. A ponta é escolhida a cada dia, porque a exposição e o fator têm o índice do dia.
 
