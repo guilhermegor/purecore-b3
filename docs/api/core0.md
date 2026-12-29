@@ -144,8 +144,9 @@ print(result.margin_call)
 | `Forward` | `asset`, `quantity`, `price`, `maturity`, `covered`, `interest_factor` (venda sem cobertura depois de D+T) |
 | `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral` |
 
-Os prazos são dias úteis contados de hoje: D+1 é `1`. Do cálculo de ativos, só a marca de fator independente foi
-[comparada com o simulador](../validation.md#etfs-com-fator-independente).
+Os prazos são dias úteis contados de hoje: D+1 é `1`. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
+ETFs de fator independente foram
+[comparadas com o simulador](../validation.md#etfs-com-fator-independente).
 
 | Não coberto | O que acontece |
 |-------------|----------------|
