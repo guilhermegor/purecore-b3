@@ -1297,8 +1297,16 @@ se o investidor é pessoa física ou instituição.</p>
 <td><a href="https://github.com/guilhermegor/purecore-b3/issues/5">falta</a></td>
 </tr>
 <tr>
-<td>Garantias e recurso de liquidez</td>
-<td><a href="https://github.com/guilhermegor/purecore-b3/issues/6">falta</a></td>
+<td>Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem</td>
+<td>coberto</td>
+</tr>
+<tr>
+<td>Recurso de liquidez com conjunto independente de fatores</td>
+<td>levanta erro</td>
+</tr>
+<tr>
+<td>Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial</td>
+<td><a href="https://github.com/guilhermegor/purecore-b3/issues/30">falta</a></td>
 </tr>
 <tr>
 <td>Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24</td>
@@ -1330,6 +1338,11 @@ lista mais a fórmula 4.</p>
 errada sem aviso: o futuro <code>XFI</code> (como <code>XFIG27</code>) tem fator independente, e o futuro <code>BIT</code> (como
 <code>BITF27</code>) está em um conjunto. Veja
 <a href="usage/#fatores-e-conjuntos-independentes">onde ler cada campo</a>.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">As posições elegíveis ao recurso de liquidez também são informadas por quem chama</p>
+<p>O pacote não confere <code>LiquidityResource.eligible</code>. Marcar um contrato que não é elegível reduz a
+margem sem aviso. Veja <a href="decisions/#um-so-grupo-elegivel-informado-por-quem-chama">Decisões</a>.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">A transição de liquidez também é informada por quem chama</p>

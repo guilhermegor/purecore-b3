@@ -723,10 +723,54 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#qual-funcao-devolve-o-que" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Qual função devolve o quê
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#calculate_riskpositions-scenarios" class="md-nav__link">
     <span class="md-ellipsis">
       
         calculate_risk(positions, *, scenarios)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#liquidityresource-limit-eligible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LiquidityResource(*, limit, eligible)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#collateralbalance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CollateralBalance
       
     </span>
   </a>
@@ -1115,10 +1159,54 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#qual-funcao-devolve-o-que" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Qual função devolve o quê
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#calculate_riskpositions-scenarios" class="md-nav__link">
     <span class="md-ellipsis">
       
         calculate_risk(positions, *, scenarios)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#liquidityresource-limit-eligible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        LiquidityResource(*, limit, eligible)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#collateralbalance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CollateralBalance
       
     </span>
   </a>
@@ -1151,6 +1239,41 @@
 <p><strong>Veja também:</strong> <a href="../portfolio/">Tipos</a> · <a href="../../method/">Método</a> · <a href="../errors/">Erros</a></p>
 </blockquote>
 <hr />
+<h2 id="qual-funcao-devolve-o-que">Qual função devolve o quê<a class="headerlink" href="#qual-funcao-devolve-o-que" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Função e campo</th>
+<th>Campo da B3</th>
+<th>Recurso de liquidez</th>
+<th>Garantia</th>
+<th>Sinal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>calculate_risk(...).risk</code></td>
+<td><code>riskWithoutCollateral</code></td>
+<td>antes</td>
+<td>antes</td>
+<td>zero ou positivo</td>
+</tr>
+<tr>
+<td><code>calculate_balance(...).balance</code></td>
+<td><code>totalDeficitSurplus</code></td>
+<td>depois</td>
+<td>depois</td>
+<td>negativo é déficit, positivo é sobra</td>
+</tr>
+<tr>
+<td><code>calculate_balance(...).margin_call</code></td>
+<td>o déficit de <code>totalDeficitSurplus</code></td>
+<td>depois</td>
+<td>depois</td>
+<td>zero ou positivo</td>
+</tr>
+</tbody>
+</table>
 <h2 id="calculate_riskpositions-scenarios"><code>calculate_risk(positions, *, scenarios)</code><a class="headerlink" href="#calculate_riskpositions-scenarios" title="Permanent link">&para;</a></h2>
 <p>Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um <code>RiskResult</code>.</p>
 <table>
@@ -1190,6 +1313,106 @@ resultado.</p>
 <p>Um contrato com <code>optimized_closeout=True</code> só é calculado se sai no primeiro dia possível, e se
 todos os do mesmo <code>closeout_group</code> têm o mesmo primeiro dia. Veja
 <a href="../../method/#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia">Método, 1.4</a>.</p>
+<h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None)</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone" title="Permanent link">&para;</a></h2>
+<p>Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
+<code>CollateralBalance</code>. <code>collateral</code> é um <code>Decimal</code> em reais, zero ou mais. <code>positions</code> e <code>scenarios</code> são os
+de <code>calculate_risk</code>. <code>liquidity</code> é um <code>LiquidityResource</code>, se alguma posição é elegível, e não é coberto
+junto com um conjunto independente. Só esta função recebe garantia e recurso. O saldo negativo é
+o déficit, e <code>margin_call</code> é o mesmo valor, positivo: se faltam 70 reais, <code>balance</code> é −70 e <code>margin_call</code> é 70.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3</span><span class="w"> </span><span class="kn">import</span> <span class="n">Future</span><span class="p">,</span> <span class="n">Position</span><span class="p">,</span> <span class="n">Scenarios</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3.core0</span><span class="w"> </span><span class="kn">import</span> <span class="n">calculate_balance</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">corn</span> <span class="o">=</span> <span class="n">Future</span><span class="p">(</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">symbol</span><span class="o">=</span><span class="s2">"CCMH27"</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">formula_id</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">risk_factors</span><span class="o">=</span><span class="p">{</span><span class="mi">7</span><span class="p">:</span> <span class="s2">"corn"</span><span class="p">},</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">multiplier</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">450</span><span class="p">),</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">trading_unit</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">daily_liquidity_limit</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">2000</span><span class="p">),</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="n">minimum_closeout_day</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">days_to_maturity</span><span class="o">=</span><span class="mi">54</span><span class="p">,</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="n">near_maturity_days</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="n">optimized_closeout</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="n">liquidity_transition_day</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="n">independent_factors</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(),</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="n">independent_set</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="p">)</span>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="n">result</span> <span class="o">=</span> <span class="n">calculate_balance</span><span class="p">(</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>    <span class="p">[</span><span class="n">Position</span><span class="p">(</span><span class="n">corn</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="n">scenarios</span><span class="o">=</span><span class="n">Scenarios</span><span class="p">({</span><span class="s2">"corn"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">70.0</span><span class="p">,</span> <span class="mf">69.0</span><span class="p">,</span> <span class="mf">68.0</span><span class="p">,</span> <span class="mf">68.0</span><span class="p">]])}),</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>    <span class="n">collateral</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"500"</span><span class="p">),</span>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="p">)</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">balance</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">margin_call</span><span class="p">)</span>
+</span></code></pre></div>
+<h2 id="liquidityresource-limit-eligible"><code>LiquidityResource(*, limit, eligible)</code><a class="headerlink" href="#liquidityresource-limit-eligible" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>limit</code></td>
+<td><code>Decimal</code></td>
+<td>o <code>VRL</code> do comitente no CORE0, em reais</td>
+</tr>
+<tr>
+<td><code>eligible</code></td>
+<td><code>frozenset[str]</code></td>
+<td>símbolos das posições do grupo elegível</td>
+</tr>
+</tbody>
+</table>
+<p>A B3 define os instrumentos elegíveis. O pacote não confere: veja <a href="../../decisions/">Decisões</a>.</p>
+<h2 id="collateralbalance"><code>CollateralBalance</code><a class="headerlink" href="#collateralbalance" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>balance</code></td>
+<td><code>Decimal</code></td>
+<td>excesso de garantia se positivo, déficit se negativo</td>
+</tr>
+<tr>
+<td><code>margin_call</code></td>
+<td><code>Decimal</code></td>
+<td>o déficit, zero se não houver</td>
+</tr>
+<tr>
+<td><code>permanent_loss</code></td>
+<td><code>Decimal</code></td>
+<td>parte da chamada que continua perdida no fim do encerramento</td>
+</tr>
+<tr>
+<td><code>transitory_loss</code></td>
+<td><code>Decimal</code></td>
+<td>parte da chamada que é falta temporária de caixa</td>
+</tr>
+<tr>
+<td><code>worst_scenario</code></td>
+<td><code>int</code></td>
+<td>linha dos fluxos somados de onde vem o saldo; com fatores ou conjuntos independentes, não refaz o saldo sozinha, como em <code>RiskResult.worst_scenario</code></td>
+</tr>
+<tr>
+<td><code>left_out</code></td>
+<td><code>tuple[str, ...]</code></td>
+<td>contratos perto do vencimento fora da pior carteira</td>
+</tr>
+</tbody>
+</table>
 
 
 

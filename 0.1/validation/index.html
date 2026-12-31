@@ -630,6 +630,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#preco-de-ajuste-do-futuro-de-ibovespa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de ajuste do futuro de Ibovespa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multiplicador-do-futuro-de-indice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -786,6 +797,28 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#recurso-de-liquidez-e-garantia-no-simulador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recurso de liquidez e garantia no simulador
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ordem-da-soma-e-do-arredondamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ordem da soma e do arredondamento
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1319,6 +1352,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#preco-de-ajuste-do-futuro-de-ibovespa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preço de ajuste do futuro de Ibovespa
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multiplicador-do-futuro-de-indice" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1479,6 +1523,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#recurso-de-liquidez-e-garantia-no-simulador" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recurso de liquidez e garantia no simulador
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ordem-da-soma-e-do-arredondamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ordem da soma e do arredondamento
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#falta-conferir" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1590,8 +1656,126 @@ quantidade e a regra dos dois dias, não o cenário da B3.</p>
 </tbody>
 </table>
 <p>O resultado é 5.687,4, e a B3 publicou 5.687,41. A diferença cabe nas 4 casas dos fatores publicados.</p>
-<p><strong>O que não fechou:</strong> a mesma leitura não reproduz o preço do <code>INDG27</code> com a curva <code>FCYBR</code>. A causa ainda não
-é conhecida (<a href="https://github.com/guilhermegor/purecore-b3/issues/12">#12</a>).</p>
+<h2 id="preco-de-ajuste-do-futuro-de-ibovespa">Preço de ajuste do futuro de Ibovespa<a class="headerlink" href="#preco-de-ajuste-do-futuro-de-ibovespa" title="Permanent link">&para;</a></h2>
+<p>A leitura do dólar não reproduz o <code>INDG27</code>, porque o preço à vista é outro. O arquivo <code>CN</code> traz no cenário
+9998 o <strong>fechamento</strong> do Ibovespa (166.987 em 23/12/2026). A conta com o preço de ajuste só fecha com o <strong>valor
+de liquidação</strong> (166.675). A B3 escreve a relação:</p>
+<blockquote>
+<p>"A partir da curva de Convenience Yield disponível é possível encontrar os preços dos futuros de IND, como
+segue:"</p>
+<p><a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73</a></p>
+</blockquote>
+<p>O Manual põe essa equação no fim da seção 3.1.4, "Todos os vencimentos na data de vencimento do primeiro
+vencimento em aberto" (<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=71">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 71</a>),
+sem título próprio, e não diz se ela vale fora desse dia. Nenhuma das quatro sessões comparadas abaixo é uma
+data de vencimento: <strong>usá-la nelas é uma extensão nossa.</strong></p>
+<p>A equação 3.7 é <code>PA = IBVliq × (1 + TPre)^(DU/252) / (1 + CYI)^(DU/252)</code>, onde <code>IBVliq</code> é o "preço de
+liquidação do Ibovespa". No vencimento, o Ibovespa de liquidação é a média dos valores do índice a cada 30
+segundos nas últimas três horas, sem o call de fechamento (<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=71">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 71</a>).</p>
+<p><code>DU</code> é o "número de dias de saque entre a data de cálculo e a data de vencimento"
+(<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=69">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 69</a>), os dias úteis da
+taxa e não as sessões de negociação. Para o <code>INDG27</code> em 23/12/2026, o arquivo de instrumentos
+<a href="https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip"><code>IN</code></a> traz 36 em <code>WDRWL_DAYS</code> e 34 em
+<code>WRKG_DAYS</code>; a conta usa 36.</p>
+<table>
+<thead>
+<tr>
+<th>Número</th>
+<th>De onde vem, em 23/12/2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>valor de liquidação, 166.675</td>
+<td><a href="https://www.b3.com.br/pesquisapregao/download?filelist=IR261223.zip"><code>IR</code></a>, <code>SttlmVal</code> do <code>IBOV</code></td>
+</tr>
+<tr>
+<td>o mesmo, 166.675, e o preço de ajuste de cada vencimento</td>
+<td><a href="https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_"><code>TS</code></a>, curva <code>INP</code>: vértice de 1 dia e vértices dos vencimentos</td>
+</tr>
+<tr>
+<td><code>TPre</code> com 3 casas e <code>CYI</code> com 4, no percentual</td>
+<td><a href="https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_"><code>TS</code></a>, curvas <code>PRE</code> e <code>CYI</code>, em percentual</td>
+</tr>
+<tr>
+<td>preço de ajuste</td>
+<td><a href="https://www.b3.com.br/pesquisapregao/download?filelist=PR261223.zip"><code>PR</code></a>, <code>AdjstdQt</code>; é o preço de referência do arquivo <code>MT</code></td>
+</tr>
+</tbody>
+</table>
+<p>A conta foi repetida em quatro sessões, com os 13 vencimentos de <code>IND</code> de cada uma e a <code>CYI</code> do <strong>mesmo
+dia</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Sessão</th>
+<th>Liquidação</th>
+<th>Fechamento</th>
+<th>Diferença</th>
+<th>Equação 3.7 menos o preço de ajuste</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>18/12/2026</td>
+<td>164.913</td>
+<td>165.061,41</td>
+<td>0,090%</td>
+<td>−0,08 a 0,20 ponto</td>
+</tr>
+<tr>
+<td>21/12/2026</td>
+<td>167.060</td>
+<td>167.388,40</td>
+<td>0,197%</td>
+<td>−0,17 a 0,15 ponto</td>
+</tr>
+<tr>
+<td>22/12/2026</td>
+<td>165.524</td>
+<td>165.944,87</td>
+<td>0,254%</td>
+<td>−0,22 a 0,18 ponto</td>
+</tr>
+<tr>
+<td>23/12/2026</td>
+<td>166.675</td>
+<td>166.987,43</td>
+<td>0,187%</td>
+<td>−0,10 a 0,06 ponto</td>
+</tr>
+</tbody>
+</table>
+<p>O preço de ajuste é inteiro, então as sobras são arredondamento. A diferença em relação ao fechamento muda a
+cada sessão, em pontos e em percentual: ela não é uma constante que se possa aplicar.</p>
+<p><strong>O que a conta prova e o que não prova.</strong> O Manual não pede a <code>CYI</code> do mesmo dia. Na equação 3.7 ela é o
+"custo de carregamento implícito no preço de ajuste do n-ésimo vencimento no dia útil imediatamente
+anterior, calculado pela equação (3.3), considerando os parâmetros do dia útil imediatamente anterior"
+(<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73</a>). A equação 3.3 tira o custo dos próprios preços de ajuste, em relação ao primeiro
+vencimento (<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=70">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 70</a>).</p>
+<p>A nossa leitura, que nenhum documento diz, é que a <code>CYI</code> do arquivo <code>TS</code> de um dia é tirada dos preços de
+ajuste desse mesmo dia. Então colocá-la de volta na equação 3.7 devolve esses preços. A conta mostra <strong>qual
+preço à vista</strong> liga as curvas do <code>TS</code> aos preços de ajuste. Ela não mostra que a equação 3.7 forma o preço
+do dia sozinha. O Manual forma o primeiro vencimento pela média dos negócios (<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=67">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.1, p. 67</a>) e os
+demais a partir dele.</p>
+<p>Com a <code>CYI</code> do dia útil anterior, no vértice do mesmo vencimento, a equação 3.7 erra os 13 vencimentos de
+<code>IND</code> por −620,9 a −495,7 pontos em 21/12, por 391,7 a 505,4 em 22/12 e por −211,6 a −171,3 em 23/12. Como a
+equação está na seção do dia do vencimento, esse erro não mostra, sozinho, como a B3 apreça os vencimentos
+longos em um dia comum, que é o assunto da seção 3.1.3 (<a href="https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=68">Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.3, p. 68</a>).</p>
+<p><strong>Descartados como preço à vista</strong>, em 23/12/2026: o fechamento (166.987,43), a média do dia (166.370,10), a
+abertura (165.946,42), a máxima (167.098,37), a mínima (165.299,13) e o fechamento anterior (165.944,87), todos
+do arquivo <code>IR</code>.</p>
+<p><strong>E a margem?</strong> Os cenários não usam o valor de liquidação como nível de hoje: a comparação com o simulador
+usa o fechamento (166.987), e as carteiras com <code>WING27</code> saem a até 12 centavos dele
+(<a href="#core0-com-os-cenarios-da-sessao">abaixo</a>). O valor de liquidação não foi testado no lugar. O pacote calcula
+com os cenários que recebe, e o preço de ajuste não entra neles.</p>
+<p><strong>O que continua em aberto:</strong></p>
+<ul>
+<li>que 166.675 é a média das três últimas horas: os arquivos lidos não trazem os valores a cada 30 segundos;</li>
+<li>como a B3 forma a <code>CYI</code> do dia e os vencimentos longos em um dia comum: a equação 3.7, com a <code>CYI</code> do dia útil
+  anterior, não fecha, mas o Manual a escreve na seção do dia do vencimento;</li>
+<li>se há um Manual de Apreçamento de Futuros mais novo que a versão V59, a citada aqui.</li>
+</ul>
 <h2 id="multiplicador-do-futuro-de-indice">Multiplicador do futuro de índice<a class="headerlink" href="#multiplicador-do-futuro-de-indice" title="Permanent link">&para;</a></h2>
 <p>No arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip"><code>MT</code> de 23/12/2026</a>, dia 2, a margem teórica máxima de um
 contrato comprado é 30.954,5575 no <code>INDG27</code> e 6.190,9115 no <code>WING27</code>. A segunda é um quinto da primeira, a
@@ -2678,6 +2862,141 @@ margens são as mesmas.</p>
 de 320 dias úteis, o lado comprado do <code>MT</code> de 23/12 perde quase o mesmo que o PU perde no extremo de
 alta da taxa (envelope do arquivo <code>CN</code>); no <code>DI1F29</code>, 3.334 contra 3.392 (alta) e 2.724 (queda). Nos
 vencimentos curtos o envelope não separa os dois lados.</p>
+<h2 id="recurso-de-liquidez-e-garantia-no-simulador">Recurso de liquidez e garantia no simulador<a class="headerlink" href="#recurso-de-liquidez-e-garantia-no-simulador" title="Permanent link">&para;</a></h2>
+<p>Consultado em 28/12/2026, com o <a href="https://simulador.b3.com.br/">simulador</a>:</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th><code>VRL</code></th>
+<th><code>riskWithoutCollateral</code></th>
+<th><code>liquidityResource</code></th>
+<th><code>totalDeficitSurplus</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10 <code>DI1F29</code> comprados</td>
+<td>0</td>
+<td>33.343,05</td>
+<td>0</td>
+<td>−33.343,05</td>
+</tr>
+<tr>
+<td>10 <code>DI1F29</code> comprados</td>
+<td>1.000.000.000</td>
+<td>33.343,05</td>
+<td>0</td>
+<td>−33.343,05</td>
+</tr>
+<tr>
+<td>1.000 <code>PETR4</code> a liquidar, a 50,00</td>
+<td>0</td>
+<td>50.000,00</td>
+<td>0</td>
+<td>−50.000,00</td>
+</tr>
+<tr>
+<td>1.000 <code>PETR4</code> a liquidar, a 50,00</td>
+<td>1.000</td>
+<td>50.000,00</td>
+<td>1.000,00</td>
+<td>−49.000,00</td>
+</tr>
+<tr>
+<td>1.000 <code>PETR4</code> a liquidar, a 50,00</td>
+<td>1.000.000.000</td>
+<td>50.000,00</td>
+<td>28.728,00</td>
+<td>−21.272,00</td>
+</tr>
+</tbody>
+</table>
+<p><strong>O que conferiu:</strong> um futuro não usa o recurso, e a compra a liquidar usa o menor entre o <code>VRL</code> e o que a venda
+recupera. O teste <code>test_resource_on_an_unsettled_purchase_matches_the_simulator</code> faz a mesma conta. O pacote
+ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.</p>
+<p><strong>O nome muda:</strong> o <code>riskWithoutCollateral</code> da B3 é o valor antes do recurso e da garantia, e o
+<code>totalDeficitSurplus</code>, o saldo depois dos dois:</p>
+<table>
+<thead>
+<tr>
+<th>Função e campo</th>
+<th>Campo da B3</th>
+<th>Recurso de liquidez</th>
+<th>Garantia</th>
+<th>Sinal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>calculate_risk(...).risk</code></td>
+<td><code>riskWithoutCollateral</code></td>
+<td>antes</td>
+<td>antes</td>
+<td>zero ou positivo</td>
+</tr>
+<tr>
+<td><code>calculate_balance(...).balance</code></td>
+<td><code>totalDeficitSurplus</code></td>
+<td>depois</td>
+<td>depois</td>
+<td>negativo é déficit, positivo é sobra</td>
+</tr>
+<tr>
+<td><code>calculate_balance(...).margin_call</code></td>
+<td>o déficit de <code>totalDeficitSurplus</code></td>
+<td>depois</td>
+<td>depois</td>
+<td>zero ou positivo</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Não conferido:</strong></p>
+<ul>
+<li><strong>a garantia em dinheiro:</strong> o simulador recusou a linha <code>BRL</code> em garantia com <code>Collateral is required</code>, e não
+  se sabe que campo ele espera;</li>
+<li><strong>os cenários do pacote:</strong> a tabela acima confere só a regra do recurso, com o preço de venda da B3. Nenhum
+  número calculado com cenários pelo pacote foi comparado aqui.</li>
+</ul>
+<h2 id="ordem-da-soma-e-do-arredondamento">Ordem da soma e do arredondamento<a class="headerlink" href="#ordem-da-soma-e-do-arredondamento" title="Permanent link">&para;</a></h2>
+<p>Medido em 28/12/2026 nos 10.000 cenários da B3 de 23/12/2026, com carteiras aleatórias de 1 a 4 futuros DI1,
+de 8 vencimentos. Comparam-se duas ordens: ler cada perda com 8 casas e somar, ou somar em <code>float64</code> e ler uma
+vez, que é a do pacote.</p>
+<table>
+<thead>
+<tr>
+<th>Medida</th>
+<th>Valor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>resultados (carteira e cenário)</td>
+<td>103.490.000</td>
+</tr>
+<tr>
+<td>com as duas perdas</td>
+<td>32.881.080</td>
+</tr>
+<tr>
+<td>centavos diferentes entre as ordens</td>
+<td>4</td>
+</tr>
+<tr>
+<td>destes, somando primeiro dá um centavo a mais</td>
+<td>3</td>
+</tr>
+<tr>
+<td>destes, somando primeiro dá um centavo a menos</td>
+<td>1</td>
+</tr>
+<tr>
+<td>parcelas cortadas que somam mais que o risco</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.</p>
 <h2 id="falta-conferir">Falta conferir<a class="headerlink" href="#falta-conferir" title="Permanent link">&para;</a></h2>
 <p>A estratégia das posições simples em dólar, o <code>WDO</code>, os fatores atrasados das fórmulas 9, 15 e 17, o <code>INDG27</code> e o futuro de fórmula 10 sem fator
 independente nem conjunto no <code>core0</code>, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
