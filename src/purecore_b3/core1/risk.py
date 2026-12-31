@@ -90,6 +90,12 @@ def calculate_risk(
     **Never pass a net quantity**: a purchase netted against a sale lowers the risk, and nothing
     here can tell.
 
+    **The risk can be lower than B3's.** The purchases, the sales and each master account take
+    the whole daily liquidity limit of a contract, each on its own. The manual does not say
+    whether they share it. When their quantities together exceed the limit, a shared one closes
+    later: in an example with 2,000 bought, 2,000 sold and a limit of 2,000, the risk is 1.25 to
+    1.5 times this one.
+
     Parameters
     ----------
     positions : Sequence[Position]

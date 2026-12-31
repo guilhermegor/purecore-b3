@@ -80,6 +80,22 @@ def test_trades_of_one_side_share_the_daily_limit() -> None:
     assert result.risk == Decimal("900000.00")
 
 
+def test_a_purchase_and_a_sale_each_take_the_whole_limit() -> None:
+    """2,000 bought and 2,000 sold both close on D+2 under a limit of 2,000."""
+    result = calculate_risk(
+        [Position(CORN, 2000), Position(CORN, -2000)], scenarios=SCENARIOS, master_count=2
+    )
+    assert result.risk == Decimal("1800000.00")
+
+
+def test_master_accounts_without_a_count_raise() -> None:
+    """No number is assumed."""
+    with pytest.raises(TypeError, match="master_count"):
+        calculate_risk(  # type: ignore[call-arg]
+            [], scenarios=SCENARIOS, masters={"a": [Position(CORN, 1)]}
+        )
+
+
 def test_only_the_largest_master_accounts_count() -> None:
     """Of three, the two that lose most in the scenario are added to the other trades."""
     result = calculate_risk(

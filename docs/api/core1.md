@@ -20,6 +20,10 @@ Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compens
 **Nunca passe a quantidade líquida.** Passe cada operação, ou a soma das compras e a soma das vendas de
 cada contrato. Uma compra compensada com uma venda dá um risco menor, sem aviso.
 
+**O risco pode sair menor que o da B3.** A compra, a venda e cada conta máster usam, cada uma, o limite de
+liquidez diária inteiro, e o Manual não diz se o dividem. Veja
+[Decisões](../decisions.md#no-core1-a-compra-e-a-venda-de-um-contrato-nao-dividem-o-limite-diario).
+
 Levanta `ValueError` se não há operação, se uma conta máster está vazia, se `master_count` é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e `UncoveredPositionError` para uma
 posição que precisa de uma regra que esta versão não tem.

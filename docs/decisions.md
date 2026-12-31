@@ -356,17 +356,33 @@ lento quando muitos cenários empatam, e os fluxos, que entram em `float64`, con
 
 ### No CORE1, a compra e a venda de um contrato não dividem o limite diário
 
-**O documento:** cada posição "tem sua estratégia de encerramento avaliada individualmente",
-[Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353).
+**Atenção:** com esta leitura o risco **pode sair menor que o da B3**.
 
-**Leitura nossa:** a compra, a venda e cada conta máster usam, cada uma, o limite de liquidez diária
-inteiro. As operações de um mesmo lado, no mesmo grupo, são somadas antes. O encerramento otimizado segue
-a regra do `core0` para uma posição sozinha.
+**Os documentos:** o limite de liquidez diária indica, para cada instrumento, "sua quantidade máxima acumulada
+passível de execução, por dia", [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). No `core1`, cada posição "tem sua
+estratégia de encerramento avaliada individualmente", [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353), e há uma
+estratégia para o conjunto sem conta máster e outra para cada conta máster,
+[Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352). A única regra de limite conjunto que achamos é a de garantias e
+posições do mesmo portfólio, vendidas à vista, [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299). Nenhuma página
+diz se a compra, a venda e as contas máster dividem o limite.
 
-**O que foi rejeitado:** dividir o limite entre elas. Alongaria o encerramento e poderia dar uma margem
-maior, mas o Manual não diz como repartir.
+**Leitura nossa:** cada uma usa o limite inteiro, porque é avaliada sozinha. As operações de um mesmo lado, no
+mesmo grupo, são somadas antes.
 
-**Como conferir:** `test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py). Não foi
+**Quanto pode mudar:** 2.000 contratos comprados e 2.000 vendidos, limite de 2.000 por dia, prazo mínimo D+2,
+`M` de 450 e o preço andando 1 ponto por dia, para baixo num cenário e para cima no outro:
+
+| Como o limite é usado | Risco |
+|-----------------------|-------|
+| cada lado com o limite inteiro (este pacote) | R$ 1.800.000,00 |
+| metade do limite para cada lado | R$ 2.250.000,00 |
+| um lado encerra em D+2 e o outro em D+3 | R$ 2.700.000,00 |
+
+**O que foi rejeitado:** dividir o limite. O Manual não diz como repartir entre as posições, e cada repartição
+dá um número diferente.
+
+**Como conferir:** `test_a_purchase_and_a_sale_each_take_the_whole_limit` e
+`test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py). Não foi
 comparado com a B3.
 
 ### No CORE1, o fator e o conjunto independentes valem por posição
