@@ -520,7 +520,8 @@ compra e venda dos próprios prêmios, então o que se testa é a volatilidade. 
 não são versionados.
 
 **Derivativos** (arquivo [`RE`](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_)), todas as
-séries com prêmio a partir de 0,02. A tabela mostra as de prêmio a partir de 1. Nas americanas sobre
+séries com prêmio a partir de 0,02, que a coluna Séries conta (somam 6.531). O erro relativo e as
+porcentagens abaixo da tabela são só das de prêmio a partir de 1. Nas americanas sobre
 futuro, o preço do futuro é o de referência do arquivo `MT`.
 
 | Ativo | Fórmula | Séries | Diferença mediana (pacote − B3) | Erro relativo, 10% a 90% |

@@ -361,6 +361,16 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
 6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
    ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
 
+O texto dos passos 4 e 6:
+
+> "Exclusão das quantidades referentes a posições lançadoras com preços de exercício acima (para opção de compra) ou abaixo (para opção de venda) dos preços de exercício das posições titulares excluídas na etapa 4.b, até o limite da quantidade das posições de opções titulares desconsideradas."
+>
+> [Fórmulas 1.22, seção 6.1, passo 4.c, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
+
+> "A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"
+>
+> [Fórmulas 1.22, seção 6.1, passo 4.e, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
+
 ### Volatilidade de uma opção
 
 Código: [`volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/volatility.py).
@@ -379,6 +389,12 @@ erro, com o número do cenário (a partir de 0), se algum deles não tiver respo
 3. Grade entre as duas: pelo menos 150 intervalos, ou passo 0,001 ([seção 5.1, p. 82](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=82)).
 4. Para cada volatilidade da grade, o delta de Garman ([seção 4.1, p. 70](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=70)), a volatilidade do *smile*
    nesse delta e o erro quadrático ([seção 5.1, p. 83](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=83)). Vale a de menor erro ([seção 5.1, p. 84](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=84)).
+
+O texto do resultado da busca:
+
+> "Obtém-se a Volatilidade Implícita (σ) da opção que corresponde ao menor erro quadrático dentre todos os valores de σq"
+>
+> [Fórmulas 1.22, seção 5.1, passo 4, p. 84](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=84)
 
 Fora da superfície, por delta ou por prazo, vale o que o spline manda:
 

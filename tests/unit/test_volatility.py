@@ -373,3 +373,14 @@ def test_each_grid_reaches_the_largest_volatility_of_its_smile() -> None:
     arr_smiles = np.array([np.linspace(0.1, 0.2, 9), np.linspace(0.1, 0.5, 9)])
     arr_grid = volatility._volatility_grid(_ARR_DELTAS, arr_smiles=arr_smiles, int_first=0)
     np.testing.assert_allclose(arr_grid[:, -1], [0.2, 0.5])
+
+
+def test_deltas_in_percent_raise() -> None:
+    """A computed delta is from 0 to 1, so it would read only the first column."""
+    with pytest.raises(ValueError, match="deltas"):
+        _read(surface=replace(_CLS_DOLLAR, deltas=_CLS_DOLLAR.deltas * 100))
+
+
+def test_delta_terms_of_several_scenarios_can_be_hashed() -> None:
+    """The class holds arrays, so it compares by identity."""
+    assert hash(_terms(5600.0, spot=np.array([5400.0, 5800.0])))

@@ -536,6 +536,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
 | fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
 | preço neutro | "cenário neutro do CORE" | entra como argumento |
+| passos 4.c e 4.e, p. 89 | contam quantidades, e não tratam de tamanhos de contrato diferentes | com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta `UncoveredPositionError`: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo |
 
 **O que falta para ligar:** com o encerramento em vários dias, `P_cen` muda de dia para dia, e o documento
 não diz qual usar.
@@ -549,7 +550,8 @@ não diz qual usar.
   estoura. `log` é lido como logaritmo natural.
 - **Aproximação americana sem valor confiável:** o pacote levanta `UncoveredPositionError` se o resultado não
   for finito, passar do preço do ativo, ficar abaixo do valor intrínseco ou abaixo do europeu por mais de
-  0,1% do maior entre preço e exercício. A aproximação fica um pouco abaixo do europeu em alguns casos, e a
+  0,1% do maior entre preço e exercício, ou se ficar negativo (a folga aceitaria um prêmio de −0,10 num
+  exercício de 100; um resíduo de arredondamento até 1e-9 do exercício vira zero). A aproximação fica um pouco abaixo do europeu em alguns casos, e a
   folga de 0,1% é escolha do pacote.
 - **`float64` no lugar de `Decimal`:** prêmio é resultado de modelo aproximado.
 - **Sem cobertura:** fórmula `68`, porque a seção 2.3 j, p. 19, define `F = F(S; i; c)` e usa `S` na fórmula;

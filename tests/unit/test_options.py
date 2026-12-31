@@ -505,3 +505,32 @@ def test_bad_leg_raises(kwargs: dict[str, object]) -> None:
     """A wrong position must not turn the rule off."""
     with pytest.raises(ValueError, match="must|cannot|needs"):
         _minimum(replace(_leg(130.0, int_quantity=-10), **kwargs))
+
+
+def test_long_and_short_of_different_multipliers_raise() -> None:
+    """Contract counts of different sizes cannot cover each other."""
+    with pytest.raises(UncoveredPositionError, match="multipliers"):
+        _minimum(
+            _leg(130.0, int_quantity=-10, multiplier=50.0),
+            _leg(120.0, int_quantity=5, multiplier=10.0),
+        )
+
+
+def test_negative_american_approximation_raises() -> None:
+    """It is within the 0.1% slack of the European value, and still is not a premium."""
+    with pytest.raises(UncoveredPositionError, match="no reliable value"):
+        _premium(
+            64,
+            spot=_array(60.5),
+            strike=100.0,
+            rate=_array(0.02),
+            carry=_array(0.3),
+            volatility=_array(0.05),
+            business_days=63,
+        )
+
+
+def test_two_dimensional_terms_raise() -> None:
+    """``(n, 1)`` against ``(n,)`` would broadcast to ``n × n``."""
+    with pytest.raises(ValueError, match="spot"):
+        _premium(61, spot=np.full((2, 1), 100.0))

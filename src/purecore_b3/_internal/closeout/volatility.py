@@ -54,14 +54,15 @@ class VolatilitySurface(metaclass=TypeChecker):
     volatilities: NDArray[np.float64]
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True, kw_only=True, eq=False)
 class DeltaTerms(metaclass=TypeChecker):
     """What the delta of an option depends on, besides its volatility.
 
     Attributes
     ----------
     spot : float | NDArray[np.float64]
-        Price of the underlying, one or one per scenario.
+        Price of the underlying as the pricing formula uses it, one or one per scenario: times
+        ``N`` in formulas ``60`` and ``67``, and times ``I`` in ``70``.
     strike : float
         Exercise price.
     rate : float | NDArray[np.float64]
@@ -318,6 +319,10 @@ def _check_inputs(surface: VolatilitySurface, *, cls_terms: DeltaTerms, business
     """
     _check_axis(surface.deltas, str_name="deltas")
     _check_axis(surface.business_days, str_name="business days")
+    require(
+        bool(surface.deltas[0] >= 0 and surface.deltas[-1] <= 1),
+        message="deltas must be from 0 to 1",
+    )
     require(business_days > 0, message="business days must be positive")
     require(0 < cls_terms.strike < np.inf, message="spot and strike must be positive")
     require(0 < cls_terms.years < np.inf, message="years must be positive")
