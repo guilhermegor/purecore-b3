@@ -354,6 +354,64 @@ lento quando muitos cenários empatam, e os fluxos, que entram em `float64`, con
 
 **Como conferir:** chamar `calculate_balance` com as linhas da tabela.
 
+### No CORE1, a compra e a venda de um contrato não dividem o limite diário
+
+**O documento:** cada posição "tem sua estratégia de encerramento avaliada individualmente",
+[Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353).
+
+**Leitura nossa:** a compra, a venda e cada conta máster usam, cada uma, o limite de liquidez diária
+inteiro. As operações de um mesmo lado, no mesmo grupo, são somadas antes. O encerramento otimizado segue
+a regra do `core0` para uma posição sozinha.
+
+**O que foi rejeitado:** dividir o limite entre elas. Alongaria o encerramento e poderia dar uma margem
+maior, mas o Manual não diz como repartir.
+
+**Como conferir:** `test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py). Não foi
+comparado com a B3.
+
+### No CORE1, o fator e o conjunto independentes valem por posição
+
+**O documento:** o nível do fator independente sai da exposição "para cada portfólio", [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363),
+e o conjunto independente tem medidas próprias, [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364). Nenhuma página diz o que é a
+carteira no CORE1.
+
+**Leitura nossa:** a carteira é a posição, que é avaliada individualmente. Cada uma leva a ponta do envelope
+em que perde, e cada contrato de um conjunto leva o seu próprio pior cenário.
+
+**O que foi rejeitado:** somar a exposição ou escolher o cenário do conjunto com todas as operações não
+alocadas, porque faria uma compra compensar uma venda. A nossa leitura não dá margem menor que essa.
+
+**Como conferir:** `test_an_independent_factor_takes_the_losing_envelope_of_each_position` e
+`test_each_contract_of_an_independent_set_takes_its_own_worst_row`.
+
+### No CORE1, as maiores contas máster são escolhidas em cada cenário
+
+**O documento:** equação 7.35, [Manual, seção 7.8, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355): a "maior soma" das operações sem conta máster com as `Ni`
+maiores contas, no mesmo cenário.
+
+**Leitura nossa:** em cada cenário entram as `Ni` contas que mais perdem nele. Com menos contas que `Ni`,
+entram todas. `master_count` não tem valor padrão: é um parâmetro que a B3 define, e 2 é só o mínimo.
+
+**O que foi rejeitado:** escolher as contas pelo pior cenário de cada uma e depois somar num cenário, o que
+pode dar uma soma que não é a maior.
+
+**Como conferir:** `test_only_the_largest_master_accounts_count` e
+`test_master_accounts_are_added_in_one_scenario`.
+
+### No CORE1, nenhum contrato é retirado perto do vencimento
+
+As subcarteiras retiram posições da carteira. Como cada posição do `core1` perde zero ou mais, sozinha,
+retirar uma nunca aumenta o risco: a carteira inteira é sempre a pior, e só ela é calculada.
+
+### O que o `core1` não recebe
+
+- **Operações estruturadas,** avaliadas por estrutura, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353): não há tipo para elas. Passar as
+  pernas como posições separadas não as compensa, então não dá margem menor.
+- **Quantidade líquida:** quem chama passa as operações, ou a soma de cada lado. Uma compra já compensada
+  com uma venda dá margem menor, e o pacote não tem como perceber.
+- **Elegibilidade da conta máster,** [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352): depende do cadastro, e quem chama informa só as
+  elegíveis. As operações de uma conta não elegível vão em `positions`.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
