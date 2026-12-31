@@ -323,7 +323,12 @@ garantia cobre tudo, a perda é zero em todos, e ele não diz qual escolher.
 **Leitura:** o que o mesmo trecho chama de "pior saldo de garantias": o menor. Vale também entre as duas
 carteiras da subcarteira. Sem garantia, todos os empatados têm saldo zero, e o resultado é o mesmo de antes.
 
-**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst` e
+**Perdas iguais com 8 casas:** a mesma leitura vale quando a perda não é zero. O saldo do desempate mantém 10
+casas, porque uma garantia com mais de 8 casas pode transformar uma diferença menor em um centavo. Diferenças
+abaixo de 1e-10 contam como ruído do `float64`, e vale o primeiro cenário.
+
+**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst`,
+`test_order_of_the_scenarios_does_not_hide_a_cent` e
 `test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess`.
 
 ## Escolhas do pacote
