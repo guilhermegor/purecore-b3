@@ -78,47 +78,45 @@ quando tudo encerra no dia:
 >
 > [Manual, seção 7.4.2.7, item B.ii, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318)
 
+A estratégia é de um conjunto de instrumentos com o mesmo principal fator de risco:
+
+> "A estratégia é definida para um determinado fator de risco"
+>
+> [Manual, seção 7.4.2.7, item ii, p. 317](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317)
+
+`closeout_group` diz qual é esse conjunto, e a condição de um não depende do outro.
+
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
 levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
-## Balcão: valor de mercado e encerramento
+### 1.5 A transição de liquidez muda o limite perto do vencimento
 
-Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
-Ainda não é usado por `calculate_risk`.
-
-| Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
-|------------------|----------|------------------------|
-| 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
-| 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
-| 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
-| 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
-| 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
-
-O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
-
-A posição é transferida a valor de mercado no prazo mínimo de execução:
-
-> "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
-> troca de fluxo financeiro equivalente ao seu respectivo valor de mercado (MtM) calculado sob os cenários de
-> risco."
+> "a transição de liquidez indica, para um dado contrato, quantos dias antes da data do seu primeiro
+> vencimento se inicia a transferência do limite de liquidez diária para o instrumento de vencimento
+> subsequente; o instrumento cuja liquidez tenha sido transferida também pode ter seu limite liquidez
+> diária atualizado na mesma data"
 >
-> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+> [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)
 
-Um swap ou termo que vence antes paga no próprio dia:
+No exemplo, o primeiro vencimento do DOL vence em 5 dias e a transição é de 1:
 
-> "O encerramento da posição equivale ao vencimento do contrato, que gera um fluxo financeiro para liquidação
-> no mesmo dia."
+> "em D+4, o instrumento DOL 2º vencimento tem seu LLD alterado de 5.000 para 50.000 (LLD do instrumento
+> DOL 1º vencimento) e, neste exemplo, imediatamente após essa alteração, o instrumento DOL 1º vencimento
+> tem seu limite de liquidez diária alterado para zero."
 >
-> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+> [Manual, seção 7.4.2.7, p. 320](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=320)
 
-Uma opção flexível que vence até D+T paga o valor intrínseco no dia seguinte:
+O DDI, de prazo 2, muda a ponta curta da operação estruturada FRC, o DDI 1º vencimento de 5 dias, em D+3, que é 5 menos 2:
 
-> "é gerado um fluxo financeiro para liquidação em um dia após o vencimento, no valor intrínseco da opção
-> calculado no cenário de risco."
+> "a ponta curta das operações estruturadas FRC é alterada dois dias antes de seu vencimento (D+3) devido
+> às características do contrato."
 >
-> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+> [Manual, seção 7.4.2.7, p. 321](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=321), tabela 7.4
 
-Um pagamento posterior a D+T fica em D+T ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o limite depois dela.
+
+A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
+contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
 
 ## 2. Fluxos de caixa
 
@@ -142,21 +140,45 @@ que ser o mesmo cenário em todas as matrizes de `Scenarios`.
 
 ### 2.2 Ajuste diário por fórmula
 
-`S` é o preço à vista, `i` o fator de juro, `c` o fator de custo de carregamento, `v` o preço da
-curva forward, `M` o multiplicador e `N` a unidade de apregoação ou o valor nocional.
+`S` é o preço à vista, `i` o fator de juro, `c` o fator de custo de carregamento ou de cupom, `s` o
+spread, `v` o valor da curva forward, `H` a taxa de câmbio auxiliar, `I` um índice, `M` o
+multiplicador e `N` a unidade de apregoação ou o valor nocional.
 
-| Fórmula da B3 | Ajuste do dia `t` | Risco | Apreçamento |
-|---------------|-------------------|-------|-------------|
-| "Risco de contratos futuros de taxa de câmbio (1)" | variação de `S × i / c`, vezes `M × N` | [Fórmulas, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4) | [Fórmulas, seção 3.1 a e b, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
-| "Risco de contratos futuros de taxa de juro – DI1 (6)" | `(N / i[t] − índice[t] / índice[t−1] × N / i[t−1]) × M` | [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 g, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) e [Fórmulas, seção 3.1 h, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
-| "Risco de contratos futuros de índice (8)" | variação de `S × i / c`, vezes `M × N` | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | [Fórmulas, seção 3.1 n, p. 35](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35) |
-| "Risco de contratos futuros com base em curvas Forward (10)" | variação de `v`, vezes `M × N`, com `N = 1` | [Fórmulas, seção 2.2 p, p. 11](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+O ajuste do dia `t` é a variação do **preço** do dia `t−1` para o dia `t`, vezes a coluna "Vezes".
+Quando a fórmula tem um índice, o preço de `t−1` é antes corrigido por `índice[t] / índice[t−1]`, e a
+taxa `H` que está dentro do preço é a de cada dia.
 
-Na fórmula 6, um `índice[t−1]` igual a zero é trocado por `0,0000001`, o valor mínimo da B3:
+| Fórmula da B3 | Preço | Vezes | Risco | Apreçamento |
+|---------------|-------|-------|-------|-------------|
+| "Risco de contratos futuros de taxa de câmbio (1)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4) | [Fórmulas, seção 3.1 a e b, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
+| "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)" | `H × S × i / c / s` | `M × N` | [Fórmulas, seção 2.2 d, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 c, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
+| "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)" | `H × (1 / S) × i / c / s` | `M × N` | [Fórmulas, seção 2.2 e, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 d, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
+| "Risco de contratos futuros de ouro (4)" | `S × i` | `M × N` | [Fórmulas, seção 2.2 f, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 e, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
+| "Risco de contratos futuros de dívida externa (5)" | `S × c`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 f, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
+| "Risco de contratos futuros de taxa de juro – DI1 (6)" | `1 / i`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 g e h, p. 33-34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
+| "Risco de contratos futuros de cupom cambial – DDI (7)" | `H / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 j, p. 7-8](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7) | [Fórmulas, seção 3.1 j, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
+| "Risco de contratos futuros de índice (8)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | [Fórmulas, seção 3.1 n, p. 35](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35) |
+| "Risco de contratos futuros de cupom de inflação (9)" | `I / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 o, p. 11](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11) | [Fórmulas, seção 3.1 o, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros com base em curvas Forward (10)" | `v` | `M` | [Fórmulas, seção 2.2 p, p. 11](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)" | `v`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 r, p. 12](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros com base em curvas Forward com spread (12)" | `v × s` | `M` | [Fórmulas, seção 2.2 q, p. 12](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12) | [Fórmulas, seção 3.1 s, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37) |
+| "Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)" | `v × s`; a variação é vezes `H[t]` | `M` | [Fórmulas, seção 2.2 t, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | [Fórmulas, seção 3.1 s, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37) |
+| "Risco de contratos futuros de taxa de juro – OC1 (16)" | `1 / (i × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 i, p. 7](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7) | [Fórmulas, seção 3.1 i, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
+| "Risco de contratos futuros de cupom cambial – DCO (17)" | `H / (c × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8) | [Fórmulas, seção 3.1 l, p. 35](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35) |
+| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)" | `v`; a variação é vezes `H_BRL[t] / H_M1[t]` | `M × N` | [Fórmulas, seção 2.2 s, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)" | `v × S × i / c` | `M × N` | [Fórmulas, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 q, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)" | `S × i / c / v` | `M × N` | [Fórmulas, seção 2.2 w, p. 14-15](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 r, p. 36-37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+
+Um índice de hoje (D+0) igual a zero, e na fórmula 22 um valor forward `v` igual a zero, são trocados
+por `0,0000001`, o valor mínimo da B3. Um índice zero de D+1 em diante, ou negativo em qualquer dia,
+levanta `ValueError`: veja [Decisões](decisions.md#zero-e-sinal-trocado-sao-recusados).
 
 > "valor_mínimo = (10)−7"
 >
-> [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6)
+> [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) e [Fórmulas, seção 3.1 r, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37)
+
+Nas fórmulas 10, 12 e 15 o documento não tem `N`: um `trading_unit` diferente de `1` levanta
+`ValueError` nessas três.
 
 ## 3. Perdas
 
@@ -212,6 +234,82 @@ com e sem os contratos perto do vencimento, e fica com o pior resultado:
 O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumentos no arquivo `PG`, coluna
 `PRAZO_PARA_SUBCARTEIRA`. `RiskResult.left_out` diz quais contratos ficaram fora da pior carteira.
 
+## 5. Fator e preço no prazo do contrato
+
+Código: [`curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/curves.py).
+
+Esta seção cita a versão 1.22, de dezembro de 2026, do documento de fórmulas. As outras seções ainda citam a
+1.19 ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)).
+
+A B3 publica os cenários de taxa e de preço por vértice de curva. A fórmula de risco pede o valor no prazo
+do contrato:
+
+> "ao período e em fator, para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4)
+
+### 5.1 Taxa ao ano vira fator ao período
+
+Capitalização simples, `i × t / T + 1`, ou composta, `(1 + i)^(t / T)`. `T` é 252, com `t` em dias de saque,
+ou 360, com `t` em dias corridos. Abaixo do limite de cada fórmula (`i ≤ −T / t` na simples, `i ≤ −1` na
+composta) o fator é o valor mínimo.
+
+> "valor_mínimo = (10)−7"
+>
+> [Fórmulas 1.22, seção 6.3 b e c, p. 96](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=96)
+
+### 5.2 Interpolação forward entre dois vértices
+
+`V = Vj × (Vj+1 / Vj)^((t − tj) / (tj+1 − tj))`, sobre o preço ou o fator, com os dias na base de
+interpolação da curva.
+
+> "Valor do Vértice no prazo j (preço ou fator ao período de acordo com a base da curva), imediatamente
+> anterior ao prazo-alvo"
+>
+> [Fórmulas 1.22, seção 6.4 a, p. 97](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=97)
+
+Teste: `test_interpolation_grows_at_a_constant_rate_between_vertices`, em
+[`test_curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_curves.py).
+
+## 6. Fatores de risco independentes
+
+Código: [`independent.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/independent.py).
+Ligado ao cálculo em [`risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py).
+
+Um fator independente tem o mesmo nível em todos os cenários. Os outros fatores do contrato seguem cada
+cenário, então o fluxo de um contrato de fórmula 1 ou 8 com um só termo independente ainda varia. Os
+fluxos se somam aos outros dentro de cada cenário e dia (seção 2.1).
+
+> "Um FPR é definido como independente dos demais FPRs quando sua realização é invariante ao estado da
+> natureza"
+>
+> [Manual, seção 7.10.2.1, p. 362](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362)
+
+O nível de cada dia é uma das pontas do envelope daquele dia, pelo sinal da exposição líquida da
+carteira naquele dia (equação 7.45): exposição positiva leva a ponta inferior, e zero ou negativa, a
+superior.
+
+> "é definido, para cada portfólio, com base na exposição comprada ou vendida de todos os instrumentos
+> mapeados no f-ésimo FPR independente"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+A exposição soma os instrumentos do fator: nos futuros, a quantidade em aberto, e nos demais
+instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (negativa).
+
+> "quantidade remanescente dos instrumentos (valor positivo de exposição para posição comprada e valor
+> negativo para posição vendida) em cada data"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
+pior cenário é escolhido só para eles, separado do resto da carteira.
+
+> "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
+> medidas independentes daquelas calculadas para outros FPRs do portfólio."
+>
+> [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364)
+
 ## Opções: apreçamento e margem mínima
 
 Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
@@ -262,3 +360,83 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
 5. Prêmio mínimo: `S × δ_min × |Env| + P_p` ([p. 90](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=90)).
 6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
    ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
+
+### Volatilidade de uma opção
+
+Código: [`volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/volatility.py).
+A superfície entra como argumento, e ainda não é ligada ao cálculo da margem. `implied_volatilities` lê
+todos os cenários de um dia em uma chamada, com uma superfície para cada um ou uma para todos, e levanta
+erro, com o número do cenário (a partir de 0), se algum deles não tiver resposta.
+
+> "Obter o mapa da superfície de volatilidade implícita publicada pela B3 para o cenário de risco
+> analisado."
+>
+> [Fórmulas 1.22, seção 5.1, p. 80](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=80)
+
+1. Para cada delta, spline cúbico natural no prazo, o que dá o *smile* do vencimento ([seção 5.1, p. 80](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=80)).
+2. Menor e maior volatilidade do *smile* numa partição de delta de passo 0,01, com até 150 pontos
+   ([seção 5.1, p. 81](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=81)).
+3. Grade entre as duas: pelo menos 150 intervalos, ou passo 0,001 ([seção 5.1, p. 82](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=82)).
+4. Para cada volatilidade da grade, o delta de Garman ([seção 4.1, p. 70](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=70)), a volatilidade do *smile*
+   nesse delta e o erro quadrático ([seção 5.1, p. 83](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=83)). Vale a de menor erro ([seção 5.1, p. 84](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=84)).
+
+Fora da superfície, por delta ou por prazo, vale o que o spline manda:
+
+> "Se x < y1 ⇒ σ(x) = σ(y1)" e "Se x > yN ⇒ σ(x) = σ(yN)"
+>
+> [Fórmulas 1.22, seção 6.4 d, p. 99](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99)
+
+A mesma página limita o valor interpolado ao menor e ao maior valor dos vértices.
+
+## Balcão: valor de mercado e encerramento
+
+Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
+Ainda não é usado por `calculate_risk`.
+
+| Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
+|------------------|----------|------------------------|
+| 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
+| 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
+| 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
+| 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
+
+O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
+
+A posição é transferida a valor de mercado no prazo mínimo de execução:
+
+> "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
+> troca de fluxo financeiro equivalente ao seu respectivo valor de mercado (MtM) calculado sob os cenários de
+> risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Um swap ou termo que vence antes paga no próprio dia:
+
+> "O encerramento da posição equivale ao vencimento do contrato, que gera um fluxo financeiro para liquidação
+> no mesmo dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Uma opção flexível que vence até D+T paga o valor intrínseco no dia seguinte:
+
+> "é gerado um fluxo financeiro para liquidação em um dia após o vencimento, no valor intrínseco da opção
+> calculado no cenário de risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+
+Um pagamento posterior a D+T fica em D+T ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+A knock-out atingida no cenário, até o dia em que o contrato seria apreçado, encerra a posição nesse dia:
+
+> "Neste caso, a posição é encerrada na data de acionamento da barreira e é gerado um fluxo financeiro no
+> valor do rebate (no exemplo, R) definido no contrato, para liquidação em um dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)
+
+A opção que vence sem a knock-in atingida paga o rebate:
+
+> "Caso a barreira knock-in não seja acionada (inclusive no cenário de risco), é gerado um fluxo financeiro
+> para liquidação em um dia, no valor do rebate (no exemplo, R) definido no contrato."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)

@@ -14,6 +14,7 @@ from purecore_b3._internal.closeout.otc import (
     KnockMarket,
     SwapLeg,
     adjust_barrier,
+    flexible_option_flows,
     flexible_option_values,
     fx_forward_values,
     fx_leg_values,
@@ -1018,3 +1019,185 @@ def test_limit_knock_in_plus_limit_knock_out_is_the_limit_option(
         _values(knock_out=_knock(90.0), **dict_common),
     )
     assert arr_sum.tolist() == pytest.approx(_values(**dict_common), abs=1e-9)
+
+
+def test_fixed_leg_with_a_base_date_ahead_compounds_from_it() -> None:
+    """Formula 121, p. 46: the exponent is T - T0."""
+    arr_values = prefixed_leg_values(
+        rate=_path(1.1, 1.2),
+        value=1000.0,
+        contract_rate=0.12,
+        days_to_maturity=504,
+        days_to_base=126,
+    )
+    float_growth = 1.12 ** (378 / 252)
+    assert arr_values[0].tolist() == pytest.approx(
+        [1000 * float_growth / 1.1, 1000 * float_growth / 1.2]
+    )
+
+
+def test_floating_leg_with_a_base_date_ahead_projects_from_it() -> None:
+    """Formula 122, p. 46-47: at 100% it is V0 x R / i_t0, whatever the index did."""
+    arr_values = rate_leg_values(
+        rate=_path(1.3, 1.4),
+        index=_path(100, 150),
+        value=1000.0,
+        contract_rate=0.02,
+        percentage=1.0,
+        days_to_maturity=504,
+        days_to_base=126,
+        base_rate=_path(1.05, 1.06),
+    )
+    float_growth = 1.02 ** (378 / 252)
+    assert arr_values[0].tolist() == pytest.approx(
+        [1000 * float_growth / 1.05, 1000 * float_growth / 1.06]
+    )
+
+
+@pytest.mark.parametrize(
+    ("int_base", "arr_base_rate", "type_error", "str_match"),
+    [
+        (1, _path(1, 1), UncoveredPositionError, "inside the closeout"),
+        (9, None, ValueError, "otc:"),
+        (0, _path(1, 1), ValueError, "otc:"),
+        (504, _path(1, 1), ValueError, "otc:"),
+    ],
+)
+def test_interest_rate_leg_with_a_wrong_base_date_raises(
+    *,
+    int_base: int,
+    arr_base_rate: NDArray[np.float64] | None,
+    type_error: type[Exception],
+    str_match: str,
+) -> None:
+    """A base date inside the closeout, after maturity, or without its own factor.
+
+    Parameters
+    ----------
+    int_base : int
+        Days to the base date.
+    arr_base_rate : NDArray[np.float64] | None
+        Factor to the base date.
+    type_error : type[Exception]
+        Expected error.
+    str_match : str
+        Part of its message.
+    """
+    with pytest.raises(type_error, match=str_match):
+        rate_leg_values(
+            rate=_path(1, 1),
+            index=_path(1, 1),
+            value=1.0,
+            contract_rate=0.0,
+            percentage=1.0,
+            days_to_maturity=504,
+            days_to_base=int_base,
+            base_rate=arr_base_rate,
+        )
+
+
+def _barrier_option(*, int_breach: int, **dict_change: object) -> FlexOption:
+    """Return a call over D+0 to D+10, whose spot is 130 from day ``int_breach`` on.
+
+    Parameters
+    ----------
+    int_breach : int
+        First day above 120; ``11`` for never.
+    **dict_change : object
+        Fields to replace.
+
+    Returns
+    -------
+    FlexOption
+        The option.
+    """
+    dict_fields: dict[str, object] = {
+        "spot": _path(*(130 if day >= int_breach else 100 for day in range(11))),
+        "rate": _path(*[0.11] * 11),
+        "carry": _path(*[0.04] * 11),
+        "volatility": _path(*[0.3] * 11),
+        "notional": 1.0,
+        "rebate": 3.0,
+    }
+    return _option(**{**dict_fields, **dict_change})
+
+
+@pytest.mark.parametrize(
+    ("int_breach", "int_maturity", "str_barrier", "int_column", "float_value"),
+    [
+        (6, 126, "knock_out", 7, 3.0),
+        (5, 126, "knock_out", 6, 3.0),
+        (10, 126, "knock_out", 10, 3.0),
+        (11, 4, "knock_in", 5, 3.0),
+        (11, 5, "knock_in", 6, 3.0),
+        (2, 7, "knock_in", 8, 35.0),
+        (2, 4, "knock_in", 5, 35.0),
+        (6, 4, "knock_out", 5, 5.0),
+    ],
+)
+def test_flexible_option_flow_of_each_way_out(
+    *, int_breach: int, int_maturity: int, str_barrier: str, int_column: int, float_value: float
+) -> None:
+    """Figures 7.12 to 7.17, p. 260-262: knock-out, or maturity with or without knock-in.
+
+    Parameters
+    ----------
+    int_breach : int
+        First day beyond the barrier.
+    int_maturity : int
+        Days to maturity.
+    str_barrier : str
+        Which barrier the option has, at 120.
+    int_column : int
+        Day of the only flow.
+    float_value : float
+        The rebate, or the intrinsic value of a call struck at 95.
+    """
+    cls_option = _barrier_option(
+        int_breach=int_breach,
+        days_to_maturity=int_maturity,
+        **{str_barrier: _knock(120.0, is_down=False)},
+    )
+    arr_flows = flexible_option_flows(
+        181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
+    )
+    assert arr_flows[0].tolist() == pytest.approx(
+        [float_value * (day == int_column) for day in range(1, 11)]
+    )
+
+
+@pytest.mark.parametrize("int_breach", [5, 6])
+def test_knock_out_closes_only_up_to_the_transfer_day(*, int_breach: int) -> None:
+    """A knock-out after the transfer on D+5, paid a day later, no longer matters.
+
+    Parameters
+    ----------
+    int_breach : int
+        First day beyond the barrier.
+    """
+    cls_option = _barrier_option(int_breach=int_breach, knock_out=_knock(120.0, is_down=False))
+    arr_flows = flexible_option_flows(
+        181, cls_option=cls_option, minimum_closeout_day=5, settlement_days=1
+    )
+    float_value = flexible_option_values(181, cls_option=cls_option)[0, 5]
+    assert arr_flows[0].tolist() == pytest.approx(
+        [float_value * (day == 6) for day in range(1, 11)]
+    )
+
+
+def test_each_scenario_has_its_own_knock_out_day() -> None:
+    """One scenario breaches and is paid the rebate; the other is transferred."""
+    cls_one = _barrier_option(int_breach=3)
+    cls_never = _barrier_option(int_breach=11)
+    cls_option = _barrier_option(
+        int_breach=11,
+        knock_out=_knock(120.0, is_down=False),
+        **{
+            str_name: np.vstack([getattr(cls_one, str_name), getattr(cls_never, str_name)])
+            for str_name in ("spot", "rate", "carry", "volatility")
+        },
+    )
+    arr_flows = flexible_option_flows(
+        181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
+    )
+    assert [np.flatnonzero(arr_row).tolist() for arr_row in arr_flows] == [[3], [9]]

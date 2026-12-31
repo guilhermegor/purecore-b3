@@ -355,9 +355,14 @@ def fx_forward_values(
 
 @type_checker
 def prefixed_leg_values(
-    *, rate: NDArray[np.float64], value: float, contract_rate: float, days_to_maturity: int
+    *,
+    rate: NDArray[np.float64],
+    value: float,
+    contract_rate: float,
+    days_to_maturity: int,
+    days_to_base: int = 0,
 ) -> NDArray[np.float64]:
-    """Return the value of a fixed swap leg, formula ``121``, with its base date not ahead.
+    """Return the value of a fixed swap leg, formula ``121``.
 
     Parameters
     ----------
@@ -369,15 +374,20 @@ def prefixed_leg_values(
         Annual rate agreed, such as ``0.12``.
     days_to_maturity : int
         Business days from today to maturity.
+    days_to_base : int
+        Business days from today to a base date still ahead; ``0`` or less when it has passed.
 
     Returns
     -------
     NDArray[np.float64]
-        ``V0 x (1 + r) ^ (T / 252) / i``.
+        ``V0 x (1 + r) ^ ((T - T0) / 252) / i``.
     """
     _check_matrices(rate)
+    _check_base_date(days_to_base, days_to_maturity=days_to_maturity, columns=rate.shape[1])
     arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
-    float_growth = _grow(contract_rate, years=days_to_maturity / _INT_YEAR)
+    float_growth = _grow(
+        contract_rate, years=(days_to_maturity - max(days_to_base, 0)) / _INT_YEAR
+    )
     return value * float_growth / arr_rate
 
 
@@ -390,8 +400,10 @@ def rate_leg_values(
     contract_rate: float,
     percentage: float,
     days_to_maturity: int,
+    days_to_base: int = 0,
+    base_rate: NDArray[np.float64] | None = None,
 ) -> NDArray[np.float64]:
-    """Return the value of a swap leg on an interest rate, formula ``122``, base date not ahead.
+    """Return the value of a swap leg on an interest rate, formula ``122``.
 
     Parameters
     ----------
@@ -407,6 +419,11 @@ def rate_leg_values(
         Share of the floating rate, ``1`` for 100%.
     days_to_maturity : int
         Business days from today to maturity.
+    days_to_base : int
+        Business days from today to a base date still ahead; ``0`` or less when it has passed.
+    base_rate : NDArray[np.float64] | None
+        Interest factor for the term to a base date still ahead; only then. ``index`` is not
+        read in that case.
 
     Returns
     -------
@@ -414,8 +431,21 @@ def rate_leg_values(
         The accrued base value, carried to maturity and discounted.
     """
     _check_matrices(rate, index)
+    _check_base_date(days_to_base, days_to_maturity=days_to_maturity, columns=rate.shape[1])
     require(percentage >= 0, message="otc: the percentage cannot be negative")
+    require(
+        (base_rate is not None) == (days_to_base > 0),
+        message="otc: the base date factor goes with a base date ahead, and only with it",
+    )
     arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
+    if base_rate is not None:
+        _check_matrices(rate, base_rate)
+        require(bool((base_rate > 0).all()), message="otc: a rate or carry factor is not positive")
+        int_term = days_to_maturity - days_to_base
+        arr_forward = _scale_rate(
+            arr_rate / base_rate, days=np.asarray(int_term), percentage=percentage
+        )
+        return value * _grow(contract_rate, years=int_term / _INT_YEAR) * arr_forward / arr_rate
     arr_passed = np.minimum(np.arange(rate.shape[1]), days_to_maturity)
     arr_left = days_to_maturity - arr_passed
     arr_start = np.where(index[:, :1] == 0, _FLOAT_MINIMUM, index[:, :1])
@@ -1305,6 +1335,83 @@ def transfer_flows(
     arr_flows = np.zeros((values.shape[0], int_horizon))
     arr_flows[:, min(int_priced + int_lag, int_horizon) - 1] = values[:, int_priced]
     return arr_flows
+
+
+@type_checker
+def flexible_option_flows(
+    int_formula: int,
+    *,
+    cls_option: FlexOption,
+    minimum_closeout_day: int,
+    settlement_days: int,
+) -> NDArray[np.float64]:
+    """Return the one flow that closes a flexible option in each scenario, p. 260-263.
+
+    A knock-out reached by the day the contract would otherwise be priced ends it there, and the
+    rebate is paid on the next day. Without one, :func:`transfer_flows` applies: the maturity,
+    paying the intrinsic value or the rebate of a knock-in never reached, or the transfer.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    cls_option : FlexOption
+        The option, with scenarios from D+0 to D+T.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    settlement_days : int
+        Days between the transfer and its payment.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A column per day from D+1.
+    """
+    arr_values = flexible_option_values(int_formula, cls_option=cls_option)
+    arr_flows = transfer_flows(
+        arr_values,
+        days_to_maturity=cls_option.days_to_maturity,
+        minimum_closeout_day=minimum_closeout_day,
+        settlement_days=settlement_days,
+        is_option=True,
+    )
+    arr_out = _breached(
+        cls_option.knock_out,
+        arr_spot=_underlying(int_formula, cls_option=cls_option),
+        is_absent=False,
+    )
+    int_horizon = arr_values.shape[1] - 1
+    int_maturity = cls_option.days_to_maturity
+    int_priced = int_maturity if int_maturity <= int_horizon else minimum_closeout_day
+    arr_rows = np.flatnonzero(arr_out[:, : int_priced + 1].any(axis=1))
+    arr_days = arr_out[arr_rows].argmax(axis=1)
+    arr_paid = np.minimum(arr_days + _INT_OPTION_MATURITY_LAG, int_horizon)
+    arr_flows[arr_rows] = 0.0
+    arr_flows[arr_rows, arr_paid - 1] = arr_values[arr_rows, arr_days]
+    return arr_flows
+
+
+@type_checker
+def _check_base_date(days_to_base: int, *, days_to_maturity: int, columns: int) -> None:
+    """Refuse a base date after maturity, or one that falls inside the closeout.
+
+    Parameters
+    ----------
+    days_to_base : int
+        Business days from today to the base date.
+    days_to_maturity : int
+        Business days from today to maturity.
+    columns : int
+        Days of the scenarios, from D+0.
+    """
+    require(days_to_base < days_to_maturity, message="otc: the maturity comes after the base date")
+    _refuse_uncovered(
+        dict_problems={
+            "a swap whose base date falls inside the closeout is not covered": (
+                0 < days_to_base < columns
+            )
+        }
+    )
 
 
 @type_checker
