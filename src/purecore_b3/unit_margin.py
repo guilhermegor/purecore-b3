@@ -299,8 +299,9 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3,
        p. 147-148.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
-    .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
-       https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
+    .. [2] B3. Technical note on fund leverage, April 2024, section 3.2, p. 9 (worst scenario
+       minus market value) and section 4.2, p. 14-16 (borrowed stock).
+       https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9
     """
     _require_holding(margin, str_holding=holding)
     _require_loss_in_file(margin, str_holding=holding)

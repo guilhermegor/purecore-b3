@@ -379,6 +379,12 @@ mercado da Nota técnica:
 **Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
 `short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
 
+**Perda de uma opção vendida**, por unidade: `|short_value| − preço de referência / PRIC_FCTR`, em que o
+preço de referência é o prêmio, o valor a mercado da definição acima. Com o prêmio igual ao custo de
+recomprar, 0; com prêmio 0 ou acima desse custo, levanta `UncoveredPositionError`. A opção comprada também
+levanta. A leitura e a evidência estão em
+[Decisões](decisions.md#perda-de-opcao-vendida-o-custo-de-recomprar-menos-o-premio).
+
 **Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
 [layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
 é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).

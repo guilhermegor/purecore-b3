@@ -436,6 +436,14 @@ se confirma não vira zero.
 **Como conferir:** `test_future_side_with_zero_raises` (o lado 0 levanta nas duas medidas) e
 `test_future_side_with_a_value_is_answered` (o outro lado é respondido), em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
 
+**Em ação, o zero de um lado é respondido.** A comprada em 0 com a vendida positiva diz que a venda no
+pior cenário não recupera nada: a ação comprada perde o preço de referência inteiro, e a compra não
+liquidada exige o preço de compra. No `MT261223` são 10.283 linhas assim, 1.135 no prazo 2, como `BDLL3`
+(referência 4,5, comprada 0, vendida 13,5) e `FNAM11` (vendida 0,0016). Levantar erro tiraria a resposta de
+todas elas, e o resultado é o maior possível para quem comprou, nunca uma margem menor. Que esse 0 é um valor
+calculado é uma leitura, sem documento da B3 que a diga. **Como conferir:**
+`test_bought_stock_worth_nothing_in_the_worst_scenario`.
+
 ### Duas medidas, sem padrão
 
 **Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
