@@ -86,6 +86,17 @@ def _corn(*floats: float) -> Scenarios:
     return Scenarios({"corn": _path(*floats)})
 
 
+def _two_losses() -> Scenarios:
+    """Return a path that loses 0.009999996 for good and 0.999999998 along the way.
+
+    Returns
+    -------
+    Scenarios
+        The scenario.
+    """
+    return _corn(10, 8.990000006, 9.990000004, 9.990000004)
+
+
 @pytest.fixture
 def corn_fall() -> RiskResult:
     """Return the margin of 10 long contracts when the price falls 1, 2 and then 4.
@@ -1107,17 +1118,6 @@ def test_negative_amount_too_small_for_a_float_raises(str_amount: str) -> None:
         )
 
 
-def _two_losses() -> Scenarios:
-    """Return a path that loses 0.009999996 for good and 0.999999998 along the way.
-
-    Returns
-    -------
-    Scenarios
-        The scenario.
-    """
-    return _corn(10, 8.990000006, 9.990000004, 9.990000004)
-
-
 def test_losses_are_added_before_they_are_read() -> None:
     """The total is 1.009999994; each loss read on its own would add up to 1.01."""
     cls_future = replace(FORWARD, multiplier=Decimal(1))
@@ -1304,3 +1304,54 @@ def test_balance_paid_to_the_cent_is_not_minus_zero() -> None:
         collateral=Decimal("0.30"),
     )
     assert str(cls_result.balance) == "0.00"
+
+
+@pytest.mark.parametrize("tuple_rows", [(0, 1), (1, 0)])
+def test_order_of_the_scenarios_does_not_hide_a_cent(tuple_rows: tuple[int, int]) -> None:
+    """Both losses are 0.30 to eight decimals, and only one leaves a deficit of a cent.
+
+    Parameters
+    ----------
+    tuple_rows : tuple[int, int]
+        Order of the two scenarios.
+    """
+    arr_prices = np.array([[0, *[-0.300000001] * 3], [0, *[-0.300000004] * 3]])
+    cls_result = calculate_balance(
+        [Position(replace(FORWARD, multiplier=Decimal(1)), 1)],
+        scenarios=Scenarios({"corn": arr_prices[list(tuple_rows)]}),
+        collateral=Decimal("0.290000007"),
+    )
+    assert cls_result.balance == Decimal("-0.01")
+
+
+def test_equal_loss_of_two_portfolios_gives_the_smallest_balance() -> None:
+    """Both portfolios lose 0.01000011, and only the one without the far contract is short."""
+    cls_far = replace(
+        FORWARD,
+        symbol="FAR",
+        risk_factors={7: "far"},
+        multiplier=Decimal(1),
+        minimum_closeout_day=3,
+        days_to_maturity=54,
+        near_maturity_days=3,
+    )
+    cls_near = replace(
+        cls_far,
+        symbol="NEAR",
+        risk_factors={7: "near"},
+        days_to_maturity=10,
+        near_maturity_days=10,
+    )
+    cls_result = calculate_balance(
+        [Position(cls_far, 1), Position(cls_near, 1)],
+        scenarios=Scenarios(
+            {
+                "far": _path(0, -999271408.0442812, 0, 0, 0),
+                "near": _path(
+                    0, 0.00000011920928955078125, 0, -198254253.9345774, -198254253.9345774
+                ),
+            }
+        ),
+        collateral=Decimal("999271408.03428113106866455078125"),
+    )
+    assert cls_result.balance == Decimal("-0.01")

@@ -365,8 +365,8 @@ Os instrumentos elegíveis também. A B3 os define na tabela de parâmetros do m
 ### 7.4 Saldo de garantias e chamada de margem
 
 Equação 7.15. Com garantia só em dinheiro, ela se reduz a
-`S = garantia + pior fluxo acumulado das posições + RL`, no pior cenário. A chamada de margem é o déficit,
-equação 1.5.
+`S = garantia + min(0, pior fluxo acumulado das posições) + RL`, no pior cenário. A chamada de margem é o
+déficit, equação 1.5.
 
 > "corresponde ao valor de chamada de margem do comitente, quando negativo"
 >
