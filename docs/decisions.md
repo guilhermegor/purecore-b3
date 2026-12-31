@@ -394,7 +394,14 @@ cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 1
 **É uma leitura do pacote.** A Nota técnica define o risco de capital como o pior cenário menos o cenário neutro, e
 no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: entra o juro sobre o ajuste, −98.525
 ([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
-deixa de fora esse carrego.
+deixa de fora esse carrego, e o número pode diferir do RCF nesse valor.
+
+**Descartado:** levantar `UncoveredPositionError`, que tiraria a perda de todo futuro por um carrego que o
+arquivo não informa; e estimar o fluxo neutro, que pede a curva de juros e a estratégia de encerramento, dados que
+este módulo não recebe.
+
+**Como conferir:** calcular o cenário neutro de um futuro com o `core0`, na mesma sessão e no mesmo prazo, e
+comparar o pior cenário menos o neutro com a coluna do `MT`. Ainda não foi feito.
 
 ### Perda de opção vendida: o custo de recomprar menos o prêmio
 
@@ -484,6 +491,17 @@ deságio menor que o real, que é o que truncar faria.
 **`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
+
+**O valor mínimo já é de uma unidade, em reais:** no `MT` de 23/12/2026, dia 2, ele é igual ao `long_value` nos
+1.192 instrumentos que trazem os dois, e as colunas de margem são por unidade mesmo com fator diferente de 1
+(`IBOV11`: referência 166.987,43 e pior cenário entre 1.369,30 e 1.970,45). Por isso só a referência é dividida
+pelo `PRIC_FCTR`. É uma leitura: no [cadastro do mesmo dia](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip), nenhum
+instrumento com valor mínimo tem fator diferente de 1.
+
+**Título público internacional:** a referência está na moeda do título, para 100 de valor de face, e o valor
+mínimo em reais, para 1. O `Note 20271031` traz 100,191273 e 4,9794: sem converter, o deságio sairia 0,95. O
+cadastro dá a moeda (`USD`) e não dá `PRIC_FCTR`. A função recebe dois números e não tem como perceber: quem
+chama converte.
 
 **Referência antiga não afeta o deságio:** nas quatro sessões (18, 21, 22 e 23/12), nenhuma linha dos
 mercados 20 e 21 do cadastro (sufixos `F`, `M` e `Q`) traz valor mínimo de colateral; no dia 23/12 são

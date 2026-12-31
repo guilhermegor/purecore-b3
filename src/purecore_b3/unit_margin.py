@@ -333,8 +333,9 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
     The ``MT`` file has two minimum values, ``phi1`` and ``phi2``; the caller chooses one. The
     result is a fraction, such as ``0.18``, and is not the ``PercDeságio`` of the manual.
 
-    Both amounts are the price of one unit: divide each by the ``PRIC_FCTR`` of the record when
-    it is not 1.
+    Both amounts are in reais for one unit. The file already gives the minimum value so; divide
+    only the reference price by the ``PRIC_FCTR`` of the record. The reference price of a foreign
+    government bond is in its own currency, for 100 of face value: convert it first.
 
     Parameters
     ----------

@@ -54,9 +54,9 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 
 | `holding` | Classe | Margem requerida | Perda no pior cenário |
 |-----------|--------|------------------|-----------------------|
-| `long` | futuro | `−long_value` | igual |
+| `long` | futuro | `−long_value` | igual, sem o fluxo neutro ([leitura](../decisions.md#em-futuro-a-margem-e-a-perda-sao-iguais)) |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
-| `short` | futuro | `−short_value` | igual |
+| `short` | futuro | `−short_value` | igual, sem o fluxo neutro |
 | `short` | opção | `−short_value` | `−short_value − prêmio`, com prêmio = `reference_price / price_factor`; com prêmio 0 ou acima de `−short_value`, levanta `UncoveredPositionError` |
 | `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
@@ -128,5 +128,10 @@ liquidada e compra não liquidada sem recurso. Numa opção, `long_value` difere
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
 Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
-não vale nada como garantia. Os dois valores são o preço de **uma** unidade: divida pelo `PRIC_FCTR` quando
-ele não for 1.
+não vale nada como garantia. Os dois valores são em reais, para **uma** unidade. O arquivo já traz o valor
+mínimo assim; só o preço de referência é dividido pelo `PRIC_FCTR`.
+
+!!! warning "Título público internacional"
+    O preço de referência dele está na moeda do título, para 100 de valor de face. Sem converter, o
+    `Note 20271031` daria um deságio de 0,95, sem erro. Veja
+    [Decisões](../decisions.md#desagio-1-valor-minimo-preco-de-referencia).

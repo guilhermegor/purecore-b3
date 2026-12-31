@@ -470,7 +470,8 @@ A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 13
 `BOVA11`, o mesmo que a função com `sale_covered_by_liquidity=False`.
 
 **Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
-O restante de `unit_margin` não foi comparado.
+As opções estão na seção seguinte. Futuros, ação emprestada, a perda no pior cenário e o deságio não foram
+comparados.
 
 ### Opção comprada
 

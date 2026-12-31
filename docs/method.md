@@ -313,8 +313,10 @@ pior cenário é escolhido só para eles, separado do resto da carteira.
 ## Margem por unidade e deságio
 
 Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
-Só a compra não liquidada (M.3) e a liquidada foram comparadas com o simulador da B3, em [Validação](validation.md#compra-nao-liquidada).
-O resto ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+Foram comparadas com o simulador da B3 a margem da compra de ação, liquidada e não liquidada
+([Validação](validation.md#compra-nao-liquidada)), e a das opções, comprada e vendida
+([Validação](validation.md#opcao-comprada)), com os limites descritos lá. Futuros, ação emprestada, a perda no
+pior cenário e o deságio ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### M.1 O que é a margem teórica máxima
 
@@ -365,8 +367,9 @@ saem da margem do comitente, e a função não sabe disso: quem chama decide se 
 ### M.5 Perda no pior cenário e deságio
 
 **Perda de uma ação**, por unidade: `max(referência − long_value, 0)` na comprada e
-`max(short_value − referência, 0)` na tomada em empréstimo. A base é a definição de risco de mercado da Nota
-técnica:
+`max(short_value − referência, 0)` na tomada em empréstimo, com
+`referência = preço de referência / PRIC_FCTR`, o preço de uma unidade. A base é a definição de risco de
+mercado da Nota técnica:
 
 > "A métrica RCF é calculada descontando-se o valor a mercado das posições do resultado do somatório de fluxo
 > de caixa obtido a partir da aplicação da estratégia de encerramento da carteira no pior cenário de risco"
@@ -376,6 +379,6 @@ técnica:
 **Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
 `short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
 
-**Deságio:** `1 − valor mínimo / referência`. O arquivo traz os dois valores, no
+**Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
 [layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
 é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).
