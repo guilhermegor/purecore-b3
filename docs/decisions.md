@@ -854,3 +854,24 @@ em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é 
 ([Validação](validation.md)). **O que falta:** um documento
 ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
 arquivos conferidos, e o pacote não o calcula.
+
+## Posições colateralizadas pelo participante (`core2`)
+
+O Manual, seção 7.9, não tem exemplo numérico. A conferência é contra a própria equação 7.37, somando todos os
+subconjuntos. Nenhum número foi comparado com a B3.
+
+| Escolha | Por quê | Descartado | Como conferir |
+|---------|---------|------------|---------------|
+| `N` é argumento obrigatório, 2 ou mais | é parâmetro da B3, que pode mudar por participante (7.9.2) | usar 2 como padrão | perguntar o `N` à B3 |
+| com recurso de liquidez, todo símbolo tem de estar em `eligible` | a equação 7.36 aplica o `VRL` à soma de todas as perdas transitórias, e a 7.6.5.1 só o dá a posições elegíveis; nenhuma página diz como juntar as duas | aplicar o `VRL` a posição não elegível, ou repartir o recurso | um cálculo da B3 com uma posição não elegível |
+| conjunto independente de fatores levanta erro | o conjunto tem o seu próprio pior cenário, e a equação 7.36 precisa da perda de cada comitente em cada cenário | somar o pior do conjunto em todo cenário | um cálculo da B3 com um conjunto |
+| fator independente usa a exposição de cada comitente, não a dos N somados | a estratégia é definida por carteira (7.9.1) | fixar o envelope pela exposição somada | um cálculo da B3 com um ETF independente em dois comitentes |
+| o limite de liquidez diária vale para cada comitente | a mesma razão | dividir o limite entre os N | um cálculo da B3 com volume acima do limite |
+| a subcarteira sem D+1 é a do participante inteiro | a equação 7.43 compara a perda do participante nos dois conjuntos | escolher o pior conjunto de cada comitente | comparar com a B3 uma carteira com D+1 |
+| empate entre cenários vale a primeira linha | o valor é o mesmo | nenhum | não muda o risco |
+
+Fora do cálculo: a definição do `N` (7.9.2), o valor das garantias que não são dinheiro em reais (7.9.3) e o
+saldo operacional intradiário. A equação citada como (7.33) na p. 357 é, pelo texto, a 7.37.
+
+**Desempenho:** a escolha dos N é feita cenário a cenário em Python. Com muitos comitentes, levar essa conta
+para `_internal/closeout/` em `numpy`.

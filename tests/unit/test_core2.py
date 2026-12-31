@@ -4,6 +4,7 @@ A purchase at 10 with the price flat loses nothing but needs ``10 * quantity`` u
 brought is sold: a transitory loss. A price of 9 turns one tenth of it into a permanent loss.
 """
 
+from dataclasses import replace
 from decimal import Decimal
 from itertools import combinations
 
@@ -241,6 +242,13 @@ def test_bad_input_raises(tuple_case: tuple) -> None:
     dict_customers, int_subset, str_message = tuple_case
     with pytest.raises(ValueError, match=str_message):
         calculate_risk(dict_customers, scenarios=FLAT, defaulting_customers=int_subset)
+
+
+def test_an_independent_set_raises() -> None:
+    """A set takes its own worst scenario, so a customer has no loss per scenario to add."""
+    cls_trade = _trade(1, asset=replace(STOCK, independent_set="1"))
+    with pytest.raises(UncoveredPositionError, match="independent set"):
+        calculate_risk({"a": [cls_trade]}, scenarios=FLAT, defaulting_customers=2)
 
 
 def test_n_has_no_default() -> None:
