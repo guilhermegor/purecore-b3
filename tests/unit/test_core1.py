@@ -40,12 +40,14 @@ def test_one_position_loses_what_core0_says() -> None:
     """With nothing to offset, the two modules agree."""
     positions = [Position(CORN, 3)]
     expected = calculate_allocated(positions, scenarios=SCENARIOS).risk
-    assert calculate_risk(positions, scenarios=SCENARIOS).risk == expected
+    assert calculate_risk(positions, scenarios=SCENARIOS, master_count=2).risk == expected
 
 
 def test_a_purchase_does_not_offset_a_sale_of_the_same_contract() -> None:
     """Row 0 loses on the 3 bought and row 1 on the 2 sold: no netting to 1."""
-    result = calculate_risk([Position(CORN, 3), Position(CORN, -2)], scenarios=SCENARIOS)
+    result = calculate_risk(
+        [Position(CORN, 3), Position(CORN, -2)], scenarios=SCENARIOS, master_count=2
+    )
     assert result == UnallocatedRisk(
         risk=Decimal("2700.00"),
         unlinked_loss=Decimal("2700.00"),
@@ -57,20 +59,24 @@ def test_a_purchase_does_not_offset_a_sale_of_the_same_contract() -> None:
 
 def test_gain_of_one_instrument_does_not_offset_another() -> None:
     """In row 0 corn loses and cattle gains; only the losses are added."""
-    result = calculate_risk([Position(CORN, 1), Position(CATTLE, 1)], scenarios=SCENARIOS)
+    result = calculate_risk(
+        [Position(CORN, 1), Position(CATTLE, 1)], scenarios=SCENARIOS, master_count=2
+    )
     assert result.risk == Decimal("900.00")
 
 
 def test_losses_of_different_positions_add_up_in_the_same_scenario() -> None:
     """Corn bought and cattle sold both lose in row 0."""
-    result = calculate_risk([Position(CORN, 1), Position(CATTLE, -1)], scenarios=SCENARIOS)
+    result = calculate_risk(
+        [Position(CORN, 1), Position(CATTLE, -1)], scenarios=SCENARIOS, master_count=2
+    )
     assert result.risk == Decimal("1800.00")
 
 
 def test_trades_of_one_side_share_the_daily_limit() -> None:
     """1,500 and 1,500 bought are one position of 3,000, which takes two days to close."""
     scenarios = Scenarios({"corn": np.array([[70.0, 70.0, 70.0, 68.0, 68.0]])})
-    result = calculate_risk([Position(CORN, 1500)] * 2, scenarios=scenarios)
+    result = calculate_risk([Position(CORN, 1500)] * 2, scenarios=scenarios, master_count=2)
     assert result.risk == Decimal("900000.00")
 
 
@@ -113,7 +119,9 @@ def test_an_independent_factor_takes_the_losing_envelope_of_each_position() -> N
         {"corn": CORN_PATHS},
         envelopes={"corn": (np.array([69.0, 68.0, 68.0]), np.array([71.0, 72.0, 72.0]))},
     )
-    result = calculate_risk([Position(corn, 1), Position(corn, -1)], scenarios=scenarios)
+    result = calculate_risk(
+        [Position(corn, 1), Position(corn, -1)], scenarios=scenarios, master_count=2
+    )
     assert result.risk == Decimal("1800.00")
 
 
@@ -123,19 +131,15 @@ def test_each_contract_of_an_independent_set_takes_its_own_worst_row() -> None:
         Position(replace(CORN, independent_set="s"), 1),
         Position(replace(CATTLE, independent_set="s"), 1),
     ]
-    assert calculate_risk(positions, scenarios=SCENARIOS).risk == Decimal("1800.00")
+    assert calculate_risk(positions, scenarios=SCENARIOS, master_count=2).risk == Decimal(
+        "1800.00"
+    )
 
 
-@pytest.mark.parametrize("master_count", [None, 1])
-def test_master_accounts_need_a_count_of_two_or_more(master_count: int | None) -> None:
-    """B3's number is at least 2, and has no default."""
+def test_master_count_below_two_raises() -> None:
+    """B3's number is at least 2."""
     with pytest.raises(ValueError, match="master_count"):
-        calculate_risk(
-            [],
-            scenarios=SCENARIOS,
-            masters={"a": [Position(CORN, 1)]},
-            master_count=master_count,
-        )
+        calculate_risk([Position(CORN, 1)], scenarios=SCENARIOS, master_count=1)
 
 
 @pytest.mark.parametrize("masters", [{}, {"a": []}])
@@ -149,10 +153,14 @@ def test_one_symbol_with_two_descriptions_raises() -> None:
     """The sum of its trades would take the parameters of one of them."""
     other = replace(CORN, multiplier=Decimal(1))
     with pytest.raises(ValueError, match="described differently"):
-        calculate_risk([Position(CORN, 1), Position(other, 1)], scenarios=SCENARIOS)
+        calculate_risk(
+            [Position(CORN, 1), Position(other, 1)], scenarios=SCENARIOS, master_count=2
+        )
 
 
 def test_an_uncovered_formula_raises() -> None:
     """The same refusal as CORE0."""
     with pytest.raises(UncoveredPositionError):
-        calculate_risk([Position(replace(CORN, formula_id=13), 1)], scenarios=SCENARIOS)
+        calculate_risk(
+            [Position(replace(CORN, formula_id=13), 1)], scenarios=SCENARIOS, master_count=2
+        )

@@ -6,7 +6,7 @@ Módulo `purecore_b3.core1`: risco das operações ainda não alocadas, sob o pa
 
 ---
 
-## `calculate_risk(positions, *, scenarios, masters={}, master_count=None)`
+## `calculate_risk(positions, *, scenarios, master_count, masters={})`
 
 Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compensa perda.
 
@@ -15,12 +15,12 @@ Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compens
 | `positions` | sequência de `Position` | operações não indicadas para conta máster elegível: positivo é compra, negativo é venda. O contrato pode se repetir |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
 | `masters` | `Mapping[str, sequência de Position]` | operações indicadas para cada conta máster elegível, por um rótulo dela |
-| `master_count` | `int` | o `Ni` da B3 para o participante, 2 ou mais. Obrigatório com `masters` |
+| `master_count` | `int` | o `Ni` da B3 para o participante, 2 ou mais. Sempre obrigatório |
 
 **Nunca passe a quantidade líquida.** Passe cada operação, ou a soma das compras e a soma das vendas de
 cada contrato. Uma compra compensada com uma venda dá um risco menor, sem aviso.
 
-Levanta `ValueError` se não há operação, se uma conta máster está vazia, se falta `master_count`, se um
+Levanta `ValueError` se não há operação, se uma conta máster está vazia, se `master_count` é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e `UncoveredPositionError` para uma
 posição que precisa de uma regra que esta versão não tem.
 
@@ -50,6 +50,7 @@ corn = Future(
 result = calculate_risk(
     [Position(corn, 3), Position(corn, -2)],
     scenarios=Scenarios({"corn": np.array([[70.0, 69.0, 68.0, 68.0], [70.0, 71.0, 72.0, 72.0]])}),
+    master_count=2,
 )
 print(result.risk)  # 2700.00: perdem os 3 comprados, e os 2 vendidos não compensam
 ```

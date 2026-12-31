@@ -26,8 +26,12 @@ from decimal import Decimal
 from math import isfinite
 from types import MappingProxyType
 
+import numpy as np
+from numpy.typing import NDArray
+
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import check_coverage, check_source_levels
+from purecore_b3._internal.closeout.unallocated import find_worst_sum
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
 from purecore_b3.core0.risk import _portfolio_flows, _to_decimal, _truncate_to_cents
@@ -78,7 +82,7 @@ def calculate_risk(
     *,
     scenarios: Scenarios,
     masters: Mapping[str, Sequence[Position]] = MappingProxyType({}),
-    master_count: int | None = None,
+    master_count: int,
 ) -> UnallocatedRisk:
     """Calculate the risk of the trades a participant has not allocated yet.
 
@@ -96,9 +100,9 @@ def calculate_risk(
     masters : Mapping[str, Sequence[Position]]
         Trades indicated for each eligible master account, by any label of it. B3's criteria of
         eligibility are not checked here.
-    master_count : int | None
-        B3's ``Ni`` for the participant, 2 or more: how many master accounts are added. Needed
-        with ``masters``.
+    master_count : int
+        B3's ``Ni`` for the participant, 2 or more: how many master accounts are added. It has no
+        default, also without ``masters``.
 
     Returns
     -------
@@ -108,13 +112,13 @@ def calculate_risk(
     Raises
     ------
     ValueError
-        If there is no trade or a master account has none, ``master_count`` is missing or below
-        2, one symbol is described in two ways, or for the reasons of
+        If there is no trade or a master account has none, ``master_count`` is below 2, one symbol
+        is described in two ways, or for the reasons of
         :func:`purecore_b3.core0.calculate_risk` about a risk factor or an amount.
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
-    _check_master_count(master_count, bool_needed=bool(masters))
+    require(master_count >= _INT_MINIMUM_MASTERS, message="master_count must be 2 or more")
     dict_groups = {str_name: tuple(masters[str_name]) for str_name in sorted(masters)}
     tuple_unlinked = tuple(positions)
     require(
@@ -125,42 +129,24 @@ def calculate_risk(
         [*tuple_unlinked, *(p for tuple_own in dict_groups.values() for p in tuple_own)],
         cls_scenarios=scenarios,
     )
-    list_unlinked = _measure_group(tuple_unlinked, cls_scenarios=scenarios)
-    dict_losses = {
-        str_name: _measure_group(tuple_own, cls_scenarios=scenarios)
-        for str_name, tuple_own in dict_groups.items()
-    }
-    list_added = [
-        sum(sorted(tuple_row)[:master_count])
-        for tuple_row in zip(*dict_losses.values(), strict=True)
-    ] or [0.0] * len(list_unlinked)
-    list_total = [a + b for a, b in zip(list_unlinked, list_added, strict=True)]
-    require(all(map(isfinite, list_total)), message="the amounts are too large to add up")
-    int_worst = min(range(len(list_total)), key=lambda k: round(list_total[k], 8))
-    list_chosen = sorted(dict_losses, key=lambda n: dict_losses[n][int_worst])[:master_count]
-    return UnallocatedRisk(
-        risk=_truncate_to_cents(_to_decimal(list_total[int_worst])),
-        unlinked_loss=_truncate_to_cents(_to_decimal(list_unlinked[int_worst])),
-        master_loss=_truncate_to_cents(_to_decimal(list_added[int_worst])),
-        worst_scenario=int_worst,
-        masters=tuple(sorted(n for n in list_chosen if dict_losses[n][int_worst] < 0)),
+    cls_worst = find_worst_sum(
+        _measure_group(tuple_unlinked, cls_scenarios=scenarios),
+        list_masters=[
+            _measure_group(tuple_own, cls_scenarios=scenarios)
+            for tuple_own in dict_groups.values()
+        ],
+        int_count=master_count,
+        int_scenarios=len(next(iter(scenarios.levels.values()))),
     )
-
-
-@type_checker
-def _check_master_count(int_count: int | None, *, bool_needed: bool) -> None:
-    """Refuse a missing or too small number of master accounts.
-
-    Parameters
-    ----------
-    int_count : int | None
-        B3's ``Ni``.
-    bool_needed : bool
-        Whether there are master accounts.
-    """
-    require(
-        not bool_needed if int_count is None else int_count >= _INT_MINIMUM_MASTERS,
-        message="master_count must be 2 or more when there are master accounts",
+    float_total = cls_worst.unlinked + cls_worst.added
+    require(isfinite(float_total), message="the amounts are too large to add up")
+    list_names = list(dict_groups)
+    return UnallocatedRisk(
+        risk=_truncate_to_cents(_to_decimal(float_total)),
+        unlinked_loss=_truncate_to_cents(_to_decimal(cls_worst.unlinked)),
+        master_loss=_truncate_to_cents(_to_decimal(cls_worst.added)),
+        worst_scenario=cls_worst.scenario,
+        masters=tuple(sorted(list_names[int_row] for int_row in cls_worst.rows)),
     )
 
 
@@ -187,8 +173,10 @@ def _check_contracts(positions: Sequence[Position], *, cls_scenarios: Scenarios)
 
 
 @type_checker
-def _measure_group(positions: Sequence[Position], *, cls_scenarios: Scenarios) -> list[float]:
-    """Return the aggregate loss of one group of trades, equations 7.28, 7.29 and 7.34.
+def _measure_group(
+    positions: Sequence[Position], *, cls_scenarios: Scenarios
+) -> list[NDArray[np.float64]]:
+    """Return the aggregate loss of each position of one group, equations 7.28 and 7.29.
 
     Parameters
     ----------
@@ -199,19 +187,15 @@ def _measure_group(positions: Sequence[Position], *, cls_scenarios: Scenarios) -
 
     Returns
     -------
-    list[float]
-        Reais, zero or negative, a value per scenario.
+    list[NDArray[np.float64]]
+        Reais, zero or negative, a value per scenario for each position.
     """
-    list_losses = [
+    return [
         measure_losses(
             _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
-        ).worst_positions.tolist()
+        ).worst_positions
         for cls_position in _sum_sides(positions)
     ]
-    int_scenarios = len(next(iter(cls_scenarios.levels.values())))
-    return [sum(tuple_row) for tuple_row in zip(*list_losses, strict=True)] or [
-        0.0
-    ] * int_scenarios
 
 
 @type_checker
