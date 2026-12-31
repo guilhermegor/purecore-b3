@@ -17,6 +17,9 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `curves.interpolate_curve` | curva por vértice no prazo do contrato | [Curvas](curves.md) |
 | `Future` | um contrato futuro e os parâmetros dele | [Tipos](portfolio.md) |
 | `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
+| `Option` | uma opção listada e os parâmetros dela | [Tipos](portfolio.md) |
+| `OptionPosition` | contratos mantidos em uma opção | [Tipos](portfolio.md) |
+| `MinimumMargin` | o que a margem mínima das opções vendidas precisa saber de um ativo-objeto | [Tipos](portfolio.md) |
 | `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
 | `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
 | `LiquidityResource` | recurso de liquidez e posições elegíveis | [`core0`](core0.md) |
