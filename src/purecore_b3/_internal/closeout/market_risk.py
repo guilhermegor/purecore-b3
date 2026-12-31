@@ -156,6 +156,7 @@ def daily_adjustments(cls_future: Future, *, cls_scenarios: Scenarios) -> NDArra
         If this version does not have the contract's risk formula, or the contract declares
         independent a term that does not multiply the price.
     """
+    check_coverage(cls_future)
     cls_formula = _select_formula(cls_future)
     require(
         cls_formula.has_unit or cls_future.trading_unit == 1,
@@ -249,8 +250,13 @@ def _select_formula(cls_future: Future) -> _Formula:
     """
     dict_formulas = _DICT_BRANCHES[type(cls_future.start)]
     if cls_future.formula_id not in dict_formulas:
+        str_hint = (
+            " with this Future.start"
+            if any(cls_future.formula_id in dict_branch for dict_branch in _DICT_BRANCHES.values())
+            else ""
+        )
         raise UncoveredPositionError(
-            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered"
+            f"{cls_future.symbol}: risk formula {cls_future.formula_id} is not covered{str_hint}"
         )
     return dict_formulas[cls_future.formula_id]
 
@@ -400,7 +406,7 @@ def _check_sign(
     require(
         int_qualifier != _INT_OVERNIGHT
         or bool(((arr_levels > _TUPLE_ONE_DAY[0]) & (arr_levels < _TUPLE_ONE_DAY[1])).all()),
-        message=f"{str_name}: the level is not the factor of one day, such as 1.00007",
+        message=f"{str_name}: not a factor since the previous session, such as 1.00007",
     )
 
 

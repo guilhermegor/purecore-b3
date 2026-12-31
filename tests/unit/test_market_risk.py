@@ -353,7 +353,7 @@ def test_overnight_that_is_not_a_factor_of_one_day_raises(float_factor: float) -
         What was passed as the overnight factor.
     """
     dict_paths: _Paths = {1: (1, 1), 3: (1, 1), 8: (1, 1), -1: (1, float_factor)}
-    with pytest.raises(ValueError, match="not the factor of one day"):
+    with pytest.raises(ValueError, match="not a factor since the previous session"):
         _adjust(23, dict_paths=dict_paths)
 
 
@@ -530,16 +530,18 @@ def test_zero_factor_before_the_start_raises(int_qualifier: int) -> None:
         _swap(18, start=_PENDING, dict_paths=dict_paths)
 
 
-@pytest.mark.parametrize("str_factor", ["0", "-1", "Infinity", "NaN", "1e400", "1e-400"])
+@pytest.mark.parametrize(
+    "str_factor", ["0", "-1", "Infinity", "NaN", "1e400", "1e-400", "0.05", "0.5"]
+)
 def test_auction_factor_that_is_not_a_factor_raises(str_factor: str) -> None:
-    """A factor is positive and finite.
+    """A factor is finite and above 0.5: a rate is not one.
 
     Parameters
     ----------
     str_factor : str
         What was passed as the factor traded at the auction.
     """
-    with pytest.raises(ValueError, match="auction_factor must be positive and finite"):
+    with pytest.raises(ValueError, match="auction_factor must be a factor"):
         replace(_PENDING, auction_factor=Decimal(str_factor))
 
 
@@ -583,7 +585,7 @@ def test_spot_of_a_carried_price_at_or_below_zero_raises(
         _adjust(int_formula, dict_paths={0: (float_spot, float_spot), 1: (1, 1), 2: (1, 1)})
 
 
-@pytest.mark.parametrize("int_formula", [1, 2, 3, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22])
+@pytest.mark.parametrize("int_formula", [1, 2, 3, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22, 23, 24])
 def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
     """``N`` scales every formula that has it.
 
@@ -596,6 +598,7 @@ def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
         int_qualifier: (2.0 + int_qualifier, 2.5 + 2 * int_qualifier)
         for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
     }
+    dict_paths[-1] = (1.0, 1.001)
     float_one = _adjust(int_formula, dict_paths=dict_paths)
     float_ten = _adjust(int_formula, dict_paths=dict_paths, int_unit=10)
     np.testing.assert_allclose(float_ten / float_one, 10.0)
@@ -654,7 +657,10 @@ def test_first_maturity_of_a_swap_without_a_transition_is_calculated() -> None:
     assert cls_result.risk == 0
 
 
-@pytest.mark.parametrize(("int_formula", "int_qualifier"), [(13, 0), (13, 3), (18, 0), (18, 5)])
+@pytest.mark.parametrize(
+    ("int_formula", "int_qualifier"),
+    [(13, 0), (13, 3), (18, 0), (18, 3), (18, 5), (18, 9), (18, 10)],
+)
 def test_swap_with_an_independent_factor_raises(*, int_formula: int, int_qualifier: int) -> None:
     """No term of these formulas has a known sign under equation 7.45.
 
@@ -670,6 +676,45 @@ def test_swap_with_an_independent_factor_raises(*, int_formula: int, int_qualifi
     )
     with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
         calculate_risk([Position(cls_future, 1)], scenarios=_SWAP_SCENARIOS)
+
+
+@pytest.mark.parametrize(("int_formula", "int_qualifier"), [(1, 2), (18, 5)])
+def test_daily_adjustments_refuses_an_independent_divisor(
+    *, int_formula: int, int_qualifier: int
+) -> None:
+    """The step refuses on its own, without ``calculate_risk`` checking first.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    int_qualifier : int
+        A term that divides the price.
+    """
+    cls_future = replace(
+        _future(int_formula, list_qualifiers=[0, 1, 2, 3, 5]),
+        start=AccrualStarted() if int_formula == 18 else None,
+        independent_factors=frozenset({int_qualifier}),
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        daily_adjustments(cls_future, cls_scenarios=_SWAP_SCENARIOS)
+
+
+def test_swap_before_the_start_with_an_independent_factor_raises() -> None:
+    """The pending branch refuses it too."""
+    cls_future = replace(
+        _future(18, list_qualifiers=list(_DICT_PENDING_PATHS)),
+        start=_PENDING,
+        independent_factors=frozenset({0}),
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        daily_adjustments(cls_future, cls_scenarios=_SWAP_SCENARIOS)
+
+
+def test_negative_sessions_to_start_raises() -> None:
+    """A start in the past is ``AccrualStarted``."""
+    with pytest.raises(ValueError, match="cannot be negative"):
+        replace(_PENDING, sessions_to_start=-1)
 
 
 def test_accrual_that_starts_after_the_maturity_raises() -> None:

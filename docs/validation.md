@@ -245,7 +245,7 @@ spreads, os demais títulos da fórmula 5, o `DDIF28` e o `T05H27`.
 29/12/2026 (UTC), um contrato, sem recurso de liquidez, com os mesmos cenários de 23/12/2026 e sem as linhas
 9999 e 10000; o `DDIG27` repetiu os valores do dia anterior, então o simulador era o da mesma sessão. O
 "limite da conta" é o da tabela acima. A diferença é pacote menos simulador, e o simulador é igual ao `MT` do
-dia 2 nas 24 linhas.
+dia 2 nas 24 linhas (as 22 da tabela e as 2 do `DDIG27`).
 
 | Fórmula | Contrato | Comprado: pacote / simulador / limite | Vendido: pacote / simulador / limite |
 |---------|----------|----------------------------------------|---------------------------------------|

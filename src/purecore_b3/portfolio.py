@@ -42,6 +42,9 @@ class AccrualStarted(metaclass=TypeChecker):
     """A swap future of risk formula ``13`` or ``18`` already accruing, B3's ``T0 < 0``."""
 
 
+_FLOAT_LOWEST_FACTOR = 0.5
+
+
 @dataclass(frozen=True, kw_only=True)
 class AccrualPending(metaclass=TypeChecker):
     """A swap future of risk formula ``18`` not yet accruing, B3's ``T0 >= 0``.
@@ -50,7 +53,8 @@ class AccrualPending(metaclass=TypeChecker):
     ----------
     auction_factor : Decimal
         B3's ``c_start``: the coupon traded at the auction, as the factor for the term from the
-        start of accrual to maturity, such as ``1.05``.
+        start of accrual to maturity, such as ``1.05``. At ``0.5`` or below it is
+        refused as a rate.
     sessions_to_start : int
         B3 trading sessions until accrual starts, counted like the days of the scenarios. It is
         not ``T0``, which counts business days.
@@ -64,9 +68,11 @@ class AccrualPending(metaclass=TypeChecker):
         validate_fields(self)
         store_fields(self, dict_values={"sessions_to_start": int(self.sessions_to_start)})
         require(
-            self.auction_factor.is_finite() and 0 < float(self.auction_factor) < inf,
-            message="auction_factor must be positive and finite",
+            self.auction_factor.is_finite()
+            and _FLOAT_LOWEST_FACTOR < float(self.auction_factor) < inf,
+            message="auction_factor must be a factor, such as 1.05, and not a rate",
         )
+        require(self.sessions_to_start >= 0, message="sessions_to_start cannot be negative")
 
 
 @type_checker

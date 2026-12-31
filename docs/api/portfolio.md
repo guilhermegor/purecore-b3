@@ -121,7 +121,7 @@ valoriza (`T0 < 0`). `AccrualPending` é o swap que ainda não começou (`T0 >= 
 
 | Campo | Descrição |
 |-------|-----------|
-| `auction_factor` | o `c_start`: cupom negociado no leilão, em **fator** para o prazo do início ao vencimento, como `1.05` |
+| `auction_factor` | o `c_start`: cupom negociado no leilão, em **fator** para o prazo do início ao vencimento, como `1.05`. Até `0.5` é recusado, por parecer uma taxa (leitura do pacote) |
 | `sessions_to_start` | **pregões** da B3 até o início da valorização; não é o `T0`, que conta dias úteis |
 
 ## `Position`

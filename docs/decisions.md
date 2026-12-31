@@ -314,6 +314,20 @@ variação do valor nos outros dias, [Fórmulas 1.22, seção 2.2 n, p. 10](http
 `0`, `3` e `9` (**inferidos**). Os fatores para o prazo até o início, `c_t0` e `s_t0`, não têm número da B3:
 o pacote usa `-2` e `-3`, negativos para não colidir.
 
+### O `auction_factor` até 0,5 é recusado
+
+**O documento:** pede o cupom do leilão como fator, e não dá limites.
+
+**Escolha:** recusar um fator até `0.5` com `ValueError`. **Leitura do pacote.**
+
+**Por quê:** uma taxa passada no lugar (`0.05` no lugar de `1.05`) faz `1 / c_start` valer 20 e muda a
+margem sem aviso. Um fator de 0,5 pediria um cupom vezes prazo de -50%.
+
+**Descartado:** um teto, porque um prazo longo leva o fator bem acima de 1. Um valor em percentual, como
+`5`, continua aceito.
+
+**Como conferir:** `test_auction_factor_that_is_not_a_factor_raises`.
+
 ### O que fica sem cálculo entre as fórmulas 13, 14, 18 e 19
 
 Acompanhado em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
