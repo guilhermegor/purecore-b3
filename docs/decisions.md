@@ -182,7 +182,7 @@ regras que faltam.
 D+5: a tabela imprime 15.000 e 19.982, e as operações da tabela 7.23 dão 19.982 e 19.964. O pacote segue as
 operações.
 
-**Diferença conhecida contra a B3.** Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
+**Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
 [simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **Este módulo ainda não
 foi comparado**, porque não está ligado aos fluxos de caixa. Negativo é abaixo da B3.
 
