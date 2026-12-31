@@ -54,7 +54,7 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 
 | `holding` | Classe | Margem requerida | Perda no pior cenário |
 |-----------|--------|------------------|-----------------------|
-| `long` | futuro | `−long_value` | igual, sem o fluxo neutro ([leitura](../decisions.md#em-futuro-a-margem-e-a-perda-sao-iguais)) |
+| `long` | futuro | `−long_value` | igual, sem o fluxo neutro, e por isso pode diferir do RCF ([leitura](../decisions.md#em-futuro-a-margem-e-a-perda-sao-iguais)) |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
 | `short` | futuro | `−short_value` | igual, sem o fluxo neutro |
 | `short` | opção | `−short_value` | `−short_value − prêmio`, com prêmio = `reference_price / price_factor`; com prêmio 0 ou acima de `−short_value`, levanta `UncoveredPositionError` |
@@ -77,9 +77,8 @@ em cálculos separados.
 
 `unsettled` exige, na margem requerida, `purchase_price` e `sale_covered_by_liquidity`; nos outros casos
 os dois são recusados. `sale_covered_by_liquidity=True` diz que um recurso de liquidez cobre toda a
-venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é aceito
-aqui: use o cálculo da carteira (`calculate_balance`, do
-[#6](https://github.com/guilhermegor/purecore-b3/issues/6), que ainda não está nesta versão).
+venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é coberto:
+a função não o aceita, e o cálculo de carteira (`calculate_balance`) só trata futuros.
 
 !!! warning "Compra não liquidada"
     O número depende do recurso de liquidez: com ele sobra o que a venda não paga, sem ele a B3 pede o

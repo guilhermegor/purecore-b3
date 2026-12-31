@@ -273,7 +273,8 @@ def calculate_required_margin(
 def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
     """Return what one unit loses in the worst scenario.
 
-    For a future it is the same number as the required margin, a reading of this package. A short
+    For a future it is the same number as the required margin, a reading of this package: the
+    file has no neutral flow, so the number can differ from the RCF by that amount. A short
     option loses what the buyback costs above the premium of one unit,
     ``|short_value| - reference_price / price_factor``. With that same price of one unit, a
     stock that was bought, settled or not, loses
