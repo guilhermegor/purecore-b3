@@ -21,9 +21,6 @@ from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
 
 
-_LARGEST_WITH_DECIMALS = 1e15
-
-
 @dataclass(frozen=True, eq=False)
 class Losses(metaclass=TypeChecker):
     """Losses per scenario, zero or negative as in B3's formulas.
@@ -165,9 +162,9 @@ def _measure_dip(arr_accumulated: NDArray[np.float64]) -> NDArray[np.float64]:
 def find_worst_scenario(cls_losses: Losses) -> int:
     """Return the scenario with the largest aggregate loss, equations 7.11 and 7.13.
 
-    When the collateral covers every loss, several scenarios have none: the one with the smallest
-    balance is returned. Above 1e15 a float has no decimals to round, and rounding an amount near
-    the largest float would overflow.
+    Among losses equal to 8 decimals, the scenario with the smallest balance is returned. The
+    balance keeps 10 decimals, because collateral with more than 8 can turn a smaller difference
+    into a cent.
 
     Parameters
     ----------
@@ -179,8 +176,30 @@ def find_worst_scenario(cls_losses: Losses) -> int:
     int
         Its row, counted from 0.
     """
-    arr_aggregate = cls_losses.permanent + cls_losses.transitory
-    arr_fine = np.abs(arr_aggregate) < _LARGEST_WITH_DECIMALS
-    arr_aggregate[arr_fine] = np.round(arr_aggregate[arr_fine], 8)
-    arr_tie = np.where(arr_aggregate == 0, cls_losses.balance, 0.0)
-    return int(np.lexsort((arr_tie, arr_aggregate))[0])
+    arr_aggregate = _drop_noise(cls_losses.permanent + cls_losses.transitory, int_decimals=8)
+    arr_balance = _drop_noise(cls_losses.balance, int_decimals=10)
+    return int(np.lexsort((arr_balance, arr_aggregate))[0])
+
+
+@type_checker
+def _drop_noise(arr_amounts: NDArray[np.float64], *, int_decimals: int) -> NDArray[np.float64]:
+    """Return the amounts rounded, except those whose float steps are coarser than the rounding.
+
+    Rounding scales the amount first, which on a coarse one loses digits or overflows.
+
+    Parameters
+    ----------
+    arr_amounts : NDArray[np.float64]
+        Reais, a value per scenario.
+    int_decimals : int
+        Decimals kept.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A new array.
+    """
+    arr_rounded = arr_amounts.copy()
+    arr_fine = np.spacing(np.abs(arr_amounts)) < 10.0**-int_decimals
+    arr_rounded[arr_fine] = np.round(arr_amounts[arr_fine], int_decimals)
+    return arr_rounded

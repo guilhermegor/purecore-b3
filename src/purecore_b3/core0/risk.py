@@ -648,7 +648,7 @@ def _find_worst_case(
 
 @type_checker
 def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
-    """Return how bad a portfolio is: its loss, and then its balance when there is no loss.
+    """Return how bad a portfolio is: its loss, and then its balance when the losses are equal.
 
     Parameters
     ----------
@@ -660,11 +660,7 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
     tuple[Decimal, Decimal]
         The larger the worse.
     """
-    decimal_loss = cls_case.loss
-    decimal_tie = _DECIMAL_ZERO
-    if decimal_loss == 0:
-        decimal_tie = _CLS_CONTEXT.minus(cls_case.balance)
-    return decimal_loss, decimal_tie
+    return cls_case.loss, _CLS_CONTEXT.minus(cls_case.balance)
 
 
 @type_checker

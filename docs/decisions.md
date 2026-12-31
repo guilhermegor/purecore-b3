@@ -38,8 +38,8 @@ O que vale:
 - `permanent_loss` e `transitory_loss` são lidas e cortadas cada uma por si. A soma delas pode ficar um centavo
   **abaixo** do risco e, em um caso de fronteira, um centavo **acima**: perdas de 0,009999996 e 0,999999998 dão
   risco 1,00 e parcelas 0,01 e 1,00. Na medição com cenários reais a soma nunca passou do risco.
-- Sem garantia, a chamada de margem é o mesmo número que o risco, a menos do último bit do `float64`, porque as
-  duas somas são feitas por caminhos diferentes.
+- Sem garantia e sem recurso de liquidez usado, a chamada de margem é o mesmo número que o risco, a menos do
+  último bit do `float64`, porque as duas somas são feitas por caminhos diferentes.
 
 **Como conferir:** `test_losses_are_added_before_they_are_read`, `test_margin_call_adds_before_it_reads` e
 `test_real_scenarios_add_before_they_read`, em
@@ -329,8 +329,36 @@ garantia cobre tudo, a perda é zero em todos, e ele não diz qual escolher.
 **Leitura:** o que o mesmo trecho chama de "pior saldo de garantias": o menor. Vale também entre as duas
 carteiras da subcarteira. Sem garantia, todos os empatados têm saldo zero, e o resultado é o mesmo de antes.
 
-**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst` e
+**Perdas iguais com 8 casas:** a mesma leitura vale quando a perda não é zero. O saldo do desempate mantém 10
+casas, porque uma garantia com mais de 8 casas pode transformar uma diferença menor em um centavo. Diferenças
+abaixo de 1e-10 contam como ruído do `float64`, e vale o primeiro cenário.
+
+**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst`,
+`test_order_of_the_scenarios_does_not_hide_a_cent`,
+`test_equal_loss_of_two_portfolios_gives_the_smallest_balance` e
 `test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess`.
+
+### Com recurso de liquidez e valores muito altos, a chamada pode sair um centavo menor
+
+**Escolha (dono do pacote, 31/12/2026):** os fluxos, o teto recuperável do recurso de liquidez e a ordem dos
+cenários ficam em `float64`. Perto de R$ 1 bilhão, o `float64` só distingue valores a cerca de 0,0000001 um do
+outro, e isso basta para mudar um resultado que esteja na borda de um centavo.
+
+**Exemplos**, um contrato de fórmula 10 com multiplicador 1, elegível ao recurso e sem garantia. A chamada certa é
+0,01, e o pacote devolve 0,00:
+
+| Onde | Preços, a partir de hoje | Primeiro dia | Limite do recurso |
+|------|--------------------------|--------------|-------------------|
+| teto do recurso | `[0, -1e9, 0, -0.01, -0.01]` | D+3 | 1.000.000.000 |
+| ordem dos cenários | `[0, -1e9, 0, 0]` e `[0, -0.009999994, -0.009999994, -0.009999994]` | D+2 | 999.999.999,99 |
+
+**Medido:** trocando 1e9 por 1e5, 1e6, 1e7, 1e8 e 1e10, os dois casos dão 0,01. São exemplos feitos para cair na
+borda, e não uma prova de que outros valores estejam livres do erro.
+
+**Descartado:** calcular em `Decimal` o teto e os cenários quase empatados. Seria mais código no núcleo e mais
+lento quando muitos cenários empatam, e os fluxos, que entram em `float64`, continuariam com o mesmo limite.
+
+**Como conferir:** chamar `calculate_balance` com as linhas da tabela.
 
 ### As operações são refeitas dia a dia, a partir da data em que liquidam
 
