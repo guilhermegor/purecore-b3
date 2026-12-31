@@ -60,6 +60,51 @@ def _flat(float_value: float) -> volatility.VolatilitySurface:
     return replace(_CLS_DOLLAR, volatilities=np.full((3, 9), float_value))
 
 
+def _di_terms(**kwargs: object) -> volatility.DeltaTerms:
+    dict_terms = {
+        "long_future": 96701.03,
+        "short_future": 99695.73,
+        "strike_rate": 0.12,
+        "rate": 0.128,
+        "calendar_days": (12, 102),
+        "business_days": (6, 68),
+    }
+    return volatility.di_delta_terms(**{**dict_terms, **kwargs})
+
+
+def _random_surfaces(int_count: int) -> volatility.VolatilitySurface:
+    cls_random = np.random.default_rng(3)
+    arr_level = cls_random.uniform(0.05, 0.6, (int_count, 1, 1))
+    arr_shape = cls_random.uniform(0.8, 1.6, (int_count, 3, 9))
+    return replace(_CLS_DOLLAR, volatilities=arr_level * arr_shape)
+
+
+def _one_scenario(int_row: int, *, arr_spot: NDArray[np.float64]) -> float:
+    cls_surfaces = _random_surfaces(arr_spot.size)
+    return _read(
+        surface=replace(cls_surfaces, volatilities=cls_surfaces.volatilities[int_row]),
+        spot=float(arr_spot[int_row]),
+        business_days=30,
+    )
+
+
+def _read_all(surface: volatility.VolatilitySurface, **kwargs: object) -> NDArray[np.float64]:
+    return volatility.implied_volatilities(
+        surface, cls_terms=_terms(5600.0, **kwargs), business_days=26
+    )
+
+
+def _tie() -> NDArray[np.float64]:
+    """Return a surface whose end value is halfway between two volatilities of the grid.
+
+    The range is ``150 / 1024``, so the grid steps by exactly ``1 / 1024``, and a call far in
+    the money reads the end value.
+    """
+    arr_row = np.full(9, 0.25 + 150 / 1024)
+    arr_row[0], arr_row[-1] = 0.25, 0.25 + 10.5 / 1024
+    return np.tile(arr_row, (3, 1))
+
+
 def _array(float_value: float) -> NDArray[np.float64]:
     return np.array([float_value], dtype=np.float64)
 
@@ -191,13 +236,10 @@ def test_term_beyond_the_surface_takes_the_end_row(*, business_days: int, vertex
     assert _read(business_days=business_days) == _read(business_days=vertex)
 
 
-def test_two_volatilities_that_agree_equally_raise(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_two_volatilities_that_agree_equally_raise() -> None:
     """The document takes the smallest error and does not say which of two equal ones."""
-    monkeypatch.setattr(
-        volatility, "_volatility_grid", lambda *args, **kwargs: np.array([[0.125, 0.375]])
-    )
     with pytest.raises(UncoveredPositionError, match="equally well"):
-        _read(surface=_flat(0.25))
+        _read(1000.0, business_days=6, surface=replace(_CLS_DOLLAR, volatilities=_tie()))
 
 
 def test_smile_wider_than_the_grid_raises() -> None:
@@ -209,9 +251,9 @@ def test_smile_wider_than_the_grid_raises() -> None:
 
 def test_wide_smile_uses_the_fixed_step() -> None:
     """Above 150 intervals the step is 0.001."""
-    arr_rows = np.tile(np.linspace(0.1, 0.5, 9), (3, 1))
-    float_got = _read(surface=replace(_CLS_DOLLAR, volatilities=arr_rows))
-    assert (float_got - 0.1) / 0.001 == pytest.approx(round((float_got - 0.1) / 0.001))
+    arr_smiles = np.linspace(0.1, 0.5, 9)[np.newaxis]
+    arr_grid = volatility._volatility_grid(_ARR_DELTAS, arr_smiles=arr_smiles, int_first=0)
+    np.testing.assert_allclose(np.diff(arr_grid), 0.001)
 
 
 @pytest.mark.parametrize(
@@ -251,18 +293,6 @@ def test_bad_terms_raise(kwargs: dict[str, float]) -> None:
         _read(**kwargs)
 
 
-def _di_terms(**kwargs: object) -> volatility.DeltaTerms:
-    dict_terms = {
-        "long_future": 96701.03,
-        "short_future": 99695.73,
-        "strike_rate": 0.12,
-        "rate": 0.128,
-        "calendar_days": (12, 102),
-        "business_days": (6, 68),
-    }
-    return volatility.di_delta_terms(**{**dict_terms, **kwargs})
-
-
 def test_di_delta_takes_the_forward_rate_as_spot() -> None:
     """Page 70: ``(K / F - 1)`` over the calendar time between the two maturities."""
     assert _di_terms().spot == pytest.approx((99695.73 / 96701.03 - 1) / 0.25)
@@ -278,22 +308,6 @@ def test_bad_di_terms_raise(kwargs: dict[str, object]) -> None:
     """The future matures after the option."""
     with pytest.raises(ValueError, match="must"):
         _di_terms(**kwargs)
-
-
-def _random_surfaces(int_count: int) -> volatility.VolatilitySurface:
-    cls_random = np.random.default_rng(3)
-    arr_level = cls_random.uniform(0.05, 0.6, (int_count, 1, 1))
-    arr_shape = cls_random.uniform(0.8, 1.6, (int_count, 3, 9))
-    return replace(_CLS_DOLLAR, volatilities=arr_level * arr_shape)
-
-
-def _one_scenario(int_row: int, *, arr_spot: NDArray[np.float64]) -> float:
-    cls_surfaces = _random_surfaces(arr_spot.size)
-    return _read(
-        surface=replace(cls_surfaces, volatilities=cls_surfaces.volatilities[int_row]),
-        spot=float(arr_spot[int_row]),
-        business_days=30,
-    )
 
 
 def test_every_scenario_is_read_as_if_it_were_alone() -> None:
@@ -322,12 +336,16 @@ def test_a_refused_smile_names_its_scenario() -> None:
         _read_all(replace(_CLS_DOLLAR, volatilities=arr_values))
 
 
-def test_a_tie_names_its_scenario(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only the second scenario has two equal errors."""
-    arr_grid = np.array([[0.25, 0.25], [0.125, 0.375], [0.25, 0.25]])
-    monkeypatch.setattr(volatility, "_volatility_grid", lambda *args, **kwargs: arr_grid)
+def test_a_tie_names_its_scenario() -> None:
+    """Only the second surface has two equal errors."""
+    arr_values = np.full((3, 3, 9), 0.25)
+    arr_values[1] = _tie()
     with pytest.raises(UncoveredPositionError, match="scenario 1: two volatilities"):
-        _read_all(replace(_CLS_DOLLAR, volatilities=np.full((3, 3, 9), 0.25)))
+        volatility.implied_volatilities(
+            replace(_CLS_DOLLAR, volatilities=arr_values),
+            cls_terms=_terms(1000.0),
+            business_days=6,
+        )
 
 
 def test_a_bad_volatility_names_its_scenario() -> None:
@@ -336,12 +354,6 @@ def test_a_bad_volatility_names_its_scenario() -> None:
     arr_values[3, 1, 4] = math.nan
     with pytest.raises(ValueError, match="scenario 3: volatilities"):
         _read_all(replace(_CLS_DOLLAR, volatilities=arr_values))
-
-
-def _read_all(surface: volatility.VolatilitySurface, **kwargs: object) -> NDArray[np.float64]:
-    return volatility.implied_volatilities(
-        surface, cls_terms=_terms(5600.0, **kwargs), business_days=26
-    )
 
 
 @pytest.mark.parametrize(

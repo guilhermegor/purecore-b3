@@ -534,3 +534,35 @@ def test_two_dimensional_terms_raise() -> None:
     """``(n, 1)`` against ``(n,)`` would broadcast to ``n × n``."""
     with pytest.raises(ValueError, match="spot"):
         _premium(61, spot=np.full((2, 1), 100.0))
+
+
+@pytest.mark.parametrize("formula_id", [61, 64])
+def test_zero_dimensional_terms_give_one_premium(formula_id: int) -> None:
+    """One scenario can come as a scalar array."""
+    arr_got = options.option_premiums(formula_id, cls_terms=_terms(spot=np.array(100.0)))
+    assert arr_got.tolist() == [_premium(formula_id)]
+
+
+def test_zero_dimensional_di_futures_give_one_premium() -> None:
+    """One scenario can come as a scalar array."""
+    arr_got = options.di_option_premiums(
+        long_future=np.array(90000.0),
+        short_future=np.array(95000.0),
+        strike_rate=0.1,
+        volatility=np.array(0.1),
+        notional=100000.0,
+        calendar_days=(30, 400),
+        business_days=(21, 273),
+        is_call=True,
+    )
+    assert arr_got.shape == (1,)
+
+
+def test_long_options_of_different_multipliers_have_no_minimum() -> None:
+    """With nothing short there is nothing to cover."""
+    legs = (
+        _leg(130.0, int_quantity=5, multiplier=50.0),
+        _leg(120.0, int_quantity=5, multiplier=10.0),
+        _leg(80.0, int_quantity=-10, is_call=False),
+    )
+    assert _minimum(*legs) == {False: pytest.approx(-15.0)}

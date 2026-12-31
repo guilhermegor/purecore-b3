@@ -170,7 +170,7 @@ def option_premiums(int_formula: int, *, cls_terms: OptionTerms) -> NDArray[np.f
     cls_model = _DICT_MODELS[int_formula]
     _check_terms(cls_terms, cls_model=cls_model)
     arr_unit = float(cls_terms.trading_unit) * _optional_term(cls_terms, str_name=cls_model.scale)
-    arr_spot = cls_terms.spot * arr_unit
+    arr_spot = np.atleast_1d(cls_terms.spot * arr_unit)
     arr_premium = (
         _price(cls_terms, cls_model=cls_model, arr_spot=arr_spot)
         * _optional_term(cls_terms, str_name=cls_model.converter)
@@ -225,6 +225,7 @@ def di_option_premiums(
     require(0 <= strike_rate < np.inf, message="strike rate cannot be negative")
     require(0 < notional < np.inf, message="notional must be positive")
     _require_positive(long_future, str_name="long future")
+    long_future, short_future = np.atleast_1d(long_future, short_future)
     float_growth = (1 + strike_rate) ** ((int_future - int_option) / 252)
     float_sign = 1.0 if is_call else -1.0
     if int_option == 0:
@@ -1177,10 +1178,10 @@ def _require_one_size(legs: Sequence[OptionLeg]) -> None:
     Raises
     ------
     UncoveredPositionError
-        If the set has a long position and more than one multiplier.
+        If the set has long and short positions and more than one multiplier.
     """
-    has_long = any(cls_leg.quantity > 0 for cls_leg in legs)
-    if has_long and len({cls_leg.multiplier for cls_leg in legs}) > 1:
+    has_both = len({cls_leg.quantity > 0 for cls_leg in legs}) > 1
+    if has_both and len({cls_leg.multiplier for cls_leg in legs}) > 1:
         raise UncoveredPositionError(
             "minimum margin: contracts of different multipliers cannot cover each other"
         )
