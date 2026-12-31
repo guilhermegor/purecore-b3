@@ -87,7 +87,7 @@ A estratégia é de um conjunto de instrumentos com o mesmo principal fator de r
 `closeout_group` diz qual é esse conjunto, e a condição de um não depende do outro.
 
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
-levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
+levanta `UncoveredPositionError` quando não sai. A estratégia existe só como estimativa (seção 1.6) e o cálculo não a usa: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
 ### 1.5 A transição de liquidez muda o limite perto do vencimento
 
@@ -117,6 +117,65 @@ A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o l
 
 A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
 contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
+
+### 1.6 A estratégia otimizada, como estimativa
+
+Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Nenhum cálculo do
+pacote usa este módulo ainda**: a posição da seção 1.4 continua levantando erro. As regras que o
+Manual deixa em aberto estão em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado).
+
+Em cada dia, nesta ordem: encerrar o que reduz a exposição direcional ao PFR, imunizar o resto, encerrar
+em conjunto o que se compensa, fazer as operações estruturadas e a rolagem.
+
+> "Reduz-se o máximo possível de exposição direcional ao PFR, através da realização
+> de operações de encerramento, respeitando-se o limite de liquidez diária de cada
+> instrumento e ativo definido em (A)"
+>
+> [Manual, seção 7.4.2.7, item B.vi, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+> "Imuniza-se, através de operação de imunização, a maior exposição direcional
+> residual possível, respeitando-se o limite de liquidez diária do instrumento de
+> imunização"
+>
+> [Manual, seção 7.4.2.7, item B.vii, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+> "Encerram-se conjuntamente posições com exposições compradas e vendidas ao
+> PFR, respeitando-se o limite de liquidez diária dos instrumentos e ativos"
+>
+> [Manual, seção 7.4.2.7, item B.viii, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+Enquanto a ponta curta da operação estruturada vence com as posições, ela só reduz o descasamento que
+sobra depois do vencimento:
+
+> "podem ser introduzidas no portfólio operações estruturadas para reduzir este descasamento."
+>
+> [Manual, seção 7.4.2.7, p. 325](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=325)
+
+Depois que a ponta curta muda, faz-se o máximo:
+
+> "realiza-se a
+> máxima quantidade de operações estruturadas, limitadas conforme seus limites de
+> liquidez diária e as quantidades das posições do portfólio."
+>
+> [Manual, seção 7.4.2.7, p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330)
+
+A rolagem leva a exposição das posições que vão vencer:
+
+> "A quantidade necessária da operação estruturada de rolagem é obtida dividindo-se a
+> exposição decorrente das posições a vencer pela exposição unitária da ponta curta da
+> operação de rolagem"
+>
+> [Manual, seção 7.4.2.7, p. 331](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=331)
+
+> "Na data máxima do prazo de encerramento, são encerradas as posições remanescentes do
+> portfólio."
+>
+> [Manual, seção 7.4.2.7, item C, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+A exposição unitária, o limite diário de cada dia (já com a transição de liquidez), o instrumento de
+imunização de cada dia e as operações são informados por quem chama.
+
+Teste: [`test_optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py), com a tabela 7.22.
 
 ## 2. Fluxos de caixa
 
