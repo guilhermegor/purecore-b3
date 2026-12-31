@@ -1322,3 +1322,36 @@ def test_order_of_the_scenarios_does_not_hide_a_cent(tuple_rows: tuple[int, int]
         collateral=Decimal("0.290000007"),
     )
     assert cls_result.balance == Decimal("-0.01")
+
+
+def test_equal_loss_of_two_portfolios_gives_the_smallest_balance() -> None:
+    """Both portfolios lose 0.01000011, and only the one without the far contract is short."""
+    cls_far = replace(
+        FORWARD,
+        symbol="FAR",
+        risk_factors={7: "far"},
+        multiplier=Decimal(1),
+        minimum_closeout_day=3,
+        days_to_maturity=54,
+        near_maturity_days=3,
+    )
+    cls_near = replace(
+        cls_far,
+        symbol="NEAR",
+        risk_factors={7: "near"},
+        days_to_maturity=10,
+        near_maturity_days=10,
+    )
+    cls_result = calculate_balance(
+        [Position(cls_far, 1), Position(cls_near, 1)],
+        scenarios=Scenarios(
+            {
+                "far": _path(0, -999271408.0442812, 0, 0, 0),
+                "near": _path(
+                    0, 0.00000011920928955078125, 0, -198254253.9345774, -198254253.9345774
+                ),
+            }
+        ),
+        collateral=Decimal("999271408.03428113106866455078125"),
+    )
+    assert cls_result.balance == Decimal("-0.01")
