@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal, localcontext
 
+import numpy as np
 import pytest
 
 from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
@@ -786,3 +787,14 @@ def test_matches_the_simulator_of_a_short_option() -> None:
     result = calculate_required_margin(cls_margin, holding="short")
 
     assert result.amount * 100 == Decimal("1800.20")
+
+
+def test_numpy_integers_are_accepted_and_stored_as_int() -> None:
+    """Accept the integers a NumPy or pandas column gives, as ``Future`` does."""
+    cls_margin = replace(
+        _row_of(_BOVA11),
+        holding_day=np.int64(2),  # type: ignore[arg-type]
+        price_factor=np.int64(1),  # type: ignore[arg-type]
+    )
+
+    assert (type(cls_margin.holding_day), type(cls_margin.price_factor)) == (int, int)

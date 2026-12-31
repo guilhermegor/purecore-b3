@@ -25,7 +25,7 @@ from decimal import ROUND_DOWN, ROUND_UP, Context, Decimal, localcontext
 from typing import Literal
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3._internal.validation import require, store_fields, validate_fields
 from purecore_b3.errors import UncoveredPositionError
 
 
@@ -101,6 +101,13 @@ class MaximumMargin(metaclass=TypeChecker):
             If a field is missing or of another type.
         """
         validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "holding_day": int(self.holding_day),
+                "price_factor": int(self.price_factor),
+            },
+        )
         require(self.instrument_id != "", message="instrument_id cannot be empty")
         require(
             (self.market is not None) == (self.instrument_class == "equity"),
@@ -268,10 +275,12 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
 
     For a future it is the same number as the required margin, a reading of this package. A short
     option loses what the buyback costs above the premium of one unit,
-    ``|short_value| - reference_price / price_factor``. A stock that
-    was bought, settled or not, loses ``max(reference_price - long_value, 0)``, and a borrowed
-    one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
-    0, but the holder can lose the premium, and the file has no value in the worst scenario.
+    ``|short_value| - reference_price / price_factor``. With that same price of one unit, a
+    stock that was bought, settled or not, loses
+    ``max(reference_price / price_factor - long_value, 0)``, and a borrowed one
+    ``max(short_value - reference_price / price_factor, 0)``. A long option raises: its required
+    margin is 0, but the holder can lose the premium, and the file has no value in the worst
+    scenario.
 
 
     Parameters
@@ -665,7 +674,7 @@ def _price_of_one_unit(cls_margin: MaximumMargin) -> Decimal:
         ``reference_price / price_factor``, truncated at 400 significant digits.
     """
     with localcontext(_EXACT):
-        return cls_margin.reference_price / int(cls_margin.price_factor)
+        return cls_margin.reference_price / cls_margin.price_factor
 
 
 @type_checker
