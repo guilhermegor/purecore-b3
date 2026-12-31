@@ -762,8 +762,14 @@ de preços.
 taxa contínua, a (c), linear, é nova e está na seção seguinte, e a (d), spline, é a das curvas de
 volatilidade.
 
-**Evidência que falta:** os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
-não distinguem um método do outro. Entre vértices ficam os dias do encerramento.
+**Entre vértices, na `PRE`:** nos arquivos `CN` nenhum vencimento de `IND` cai em um vértice da `PRE`. O arquivo
+[`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_) traz a `PRE` nesses prazos, com 3 casas no percentual. A forward, calculada
+a partir dos valores do próprio `TS` nos prazos dos vértices do `CN` e arredondada em 3 casas, reproduz os 52
+casos das sessões de 18, 21, 22 e 23/12/2026. A interpolação linear da taxa reproduz 22.
+
+**Limite:** é uma curva composta em base 252, e o `TS` é de taxas de referência, não de cenários. Os vencimentos
+de DI1 e de dólar conferidos abaixo caem em vértices, e não distinguem os métodos. A curva `CUPOM` continua em
+aberto, na seção seguinte.
 
 ### Curvas de taxa simples em base 360: o método está em aberto
 
@@ -868,13 +874,31 @@ Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?fi
 | Contratos | Curvas | Resultado |
 |-----------|--------|-----------|
 | dólar, até 1.258 dias úteis | `PRE` composta 252 e `CUPOM` simples 360 | `DOLG27` dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto |
-| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; é o que se espera se o `CN` corta a taxa na quarta casa |
-| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN` |
+| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; inferimos que o `CN` corta a taxa na quarta casa (abaixo) |
+| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN`, que é o fechamento |
 
-**O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
-desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
-A leitura mais provável é que a curva `FCYBR` está certa e que o preço à vista é outro: o desvio é o mesmo
-em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
-([Validação](validation.md)). **O que falta:** um documento
-ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
-arquivos conferidos, e o pacote não o calcula.
+**O índice:** o preço à vista que liga as curvas ao preço de ajuste é o valor de liquidação do Ibovespa, e não
+o fechamento que o `CN` traz
+([Validação](validation.md#preco-de-ajuste-do-futuro-de-ibovespa)). Com o valor de liquidação e as taxas do
+arquivo [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), a equação 3.7 do Manual de Apreçamento fecha nos 13 vencimentos de `IND`.
+O Manual a escreve na seção do dia do vencimento do primeiro vencimento (3.1.4), e nenhuma das quatro sessões é um
+dia desses: usá-la nelas é uma extensão nossa.
+A `CYI` usada é a do mesmo dia, e o Manual pede a do dia útil anterior ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). Por isso a
+conta é em parte circular: ela mostra qual preço à vista a B3 usa, e não que a equação forma o preço do dia.
+
+**As 4 casas do `CN`, uma inferência:** nenhum documento lido diz como o `CN` reduz as taxas a 4 casas. O que
+se mediu, nas quatro sessões de 18 a 23/12/2026, comparando a `PRE` do cenário 9998 com a do `TS`:
+
+- nos 43 vértices, a do `CN` nunca fica acima, e fica no máximo 0,0001 abaixo;
+- só de 26 a 29 dos 43 ficam a até meia unidade da quarta casa, o máximo que um arredondamento deixaria;
+- a `FCYBR` está na mesma relação com a curva `CYI`, nunca acima e a no máximo 0,0001 abaixo.
+
+Daí inferimos que o `CN` **corta** a taxa na quarta casa. Com a `PRE` do `TS`, o PU dos 42 vencimentos de DI1
+sai a no máximo 0,005 do preço de ajuste, nas quatro sessões, e por isso atribuímos ao corte os até 22 pontos
+da tabela.
+
+**Os arquivos completos de cenários não mostram o corte:** em 23/12/2026, o nível de hoje dos fatores 2962
+(`PRE`, 43 vértices) e 2951 (`FCYBR`, 14) fica a no máximo meia unidade da quarta casa da `PRE` e da `CYI` do
+`TS`, para cima e para baixo, como num arredondamento.
+
+**O que isto muda no pacote:** nada. Ele calcula com os cenários que recebe.
