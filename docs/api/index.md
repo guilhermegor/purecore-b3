@@ -9,6 +9,8 @@ A interface pública, agrupada pela divisão de nível superior do próprio cód
 | Grupo | Conteúdo |
 |-------|----------|
 | [`core0`](core0.md) | Margem de posições alocadas, com garantia do comitente |
+| [Calendário](calendar.md) | O prazo até o vencimento em cada dia do encerramento |
+| [Curvas](curves.md) | Do cenário por vértice ao prazo do contrato |
 | [Tipos](portfolio.md) | O que entra no cálculo e o que sai dele |
 | [Erros](errors.md) | Os erros do pacote |
 | [Índice de nomes](reference.md) | Todo nome público e a página dele |
