@@ -1,7 +1,8 @@
 """Margin of a customer's portfolio by CORE0.
 
 Covers listed futures of risk formulas 1 to 12, 15 to 17 and 20 to 22, with independent risk
-factors and sets, and no collateral. Every other position raises
+factors and sets, with cash collateral and one group of positions eligible for the liquidity
+resource, which is not covered together with an independent set. Every other position raises
 :class:`~purecore_b3.errors.UncoveredPositionError`.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
@@ -38,11 +39,20 @@ from purecore_b3._internal.closeout.market_risk import (
 )
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require
-from purecore_b3.portfolio import Position, RiskResult, Scenarios
+from purecore_b3._internal.validation import require, require_amount
+from purecore_b3.errors import UncoveredPositionError
+from purecore_b3.portfolio import (
+    CollateralBalance,
+    LiquidityResource,
+    Position,
+    RiskResult,
+    Scenarios,
+)
 
 
 _DECIMAL_CENT = Decimal("0.01")
+_DECIMAL_ZERO = Decimal(0)
+_DECIMAL_NOISE = Decimal("0.00000001")
 _CLS_CONTEXT = Context(prec=400)
 
 
@@ -60,17 +70,30 @@ class _WorstCase(metaclass=TypeChecker):
         Row of the scenario, counted from 0.
     left_out : tuple[str, ...]
         Contracts the portfolio leaves out.
+    balance : Decimal
+        Collateral balance, negative for a deficit.
+    loss : Decimal
+        Aggregate loss, not truncated.
     """
 
     permanent: Decimal
     transitory: Decimal
     scenario: int
     left_out: tuple[str, ...]
+    balance: Decimal
+    loss: Decimal
 
 
 @type_checker
-def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> RiskResult:
-    """Calculate the margin of a customer's futures, before any collateral.
+def calculate_risk(
+    positions: Sequence[Position],
+    *,
+    scenarios: Scenarios,
+) -> RiskResult:
+    """Calculate the margin of a customer's futures, before any collateral and resource.
+
+    It is what B3's simulator calls ``riskWithoutCollateral``. :func:`calculate_balance` takes
+    the collateral and the liquidity resource.
 
     Positions are taken as already marked at today's settlement price: today's adjustment is not
     part of the result.
@@ -96,35 +119,177 @@ def calculate_risk(positions: Sequence[Position], *, scenarios: Scenarios) -> Ri
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
-    tuple_positions = tuple(positions)
-    require(len(tuple_positions) > 0, message="the portfolio has no position")
-    check_common_first_day(tuple_positions)
-    for cls_position in tuple_positions:
-        check_coverage(cls_position.future)
-        check_source_levels(cls_position.future, cls_scenarios=scenarios)
-    check_same_statements(tuple_positions)
-    require(
-        len({p.future.symbol for p in tuple_positions}) == len(tuple_positions),
-        message="a contract appears twice: add its quantities first",
+    cls_worst = _find_worst_portfolio(
+        positions,
+        cls_scenarios=scenarios,
+        decimal_collateral=_DECIMAL_ZERO,
+        cls_liquidity=None,
     )
-    list_cases = [
-        _find_worst_case(
-            _portfolio_flows(
-                [p for p in tuple_positions if p.future.symbol not in tuple_out],
-                cls_scenarios=scenarios,
-            ),
-            tuple_left_out=tuple_out,
-        )
-        for tuple_out in _portfolios_to_measure(tuple_positions)
-    ]
-    cls_worst = max(list_cases, key=_add_losses)
     return RiskResult(
-        risk=_truncate_to_cents(_add_losses(cls_worst)),
+        risk=_truncate_to_cents(cls_worst.loss),
         permanent_loss=_truncate_to_cents(cls_worst.permanent),
         transitory_loss=_truncate_to_cents(cls_worst.transitory),
         worst_scenario=cls_worst.scenario,
         left_out=cls_worst.left_out,
     )
+
+
+@type_checker
+def calculate_balance(
+    positions: Sequence[Position],
+    *,
+    scenarios: Scenarios,
+    collateral: Decimal,
+    liquidity: LiquidityResource | None = None,
+) -> CollateralBalance:
+    """Calculate the collateral balance of a customer's futures, and the margin call.
+
+    Only cash in reais is covered as collateral. Positions are taken as already marked at today's
+    settlement price.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio, with each contract at most once.
+    scenarios : Scenarios
+        The path of every risk factor the contracts use.
+    collateral : Decimal
+        Cash in reais the customer has deposited.
+    liquidity : LiquidityResource | None
+        The liquidity resource, when some position is eligible for it.
+
+    Returns
+    -------
+    CollateralBalance
+        The balance and the margin call, under the worst scenario and the worse portfolio. The
+        balance is B3's ``totalDeficitSurplus``: negative for a deficit, after the collateral
+        and the liquidity resource.
+
+    Raises
+    ------
+    ValueError
+        If the collateral is negative or not finite, an eligible symbol has no position, or for
+        the reasons of :func:`calculate_risk`.
+    UncoveredPositionError
+        If some position needs a rule this version does not have.
+    """
+    require_amount(collateral, name="collateral")
+    cls_worst = _find_worst_portfolio(
+        positions, cls_scenarios=scenarios, decimal_collateral=collateral, cls_liquidity=liquidity
+    )
+    decimal_balance = _truncate_to_cents(cls_worst.balance)
+    return CollateralBalance(
+        balance=decimal_balance,
+        margin_call=max(_CLS_CONTEXT.minus(decimal_balance), _DECIMAL_ZERO),
+        permanent_loss=_truncate_to_cents(cls_worst.permanent),
+        transitory_loss=_truncate_to_cents(cls_worst.transitory),
+        worst_scenario=cls_worst.scenario,
+        left_out=cls_worst.left_out,
+    )
+
+
+@type_checker
+def _find_worst_portfolio(
+    positions: Sequence[Position],
+    *,
+    cls_scenarios: Scenarios,
+    decimal_collateral: Decimal,
+    cls_liquidity: LiquidityResource | None,
+) -> _WorstCase:
+    """Return the worst case among the portfolios to measure, equations 7.18 to 7.20.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
+    decimal_collateral : Decimal
+        Cash deposited.
+    cls_liquidity : LiquidityResource | None
+        The liquidity resource.
+
+    Returns
+    -------
+    _WorstCase
+        The losses, not truncated yet.
+    """
+    tuple_positions = tuple(positions)
+    require(len(tuple_positions) > 0, message="the portfolio has no position")
+    check_common_first_day(tuple_positions)
+    for cls_position in tuple_positions:
+        check_coverage(cls_position.future)
+        check_source_levels(cls_position.future, cls_scenarios=cls_scenarios)
+    check_same_statements(tuple_positions)
+    set_symbols = {p.future.symbol for p in tuple_positions}
+    require(
+        len(set_symbols) == len(tuple_positions),
+        message="a contract appears twice: add its quantities first",
+    )
+    set_eligible, decimal_limit = _read_liquidity(cls_liquidity, positions=tuple_positions)
+    require(
+        set_eligible <= set_symbols,
+        message=f"eligible symbols with no position: {sorted(set_eligible - set_symbols)}",
+    )
+    list_cases = [
+        _find_worst_case(
+            [p for p in tuple_positions if p.future.symbol not in tuple_out],
+            cls_scenarios=cls_scenarios,
+            tuple_left_out=tuple_out,
+            decimal_collateral=decimal_collateral,
+            set_eligible=set_eligible,
+            decimal_limit=decimal_limit,
+        )
+        for tuple_out in _portfolios_to_measure(tuple_positions)
+    ]
+    return max(list_cases, key=_rank_case)
+
+
+@type_checker
+def _read_liquidity(
+    cls_liquidity: LiquidityResource | None, *, positions: Sequence[Position]
+) -> tuple[frozenset[str], Decimal]:
+    """Return the eligible symbols and the resource available.
+
+    Parameters
+    ----------
+    cls_liquidity : LiquidityResource | None
+        The liquidity resource.
+    positions : Sequence[Position]
+        The whole portfolio.
+
+    Returns
+    -------
+    tuple[frozenset[str], Decimal]
+        No symbol and no resource when there is none.
+    """
+    if cls_liquidity is None:
+        return frozenset(), _DECIMAL_ZERO
+    _require_no_set(positions)
+    return cls_liquidity.eligible, cls_liquidity.limit
+
+
+@type_checker
+def _require_no_set(positions: Sequence[Position]) -> None:
+    """Refuse a liquidity resource in a portfolio with an independent set of factors.
+
+    A set has its own measures, and no page says how the resource is split between the set and
+    the rest.
+
+    Parameters
+    ----------
+    positions : Sequence[Position]
+        The whole portfolio.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If some contract is in a set.
+    """
+    if any(p.future.independent_set is not None for p in positions):
+        raise UncoveredPositionError(
+            "a liquidity resource together with an independent set of factors is not covered"
+        )
 
 
 @type_checker
@@ -222,35 +387,74 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 
 @type_checker
 def _find_worst_case(
-    list_flows: Sequence[NDArray[np.float64]], *, tuple_left_out: tuple[str, ...]
+    positions: Sequence[Position],
+    *,
+    cls_scenarios: Scenarios,
+    tuple_left_out: tuple[str, ...],
+    decimal_collateral: Decimal,
+    set_eligible: frozenset[str],
+    decimal_limit: Decimal,
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
+    The scenarios are ordered without the collateral: an amount equal in every row moves no
+    row ahead of another, and as a float it would round the losses. The limit of the liquidity
+    resource is a float only for that order, and is subtracted in ``Decimal``.
+
     Parameters
     ----------
-    list_flows : Sequence[NDArray[np.float64]]
-        Cash flow of each position: a row per scenario, and a column per day.
+    positions : Sequence[Position]
+        The positions of this portfolio.
+    cls_scenarios : Scenarios
+        The scenarios.
     tuple_left_out : tuple[str, ...]
         Contracts this portfolio leaves out.
+    decimal_collateral : Decimal
+        Cash deposited.
+    set_eligible : frozenset[str]
+        Contracts eligible for the liquidity resource. Empty when some contract is in a set.
+    decimal_limit : Decimal
+        Largest liquidity resource available.
 
     Returns
     -------
     _WorstCase
         The losses, not truncated yet.
     """
-    cls_losses = measure_losses(list_flows)
+    list_flows = _portfolio_flows(positions, cls_scenarios=cls_scenarios)
+    cls_losses = measure_losses(
+        list_flows,
+        eligible=[
+            list_flows[int_place]
+            for int_place, cls_position in enumerate(positions)
+            if cls_position.future.symbol in set_eligible
+        ],
+        limit=float(decimal_limit),
+    )
     int_worst = find_worst_scenario(cls_losses)
+    float_permanent = cls_losses.permanent[int_worst]
+    float_dip = cls_losses.worst_positions[int_worst] - float_permanent
+    decimal_resource = min(Decimal(float(cls_losses.needed[int_worst])), decimal_limit)
+    decimal_cover = _CLS_CONTEXT.add(decimal_collateral, decimal_resource)
+    decimal_over = max(
+        _CLS_CONTEXT.add(decimal_collateral, Decimal(float(float_permanent))), _DECIMAL_ZERO
+    )
+    decimal_balance = _CLS_CONTEXT.add(
+        decimal_cover, Decimal(float(cls_losses.worst_positions[int_worst]))
+    )
     return _WorstCase(
-        permanent=_to_decimal(cls_losses.permanent[int_worst]),
-        transitory=_to_decimal(cls_losses.transitory[int_worst]),
+        permanent=_to_decimal(float_permanent, cover=decimal_collateral),
+        transitory=_to_decimal(float_dip, cover=_CLS_CONTEXT.add(decimal_over, decimal_resource)),
         scenario=int_worst,
         left_out=tuple_left_out,
+        balance=_read_amount(decimal_balance),
+        loss=_to_decimal(float_permanent + float_dip, cover=decimal_cover),
     )
 
 
 @type_checker
-def _add_losses(cls_case: _WorstCase) -> Decimal:
-    """Return the aggregate loss of a portfolio, not truncated.
+def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
+    """Return how bad a portfolio is: its loss, and then its balance when the losses are equal.
 
     Parameters
     ----------
@@ -259,28 +463,48 @@ def _add_losses(cls_case: _WorstCase) -> Decimal:
 
     Returns
     -------
-    Decimal
-        Reais.
+    tuple[Decimal, Decimal]
+        The larger the worse.
     """
-    return _CLS_CONTEXT.add(cls_case.permanent, cls_case.transitory)
+    return cls_case.loss, _CLS_CONTEXT.minus(cls_case.balance)
 
 
 @type_checker
-def _to_decimal(float_loss: float) -> Decimal:
-    """Return a loss as a positive amount, without the noise of binary fractions.
+def _to_decimal(float_loss: float, *, cover: Decimal = _DECIMAL_ZERO) -> Decimal:
+    """Return what the collateral leaves of a loss, as a positive amount.
 
     Parameters
     ----------
     float_loss : float
         Reais, zero or negative.
+    cover : Decimal
+        Collateral and liquidity resource that pay it, never turned into a float.
 
     Returns
     -------
     Decimal
-        The amount with 8 decimals: ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again,
-        and ``0.0099996`` stays below a cent.
+        The amount, read after the collateral is subtracted.
     """
-    return Decimal(f"{float_loss:.8f}").copy_abs()
+    decimal_left = _CLS_CONTEXT.subtract(Decimal(float(float_loss)).copy_negate(), cover)
+    return _read_amount(max(decimal_left, _DECIMAL_ZERO)).copy_abs()
+
+
+@type_checker
+def _read_amount(decimal_amount: Decimal) -> Decimal:
+    """Return an amount with 8 decimals, without the noise of binary fractions.
+
+    Parameters
+    ----------
+    decimal_amount : Decimal
+        Reais, with the exact digits of a float.
+
+    Returns
+    -------
+    Decimal
+        ``0.29`` stored as ``0.28999999999999998`` is ``0.29`` again, and ``0.0099996`` stays
+        below a cent.
+    """
+    return decimal_amount.quantize(_DECIMAL_NOISE, context=_CLS_CONTEXT)
 
 
 @type_checker
@@ -295,6 +519,9 @@ def _truncate_to_cents(decimal_amount: Decimal) -> Decimal:
     Returns
     -------
     Decimal
-        The amount in cents.
+        The amount in cents, never ``-0.00``.
     """
-    return decimal_amount.quantize(_DECIMAL_CENT, rounding=ROUND_DOWN, context=_CLS_CONTEXT)
+    decimal_cents = decimal_amount.quantize(
+        _DECIMAL_CENT, rounding=ROUND_DOWN, context=_CLS_CONTEXT
+    )
+    return _CLS_CONTEXT.plus(decimal_cents)

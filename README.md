@@ -30,6 +30,8 @@ nem chama sistema algum.
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
+- **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem. As
+  posições elegíveis são informadas por quem chama, e o pacote não confere.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
   independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
   transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
@@ -38,7 +40,7 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
+Garantias em outros ativos que não dinheiro, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
 - **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
@@ -66,8 +68,6 @@ O Python 3.11+ é o único pré-requisito; o `bin/venv.sh` instala o [Poetry](ht
 pip install purecore-b3
 poetry add purecore-b3
 ```
-
-Estes comandos funcionam depois que a primeira versão for publicada no PyPI.
 
 #### Para desenvolver
 
