@@ -9,6 +9,8 @@ from importlib.metadata import PackageNotFoundError, version
 from purecore_b3.curves import convert_rates, interpolate_curve
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
 from purecore_b3.portfolio import (
+    AccrualPending,
+    AccrualStarted,
     CollateralBalance,
     Future,
     LiquidityResource,
@@ -26,6 +28,8 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "AccrualPending",
+    "AccrualStarted",
     "CollateralBalance",
     "convert_rates",
     "Future",

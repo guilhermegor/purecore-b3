@@ -26,7 +26,7 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 da B3, como
+- **`core0` para futuros listados:** fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
@@ -43,9 +43,10 @@ nem chama sistema algum.
 Garantias em outros ativos que não dinheiro, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
 comparado com o simulador da B3 em parte:
 
-- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
-  de cada;
-- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
+- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`); as 9, 16, 18, 22, 23 e 24 nos
+  contratos com liquidez, fora o primeiro vencimento, onde um valor da 24 não confere (`TIEZ27` vendido,
+  0,93% acima); e as 2, 3, 5, 7, 11, 15 e 20 em um ou dois contratos de cada;
+- **não comparadas:** as fórmulas 1, 12, 13, 17 e 21, e a 18 antes de começar a valorizar.
 
 Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 

@@ -1,11 +1,19 @@
 """Risk formulas of CORE0 futures: B3's document, and its numbers of 2026-12-23."""
 
+from dataclasses import replace
 from decimal import Decimal
 
 import numpy as np
 import pytest
 
-from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
+from purecore_b3 import (
+    AccrualPending,
+    AccrualStarted,
+    Future,
+    Position,
+    Scenarios,
+    UncoveredPositionError,
+)
 from purecore_b3._internal.closeout.market_risk import daily_adjustments
 from purecore_b3.core0 import calculate_risk
 
@@ -89,7 +97,6 @@ def _adjust(
     [
         (2, {3: (5, 6), 0: (2, 3), 1: (4, 8), 2: (2, 2), 5: (4, 6)}, 6 * 3 * 8 / 12 - 5),
         (3, {3: (8, 9), 0: (2, 3), 1: (4, 6), 2: (2, 3), 5: (2, 3)}, 9 * 6 / 27 - 8 * 4 / 8),
-        (4, {0: (300, 310), 1: (2, 3)}, 310 * 3 - 300 * 2),
         (5, {0: (100, 110), 2: (2, 3), 3: (5, 6)}, 6 * (330 - 200)),
         (7, {3: (8, 9), 0: (2, 3), 9: (10, 20)}, 9 / 3 - 2 * 8 / 2),
         (9, {6: (8, 9), 0: (2, 3), 9: (10, 20)}, 9 / 3 - 2 * 8 / 2),
@@ -101,12 +108,14 @@ def _adjust(
         (20, {7: (10, 12), 3: (5, 6), 8: (2, 3)}, 6 / 3 * 2),
         (21, {7: (2, 3), 0: (5, 6), 1: (4, 8), 2: (2, 4)}, 3 * 6 * 8 / 4 - 2 * 5 * 4 / 2),
         (22, {7: (2, 4), 0: (5, 6), 1: (4, 8), 2: (2, 4)}, 6 * 8 / 4 / 4 - 5 * 4 / 2 / 2),
+        (23, {1: (2, 4), 3: (5, 6), 8: (2, 3), -1: (1, 1.001)}, (1 / 4 - 1.001 / 2) * 18),
+        (24, {1: (2, 4), 3: (5, 6), 8: (2, 3), -1: (1, 1.001)}, (1 / 4 - 1.001 / 2) * 2),
     ],
 )
 def test_adjustment_follows_the_document(
     *, int_formula: int, dict_paths: _Paths, float_expected: float
 ) -> None:
-    """Each formula of p. 4-14, with the pricing of p. 32-37, worked by hand.
+    """Each formula of v1.19, and 23 and 24 of v1.22, worked by hand.
 
     Parameters
     ----------
@@ -183,7 +192,6 @@ def test_zero_index_of_yesterday_is_replaced_by_the_minimum() -> None:
 @pytest.mark.parametrize(
     ("int_formula", "dict_paths", "str_message"),
     [
-        (4, {0: (0, 1), 1: (1, 1)}, "q0: the level is zero or negative"),
         (11, {7: (1, 1), 3: (1, 0)}, "q3: the level is zero or negative"),
         (12, {7: (1, 1), 5: (1, -1)}, "q5: the level is zero or negative"),
         (15, {7: (1, 0), 5: (1, 1), 3: (1, 1)}, "q7: the level is zero or negative"),
@@ -214,9 +222,9 @@ def test_level_that_would_hide_an_error_raises(
         _adjust(int_formula, dict_paths=dict_paths)
 
 
-@pytest.mark.parametrize("int_formula", [13, 14, 18, 19, 23, 24])
+@pytest.mark.parametrize("int_formula", [4, 13, 14, 18, 19])
 def test_formula_without_coverage_raises(int_formula: int) -> None:
-    """13, 18 and 19 need data a contract does not carry; v1.19 does not define the others.
+    """13, 18 and 19 need data a contract does not carry; v1.22 does not define 4 and 14.
 
     Parameters
     ----------
@@ -312,6 +320,230 @@ def test_margin_with_a_trading_unit_goes_through_the_whole_calculation() -> None
 
 
 @pytest.mark.parametrize(
+    ("dict_paths", "float_price"),
+    [
+        ({1: (1, 1 + 0.0288 * 266 / 360)}, 97914.215),
+        ({1: (1, 1 + 0.0664 * 266 / 360)}, 95320.545),
+    ],
+)
+def test_international_rate_price_is_close_to_the_settlement_of_b3(
+    *, dict_paths: _Paths, float_price: float
+) -> None:
+    """ESTU27 and TIEU27 on 2026-12-23: 100,000 over the factor of 266 days.
+
+    Parameters
+    ----------
+    dict_paths : _Paths
+        Factor of the contract's rate, built to be 1 today.
+    float_price : float
+        Reference price of B3's ``MT`` file.
+    """
+    dict_all = {**dict_paths, 3: (1, 1), 8: (1, 1), -1: (1, 1)}
+    float_adjustment = _adjust(23, dict_paths=dict_all, int_unit=100000)
+    assert float_adjustment + 100000 == pytest.approx(float_price, rel=0.0001)
+
+
+@pytest.mark.parametrize("float_factor", [0.0244 / 360, 0.0244, 1.0244, -1.0])
+def test_overnight_that_is_not_a_factor_of_one_day_raises(float_factor: float) -> None:
+    """A rate, or the factor of a year, would change the margin with no error.
+
+    Parameters
+    ----------
+    float_factor : float
+        What was passed as the overnight factor.
+    """
+    dict_paths: _Paths = {1: (1, 1), 3: (1, 1), 8: (1, 1), -1: (1, float_factor)}
+    with pytest.raises(ValueError, match="not the factor of one day"):
+        _adjust(23, dict_paths=dict_paths)
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths", "int_unit", "tuple_expected"),
+    [
+        (
+            5,
+            {
+                0: [[100, 101, 102, 103, 104, 104], [100, 90, 80, 90, 100, 100]],
+                2: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]],
+                3: [[1, 1, 1, 1, 1, 1], [5, 2, 3, 4, 5, 5]],
+            },
+            1,
+            (1, Decimal(150), Decimal(20), Decimal(130)),
+        ),
+        (
+            16,
+            {
+                1: [[4, 4, 4, 4, 4, 4], [4, 4, 4, 4, 8, 8]],
+                5: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]],
+                9: [[10, 10, 10, 10, 10, 10], [10, 10, 20, 20, 20, 20]],
+                10: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 2, 2, 2]],
+            },
+            1000,
+            (1, Decimal(1375), Decimal(1375), Decimal(0)),
+        ),
+    ],
+)
+def test_margin_of_several_days_and_scenarios(
+    *,
+    int_formula: int,
+    dict_paths: dict[int, list[list[int]]],
+    int_unit: int,
+    tuple_expected: tuple[int, Decimal, Decimal, Decimal],
+) -> None:
+    """Three contracts at one a day are open 3, 3, 2 and 1 on D+1 to D+4, and none on D+5.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : dict[int, list[list[int]]]
+        Level of each qualifier, a row per scenario and a column per day.
+    int_unit : int
+        Trading unit.
+    tuple_expected : tuple[int, Decimal, Decimal, Decimal]
+        Worst scenario, risk, permanent and transitory loss.
+    """
+    cls_future = replace(
+        _future(int_formula, list_qualifiers=list(dict_paths), int_unit=int_unit),
+        daily_liquidity_limit=Decimal(1),
+    )
+    cls_scenarios = Scenarios(
+        {f"q{key}": np.array(value, dtype=np.float64) for key, value in dict_paths.items()}
+    )
+    cls_result = calculate_risk([Position(cls_future, 3)], scenarios=cls_scenarios)
+    assert (
+        cls_result.worst_scenario,
+        cls_result.risk,
+        cls_result.permanent_loss,
+        cls_result.transitory_loss,
+    ) == tuple_expected
+
+
+_PENDING = AccrualPending(auction_factor=Decimal(4), sessions_to_start=2)
+_DICT_PENDING_PATHS = {
+    3: [1, 12, 24],
+    0: [1, 6, 8],
+    5: [1, 2, 3],
+    -2: [1, 2, 4],
+    -3: [1, 1, 2],
+}
+
+
+def _swap(
+    int_formula: int,
+    *,
+    start: AccrualStarted | AccrualPending | None,
+    dict_paths: dict[int, list[int]],
+) -> list[float]:
+    """Return the adjustments of one swap future in one scenario.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    start : AccrualStarted | AccrualPending | None
+        Where the contract is in relation to the start of accrual.
+    dict_paths : dict[int, list[int]]
+        Level of each qualifier from today on.
+
+    Returns
+    -------
+    list[float]
+        Reais on each day from D+1.
+    """
+    cls_future = replace(_future(int_formula, list_qualifiers=list(dict_paths)), start=start)
+    cls_scenarios = Scenarios(
+        {f"q{key}": np.array([value], dtype=np.float64) for key, value in dict_paths.items()}
+    )
+    return daily_adjustments(cls_future, cls_scenarios=cls_scenarios)[0].tolist()
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "dict_paths", "float_expected"),
+    [
+        (18, {3: [8, 9], 0: [2, 3], 5: [2, 3], 9: [10, 20], 10: [1, 3]}, 11),
+        (13, {3: [8, 9], 0: [2, 3], 9: [10, 20]}, 10),
+    ],
+)
+def test_swap_after_the_start_follows_the_document(
+    *, int_formula: int, dict_paths: dict[int, list[int]], float_expected: float
+) -> None:
+    """T0 < 0, p. 8 and 10 of v1.22, worked by hand: 13 has the index once more outside.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    dict_paths : dict[int, list[int]]
+        Level of each qualifier.
+    float_expected : float
+        The adjustment.
+    """
+    list_adjustments = _swap(int_formula, start=AccrualStarted(), dict_paths=dict_paths)
+    assert list_adjustments == pytest.approx([float_expected])
+
+
+def test_swap_before_the_start_pays_the_value_and_then_its_changes() -> None:
+    """T0 >= 0, p. 10 of v1.22: the value is 0.5 on D+1 and -0.25 on D+2."""
+    list_adjustments = _swap(18, start=_PENDING, dict_paths=_DICT_PENDING_PATHS)
+    assert list_adjustments == pytest.approx([0.5, -0.75])
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "start"),
+    [(13, None), (18, None), (13, _PENDING), (1, AccrualStarted()), (19, AccrualStarted())],
+)
+def test_swap_without_what_its_formula_needs_raises(
+    *, int_formula: int, start: AccrualStarted | AccrualPending | None
+) -> None:
+    """No branch is assumed, and 13 before the start has no rule for its daily flow.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    start : AccrualStarted | AccrualPending | None
+        What the contract says.
+    """
+    with pytest.raises(UncoveredPositionError, match=f"risk formula {int_formula} is not covered"):
+        _swap(int_formula, start=start, dict_paths={7: [1, 1]})
+
+
+def test_accrual_that_starts_inside_the_scenarios_raises() -> None:
+    """No formula covers the day on which the contract changes from one branch to the other."""
+    cls_start = replace(_PENDING, sessions_to_start=1)
+    with pytest.raises(UncoveredPositionError, match="starts within the scenarios' days"):
+        _swap(18, start=cls_start, dict_paths=_DICT_PENDING_PATHS)
+
+
+@pytest.mark.parametrize("int_qualifier", [0, 3, 5, -2, -3])
+def test_zero_factor_before_the_start_raises(int_qualifier: int) -> None:
+    """Every term of the branch is a factor or a price that cannot be zero.
+
+    Parameters
+    ----------
+    int_qualifier : int
+        The term that gets a zero.
+    """
+    dict_paths = {**_DICT_PENDING_PATHS, int_qualifier: [1, 0, 1]}
+    with pytest.raises(ValueError, match="zero or negative"):
+        _swap(18, start=_PENDING, dict_paths=dict_paths)
+
+
+@pytest.mark.parametrize("str_factor", ["0", "-1", "Infinity", "NaN", "1e400", "1e-400"])
+def test_auction_factor_that_is_not_a_factor_raises(str_factor: str) -> None:
+    """A factor is positive and finite.
+
+    Parameters
+    ----------
+    str_factor : str
+        What was passed as the factor traded at the auction.
+    """
+    with pytest.raises(ValueError, match="auction_factor must be positive and finite"):
+        replace(_PENDING, auction_factor=Decimal(str_factor))
+
+
+@pytest.mark.parametrize(
     ("int_formula", "dict_paths"),
     [
         (2, {3: (1, 1), 0: (1, 1e200), 1: (1, 1), 2: (1, 1e200), 5: (1, 1e200)}),
@@ -351,7 +583,7 @@ def test_spot_of_a_carried_price_at_or_below_zero_raises(
         _adjust(int_formula, dict_paths={0: (float_spot, float_spot), 1: (1, 1), 2: (1, 1)})
 
 
-@pytest.mark.parametrize("int_formula", [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22])
+@pytest.mark.parametrize("int_formula", [1, 2, 3, 5, 6, 7, 8, 9, 11, 16, 17, 20, 21, 22])
 def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
     """``N`` scales every formula that has it.
 
@@ -367,3 +599,81 @@ def test_trading_unit_multiplies_the_adjustment(int_formula: int) -> None:
     float_one = _adjust(int_formula, dict_paths=dict_paths)
     float_ten = _adjust(int_formula, dict_paths=dict_paths, int_unit=10)
     np.testing.assert_allclose(float_ten / float_one, 10.0)
+
+
+_SWAP_SCENARIOS = Scenarios({name: np.ones((1, 4)) for name in ("q0", "q3", "q5", "q9", "q10")})
+
+
+def _first_maturity(int_formula: int) -> Future:
+    """Return a first maturity of a swap future, four sessions before it matures.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+
+    Returns
+    -------
+    Future
+        A contract already accruing, with no liquidity transition.
+    """
+    list_qualifiers = [0, 3, 9] if int_formula == 13 else [0, 3, 5, 9, 10]
+    return replace(
+        _future(int_formula, list_qualifiers=list_qualifiers),
+        start=AccrualStarted(),
+        days_to_maturity=4,
+    )
+
+
+@pytest.mark.parametrize("int_day", [1, 2])
+@pytest.mark.parametrize("decimal_after", [None, Decimal(0)])
+def test_first_maturity_of_a_swap_after_the_transition_raises(
+    *, int_day: int, decimal_after: Decimal | None
+) -> None:
+    """Nothing can be closed from the first closeout day on.
+
+    Parameters
+    ----------
+    int_day : int
+        Day of the liquidity transition.
+    decimal_after : Decimal | None
+        The limit after it.
+    """
+    cls_future = replace(
+        _first_maturity(18),
+        liquidity_transition_day=int_day,
+        daily_liquidity_limit_after_transition=decimal_after,
+    )
+    with pytest.raises(UncoveredPositionError):
+        calculate_risk([Position(cls_future, 10)], scenarios=_SWAP_SCENARIOS)
+
+
+def test_first_maturity_of_a_swap_without_a_transition_is_calculated() -> None:
+    """The refusal above comes from the transition."""
+    cls_result = calculate_risk([Position(_first_maturity(18), 10)], scenarios=_SWAP_SCENARIOS)
+    assert cls_result.risk == 0
+
+
+@pytest.mark.parametrize(("int_formula", "int_qualifier"), [(13, 0), (13, 3), (18, 0), (18, 5)])
+def test_swap_with_an_independent_factor_raises(*, int_formula: int, int_qualifier: int) -> None:
+    """No term of these formulas has a known sign under equation 7.45.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    int_qualifier : int
+        The qualifier declared independent.
+    """
+    cls_future = replace(
+        _first_maturity(int_formula), independent_factors=frozenset({int_qualifier})
+    )
+    with pytest.raises(UncoveredPositionError, match="does not multiply the price"):
+        calculate_risk([Position(cls_future, 1)], scenarios=_SWAP_SCENARIOS)
+
+
+def test_accrual_that_starts_after_the_maturity_raises() -> None:
+    """A contract cannot begin to accrue after it has matured."""
+    cls_start = replace(_PENDING, sessions_to_start=54)
+    with pytest.raises(ValueError, match="after the contract matures"):
+        _swap(18, start=cls_start, dict_paths=_DICT_PENDING_PATHS)

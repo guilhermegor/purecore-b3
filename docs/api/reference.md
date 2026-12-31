@@ -16,6 +16,8 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `curves.convert_rates` | taxa ao ano em fator ao período | [Curvas](curves.md) |
 | `curves.interpolate_curve` | curva por vértice no prazo do contrato | [Curvas](curves.md) |
 | `Future` | um contrato futuro e os parâmetros dele | [Tipos](portfolio.md) |
+| `AccrualStarted` | swap futuro que já valoriza | [Tipos](portfolio.md) |
+| `AccrualPending` | swap futuro que ainda não valoriza | [Tipos](portfolio.md) |
 | `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
 | `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
 | `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
