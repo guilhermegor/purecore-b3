@@ -1,0 +1,133 @@
+"""The optimised closeout estimate against table 7.22 of B3's manual, p. 331-332.
+
+``TABLE_7_22`` is the table as printed, D+1 to D+10; D+7 to D+9 are its "..." column.
+"""
+
+import pytest
+
+from purecore_b3._internal.closeout.optimised import (
+    Instrument,
+    Rolling,
+    Structured,
+    estimate_open_quantities,
+)
+
+
+HORIZON = 10
+
+TABLE_7_22 = {
+    "DDI4": [-40000, -40000, -30000, -20000, -10000, 0, 0, 0, 0, 0],
+    "DDI5": [10000, 10000, 10000, 0, 0, 0, 0, 0, 0, 0],
+    "DOL2": [15000, 15000, 15000, 15000, 19982, 19964, 19964, 19964, 19964, 19964],
+    "DOL1": [0, 0, 14982, 10000, 10000, 0, 0, 0, 0, 0],
+    "DDI1": [0, 0, -10000, -10000, -10000, 0, 0, 0, 0, 0],
+    "DDI2": [0, 0, 0, -37, -10037, -20037, -20037, -20037, -20037, -20037],
+}
+
+
+def _days(int_limit: int, *, int_from: int = 1, int_after: int = HORIZON + 1) -> list[int]:
+    """Return a daily limit that holds from ``int_from`` up to the day before ``int_after``."""
+    return [int_limit if int_from <= day < int_after else 0 for day in range(1, HORIZON + 1)]
+
+
+def _instruments() -> dict[str, Instrument]:
+    """Return the instruments of tables 7.1 to 7.6, liquidity transition on D+4."""
+    return {
+        "DDI4": Instrument(unit_exposure=273000.0, days_to_maturity=69, daily_limits=_days(0)),
+        "DDI5": Instrument(unit_exposure=272000.0, days_to_maturity=91, daily_limits=_days(0)),
+        "DOL2": Instrument(
+            unit_exposure=274000.0,
+            days_to_maturity=26,
+            daily_limits=[0, 5000, 5000] + [50000] * 7,
+        ),
+        "DOL1": Instrument(
+            unit_exposure=273000.0,
+            days_to_maturity=5,
+            daily_limits=_days(50000, int_from=2, int_after=4),
+        ),
+        "DDI1": Instrument(unit_exposure=273000.0, days_to_maturity=5, daily_limits=_days(0)),
+        "DDI2": Instrument(unit_exposure=273000.0, days_to_maturity=26, daily_limits=_days(0)),
+    }
+
+
+def _estimate(dict_quantities: dict[str, int]) -> dict[str, list[int]]:
+    """Run the estimate with the operations of the manual's example."""
+    list_short_legs = ["DDI1"] * 2 + ["DDI2"] * 8
+    dict_open = estimate_open_quantities(
+        dict_quantities,
+        instruments=_instruments(),
+        immunisation=["DOL1"] * 3 + ["DOL2"] * 7,
+        structured=[
+            Structured(
+                long_leg="DDI4", short_legs=list_short_legs, daily_limits=_days(10000, int_from=2)
+            ),
+            Structured(
+                long_leg="DDI5", short_legs=list_short_legs, daily_limits=_days(15000, int_from=2)
+            ),
+        ],
+        rolling=[Rolling(short_leg="DOL1", long_leg="DOL2", day=3, limit=30000)],
+    )
+    return {str_name: [int(q) for q in arr_open] for str_name, arr_open in dict_open.items()}
+
+
+@pytest.fixture
+def example() -> dict[str, list[int]]:
+    """Return the estimate for the portfolio of table 7.1."""
+    return _estimate({"DDI4": -40000, "DDI5": 10000, "DOL2": 15000})
+
+
+@pytest.mark.parametrize("str_name", ["DDI4", "DDI5", "DOL1", "DDI1", "DDI2"])
+def test_quantities_match_table_7_22(*, example: dict[str, list[int]], str_name: str) -> None:
+    """Every printed cell of these rows is reproduced."""
+    assert example[str_name] == TABLE_7_22[str_name]
+
+
+def test_dol2_follows_the_operations_where_table_7_22_lags(
+    example: dict[str, list[int]],
+) -> None:
+    """D+4 and D+5 follow table 7.23: the DR1 of D+3 and the sale of 18 of D+4.
+
+    Table 7.22 prints both one day later, while it prints the DOL1 leg of the same DR1 on time.
+    """
+    expected = list(TABLE_7_22["DOL2"])
+    expected[3:5] = [19982, 19964]
+    assert example["DOL2"] == expected
+
+
+def test_mirrored_portfolio_gives_mirrored_quantities(example: dict[str, list[int]]) -> None:
+    """Selling what was bought changes only the signs."""
+    mirrored = _estimate({"DDI4": 40000, "DDI5": -10000, "DOL2": -15000})
+    assert mirrored == {name: [-q for q in row] for name, row in example.items()}
+
+
+def test_portfolio_that_leaves_on_one_day_is_closed_at_once() -> None:
+    """Item (ii): no hedge when every position fits the day's limit."""
+    result = _estimate({"DOL2": 5000})
+    assert (result["DOL2"][:3], any(result["DOL1"])) == ([5000, 5000, 0], False)
+
+
+def test_long_and_short_that_offset_are_closed_together() -> None:
+    """Item (viii): both sides leave at the pace of the smaller limit."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=20, daily_limits=[10] * 4),
+        "B": Instrument(unit_exposure=1.0, days_to_maturity=30, daily_limits=[5] * 4),
+    }
+    result = estimate_open_quantities(
+        {"A": 20, "B": -20}, instruments=instruments, immunisation=[None] * 4
+    )
+    assert {name: row.tolist() for name, row in result.items()} == {
+        "A": [20, 15, 10, 5],
+        "B": [-20, -15, -10, -5],
+    }
+
+
+@pytest.mark.parametrize(
+    ("unit_exposure", "daily_limits"), [(0.0, [1, 1]), (float("nan"), [1, 1]), (1.0, [1])]
+)
+def test_bad_instrument_is_refused(*, unit_exposure: float, daily_limits: list[int]) -> None:
+    """A zero exposure or a short series would give quantities that mean nothing."""
+    instrument = Instrument(
+        unit_exposure=unit_exposure, days_to_maturity=9, daily_limits=daily_limits
+    )
+    with pytest.raises(ValueError, match="unit_exposure|daily series"):
+        estimate_open_quantities({"A": 1}, instruments={"A": instrument}, immunisation=[None] * 2)
