@@ -77,7 +77,8 @@ def find_worst_sum(
     )
     arr_order = np.argsort(arr_masters, axis=0, kind="stable")[:int_count]
     arr_added = np.take_along_axis(arr_masters, arr_order, axis=0).sum(axis=0)
-    int_worst = int(np.argmin(_drop_noise(arr_unlinked + arr_added, int_decimals=8)))
+    arr_total = arr_unlinked + arr_added
+    int_worst = int(np.lexsort((arr_total, _drop_noise(arr_total, int_decimals=8)))[0])
     return WorstSum(
         scenario=int_worst,
         unlinked=float(arr_unlinked[int_worst]),

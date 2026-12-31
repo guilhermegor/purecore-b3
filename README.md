@@ -30,7 +30,7 @@ nem chama sistema algum.
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **`core1` para operações não alocadas:** os mesmos futuros, sem compensar ganho com perda, com as
   contas máster. Não foi comparado com a B3, e o risco pode sair menor que o dela quando compra, venda ou contas
-  máster disputam o limite de liquidez diária.
+  máster disputam o limite de liquidez diária, ou em operações estruturadas, que não são modeladas.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem. As

@@ -1,6 +1,7 @@
 """Equation 7.35 on losses written by hand."""
 
 import numpy as np
+import pytest
 
 from purecore_b3._internal.closeout.unallocated import WorstSum, find_worst_sum
 
@@ -26,3 +27,10 @@ def test_no_master_account_leaves_the_other_trades() -> None:
         [np.array([-1.0, -2.0])], list_masters=[], int_count=2, int_scenarios=2
     )
     assert result == WorstSum(scenario=1, unlinked=-2.0, added=0.0, rows=())
+
+
+@pytest.mark.parametrize("losses", [(-0.019999995, -0.02), (-0.02, -0.019999995)])
+def test_rounded_tie_takes_the_larger_loss_in_any_order(losses: tuple[float, float]) -> None:
+    """Both round to -0.02, and only one is a full two cents."""
+    result = find_worst_sum([np.array(losses)], list_masters=[], int_count=2, int_scenarios=2)
+    assert result.unlinked == -0.02

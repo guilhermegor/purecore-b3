@@ -403,8 +403,11 @@ dia.
 Nenhuma divisão fixa é o pior caso, porque ele depende do caminho dos preços.
 
 **Como conferir:** `test_a_purchase_and_a_sale_each_take_the_whole_limit` e
-`test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py). Não foi
-comparado com a B3.
+`test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py), conferem só a leitura
+escolhida. Os valores de R$ 2.250.000,00 e R$ 2.700.000,00 e as porcentagens dos sorteios foram medidos à parte,
+e nenhum teste os confere. Para refazer os sorteios: `numpy.random.default_rng(14)`; em cada um,
+`integers(1, 5, size=2) * 1000` contratos (compra e venda) e depois `integers(-3, 4, size=(2, 7))`, a variação
+diária do preço em cada cenário; o encerramento começa em D+2. Nada foi comparado com a B3.
 
 ### No CORE1, o fator e o conjunto independentes valem por posição
 
@@ -443,7 +446,8 @@ retirar uma nunca aumenta o risco: a carteira inteira é sempre a pior, e só el
 ### O que o `core1` não recebe
 
 - **Operações estruturadas,** avaliadas por estrutura, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353): não há tipo para elas. Passar as
-  pernas como posições separadas não as compensa, então não dá margem menor.
+  pernas como posições separadas não compensa uma com a outra, mas o encerramento por estrutura não é
+  modelado, e **o risco pode sair menor que o da B3**.
 - **Quantidade líquida:** quem chama passa as operações, ou a soma de cada lado. Uma compra já compensada
   com uma venda dá margem menor, e o pacote não tem como perceber.
 - **Elegibilidade da conta máster,** [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352): depende do cadastro, e quem chama informa só as
