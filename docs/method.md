@@ -48,6 +48,12 @@ Para futuros esse prazo é 2:
 >
 > [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
 
+O ajuste de cada dia é pago no dia seguinte (`settle_next_day`):
+
+> "é liquidado em D+2"
+>
+> [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
+
 ### 1.2 O limite de liquidez diária divide o encerramento em dias
 
 A cada dia saem no máximo `daily_liquidity_limit` contratos, o quanto antes.
@@ -405,7 +411,9 @@ grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
 
 Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). Os tipos públicos estão em
 [`core0/assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/assets.py).
-Nenhum número foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+Só posições à vista em ETFs foram comparadas com o simulador da B3, em sete carteiras
+([Validação](validation.md#etfs-com-fator-independente)). Termo, empréstimo, dois ativos no mesmo fator e
+conjuntos não foram ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### 8.1 A projeção do que cada posição entrega e recebe
 
@@ -472,7 +480,8 @@ e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q �
 >
 > [Manual, seção 7.4.2.2, p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264)
 
-A ação já liquidada só traz dinheiro, e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
+A operação já liquidada (`settled=True`) não entra no encerramento: não traz ativo nem dinheiro, não cobre
+outra entrega e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
 a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
 `test_settled_stock_requires_no_margin`. Conferido com o simulador da B3 em dois
 ETFs: [Validação](validation.md#etfs-com-fator-independente).

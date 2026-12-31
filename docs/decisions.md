@@ -383,6 +383,39 @@ movimenta um valor diferente. As vendas do mesmo dia se somam ao preço médio, 
 de um dia de atraso, mostram um só lançamento, pelo preço do dia anterior à primeira falha,
 [Manual, seção 7.4.2.4, p. 289](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289). O pacote segue as figuras.
 
+### Cada termo vendido longo é provisionado sozinho
+
+**O documento:** mostra a provisão da diferença de "uma posição vendida a termo" quando negativa,
+[Manual, seção 7.4.2.4, p. 286](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=286). A compensação por preço médio é descrita para o que liquida na mesma data à vista e em
+posições de falha, [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306), e não para termos.
+
+**Leitura:** o ganho de um termo não paga o déficit de outro, mesmo com o mesmo vencimento. **Descartado:**
+compensar pelo preço médio, que reduz a margem sem texto que autorize. Com preços iguais, separar ou somar dá o
+mesmo número.
+
+**Como conferir:** `test_long_forward_sales_are_provisioned_one_by_one`, e o simulador da B3 com dois termos de
+preços diferentes ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### O limite diário da compra a termo é separado do limite da compra à vista
+
+**O documento:** o limite de liquidez diária é "para cada instrumento ou operação estruturada",
+[Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), e a cobertura do termo vendido pode ser feita "no mercado a termo", [Manual, seção 7.4.2.4, p. 285](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=285).
+
+**Leitura:** termo e à vista são instrumentos diferentes, e cada um tem o seu limite. O pacote usa o mesmo número,
+`Asset.daily_liquidity_limit`, para os dois, porque não há outro campo para o do termo. Os termos vendidos do
+mesmo ativo dividem o limite entre si. **Descartado:** um limite comum, que recusaria o caso em que à vista e
+termo somados passam do número.
+
+**Como conferir:** no simulador, um termo vendido longo junto de uma venda à vista que use o limite inteiro.
+
+### O fator de juros do termo não pode ser independente nem de um conjunto
+
+**Leitura:** o termo não tem como declarar como o seu fator de juros é medido. Se um futuro declara o mesmo fator
+como independente ou em um conjunto, o cálculo levanta `UncoveredPositionError`, como acontece entre dois futuros
+que discordam. **Descartado:** usar o nível do cenário para o termo e o envelope ou o conjunto para o futuro.
+
+**Como conferir:** `test_interest_factor_that_a_future_declares_raises`.
+
 ### O que o encerramento de ativos ainda recusa
 
 - ativo que não fecha até D+T, pelo limite diário ou por um horizonte curto
@@ -409,6 +442,9 @@ risco completo. **A conferir no simulador** ([#4](https://github.com/guilhermego
 [#13](https://github.com/guilhermegor/purecore-b3/issues/13)). Ela também não serve para entregar outra venda:
 para isso a venda tem que ser marcada como coberta. **Descartado:** usar a ação em custódia para cobrir
 vendas em silêncio, o que reduziria a margem sem que ninguém tivesse separado o ativo.
+
+A operação liquidada também não declara fator nem conjunto ao resto da carteira. O cenário do preço do ativo
+continua exigido.
 
 `settled` não tem valor padrão, e uma operação não liquidada sem preço ou sem dia levanta `ValueError`, para
 que nenhuma margem zero apareça por omissão.

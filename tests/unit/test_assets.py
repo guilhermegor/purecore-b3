@@ -48,6 +48,26 @@ def _accumulate(
     return np.cumsum(arr_flows[0]).round(4).tolist()
 
 
+def _margin_with_resource(*movements: Movement, prices: NDArray[np.float64]) -> float:
+    """Return the aggregate loss when the liquidity resource covers everything.
+
+    Parameters
+    ----------
+    *movements : Movement
+        The positions.
+    prices : NDArray[np.float64]
+        Price path.
+
+    Returns
+    -------
+    float
+        Reais, zero or positive.
+    """
+    arr_flows = close_asset(movements, prices=prices, lag=2, daily_limit=1)
+    cls_losses = measure_losses([arr_flows], eligible=[arr_flows], limit=1e12)
+    return round(-(cls_losses.permanent + cls_losses.transitory).item(), 4)
+
+
 def test_portfolio_of_the_manual_on_one_asset() -> None:
     """Figures 7.73, 7.74 and 7.82: +232,960, then -48,380, then -13,080 from D+4."""
     list_flows = _accumulate(
@@ -202,26 +222,6 @@ def test_long_forward_sale_provisions_only_a_deficit(
 
 BOVA11 = np.array([[164.69] + [135.0458] * 10])
 RISING = np.array([[164.69] + [180.0] * 10])
-
-
-def _margin_with_resource(*movements: Movement, prices: NDArray[np.float64]) -> float:
-    """Return the aggregate loss when the liquidity resource covers everything.
-
-    Parameters
-    ----------
-    *movements : Movement
-        The positions.
-    prices : NDArray[np.float64]
-        Price path.
-
-    Returns
-    -------
-    float
-        Reais, zero or positive.
-    """
-    arr_flows = close_asset(movements, prices=prices, lag=2, daily_limit=1)
-    cls_losses = measure_losses([arr_flows], eligible=[arr_flows], limit=1e12)
-    return round(-(cls_losses.permanent + cls_losses.transitory).item(), 4)
 
 
 @pytest.mark.parametrize(
