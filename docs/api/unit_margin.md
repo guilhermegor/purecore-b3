@@ -8,9 +8,9 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Comparadas com o simulador da B3, em 100 unidades e sem recurso de liquidez: a compra de ação liquidada
-    e a não liquidada, a opção comprada (15 opções, o simulador pede 0) e a vendida (16 opções, o simulador
-    pede o `short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
+    Comparadas com o simulador da B3, em 100 unidades: a compra de ação liquidada e a não liquidada, com
+    recurso de liquidez e sem ele, e, sem recurso, a opção comprada (15 opções, o simulador pede 0) e a vendida
+    (16 opções, o simulador pede `−100 × short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
     a resposta, o que não prova que um prêmio por pagar nunca é chamado. Futuros, ação emprestada, a perda no
     pior cenário e o deságio **não** foram comparados ([Validação](../validation.md#opcao-comprada),
     [#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
