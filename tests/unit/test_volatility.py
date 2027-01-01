@@ -348,6 +348,12 @@ def test_a_tie_names_its_scenario() -> None:
         )
 
 
+def test_a_delta_that_overflows_raises() -> None:
+    """``exp(-c T)`` is infinite and ``N(d1)`` is zero, so no error can be compared."""
+    with pytest.raises(UncoveredPositionError, match="scenario 0: the delta"):
+        _read(1e9, rate=-1e4, carry=-1e4)
+
+
 def test_a_bad_volatility_names_its_scenario() -> None:
     """One missing number among all the surfaces."""
     arr_values = np.full((5, 3, 9), 0.2)
@@ -396,3 +402,17 @@ def test_deltas_in_percent_raise() -> None:
 def test_delta_terms_of_several_scenarios_can_be_hashed() -> None:
     """The class holds arrays, so it compares by identity."""
     assert hash(_terms(5600.0, spot=np.array([5400.0, 5800.0])))
+
+
+def test_zero_exercise_rate_is_read_as_the_minimum_strike() -> None:
+    """``di_delta_terms`` gives a strike of zero, which p. 38 replaces by ``1e-7``."""
+    assert _read(0.0) == _read(1e-7)
+
+
+@pytest.mark.parametrize("axis", ["deltas", "business_days"])
+def test_masked_axis_raises(axis: str) -> None:
+    """A missing vertex is not skipped."""
+    arr_axis = np.ma.masked_array(getattr(_CLS_DOLLAR, axis), mask=False)
+    arr_axis[1] = np.ma.masked
+    with pytest.raises(ValueError, match="vertices"):
+        _read(surface=replace(_CLS_DOLLAR, **{axis: arr_axis}))

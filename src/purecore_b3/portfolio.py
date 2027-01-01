@@ -37,6 +37,44 @@ from purecore_b3._internal.validation import (
 )
 
 
+@dataclass(frozen=True)
+class AccrualStarted(metaclass=TypeChecker):
+    """A swap future of risk formula ``13`` or ``18`` already accruing, B3's ``T0 < 0``."""
+
+
+_FLOAT_LOWEST_FACTOR = 0.5
+
+
+@dataclass(frozen=True, kw_only=True)
+class AccrualPending(metaclass=TypeChecker):
+    """A swap future of risk formula ``18`` not yet accruing, B3's ``T0 >= 0``.
+
+    Attributes
+    ----------
+    auction_factor : Decimal
+        B3's ``c_start``: the coupon traded at the auction, as the factor for the term from the
+        start of accrual to maturity, such as ``1.05``. At ``0.5`` or below it is
+        refused as a rate.
+    sessions_to_start : int
+        B3 trading sessions until accrual starts, counted like the days of the scenarios. It is
+        not ``T0``, which counts business days.
+    """
+
+    auction_factor: Decimal
+    sessions_to_start: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a factor that is not positive."""
+        validate_fields(self)
+        store_fields(self, dict_values={"sessions_to_start": int(self.sessions_to_start)})
+        require(
+            self.auction_factor.is_finite()
+            and _FLOAT_LOWEST_FACTOR < float(self.auction_factor) < inf,
+            message="auction_factor must be a factor, such as 1.05, and not a rate",
+        )
+        require(self.sessions_to_start >= 0, message="sessions_to_start cannot be negative")
+
+
 @type_checker
 def _copy_day(int_day: int | None) -> int | None:
     """Return an optional day as a plain integer.
@@ -109,6 +147,9 @@ class Future(metaclass=TypeChecker):
         Label of the independent set of factors the contract belongs to, the same for the
         contracts of one set: the eleventh field of ``MP`` where the tenth is ``2``. B3's layout
         does not describe these two fields. ``None`` states there is none; it has no default.
+    start : AccrualStarted | AccrualPending | None
+        Only for risk formulas ``13`` and ``18``: whether accrual has started. ``None`` says
+        nothing, and those formulas are then not covered.
     """
 
     symbol: str
@@ -126,6 +167,7 @@ class Future(metaclass=TypeChecker):
     independent_set: str | None
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
+    start: AccrualStarted | AccrualPending | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""

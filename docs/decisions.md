@@ -247,8 +247,8 @@ diferentes também não são detectados: nada no contrato diz que são da mesma 
 | 20 | `3` `H_BRL`, `7` `v`, `8` `H_M1` |
 | 22 | `0` `S`, `1` `i`, `2` `c`, `7` `v` |
 
-**Sem evidência:** o arquivo não tem grupo nas fórmulas 4, 12 e 21. O pacote usa o mesmo número que o
-termo tem nas outras: ouro `0` e `1`, forward com spread `7` e `5`, e a 21 como a 22.
+**Sem evidência:** o arquivo não tem grupo nas fórmulas 12 e 21. O pacote usa o mesmo número que o
+termo tem nas outras: forward com spread `7` e `5`, e a 21 como a 22.
 
 ### Na fórmula 15, `v` é o fator de carrego e `s` é o índice à vista
 
@@ -267,7 +267,7 @@ Um termo zero ou negativo pode dar uma margem zero ou de sinal errado, sem aviso
 | Termo | Regra |
 |-------|-------|
 | `1`, `2`, `3`, `5`, `6`, `8` | sempre positivo |
-| `0` | positivo nas fórmulas 1 a 5, 7, 8, 9, 17, 21 e 22 |
+| `0` | positivo nas fórmulas 1, 2, 3, 5, 7, 8, 9, 17, 21 e 22 |
 | `7` | positivo nas fórmulas 12, 15 e 21; na 22 não pode ser negativo, e zero vira o valor mínimo |
 | `9` e `10` (índices) | não negativo hoje e positivo de D+1 em diante |
 
@@ -282,15 +282,109 @@ os 49 fatores que o `MP` usa nelas (o dólar na 1, índices e ações na 8) têm
 **Como conferir:** `test_level_that_would_hide_an_error_raises`, em
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
 
-### As fórmulas 13, 18 e 19 não são calculadas
+### O fator de um dia das fórmulas 23 e 24 é o qualificador `-1`
 
-Elas pedem dados que `Future` não tem, e por isso levantam `UncoveredPositionError`.
+**O documento:** o ajuste usa `(1 + i_ov)`, "Taxa de juros de 1 dia [overnight]", [Fórmulas 1.22, seção 2.2 i e j, p. 7-8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7).
+O arquivo [`MP` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip) não dá
+qualificador a essa taxa: os grupos têm só o `1` (`ESTR`, `SFR` ou `FTIE`), o `3` e o `8`.
 
-| Fórmula | O que falta |
-|---------|-------------|
-| 13 (SCC), [Fórmulas, seção 2.2 k, p. 8](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8) | o prazo até a data de início de valorização (`T0`), o cupom `c_start` negociado no leilão e o cupom para o prazo de `T0` |
-| 18 (SCS), [Fórmulas, seção 2.2 m, p. 9-10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=9) | o mesmo que a 13, e o spread para o prazo de `T0` |
-| 19 (termo de metais), [Fórmulas, seção 2.2 u, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | o preço negociado `S_start` e a fórmula de apreçamento do termo |
+**Escolha do pacote:** o contrato nomeia o cenário dela em `risk_factors[-1]`. O número é negativo para não
+colidir com um da B3. O valor é um **fator**, como as outras taxas do pacote.
+
+**Que fator passar (leitura, medida):** o que cobre os **dias corridos desde a sessão anterior**,
+`1 + r × dias / 360`, com `r` o primeiro vértice da curva no dia. Depois de 23/12/2026 o D+1 é 28/12, e
+são 5 dias. Passando o fator de um dia só, a margem de 23 e 24 saiu até 10% **menor** que a da B3, sem
+aviso. Veja [Validação](validation.md#formulas-9-11-15-16-18-20-22-23-e-24-um-contrato-de-cada).
+
+**Trava:** o fator tem que ficar entre 0,99 e 1,01. Sem ela, uma taxa (`0,0244`) ou um fator anual
+(`1,0244`) mudariam a margem sem aviso. Os limites são escolha do pacote.
+
+**Descartado:** ler o primeiro vértice da curva do qualificador `1`, porque o pacote não recebe curvas, e sim
+o fator de cada prazo. E levantar `UncoveredPositionError`, porque o documento define a fórmula por inteiro.
+
+**Como conferir:** `test_overnight_that_is_not_a_factor_of_one_day_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+### As taxas de câmbio das fórmulas 23 e 24 vêm dos qualificadores `3` e `8`
+
+**O documento:** `H1` são reais por dólar, `H2` dólares por moeda do contrato e `H3` moeda do contrato por
+dólar.
+
+**Leitura:** a 23 multiplica os fatores `3` e `8`, e a 24 divide o `3` pelo `8`. Na 23 a ordem não importa:
+no grupo do `SOFR` o `3` é o fator `NOSHOX1X`, que vale 1, e o `8` é o `DOLAR`; no do `ESTR` o `3` é o
+`DOLAR` e o `8` o `DOL_E`. Na 24 o `3` é o `DOLAR` (5,6478) e o `8` o `DOL_M` (19,8965 pesos por dólar).
+
+### O contrato diz se o swap já começou a valorizar
+
+**O documento:** as fórmulas 13 e 18 têm um ramo para `T0 < 0` (já começou) e outro para `T0 >= 0` (ainda
+não), [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) e [Fórmulas 1.22, seção 2.2 n, p. 10-11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10).
+
+**Escolha do pacote:** `Future.start` diz o ramo: `AccrualStarted()` ou `AccrualPending(...)`. Sem ele, o
+valor é `None` e a fórmula levanta `UncoveredPositionError`. **Descartado:** um ramo por omissão, que daria
+uma margem errada sem aviso.
+
+**Como se conta `T0`:** o documento o conta em "dias de saque", dias úteis da taxa, **inclusive os dias sem
+pregão**. O dia `t` dos cenários é o `t`-ésimo **pregão** da B3. Os dois não se subtraem: o pacote nunca tira
+`t` de um prazo. Por isso `T0` não é um campo. Os cenários trazem, para cada dia, o fator para o prazo até o
+início (`risk_factors[-2]` e `[-3]`), calculado por quem chama, e `AccrualPending.sessions_to_start` conta em
+**pregões** quanto falta para o início.
+
+**Início dentro dos dias dos cenários:** se `sessions_to_start` é menor que esse número de dias, o contrato
+muda de ramo no meio do encerramento, e nenhuma fórmula cobre o dia da troca. Levanta
+`UncoveredPositionError`.
+
+**Como conferir:** os testes `test_swap_*` e `test_accrual_that_starts_inside_the_scenarios_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py).
+
+### O "primeiro dia do encerramento" da fórmula 18 é D+1
+
+**O documento:** com `T0 >= 0`, a 18 paga o valor inteiro "se Data-Atual = Primeiro dia do encerramento", e a
+variação do valor nos outros dias, [Fórmulas 1.22, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10).
+
+**Leitura:** o primeiro dia é D+1, o primeiro que tem fluxo no pacote. O valor de D+0 não é subtraído.
+
+### A fórmula 13 multiplica o índice mais uma vez
+
+**O documento:** com `T0 < 0`, o ajuste da 13 é a diferença entre parênteses **vezes `S_t / S_t−1`**, além do
+`S_t / S_t−1` que já corrige o dia anterior, [Fórmulas 1.22, seção 2.2 l, p. 8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8). A 18, ao lado, não tem o segundo.
+
+**Escolha:** calcular como está impresso. **Não se sabe** se é um erro do documento, e nenhum contrato usa a
+13 em 23/12/2026 para conferir.
+
+### Os qualificadores das fórmulas 13 e 18
+
+**O documento:** dá os termos, e não os números.
+
+**Escolha:** os da 18 vêm do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip):
+`0` cupom, `3` câmbio, `5` spread, `9` índice DI e `10` índice do spread. A 13 não tem grupo no arquivo: usa
+`0`, `3` e `9` (**inferidos**). Os fatores para o prazo até o início, `c_t0` e `s_t0`, não têm número da B3:
+o pacote usa `-2` e `-3`, negativos para não colidir.
+
+### O `auction_factor` até 0,5 é recusado
+
+**O documento:** pede o cupom do leilão como fator, e não dá limites.
+
+**Escolha:** recusar um fator até `0.5` com `ValueError`. **Leitura do pacote.**
+
+**Por quê:** uma taxa passada no lugar (`0.05` no lugar de `1.05`) faz `1 / c_start` valer 20 e muda a
+margem sem aviso. Um fator de 0,5 pediria um cupom vezes prazo de -50%.
+
+**Descartado:** um teto, porque um prazo longo leva o fator bem acima de 1. Um valor em percentual, como
+`5`, continua aceito.
+
+**Como conferir:** `test_auction_factor_that_is_not_a_factor_raises`.
+
+### O que fica sem cálculo entre as fórmulas 13, 14, 18 e 19
+
+Acompanhado em [#39](https://github.com/guilhermegor/purecore-b3/issues/39).
+
+| Fórmula | O que impede |
+|---------|--------------|
+| 13 com `T0 >= 0` | o documento dá só o **valor** do dia `t`, sem separar o primeiro dia dos outros como faz na 18, [Fórmulas 1.22, seção 2.2 l, p. 8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8). Pagar o valor todo dia somaria várias vezes o mesmo dinheiro |
+| 14 (índice S&P) | nenhuma fórmula na versão 1.22, [Fórmulas 1.22, seção 2.2, p. 4-15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4) |
+| 19 (termo de metais) | o documento dá o **valor** `P_M`, e não o fluxo de cada dia, [Fórmulas 1.22, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14). Nem ele nem o Manual dizem como o encerramento o transforma em fluxo |
+
+**Descartado:** supor para a 13 a mesma regra da 18. É provável, e nenhum documento diz.
 
 ### As fórmulas 2, 3, 5 e 7 são calculadas apesar da diferença de preço
 
@@ -315,7 +409,18 @@ A diferença de preço continua sem causa conhecida, e não muda essa conta.
 **Resultado:** 1, 2, 3, 5 a 12, 15 a 17 e 20 a 22 não mudaram. A fórmula 4 (ouro) saiu, na parte de
 risco e na de apreçamento.
 
-**Escolha:** manter a 4. Ela segue **só a versão 1.19**.
+**Escolha:** retirar a 4. Um contrato com ela levanta `UncoveredPositionError`.
+
+**Por quê:** a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), a atual, não a define, e os arquivos `MP` de 18, 21, 22 e 23
+de dezembro de 2026 não têm contrato com ela. Os futuros de ouro usam a fórmula 11. Nenhuma versão do
+pacote tinha sido publicada, então ninguém depende dela. A conferência, com os números, está no
+[#27](https://github.com/guilhermegor/purecore-b3/issues/27#issuecomment-8148586527).
+
+**Descartado:** manter a fórmula da 1.19, que calcularia um contrato que a B3 não mapeia mais.
+
+**Como conferir:** `test_formula_without_coverage_raises`, em
+[`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py),
+e a coluna da fórmula do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip).
 
 ### Só dinheiro em reais conta como garantia
 
@@ -775,6 +880,42 @@ lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valo
 **Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
 segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
 
+### O total não compensa posições e usa o prazo de 2 dias
+
+**Para que serve:** uma referência para conferir uma chamada de margem, só como teste de sanidade. **Não é um
+teto nem um piso.** Posições que se compensam fazem a soma ficar acima da margem da carteira. Uma posição acima
+do limite de liquidez diária encerra em mais dias, e a B3 pede mais que a soma; o adicional de concentração
+também fica de fora. Os dois lados foram medidos no simulador, em [Validação](validation.md#margem-teorica-bruta).
+
+**Prazo padrão:** `holding_day=2`, em dias úteis, é escolha do pacote (dono, 27/12/2026), não regra da B3.
+Um prazo maior muda o número. Cada posição pode informar o seu, porque um ativo emprestado pode precisar de
+um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta `ValueError`.
+
+**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada. Assim uma opção comprada
+conta com a margem requerida, que é 0, e a perda dela, que o arquivo não traz, nunca entra como zero em uma
+soma de perdas, porque o pacote não soma perdas.
+
+**Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro; o total cobre só as
+linhas listadas. Quem usa decide o que fazer com um contrato que a B3 não cobre. Foi descartado levantar erro,
+que jogaria fora o total das outras posições. Um erro das regras continua levantando erro.
+
+**Entradas que se contradizem:** um instrumento com margem de `long` ou `short` e também de ação levanta
+`ValueError`. Duas posições iguais são dois lotes, e somam.
+
+**Limite:** uma margem negativa de futuro tirada direto do `MT` é recusada. Uma margem de ação tirada direto
+do arquivo é positiva e **não tem como ser distinguida**: use sempre `calculate_required_margin`.
+
+### Um preço médio por data de liquidação
+
+**O documento:** dá um preço médio à soma das compras em cada data de liquidação, [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306).
+
+**Escolha:** a chave continua sendo instrumento, `holding` e prazo, sem data. O chamador passa o preço médio
+de uma data, e para outra data faz outro cálculo e soma os totais. **Leitura:** a página diz "preço médio",
+e a ponderação pela quantidade é o sentido usual, não uma fórmula impressa ali.
+
+**Efeito de separar as datas:** cada data tem o seu piso em zero, então uma compra barata de uma data não
+reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta com um preço médio só.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
@@ -784,8 +925,9 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 
 | Motivo | Por que não é calculado |
 |--------|-------------------------|
-| fórmula de risco 13, 18 ou 19 | pede dados que o contrato não tem |
-| fórmula de risco 14, 23 ou 24, ou outra fora da lista de futuros | a versão 1.19 do documento não a define como futuro; a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) define a 23 e a 24, ainda não implementadas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não lista mais a 4, que o pacote calcula pela 1.19 |
+| fórmula de risco 13 ou 18 sem `Future.start`, 13 ainda sem valorizar, ou 19 | veja [o que fica sem cálculo](#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| fórmula de risco 4 (ouro) | a versão 1.19 a define, e a 1.22 a retirou |
+| fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
@@ -1069,9 +1211,10 @@ vencimento, embora a
 [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf)
 (itens 18 e 19) não dê transição para o `SCS`.
 
-**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. O `SCS` ainda não é
-calculado. No `DDI` e no `DOL`, informe `liquidity_transition_day` no 1º vencimento dentro da transição: sem
-o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
+**Consequência:** `DOLF27` e `WDOF27` são iguais ao `MT` do dia 2. No `DDI`, no `DOL` e no `SCS`, informe
+`liquidity_transition_day` no 1º vencimento dentro da transição: sem o limite novo, o encerramento que
+chega a esse dia é recusado. Para o `SCS`, use a do `DDI`, 2 sessões antes do vencimento: é leitura
+nossa, medida em 28/12/2026. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
 
 **Como conferir:** a tabela em [Validação](validation.md).
 
@@ -1195,7 +1338,7 @@ As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os tes
 | [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) | para o ativo doado com antecipação em D+2, o texto espera a liquidação em D+3 (ações) e D+2 (ETF); a [p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291) e as figuras 7.52a e 7.52b dizem D+N+3, ou seja, D+5 e D+4 | **Leitura:** segue a p. 291, que as figuras repetem. **Descartado:** o D+3 (D+2) da p. 307, que conta com o ativo dois dias antes e pode reduzir a margem. Conferir: `test_lent_asset_returns_when_it_can_be_recalled` |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista a fórmula 14, que nem a 1.19 nem a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf) definem. A 23 e a 24 só estão na 1.22. Mudar as outras para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` na 14 |
 
 ## Curvas por vértice
 
@@ -1363,3 +1506,24 @@ da tabela.
 `TS`, para cima e para baixo, como num arredondamento.
 
 **O que isto muda no pacote:** nada. Ele calcula com os cenários que recebe.
+
+## Posições colateralizadas pelo participante (`core2`)
+
+O Manual, seção 7.9, não tem exemplo numérico. A conferência é contra a própria equação 7.37, somando todos os
+subconjuntos. Nenhum número foi comparado com a B3.
+
+| Escolha | Por quê | Descartado | Como conferir |
+|---------|---------|------------|---------------|
+| `N` é argumento obrigatório, 2 ou mais | é parâmetro da B3, que pode mudar por participante (7.9.2) | usar 2 como padrão | perguntar o `N` à B3 |
+| com recurso de liquidez, o símbolo de toda operação a liquidar tem de estar em `eligible` | a equação 7.36 aplica o `VRL` à soma de todas as perdas transitórias, e a 7.6.5.1 só o dá a posições elegíveis; nenhuma página diz como juntar as duas | aplicar o `VRL` a posição não elegível, ou repartir o recurso | um cálculo da B3 com uma posição não elegível |
+| conjunto independente de fatores levanta erro | o conjunto tem o seu próprio pior cenário, e a equação 7.36 precisa da perda de cada comitente em cada cenário | somar o pior do conjunto em todo cenário | um cálculo da B3 com um conjunto |
+| fator independente usa a exposição de cada comitente, não a dos N somados | a estratégia é definida por carteira (7.9.1) | fixar o envelope pela exposição somada | um cálculo da B3 com um ETF independente em dois comitentes |
+| o limite de liquidez diária vale para cada comitente | a mesma razão | dividir o limite entre os N | um cálculo da B3 com volume acima do limite |
+| a subcarteira sem D+1 é a do participante inteiro | a equação 7.43 compara a perda do participante nos dois conjuntos | escolher o pior conjunto de cada comitente | comparar com a B3 uma carteira com D+1 |
+| empate entre cenários vale a primeira linha | o valor é o mesmo | nenhum | não muda o risco |
+
+Fora do cálculo: a definição do `N` (7.9.2), o valor das garantias que não são dinheiro em reais (7.9.3) e o
+saldo operacional intradiário. A equação citada como (7.33) na p. 357 é, pelo texto, a 7.37.
+
+**Desempenho:** a escolha dos N é feita cenário a cenário em Python. Com muitos comitentes, levar essa conta
+para `_internal/closeout/` em `numpy`.

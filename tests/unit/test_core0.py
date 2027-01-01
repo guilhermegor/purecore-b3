@@ -870,8 +870,8 @@ _MULTIPLYING = {(1, 0), (1, 1), (8, 0), (8, 1), (10, 7)}
     "tuple_case",
     [
         (int_formula, int_qualifier)
-        for int_formula in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 20, 21, 22)
-        for int_qualifier in (0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
+        for int_formula in (1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 20, 21, 22, 23, 24)
+        for int_qualifier in (-1, 0, 1, 2, 3, 5, 6, 7, 8, 9, 10)
         if (int_formula, int_qualifier) not in _MULTIPLYING
     ],
     ids=str,

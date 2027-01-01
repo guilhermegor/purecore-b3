@@ -9,6 +9,8 @@ from importlib.metadata import PackageNotFoundError, version
 from purecore_b3.curves import convert_rates, interpolate_curve
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
 from purecore_b3.portfolio import (
+    AccrualPending,
+    AccrualStarted,
     CollateralBalance,
     Future,
     LiquidityResource,
@@ -18,6 +20,12 @@ from purecore_b3.portfolio import (
     Position,
     RiskResult,
     Scenarios,
+)
+from purecore_b3.theoretical_margin import (
+    GrossTheoreticalMargin,
+    MarginLine,
+    MarginPosition,
+    calculate_theoretical_margin,
 )
 from purecore_b3.unit_margin import (
     Holding,
@@ -40,16 +48,22 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "AccrualPending",
+    "AccrualStarted",
     "calculate_haircut",
     "calculate_required_margin",
+    "calculate_theoretical_margin",
     "calculate_worst_scenario_loss",
     "CollateralBalance",
     "convert_rates",
     "Future",
+    "GrossTheoreticalMargin",
     "Holding",
     "InstrumentClass",
     "interpolate_curve",
     "LiquidityResource",
+    "MarginLine",
+    "MarginPosition",
     "Market",
     "MaximumMargin",
     "Measure",
