@@ -133,6 +133,30 @@ def test_contracts_offset_each_other() -> None:
     assert _risk(OtcPosition(_FORWARD, 1), OtcPosition(cls_other, -1)) == Decimal("0.00")
 
 
+def test_contract_near_maturity_is_also_left_out() -> None:
+    """Without the near one, nothing offsets the other, and that portfolio is the worse."""
+    cls_near = replace(_FORWARD, near_maturity_days=100)
+    cls_other = replace(_FORWARD, symbol="NDF2")
+    cls_result = calculate_risk(
+        [],
+        scenarios=_SCENARIOS,
+        otc_positions=[OtcPosition(cls_near, 1), OtcPosition(cls_other, -1)],
+    )
+    assert (cls_result.risk, cls_result.left_out) == (Decimal("1000.00"), ("NDF1",))
+
+
+def test_metal_forward_takes_the_helper_rate() -> None:
+    """Formula 151: twice the exchange rate, twice the loss."""
+    cls_metal = replace(
+        _FORWARD, formula_id=151, helper_factor="two", carry_factor=None, notional=Decimal(100)
+    )
+    cls_scenarios = Scenarios({**_SCENARIOS.levels, "two": np.full((2, 4), 2.0)})
+    cls_result = calculate_risk(
+        [], scenarios=cls_scenarios, otc_positions=[OtcPosition(cls_metal, 1)]
+    )
+    assert cls_result.risk == Decimal("200.00")
+
+
 def test_balance_takes_the_contract() -> None:
     """The collateral pays what the contract loses."""
     cls_balance = calculate_balance(
