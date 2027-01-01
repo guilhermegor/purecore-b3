@@ -14,6 +14,8 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `core0.OptimisedCloseout`, `core0.Structured`, `core0.Rolling` | parâmetros da estimativa | [`core0`](core0.md) |
 | `core0.RiskEstimate` | o resultado da estimativa | [`core0`](core0.md) |
 | `core0.calculate_balance` | calcula o saldo de garantias e a chamada de margem | [`core0`](core0.md) |
+| `core1.calculate_risk` | calcula o risco das operações não alocadas | [`core1`](core1.md) |
+| `core1.UnallocatedRisk` | resultado desse cálculo | [`core1`](core1.md) |
 | `core2.calculate_risk` | calcula o risco das posições colateralizadas pelo participante | [`core2`](core2.md) |
 | `calendar.count_closeout_terms` | conta os prazos até um vencimento | [Calendário](calendar.md) |
 | `calendar.CloseoutTerms` | os prazos de cada dia | [Calendário](calendar.md) |

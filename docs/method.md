@@ -27,7 +27,7 @@ O Manual define exatamente três, em [Manual, seção 7.2, p. 250](https://www.b
 | Módulo | O que calcula | Regra própria | Fonte | Estado |
 |--------|---------------|---------------|-------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | [Manual, seção 7.7, p. 344](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344) | futuros listados |
-| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352) | [adiado](https://github.com/guilhermegor/purecore-b3/issues/14) |
+| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352) | futuros listados |
 | `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | [Manual, seção 7.9, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355) | posições à vista |
 
 ## 1. Estratégia de encerramento
@@ -653,6 +653,56 @@ O risco do participante é calculado com todas as posições e sem as de D+1, e 
 
 O pacote não tem função para o saldo: com dinheiro em reais, é essa subtração. Outros ativos em garantia
 exigem o valor de crédito mínimo, que não é calculado.
+
+## 10. CORE1: operações não alocadas
+
+Código: [`core1`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core1/risk.py).
+O Manual não traz exemplo numérico desta seção, e nenhum número foi comparado com o simulador da B3.
+Só futuros são cobertos: uma posição em ativo levanta `UncoveredPositionError`.
+
+### 10.1 Ganho não compensa perda
+
+> "O algoritmo de mensuração do risco das operações não alocadas baseia-se na hipótese de não compensação entre
+> posições ganhadoras e perdedoras, uma vez que não se pode afirmar a priori se serão alocadas para um
+> mesmo comitente ou para comitentes distintos."
+>
+> [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352), continua na p. 353
+
+### 10.2 Cada posição é encerrada sozinha
+
+> "No módulo CORE1, cada posição decorrente de uma operação não alocada, à exceção das posições
+> elegíveis ao recurso de liquidez e das posições oriundas de operações estruturadas, tem sua estratégia de
+> encerramento avaliada individualmente."
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353)
+
+> "Para cada instrumento j , uma posição comprada de tamanho Qj Compras , com Qj Compras ≥ 0 dada pela
+> soma das quantidades do instrumento nas operações de compra não alocadas e não pertencentes
+> ao subconjunto B"
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353), e o mesmo para as vendas
+
+As posições são, para cada instrumento, uma comprada com a soma das compras e uma vendida com a soma das
+vendas. A perda de cada uma é o pior fluxo acumulado, nunca positivo, equações 7.28 e 7.29, e a do
+conjunto é a soma das perdas no mesmo cenário, equação 7.34, [Manual, seção 7.8, p. 354](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=354).
+
+Um futuro não está entre as posições elegíveis ao recurso de liquidez, que são compras à vista e a termo
+de renda variável e posições doadoras de empréstimo, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353). Por isso `core1` não recebe
+recurso.
+
+### 10.3 Contas máster
+
+> "O risco das posições não alocadas sob responsabilidade do participante de negociação pleno ou
+> participante de liquidação P é dado pela maior soma, em valor absoluto, de (i) risco das operações não
+> alocadas e não indicadas para conta máster elegível (ou seja, risco das operações pertencentes ao conjunto
+> Anm ) e (ii) Ni maior(es) risco(s) de contas másteres elegíveis, sendo (i) e (ii) avaliados sob o mesmo
+> cenário de risco"
+>
+> [Manual, seção 7.8, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355), equação 7.35
+
+A soma está em [`unallocated.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/unallocated.py).
+
+`Ni` "deve ser maior ou igual a 2", [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352). O risco é calculado sem garantias.
 
 ## Margem por unidade e deságio
 
