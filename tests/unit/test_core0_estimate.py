@@ -287,3 +287,9 @@ def test_an_overflow_of_the_estimate_under_strict_settings_is_the_documented_err
     cls_scenarios = Scenarios({"corn": np.array([[0, 1e308, 1e308, 1e308, 1e308]])})
     with np.errstate(all="raise"), pytest.raises(ValueError, match="too large to add up"):
         estimate_risk([Position(cls_future, 10)], scenarios=cls_scenarios, closeout=cls_plan)
+
+
+def test_wrong_day_of_the_immunisation_is_refused_at_construction() -> None:
+    """Every day is checked, not only the one the type checker samples."""
+    with pytest.raises(TypeError, match="Immunisation"):
+        replace(PLAN, immunisation=[None] * 30 + [5])
