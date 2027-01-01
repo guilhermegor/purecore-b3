@@ -147,6 +147,7 @@ print(result.margin_call)
 | `Forward` | `asset`, `quantity`, `price`, `maturity`, `covered`, `interest_factor` (venda sem cobertura depois de D+T) |
 | `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral`, `payments` (proventos do ativo tomado) |
 | `CorporatePayment` | `amount` (reais por unidade devidos pelo tomador), `days_to_payment` (`1` é D+1) |
+| `Repurchase` | do devedor que falhou: `asset`, `quantity` (positiva), `debtor_price`, `creditor_price` (preços médios da ordem de recompra), `settlement_day` (liquidação da reversão, `1` é D+1) |
 
 Os prazos são dias úteis contados de hoje: D+1 é `1`. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
 ETFs de fator independente foram
@@ -156,7 +157,7 @@ ETFs de fator independente foram
 |-------------|----------------|
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
-| posição de recompra do devedor | não há como informar |
+| recompra de um ativo de fator independente, ou de renda fixa | levanta erro, ou não há como informar |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |

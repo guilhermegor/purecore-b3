@@ -55,7 +55,7 @@ O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk`
 margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
 
 No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, ações e cotas de ETF de renda fixa, renda fixa,
-compromissadas, recompra e balcão ainda não são cobertos (a margem por unidade, acima,
+compromissadas e balcão ainda não são cobertos (a margem por unidade, acima,
 é à parte), e o resultado só foi
 comparado com a B3 em parte:
 

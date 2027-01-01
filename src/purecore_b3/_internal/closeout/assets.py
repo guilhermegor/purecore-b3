@@ -662,3 +662,32 @@ def measure_forward_shortfall(
     arr_flows = np.zeros_like(prices[:, 1:])
     arr_flows[:, -1] = quantity * np.minimum(price - prices[:, _INT_FIRST_DAY] * factor, 0.0)
     return arr_flows
+
+
+@type_checker
+def measure_repurchases(
+    repurchases: Sequence[tuple[int, int, float, float]], *, prices: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """Return what the defaulting debtor pays when repurchases are reversed, equation 3.4.
+
+    ``Q x max(P - P_debtor, P_creditor - P_debtor, 0)``, with ``P`` the closing price of the day
+    before the reversal settles, as in figures 7.37a and 7.37b.
+
+    Parameters
+    ----------
+    repurchases : Sequence[tuple[int, int, float, float]]
+        Day the reversal settles from D+1 as ``1``, units not delivered, and the average prices
+        of the debtor and of the creditor on the repurchase order.
+    prices : NDArray[np.float64]
+        Price of the asset: a row per scenario, and a column per day from today to ``T``.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais: a row per scenario, and a column per day from D+1.
+    """
+    arr_flows = np.zeros_like(prices[:, 1:])
+    for int_day, int_quantity, float_debtor, float_creditor in repurchases:
+        arr_higher = np.maximum(prices[:, int_day - 1], float_creditor)
+        arr_flows[:, int_day - 1] -= int_quantity * np.maximum(arr_higher - float_debtor, 0.0)
+    return arr_flows
