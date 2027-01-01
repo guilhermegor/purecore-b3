@@ -1050,11 +1050,12 @@ def _leave_limit(int_limit: int, *, sold: NDArray[np.int64] | None) -> int | NDA
     Returns
     -------
     int | NDArray[np.int64]
-        The limit, or what is left of it on each day.
+        The limit, or what is left of it on each day. A limit is cut to twice the largest
+        quantity, which fits ``int64`` and still leaves more than any position trades.
     """
     if sold is None:
         return int_limit
-    return min(int_limit, _INT_LARGEST_QUANTITY) - sold
+    return min(int_limit, 2 * _INT_LARGEST_QUANTITY) - sold
 
 
 @type_checker

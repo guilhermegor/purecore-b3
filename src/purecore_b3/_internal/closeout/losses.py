@@ -134,12 +134,13 @@ def cap_illiquid(
     with np.errstate(over="ignore"):
         arr_liquid = np.sum([np.zeros(scenarios), *list_liquid], axis=0)
         arr_illiquid = np.sum([np.zeros(scenarios), *list_illiquid], axis=0)
+        arr_used = np.minimum(arr_illiquid, limit)
+        arr_held = arr_liquid + arr_used
     require(
-        bool(np.isfinite(arr_liquid).all() and np.isfinite(arr_illiquid).all()),
+        bool(np.isfinite(arr_held).all() and np.isfinite(arr_illiquid).all()),
         message="the value of the collateral is too large to add up",
     )
-    arr_used = np.minimum(arr_illiquid, limit)
-    return arr_liquid + arr_used, limit - arr_used
+    return arr_held, limit - arr_used
 
 
 @type_checker

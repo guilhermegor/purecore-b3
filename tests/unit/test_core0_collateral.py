@@ -587,3 +587,49 @@ def test_collateral_worth_more_than_a_float_holds_raises(*, bool_liquid: bool) -
             collateral=Collateral(cash=Decimal(0), assets=[cls_deposit]),
             asset_positions=[_short()],
         )
+
+
+def test_liquid_and_used_illiquid_collateral_that_overflow_together_raise() -> None:
+    """Each sum fits a float, and the two together do not."""
+    dict_levels = {name: np.full((1, 11), 1e308) for name in ("petr4", "vale3")}
+    cls_other = replace(OTHER, symbol="ITUB4", risk_factor="itub4")
+    dict_levels["itub4"] = np.full((1, 11), 5.0)
+    list_assets = [
+        CollateralAsset(asset=STOCK, quantity=1, liquid=True),
+        CollateralAsset(asset=OTHER, quantity=1, liquid=False),
+    ]
+    with pytest.raises(ValueError, match="collateral is too large"):
+        calculate_balance(
+            [],
+            scenarios=Scenarios(dict_levels),
+            collateral=Collateral(cash=Decimal(0), assets=list_assets),
+            liquidity=LiquidityLimit(limit=Decimal("1.7e308")),
+            asset_positions=[replace(_short(1), asset=cls_other)],
+        )
+
+
+def test_deposit_leaves_the_whole_of_a_daily_limit_above_the_largest_quantity() -> None:
+    """With a limit of 10**20 the purchase of 10**15 is still sold whole on D+2, at 10."""
+    cls_stock = replace(STOCK, daily_liquidity_limit=Decimal(10**20))
+    cls_other = replace(OTHER, daily_liquidity_limit=Decimal(10**20))
+    cls_purchase = SpotTrade(
+        asset=cls_stock, quantity=10**15, settled=False, settlement_day=2, price=Decimal(10)
+    )
+    cls_short = SpotTrade(
+        asset=cls_other, quantity=-(10**15), settled=False, settlement_day=2, price=Decimal(0)
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=Scenarios(
+            {
+                "petr4": np.array([[10.0, 10, 10] + [7.0] * 8]),
+                "vale3": np.full((1, 11), 10.0),
+            }
+        ),
+        collateral=Collateral(
+            cash=Decimal(0),
+            assets=[CollateralAsset(asset=cls_stock, quantity=10**14, liquid=True)],
+        ),
+        asset_positions=[cls_purchase, cls_short],
+    )
+    assert cls_result.permanent_loss == Decimal(9 * 10**15)
