@@ -106,6 +106,22 @@ def _tree_premium(*, spot: float, rate: float, carry: float, is_call: bool) -> f
     return float(reduce(fn_step, range(2000), tuple_leaves)[1][0])
 
 
+def _leg(float_strike: float, *, int_quantity: int, **kwargs: object) -> options.OptionLeg:
+    dict_leg = {
+        "strike": float_strike,
+        "is_call": True,
+        "quantity": int_quantity,
+        "multiplier": 1.0,
+        "scenario_premium": 1.0,
+        "market_premium": 0.5,
+    }
+    return options.OptionLeg(**{**dict_leg, **kwargs})
+
+
+def _minimum(*legs: options.OptionLeg, **kwargs: float) -> dict[bool, float]:
+    return options.minimum_margin_values(legs, cls_underlying=replace(_CLS_UNDERLYING, **kwargs))
+
+
 @pytest.mark.parametrize(
     ("strike", "call", "put"),
     [(4600.0, 1113.337, 0.043), (5500.0, 302.758, 59.774), (6500.0, 21.645, 745.671)],
@@ -294,22 +310,6 @@ def test_bad_di_terms_raise(kwargs: dict[str, object]) -> None:
 _CLS_UNDERLYING = options.Underlying(
     price=100.0, neutral_price=100.0, envelope_down=-0.1, envelope_up=0.1, minimum_delta=0.1
 )
-
-
-def _leg(float_strike: float, *, int_quantity: int, **kwargs: object) -> options.OptionLeg:
-    dict_leg = {
-        "strike": float_strike,
-        "is_call": True,
-        "quantity": int_quantity,
-        "multiplier": 1.0,
-        "scenario_premium": 1.0,
-        "market_premium": 0.5,
-    }
-    return options.OptionLeg(**{**dict_leg, **kwargs})
-
-
-def _minimum(*legs: options.OptionLeg, **kwargs: float) -> dict[bool, float]:
-    return options.minimum_margin_values(legs, cls_underlying=replace(_CLS_UNDERLYING, **kwargs))
 
 
 def test_short_far_call_pays_the_minimum_premium() -> None:

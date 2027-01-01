@@ -348,6 +348,12 @@ def test_a_tie_names_its_scenario() -> None:
         )
 
 
+def test_a_delta_that_overflows_raises() -> None:
+    """``exp(-c T)`` is infinite and ``N(d1)`` is zero, so no error can be compared."""
+    with pytest.raises(UncoveredPositionError, match="scenario 0: the delta"):
+        _read(1e9, rate=-1e4, carry=-1e4)
+
+
 def test_a_bad_volatility_names_its_scenario() -> None:
     """One missing number among all the surfaces."""
     arr_values = np.full((5, 3, 9), 0.2)

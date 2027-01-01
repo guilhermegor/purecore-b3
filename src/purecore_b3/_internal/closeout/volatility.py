@@ -218,6 +218,11 @@ def _search(
     arr_errors = (
         arr_grid - _spline(arr_deltas, arr_values=arr_smiles, arr_points=arr_points)
     ) ** 2
+    _require_scenarios(
+        np.isfinite(arr_errors).all(axis=1),
+        message="the delta of the option is not a number for these terms",
+        int_first=int_first,
+    )
     arr_is_best = arr_errors == arr_errors.min(axis=1, keepdims=True)
     arr_low = np.where(arr_is_best, arr_grid, np.inf).min(axis=1)
     arr_high = np.where(arr_is_best, arr_grid, -np.inf).max(axis=1)
