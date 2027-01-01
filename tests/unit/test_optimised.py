@@ -169,3 +169,54 @@ def test_position_or_hedge_without_a_live_instrument_is_refused(
         estimate_open_quantities(
             quantities, instruments=instruments, immunisation=[None, "H", None]
         )
+
+
+def test_immunisation_uses_up_the_day_limit() -> None:
+    """The pair step cannot trade again what the hedge already traded."""
+    instruments = {
+        "A": Instrument(unit_exposure=100.0, days_to_maturity=20, daily_limits=[5, 0]),
+        "H": Instrument(unit_exposure=10.0, days_to_maturity=30, daily_limits=[5, 0]),
+    }
+    result = estimate_open_quantities(
+        {"A": -1, "H": 6}, instruments=instruments, immunisation=["H", None]
+    )
+    assert [result["A"][1], result["H"][1]] == [-1, 10]
+
+
+def test_closing_never_touches_the_other_side_after_rounding() -> None:
+    """A rounded overshoot does not turn into a closeout of the opposite exposure."""
+    instruments = {
+        "A": Instrument(unit_exposure=50.0, days_to_maturity=20, daily_limits=[5, 0]),
+        "B": Instrument(unit_exposure=10.0, days_to_maturity=30, daily_limits=[1, 0]),
+        "C": Instrument(unit_exposure=10.0, days_to_maturity=40, daily_limits=[0, 0]),
+    }
+    result = estimate_open_quantities(
+        {"A": 2, "B": -1, "C": -6}, instruments=instruments, immunisation=[None] * 2
+    )
+    assert [result["A"][1], result["B"][1]] == [1, -1]
+
+
+@pytest.mark.parametrize(
+    ("immunisation", "short_leg", "day", "message"),
+    [
+        ([], "A", 1, "at least one day"),
+        ([None], "A", 0, "rolling day"),
+        ([None], "A", 2, "rolling day"),
+        ([None], "Z", 1, "unknown instrument"),
+        (["Z"], "A", 1, "unknown instrument"),
+    ],
+)
+def test_input_that_would_be_ignored_is_refused(
+    *, immunisation: list[str | None], short_leg: str, day: int, message: str
+) -> None:
+    """Nothing the caller passes is dropped in silence."""
+    instrument = Instrument(
+        unit_exposure=1.0, days_to_maturity=9, daily_limits=[0] * len(immunisation)
+    )
+    with pytest.raises(ValueError, match=message):
+        estimate_open_quantities(
+            {"A": 1},
+            instruments={"A": instrument},
+            immunisation=immunisation,
+            rolling=[Rolling(short_leg=short_leg, long_leg="A", day=day, limit=1)],
+        )

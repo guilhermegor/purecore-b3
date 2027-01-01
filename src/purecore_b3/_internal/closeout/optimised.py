@@ -126,8 +126,9 @@ def estimate_open_quantities(
     ------
     ValueError
         If a series does not have ``T`` entries, a unit exposure is zero or not finite, a limit
-        is negative, a position has no instrument or has already matured, or an operation
-        trades a matured instrument.
+        is negative, a position has no instrument or has already matured, an operation names
+        an unknown instrument or trades a matured one, the horizon is empty, or a rolling day
+        is outside it.
     """
     int_horizon = len(immunisation)
     _check_inputs(
@@ -137,6 +138,7 @@ def estimate_open_quantities(
         structured=structured,
         rolling=rolling,
     )
+    _check_names(immunisation, instruments=instruments, structured=structured, rolling=rolling)
     dict_held = {str_name: quantities.get(str_name, 0) for str_name in instruments}
     dict_held.update(quantities)
     list_days = []
@@ -192,6 +194,11 @@ def _check_inputs(
     rolling : Sequence[Rolling]
         The rolling operations.
     """
+    require(int_horizon > 0, message="the horizon needs at least one day")
+    require(
+        all(0 < cls_item.day <= int_horizon for cls_item in rolling),
+        message="every rolling day must be within the horizon",
+    )
     list_series = [cls_item.daily_limits for cls_item in instruments.values()]
     list_series += [cls_item.daily_limits for cls_item in structured]
     list_names = [cls_item.short_legs for cls_item in structured]
@@ -213,6 +220,38 @@ def _check_inputs(
             for str_name in quantities
         ),
         message="every position needs an instrument that has not matured",
+    )
+
+
+@type_checker
+def _check_names(
+    immunisation: Sequence[str | None],
+    *,
+    instruments: Mapping[str, Instrument],
+    structured: Sequence[Structured],
+    rolling: Sequence[Rolling],
+) -> None:
+    """Refuse an operation on an instrument that was not given.
+
+    Parameters
+    ----------
+    immunisation : Sequence[str | None]
+        The immunisation instrument of each day.
+    instruments : Mapping[str, Instrument]
+        The instruments.
+    structured : Sequence[Structured]
+        The structured operations.
+    rolling : Sequence[Rolling]
+        The rolling operations.
+    """
+    set_names = {str_name for str_name in immunisation if str_name is not None}
+    set_names.update(cls_item.long_leg for cls_item in structured)
+    set_names.update(str_name for cls_item in structured for str_name in cls_item.short_legs)
+    set_names.update(cls_item.short_leg for cls_item in rolling)
+    set_names.update(cls_item.long_leg for cls_item in rolling)
+    require(
+        set_names <= set(instruments),
+        message=f"unknown instrument: {sorted(set_names - set(instruments))}",
     )
 
 
@@ -369,7 +408,10 @@ def _close(
         int_signed = int(copysign(int_closed, dict_held[str_name]))
         dict_held[str_name] -= int_signed
         dict_left[str_name] -= int_closed
-        float_remaining -= int_signed * float_unit
+        float_left = float_remaining - int_signed * float_unit
+        float_remaining = copysign(
+            max(float_left * copysign(1.0, float_exposure), 0.0), float_exposure
+        )
 
 
 @type_checker
@@ -377,7 +419,7 @@ def _immunise(
     dict_held: dict[str, int],
     *,
     str_name: str | None,
-    dict_left: Mapping[str, int],
+    dict_left: dict[str, int],
     instruments: Mapping[str, Instrument],
 ) -> None:
     """Trade the immunisation instrument against the residual exposure, item (vii).
@@ -388,8 +430,8 @@ def _immunise(
         Signed contracts, changed in place.
     str_name : str | None
         The immunisation instrument of the day.
-    dict_left : Mapping[str, int]
-        Limit still unused on the day.
+    dict_left : dict[str, int]
+        Limit still unused on the day, changed in place.
     instruments : Mapping[str, Instrument]
         The instruments.
     """
@@ -397,7 +439,9 @@ def _immunise(
         return
     float_needed = -_exposure(dict_held, instruments=instruments)
     int_needed = _round(float_needed / instruments[str_name].unit_exposure)
-    dict_held[str_name] += max(-dict_left[str_name], min(dict_left[str_name], int_needed))
+    int_traded = max(-dict_left[str_name], min(dict_left[str_name], int_needed))
+    dict_held[str_name] += int_traded
+    dict_left[str_name] -= abs(int_traded)
 
 
 @type_checker

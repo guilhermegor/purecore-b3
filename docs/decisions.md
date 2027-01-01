@@ -175,7 +175,7 @@ regras que faltam.
 | ordem entre operações estruturadas | a de ponta longa mais curta | o exemplo não exercita |
 | ponta curta | soma as exposições das pontas longas e arredonda uma vez; sem limite diário | o limite impresso é 0, e a tabela 7.23 negocia a ponta curta |
 | quantidade da rolagem | exposição líquida do que vence, limitada pelo limite da rolagem | o exemplo só tem um caso, 4.982 |
-| limite do instrumento de imunização | o que sobra depois dos encerramentos do dia | um limite novo para a imunização deixaria o instrumento passar do limite diário |
+| limite do instrumento de imunização | o que sobra depois dos encerramentos do dia, e o que ela usa não sobra para o encerramento em conjunto | um limite novo para a imunização deixaria o instrumento passar do limite diário |
 | exposição unitária | informada por quem chama | o Manual a define como derivada, sem fórmula por instrumento |
 
 **Tabela 7.22.** Das 42 células de dia impressas (D+1 a D+6 e D+T), 40 fecham. D+7 a D+9 são a coluna
