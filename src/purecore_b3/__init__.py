@@ -16,6 +16,17 @@ from purecore_b3.portfolio import (
     RiskResult,
     Scenarios,
 )
+from purecore_b3.unit_margin import (
+    Holding,
+    InstrumentClass,
+    Market,
+    MaximumMargin,
+    Measure,
+    UnitMargin,
+    calculate_haircut,
+    calculate_required_margin,
+    calculate_worst_scenario_loss,
+)
 
 
 try:
@@ -26,14 +37,23 @@ except PackageNotFoundError:  # pragma: no cover - source tree without an instal
 
 __all__ = [
     "__version__",
+    "calculate_haircut",
+    "calculate_required_margin",
+    "calculate_worst_scenario_loss",
     "CollateralBalance",
     "convert_rates",
     "Future",
+    "Holding",
+    "InstrumentClass",
     "interpolate_curve",
     "LiquidityResource",
+    "Market",
+    "MaximumMargin",
+    "Measure",
     "Position",
     "PurecoreB3Error",
     "RiskResult",
     "Scenarios",
     "UncoveredPositionError",
+    "UnitMargin",
 ]

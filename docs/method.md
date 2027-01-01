@@ -387,3 +387,82 @@ Manual (seção 6, com a citação da p. 364).
 A seção 7.6 do Manual inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
 resto. Por isso `liquidity` com um contrato em conjunto levanta `UncoveredPositionError`. **Leitura nossa:** o
 grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
+
+## Margem por unidade e deságio
+
+Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
+Foram comparadas com o simulador da B3 a margem da compra de ação, liquidada e não liquidada
+([Validação](validation.md#compra-nao-liquidada)), e a das opções, comprada e vendida
+([Validação](validation.md#opcao-comprada)), com os limites descritos lá. Futuros, ação emprestada, a perda no
+pior cenário e o deságio ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### M.1 O que é a margem teórica máxima
+
+O resultado do `core0` para uma carteira com uma unidade do instrumento. Os valores vêm do arquivo `MT`,
+com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), aba `MARGEM TEÓRICA MÁXIMA`.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.4, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+
+### M.2 Ação tomada em empréstimo
+
+A margem requerida é o valor de liquidação inteiro no pior cenário, com o principal.
+
+> "risco de mercado acrescido do principal, utilizando os preços estressados do pior cenário"
+>
+> [Nota técnica, seção 4.2, p. 16](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=16)
+
+### M.3 Compra à vista ainda não liquidada
+
+Com recurso de liquidez, `max(preço de compra − venda no pior cenário, 0)`; sem ele, o preço de compra.
+O comprador ainda deve o preço, e a venda do encerramento recupera parte dele:
+
+> "a ser coberto pela garantia requerida"
+>
+> [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), onde o risco que sobra é `Q × (P − P2)`
+
+**Sem recurso de liquidez, a B3 pede o preço inteiro pago.** Quem chama diz qual é o caso em
+`sale_covered_by_liquidity`. No exemplo da B3:
+
+> "Na indisponibilidade de recursos de liquidez, esse deveria ser o valor a garantia"
+>
+> [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304); o papel do recurso está em [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264) e [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)
+
+### M.4 Operações à vista colateralizadas pela corretora
+
+O participante pode depositar a garantia das operações à vista no lugar do comitente. Essas operações
+saem da margem do comitente, e a função não sabe disso: quem chama decide se a posição entra.
+
+> "podem ser colateralizadas (i) pelo"
+>
+> [Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)
+
+> "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
+>
+> [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)
+
+### M.5 Perda no pior cenário e deságio
+
+**Perda de uma ação**, por unidade: `max(referência − long_value, 0)` na comprada e
+`max(short_value − referência, 0)` na tomada em empréstimo, com
+`referência = preço de referência / PRIC_FCTR`, o preço de uma unidade. A base é a definição de risco de
+mercado da Nota técnica:
+
+> "A métrica RCF é calculada descontando-se o valor a mercado das posições do resultado do somatório de fluxo
+> de caixa obtido a partir da aplicação da estratégia de encerramento da carteira no pior cenário de risco"
+>
+> [Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)
+
+**Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
+`short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
+
+**Perda de uma opção vendida**, por unidade: `|short_value| − preço de referência / PRIC_FCTR`, em que o
+preço de referência é o prêmio, o valor a mercado da definição acima. Com o prêmio igual ao custo de
+recomprar, 0; com prêmio 0 ou acima desse custo, levanta `UncoveredPositionError`. A opção comprada também
+levanta. A leitura e a evidência estão em
+[Decisões](decisions.md#perda-de-opcao-vendida-o-custo-de-recomprar-menos-o-premio).
+
+**Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
+[layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
+é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).
