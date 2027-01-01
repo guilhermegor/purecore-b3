@@ -91,13 +91,26 @@ def test_repurchase_trades_nothing_and_adds_to_a_sale() -> None:
 
 
 def test_repurchase_of_d1_is_left_out_of_the_second_calculation() -> None:
-    """Section 7.6.7, p. 341: what settles on D+1 leaves it, and the worse one counts."""
+    """Section 7.6.7, p. 341: it leaves with the purchase of D+1, and the sale is bought at 30.
+
+    Kept in, the debit of 20 would add to the 150 of that calculation.
+    """
+    cls_purchase = SpotTrade(
+        asset=STOCK, quantity=10, settled=False, settlement_day=1, price=Decimal(10)
+    )
+    cls_sale = SpotTrade(
+        asset=STOCK, quantity=-10, settled=False, settlement_day=2, price=Decimal(15)
+    )
+    cls_other = replace(STOCK, symbol="VALE3", risk_factor="vale3")
+    cls_repurchase = _repurchase(asset=cls_other, settlement_day=1, debtor_price=Decimal(8))
     cls_result = calculate_risk(
         [],
-        scenarios=PRICES,
-        asset_positions=[_repurchase(settlement_day=1, debtor_price=Decimal(8))],
+        scenarios=Scenarios(
+            {"petr4": np.array([[10.0] + [30.0] * 10]), "vale3": np.full((1, 11), 10.0)}
+        ),
+        asset_positions=[cls_purchase, cls_sale, cls_repurchase],
     )
-    assert cls_result.left_out == ()
+    assert (cls_result.left_out, cls_result.risk) == (("PETR4", "VALE3"), Decimal(150))
 
 
 def test_independent_asset_raises() -> None:

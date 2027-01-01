@@ -8,7 +8,8 @@ A spot trade whose collateral the broker posts is left out of the customer's por
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 1.2.1,
-   p. 12-13, 7.4.2.2, p. 263-279, 7.4.2.4, p. 281-294, 7.4.2.6, p. 300-312, and 7.6.7, p. 341.
+   p. 12-13, 3.4, p. 82, 7.4.2.2, p. 263-280, 7.4.2.4, p. 281-294, 7.4.2.6, p. 300-312, and
+   7.6.7, p. 341.
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=305
 
    ``docs/method.md`` has the literal quote and the link of each rule.

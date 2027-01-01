@@ -6,7 +6,8 @@ the money comes in.
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 7.4.2.2,
-   p. 263-279, and 7.4.2.4, p. 281-294, and 7.4.2.6, p. 300-312.
+   p. 263-280, and 7.4.2.4, p. 281-294, and 7.4.2.6, p. 300-312, and section 3.4, p. 82
+   (reversal of a repurchase).
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=305
 
    ``docs/method.md`` has the literal quote and the link of each rule.
