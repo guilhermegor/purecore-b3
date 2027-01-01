@@ -181,32 +181,38 @@ def test_large_losses_a_float_can_tell_apart_do_not_tie() -> None:
 
 
 @pytest.mark.parametrize(
-    "fn_call",
+    ("fn_call", "list_expected"),
     [
-        lambda: settle_next_day(np.array([[0.0, 1e308, 1e308]])),
-        lambda: measure_losses([np.array([[1e308, 0.0]])], collateral=1e308),
+        (lambda: settle_next_day(np.array([[0.0, 1e308, 1e308]])), [[0.0, 0.0, np.inf]]),
+        (lambda: measure_losses([np.array([[1e308, 0.0]])], collateral=1e308).permanent, [0.0]),
     ],
     ids=["settlement", "collateral"],
 )
-def test_strict_numpy_settings_raise_nothing_new(fn_call: Callable[[], object]) -> None:
+def test_strict_numpy_settings_raise_nothing_new(
+    *, fn_call: Callable[[], NDArray[np.float64]], list_expected: list[object]
+) -> None:
     """The caller's ``np.errstate`` does not turn a defined result into ``FloatingPointError``.
 
     Parameters
     ----------
-    fn_call : Callable[[], object]
+    fn_call : Callable[[], NDArray[np.float64]]
         A calculation whose addition leaves the float range.
+    list_expected : list[object]
+        Its result under default settings.
     """
     with np.errstate(all="raise"):
-        assert fn_call() is not None
+        assert fn_call().tolist() == list_expected
 
 
 def test_the_positions_are_not_stacked() -> None:
     """Forty positions do not take forty matrices of memory."""
     list_flows = [np.ones((10_000, 10)) for _ in range(40)]
     tracemalloc.start()
-    measure_losses(list_flows)
-    int_peak = tracemalloc.get_traced_memory()[1]
-    tracemalloc.stop()
+    try:
+        measure_losses(list_flows)
+        int_peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
     assert int_peak < 8 * list_flows[0].nbytes
 
 
@@ -225,15 +231,23 @@ def test_the_sum_of_the_positions_is_the_one_of_numpy(tuple_shape: tuple[int, in
     assert measure_losses(list_flows).permanent.tolist() == arr_expected.tolist()
 
 
-@pytest.mark.parametrize("float_loss", [5e-324, 1.7976931348623157e308], ids=["tiny", "largest"])
-def test_ranking_raises_nothing_under_strict_numpy_settings(float_loss: float) -> None:
+@pytest.mark.parametrize(
+    ("float_loss", "int_worst"),
+    [(5e-324, 0), (1.7976931348623157e308, 1)],
+    ids=["tiny", "largest"],
+)
+def test_ranking_raises_nothing_under_strict_numpy_settings(
+    *, float_loss: float, int_worst: int
+) -> None:
     """The spacing of an amount at an end of the float range is no error of the caller.
 
     Parameters
     ----------
     float_loss : float
         The larger loss, in the second scenario.
+    int_worst : int
+        The row picked: a loss that rounds to zero ties, and the first row is taken.
     """
     cls_losses = measure_losses([np.array([[0.0, 0.0], [-float_loss, 0.0]])])
     with np.errstate(all="raise"):
-        assert find_worst_scenario(cls_losses) in {0, 1}
+        assert find_worst_scenario(cls_losses) == int_worst
