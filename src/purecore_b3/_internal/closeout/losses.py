@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import reduce
 
 import numpy as np
 from numpy.typing import NDArray
@@ -78,23 +79,24 @@ def measure_losses(
         A value per scenario.
     """
     arr_accumulated = _accumulate(list_flows)
-    arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
-    arr_permanent = np.minimum(arr_accumulated[:, -1] + collateral, 0.0)
-    arr_transitory = np.minimum(arr_worst + collateral, 0.0) - arr_permanent
-    arr_needed = np.zeros_like(arr_worst)
-    if eligible:
-        arr_needed = np.minimum(
-            -_measure_dip(_accumulate(eligible)), -_measure_dip(arr_accumulated)
+    with np.errstate(over="ignore"):
+        arr_worst = np.minimum(arr_accumulated.min(axis=1), 0.0)
+        arr_permanent = np.minimum(arr_accumulated[:, -1] + collateral, 0.0)
+        arr_transitory = np.minimum(arr_worst + collateral, 0.0) - arr_permanent
+        arr_needed = np.zeros_like(arr_worst)
+        if eligible:
+            arr_needed = np.minimum(
+                -_measure_dip(_accumulate(eligible)), -_measure_dip(arr_accumulated)
+            )
+        arr_resource = np.minimum(arr_needed, limit)
+        return Losses(
+            permanent=arr_permanent,
+            transitory=np.minimum(arr_transitory + arr_resource, 0.0),
+            worst_positions=arr_worst,
+            needed=arr_needed,
+            resource=arr_resource,
+            balance=collateral + arr_worst + arr_resource,
         )
-    arr_resource = np.minimum(arr_needed, limit)
-    return Losses(
-        permanent=arr_permanent,
-        transitory=np.minimum(arr_transitory + arr_resource, 0.0),
-        worst_positions=arr_worst,
-        needed=arr_needed,
-        resource=arr_resource,
-        balance=collateral + arr_worst + arr_resource,
-    )
 
 
 @type_checker
@@ -166,7 +168,8 @@ def settle_next_day(arr_flows: NDArray[np.float64]) -> NDArray[np.float64]:
     """
     arr_settled = np.zeros_like(arr_flows)
     arr_settled[:, 1:] = arr_flows[:, :-1]
-    arr_settled[:, -1] += arr_flows[:, -1]
+    with np.errstate(over="ignore", invalid="ignore"):
+        arr_settled[:, -1] += arr_flows[:, -1]
     return arr_settled
 
 
@@ -182,10 +185,15 @@ def _accumulate(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
     Returns
     -------
     NDArray[np.float64]
-        A row per scenario, and a column per day.
+        A row per scenario, and a column per day. The positions are added one at a time, so that
+        their matrices are not stacked. A single scenario and day keeps ``np.sum``, which adds
+        those pairwise and can differ in the last digit.
     """
     with np.errstate(invalid="ignore", over="ignore"):
-        arr_accumulated = np.cumsum(np.sum(list_flows, axis=0), axis=1)
+        arr_total = (
+            reduce(np.add, list_flows) if list_flows[0].size > 1 else np.sum(list_flows, axis=0)
+        )
+        arr_accumulated = np.cumsum(arr_total, axis=1)
     require(
         bool(np.isfinite(arr_accumulated).all()),
         message="the portfolio's amounts are too large to add up",
@@ -253,6 +261,7 @@ def _drop_noise(arr_amounts: NDArray[np.float64], *, int_decimals: int) -> NDArr
         A new array.
     """
     arr_rounded = arr_amounts.copy()
-    arr_fine = np.spacing(np.abs(arr_amounts)) < 10.0**-int_decimals
-    arr_rounded[arr_fine] = np.round(arr_amounts[arr_fine], int_decimals)
+    with np.errstate(over="ignore", under="ignore"):
+        arr_fine = np.spacing(np.abs(arr_amounts)) < 10.0**-int_decimals
+        arr_rounded[arr_fine] = np.round(arr_amounts[arr_fine], int_decimals)
     return arr_rounded
