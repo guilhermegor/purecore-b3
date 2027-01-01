@@ -823,6 +823,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#etfs-com-fator-independente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ETFs com fator independente
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ETFs com fator independente">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-pacote-nas-mesmas-carteiras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O pacote nas mesmas carteiras
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#falta-conferir" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -830,6 +858,45 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#margem-por-unidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem por unidade
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Margem por unidade">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compra-nao-liquidada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compra não liquidada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opcao-comprada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opção comprada
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1000,6 +1067,34 @@
     
   
     Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/unit_margin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Margem por unidade
   
 
     
@@ -1545,6 +1640,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#etfs-com-fator-independente" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ETFs com fator independente
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ETFs com fator independente">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#o-pacote-nas-mesmas-carteiras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O pacote nas mesmas carteiras
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#falta-conferir" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1552,6 +1675,45 @@
       
     </span>
   </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#margem-por-unidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem por unidade
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Margem por unidade">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compra-nao-liquidada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compra não liquidada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#opcao-comprada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opção comprada
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2997,12 +3159,132 @@ vez, que é a do pacote.</p>
 </tbody>
 </table>
 <p>Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.</p>
+<h2 id="etfs-com-fator-independente">ETFs com fator independente<a class="headerlink" href="#etfs-com-fator-independente" title="Permanent link">&para;</a></h2>
+<p>Simulador em 28/12/2026. O <code>MP</code> marca <code>HASH11</code> e <code>BITH11</code> como de fator independente. Cada carteira tem
+100 cotas, compra a R$ 1.000,00 ou venda a R$ 1,00, preços fora do mercado para que o saldo revele o preço
+usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 bilhão.</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>Déficit (R$)</th>
+<th>O que mostra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>compra de <code>HASH11</code></td>
+<td>98.635,00</td>
+<td>vende a 13,65, a ponta inferior</td>
+</tr>
+<tr>
+<td>venda de <code>HASH11</code></td>
+<td>5.920,00</td>
+<td>recompra a 60,20, a ponta superior</td>
+</tr>
+<tr>
+<td>compra de <code>BITH11</code></td>
+<td>98.682,42</td>
+<td></td>
+</tr>
+<tr>
+<td>venda de <code>BITH11</code></td>
+<td>8.883,50</td>
+<td></td>
+</tr>
+<tr>
+<td>compra de <code>HASH11</code> e venda de <code>BITH11</code></td>
+<td>107.518,50</td>
+<td>soma exata: não se compensam</td>
+</tr>
+<tr>
+<td>compra de <code>HASH11</code> e de <code>BITH11</code></td>
+<td>197.317,42</td>
+<td>soma exata</td>
+</tr>
+<tr>
+<td>compra e venda de <code>HASH11</code></td>
+<td>99.900,00</td>
+<td>as quantidades se anulam, e nenhum preço entra</td>
+</tr>
+</tbody>
+</table>
+<p>Controle com fatores comuns: a compra de <code>PETR4</code> (97.127,20) e a venda de <code>VALE3</code> (6.787,50) juntas dão
+103.175,98, menos que a soma de 103.914,70.</p>
+<h3 id="o-pacote-nas-mesmas-carteiras">O pacote nas mesmas carteiras<a class="headerlink" href="#o-pacote-nas-mesmas-carteiras" title="Permanent link">&para;</a></h3>
+<p>Calculado em 29/12/2026 com os envelopes do arquivo <code>CN</code> de 23/12/2026 (<code>HASH11</code>: 60,20 e 13,65;
+<code>BITH11</code>: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
+diária do arquivo (313.100 e 103.600 cotas). O déficit (<code>calculate_balance</code>) e o risco antes do recurso
+(<code>calculate_risk</code>, igual ao <code>riskWithoutCollateral</code>) dão os mesmos centavos do simulador nas sete
+carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+não entram na conta.</p>
+<p>Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
+a linha 0, porque todas as linhas perdem o mesmo.</p>
+<p>Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
+com dois instrumentos por fator não são oferecidos pelo simulador.</p>
 <h2 id="falta-conferir">Falta conferir<a class="headerlink" href="#falta-conferir" title="Permanent link">&para;</a></h2>
 <p>A estratégia das posições simples em dólar, o <code>WDO</code>, os fatores atrasados das fórmulas 9, 15 e 17, o <code>INDG27</code> e o futuro de fórmula 10 sem fator
 independente nem conjunto no <code>core0</code>, o prêmio de uma opção comprada a liquidar e a comparação numa sessão que o simulador informe.
 Acompanhe em <a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>.</p>
 <p>Os envelopes do arquivo <code>CN</code> não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.</p>
+<h2 id="margem-por-unidade">Margem por unidade<a class="headerlink" href="#margem-por-unidade" title="Permanent link">&para;</a></h2>
+<p><code>unit_margin</code> foi testado com os registros de <code>DI1F29</code>, <code>PETRA469W4</code>, <code>BOVA11</code>, <code>VALE3</code> e <code>PETR4</code> do <code>MT</code> e
+com um exemplo <strong>construído</strong> a partir do <code>USIM5</code> da Nota técnica, que só confere a coluna escolhida (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
+de nocional como unidade).</p>
+<h3 id="compra-nao-liquidada">Compra não liquidada<a class="headerlink" href="#compra-nao-liquidada" title="Permanent link">&para;</a></h3>
+<p>Comparada com o simulador da B3 em 28/12/2026, com 1.000.000 de recurso de liquidez e 100 unidades. O valor é
+o <code>totalDeficitSurplus</code> da resposta, com o sinal trocado.</p>
+<table>
+<thead>
+<tr>
+<th>Posição</th>
+<th>Simulador</th>
+<th><code>100 × max(preço − venda no pior cenário, 0)</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BOVA11</code> comprado a 130,00</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> comprado a 164,69</td>
+<td>2.964,42</td>
+<td>2.964,42</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> comprado a 170,00</td>
+<td>3.495,42</td>
+<td>3.495,42</td>
+</tr>
+<tr>
+<td><code>BOVA11</code> liquidado</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>PETR4</code> comprado a 50,00</td>
+<td>2.127,20</td>
+<td>2.127,20</td>
+</tr>
+</tbody>
+</table>
+<p>A venda no pior cenário é a margem comprada do <code>MT</code> de 23/12/2026, prazo 2: 135,0458 no <code>BOVA11</code> e 28,728 no
+<code>PETR4</code>.</p>
+<p><strong>Sem recurso de liquidez</strong> o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
+<code>BOVA11</code>, o mesmo que a função com <code>sale_covered_by_liquidity=False</code>.</p>
+<p><strong>Falta conferir:</strong> várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
+As opções estão na seção seguinte. Futuros, ação emprestada, a perda no pior cenário e o deságio não foram
+comparados.</p>
+<h3 id="opcao-comprada">Opção comprada<a class="headerlink" href="#opcao-comprada" title="Permanent link">&para;</a></h3>
+<p>Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de <code>PETRA6</code> e de <code>PETRE485</code>, com preço de compra
+informado e sem recurso de liquidez. A função responde o mesmo. No mesmo dia, outras 13 compradas, com
+calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. As 16 vendidas de controle (100 unidades) pediram <code>−100 × short_value</code> do <code>MT</code> de
+23/12/2026, com diferença abaixo de 0,01. <code>PETRA6</code> é uma opção sobre <code>PETR3</code>, e as demais de <code>PETR</code> são
+sobre <code>PETR4</code>. O que isso não prova está em
+<a href="../decisions/#premio-de-opcao-comprada-e-ainda-nao-liquidada">Decisões</a>.</p>
 
 
 

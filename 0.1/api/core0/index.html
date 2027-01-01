@@ -734,10 +734,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios)
+        calculate_risk(positions, *, scenarios, asset_positions=())
       
     </span>
   </a>
@@ -745,10 +745,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_balance(positions, *, scenarios, collateral, liquidity=None)
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())
       
     </span>
   </a>
@@ -771,6 +771,17 @@
     <span class="md-ellipsis">
       
         CollateralBalance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#posicoes-em-ativos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Posições em ativos
       
     </span>
   </a>
@@ -829,6 +840,34 @@
     
   
     Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../unit_margin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Margem por unidade
   
 
     
@@ -1170,10 +1209,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios)
+        calculate_risk(positions, *, scenarios, asset_positions=())
       
     </span>
   </a>
@@ -1181,10 +1220,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_balance(positions, *, scenarios, collateral, liquidity=None)
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())
       
     </span>
   </a>
@@ -1207,6 +1246,17 @@
     <span class="md-ellipsis">
       
         CollateralBalance
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#posicoes-em-ativos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Posições em ativos
       
     </span>
   </a>
@@ -1274,7 +1324,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="calculate_riskpositions-scenarios"><code>calculate_risk(positions, *, scenarios)</code><a class="headerlink" href="#calculate_riskpositions-scenarios" title="Permanent link">&para;</a></h2>
+<h2 id="calculate_riskpositions-scenarios-asset_positions"><code>calculate_risk(positions, *, scenarios, asset_positions=())</code><a class="headerlink" href="#calculate_riskpositions-scenarios-asset_positions" title="Permanent link">&para;</a></h2>
 <p>Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um <code>RiskResult</code>.</p>
 <table>
 <thead>
@@ -1288,7 +1338,12 @@
 <tr>
 <td><code>positions</code></td>
 <td>sequência de <code>Position</code></td>
-<td>a carteira, com cada contrato no máximo uma vez</td>
+<td>os futuros, com cada contrato no máximo uma vez; pode ser vazia</td>
+</tr>
+<tr>
+<td><code>asset_positions</code></td>
+<td>sequência de <code>SpotTrade</code>, <code>Forward</code> e <code>Loan</code></td>
+<td>as <a href="#posicoes-em-ativos">posições em ativos</a></td>
 </tr>
 <tr>
 <td><code>scenarios</code></td>
@@ -1313,7 +1368,7 @@ resultado.</p>
 <p>Um contrato com <code>optimized_closeout=True</code> só é calculado se sai no primeiro dia possível, e se
 todos os do mesmo <code>closeout_group</code> têm o mesmo primeiro dia. Veja
 <a href="../../method/#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia">Método, 1.4</a>.</p>
-<h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None)</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone" title="Permanent link">&para;</a></h2>
+<h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" title="Permanent link">&para;</a></h2>
 <p>Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 <code>CollateralBalance</code>. <code>collateral</code> é um <code>Decimal</code> em reais, zero ou mais. <code>positions</code> e <code>scenarios</code> são os
 de <code>calculate_risk</code>. <code>liquidity</code> é um <code>LiquidityResource</code>, se alguma posição é elegível, e não é coberto
@@ -1410,6 +1465,111 @@ o déficit, e <code>margin_call</code> é o mesmo valor, positivo: se faltam 70 
 <td><code>left_out</code></td>
 <td><code>tuple[str, ...]</code></td>
 <td>contratos perto do vencimento fora da pior carteira</td>
+</tr>
+</tbody>
+</table>
+<h2 id="posicoes-em-ativos">Posições em ativos<a class="headerlink" href="#posicoes-em-ativos" title="Permanent link">&para;</a></h2>
+<p><code>asset_positions</code> recebe <code>SpotTrade</code>, <code>Forward</code> e <code>Loan</code>. Deixe de fora as operações à vista que o
+participante colateraliza. O preço do ativo vem de <code>scenarios</code>, na coluna de hoje a D+T.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3</span><span class="w"> </span><span class="kn">import</span> <span class="n">Scenarios</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3.core0</span><span class="w"> </span><span class="kn">import</span> <span class="n">Asset</span><span class="p">,</span> <span class="n">LiquidityResource</span><span class="p">,</span> <span class="n">SpotTrade</span><span class="p">,</span> <span class="n">calculate_balance</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">stock</span> <span class="o">=</span> <span class="n">Asset</span><span class="p">(</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">symbol</span><span class="o">=</span><span class="s2">"BOVA11"</span><span class="p">,</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">risk_factor</span><span class="o">=</span><span class="s2">"bova11"</span><span class="p">,</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="n">settlement_days</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="n">daily_liquidity_limit</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">1000000</span><span class="p">),</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    <span class="n">independent</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>    <span class="n">independent_set</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="p">)</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="n">purchase</span> <span class="o">=</span> <span class="n">SpotTrade</span><span class="p">(</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>    <span class="n">asset</span><span class="o">=</span><span class="n">stock</span><span class="p">,</span> <span class="n">quantity</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">settled</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">settlement_day</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">price</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"164.69"</span><span class="p">)</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="p">)</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="n">result</span> <span class="o">=</span> <span class="n">calculate_balance</span><span class="p">(</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>    <span class="p">[],</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>    <span class="n">scenarios</span><span class="o">=</span><span class="n">Scenarios</span><span class="p">({</span><span class="s2">"bova11"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">164.69</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mf">135.0458</span><span class="p">]</span> <span class="o">*</span> <span class="mi">10</span><span class="p">])}),</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>    <span class="n">collateral</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">0</span><span class="p">),</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>    <span class="n">asset_positions</span><span class="o">=</span><span class="p">[</span><span class="n">purchase</span><span class="p">],</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>    <span class="n">liquidity</span><span class="o">=</span><span class="n">LiquidityResource</span><span class="p">(</span><span class="n">limit</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="mi">1000</span><span class="p">),</span> <span class="n">eligible</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"BOVA11"</span><span class="p">})),</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="p">)</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">margin_call</span><span class="p">)</span>
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Campos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Asset</code></td>
+<td><code>symbol</code>, <code>risk_factor</code>, <code>settlement_days</code> (2 para ações, 1 para cotas de ETF de renda fixa), <code>daily_liquidity_limit</code>, <code>independent</code> e <code>independent_set</code> (as marcas do <code>MP</code>, sem valor padrão)</td>
+</tr>
+<tr>
+<td><code>SpotTrade</code></td>
+<td><code>asset</code>, <code>quantity</code> (positiva na compra), <code>settled</code>, <code>settlement_day</code> e <code>price</code> (obrigatórios se não liquidada), <code>covered</code></td>
+</tr>
+<tr>
+<td><code>Forward</code></td>
+<td><code>asset</code>, <code>quantity</code>, <code>price</code>, <code>maturity</code>, <code>covered</code>, <code>interest_factor</code> (venda sem cobertura depois de D+T)</td>
+</tr>
+<tr>
+<td><code>Loan</code></td>
+<td><code>asset</code>, <code>quantity</code> (positiva no doador), <code>maturity</code>, <code>grace</code> (dias até o fim da carência, ou <code>None</code> se o doador não pode antecipar), <code>covered</code>, <code>to_collateral</code></td>
+</tr>
+</tbody>
+</table>
+<p>Os prazos são dias úteis contados de hoje: D+1 é <code>1</code>. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
+ETFs de fator independente foram
+<a href="../../validation/#etfs-com-fator-independente">comparadas com o simulador</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Não coberto</th>
+<th>O que acontece</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>renda fixa privada e pública, operações compromissadas</td>
+<td>não há como informar; não descreva um título como <code>Asset</code></td>
+</tr>
+<tr>
+<td>eventos corporativos do ativo tomado emprestado</td>
+<td>não há como informar, e a margem sai <strong>menor</strong> que a da B3</td>
+</tr>
+<tr>
+<td>posição de recompra do devedor</td>
+<td>não há como informar</td>
+</tr>
+<tr>
+<td>garantia no próprio ativo, que tem prioridade no limite diário</td>
+<td>só dinheiro é aceito como garantia</td>
+</tr>
+<tr>
+<td>empréstimo doado que volta direto para uma carteira de garantias</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>ativo doado que só serve a um empréstimo tomado que vence depois de D+T</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>ativo que não fecha até D+T pelo limite diário ou pelo horizonte</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>venda e devolução de empréstimo no mesmo dia, entregues só em parte</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>termo vendido sem cobertura, depois de D+T, acima do limite diário</td>
+<td>levanta <code>UncoveredPositionError</code></td>
 </tr>
 </tbody>
 </table>

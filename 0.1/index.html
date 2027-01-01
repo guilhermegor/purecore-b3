@@ -820,6 +820,34 @@
   
   
     <li class="md-nav__item">
+      <a href="api/unit_margin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Margem por unidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="api/portfolio/" class="md-nav__link">
         
   
@@ -1317,8 +1345,16 @@ se o investidor é pessoa física ou instituição.</p>
 <td><a href="https://github.com/guilhermegor/purecore-b3/issues/8">falta</a></td>
 </tr>
 <tr>
-<td>Ações, termo e empréstimo de ativos</td>
-<td><a href="https://github.com/guilhermegor/purecore-b3/issues/9">falta</a></td>
+<td>Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega</td>
+<td>coberto; <a href="decisions/#o-que-falta-nas-posicoes-em-ativos">o que falta</a></td>
+</tr>
+<tr>
+<td>Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo</td>
+<td>falta</td>
+</tr>
+<tr>
+<td>Margem por unidade e deságio, do arquivo <code>MT</code> (<a href="api/unit_margin/"><code>unit_margin</code></a>)</td>
+<td>coberto; no simulador, a <a href="validation/#compra-nao-liquidada">compra de ação</a> e a <a href="validation/#opcao-comprada">margem de opções</a>, com limites</td>
 </tr>
 <tr>
 <td>Balcão: swap, termo e opção flexível</td>
@@ -1338,6 +1374,11 @@ lista mais a fórmula 4.</p>
 errada sem aviso: o futuro <code>XFI</code> (como <code>XFIG27</code>) tem fator independente, e o futuro <code>BIT</code> (como
 <code>BITF27</code>) está em um conjunto. Veja
 <a href="usage/#fatores-e-conjuntos-independentes">onde ler cada campo</a>.</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Evento corporativo de um ativo tomado emprestado não é visto</p>
+<p>O tomador paga o provento, e não há como informá-lo: a margem sai <strong>menor</strong> que a da B3. Veja
+<a href="decisions/#o-que-falta-nas-posicoes-em-ativos">Decisões</a>.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">As posições elegíveis ao recurso de liquidez também são informadas por quem chama</p>

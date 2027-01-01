@@ -1,0 +1,1520 @@
+
+<!doctype html>
+<html lang="pt" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Implementação independente, em Python, do CORE, o método de margem da câmara da B3">
+      
+      
+      
+      
+        <link rel="prev" href="../curves/">
+      
+      
+        <link rel="next" href="../portfolio/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/hero.jpg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Margem por unidade - purecore-b3</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/brand.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#margem-por-unidade" class="md-skip">
+          Pular para conteúdo
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Cabeçalho">
+    <a href="../.." title="purecore-b3" class="md-header__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../../assets/hero.jpg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            purecore-b3
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Margem por unidade
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo escuro"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo escuro" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Alternar para o modo claro"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Alternar para o modo claro" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m3.55 19.09 1.41 1.41 1.8-1.79-1.42-1.42M12 6c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6c0-3.32-2.69-6-6-6m8 7h3v-2h-3m-2.76 7.71 1.8 1.79 1.41-1.41-1.79-1.8M20.45 5l-1.41-1.4-1.8 1.79 1.42 1.42M13 1h-2v3h2M6.76 5.39 4.96 3.6 3.55 5l1.79 1.81zM1 13h3v-2H1m12 9h-2v3h2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Buscar" placeholder="Buscar" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Pesquisar">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Limpar" aria-label="Limpar" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Inicializando busca
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Abas" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Início
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../usage/" class="md-tabs__link">
+          
+  
+  
+  Guia
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+  Referência da API
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../faq/" class="md-tabs__link">
+          
+  
+  
+  Projeto
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navegação" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="purecore-b3" class="md-nav__button md-logo" aria-label="purecore-b3" data-md-component="logo">
+      
+  <img src="../../assets/hero.jpg" alt="logo">
+
+    </a>
+    purecore-b3
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/guilhermegor/purecore-b3" title="Ir para repositório" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Início
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guia
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guia
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uso
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exemplos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../method/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Método
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decisões
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validação
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Referência da API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Referência da API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Visão geral
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../core0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    core0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../calendar/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Calendário
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../curves/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Curvas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Margem por unidade
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Margem por unidade
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#maximummargin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MaximumMargin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_required_margin-e-calculate_worst_scenario_loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_required_margin e calculate_worst_scenario_loss
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#zero-nos-dois-lados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zero nos dois lados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_haircut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_haircut
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../portfolio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../errors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Erros
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Índice de nomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Projeto
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Projeto
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contribuindo
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releasing-1-0-0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lançando a 1.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Histórico de mudanças
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../incidents/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incidentes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Índice">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Índice
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#maximummargin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MaximumMargin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_required_margin-e-calculate_worst_scenario_loss" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_required_margin e calculate_worst_scenario_loss
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#zero-nos-dois-lados" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Zero nos dois lados
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#calculate_haircut" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        calculate_haircut
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="margem-por-unidade"><strong>Margem por unidade</strong><a class="headerlink" href="#margem-por-unidade" title="Permanent link">&para;</a></h1>
+<p>Módulo <code>purecore_b3.unit_margin</code>: transforma um registro do arquivo <code>MT</code> em margem por unidade, zero ou
+positiva, em reais, e calcula o deságio de um ativo dado em garantia.</p>
+<blockquote>
+<p><strong>Veja também:</strong> <a href="../../method/">Método</a> · <a href="../../decisions/">Decisões</a></p>
+</blockquote>
+<hr />
+<div class="admonition warning">
+<p class="admonition-title">Ainda não conferido</p>
+<p>Comparadas com o simulador da B3, em 100 unidades: a compra de ação liquidada e a não liquidada, com
+recurso de liquidez e sem ele, e, sem recurso, a opção comprada (15 opções, o simulador pede 0) e a vendida
+(16 opções, o simulador pede <code>−100 × short_value</code> do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
+a resposta, o que não prova que um prêmio por pagar nunca é chamado. Futuros, ação emprestada, a perda no
+pior cenário e o deságio <strong>não</strong> foram comparados (<a href="../../validation/#opcao-comprada">Validação</a>,
+<a href="https://github.com/guilhermegor/purecore-b3/issues/4">#4</a>).</p>
+</div>
+<h2 id="maximummargin"><code>MaximumMargin</code><a class="headerlink" href="#maximummargin" title="Permanent link">&para;</a></h2>
+<p>Um instrumento em um prazo (<code>holdingDay</code>). Importe de <code>purecore_b3</code>. Um campo vazio levanta <code>TypeError</code>:
+ele nunca vira 0. Um valor com mais de 20 dígitos inteiros ou 40 casas decimais levanta <code>ValueError</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>No arquivo <code>MT</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>instrument_id</code></td>
+<td>identificação do instrumento. O código de negociação <strong>não</strong> é chave</td>
+</tr>
+<tr>
+<td><code>instrument_class</code></td>
+<td>não está no arquivo: <code>future</code>, <code>option</code> ou <code>equity</code> (ação, unit, ETF, BDR)</td>
+</tr>
+<tr>
+<td><code>holding_day</code></td>
+<td><code>holdingDay</code></td>
+</tr>
+<tr>
+<td><code>reference_price</code></td>
+<td>preço de referência, cotado para <code>price_factor</code> unidades</td>
+</tr>
+<tr>
+<td><code>long_value</code></td>
+<td>margem teórica máxima, comprada, <code>phi1</code></td>
+</tr>
+<tr>
+<td><code>short_value</code></td>
+<td>margem teórica máxima, vendida, <code>phi1</code></td>
+</tr>
+<tr>
+<td><code>market</code></td>
+<td>não está no arquivo: mercado do registro, no cadastro de instrumentos. Obrigatório para ação (<code>round_lot</code>, <code>odd_lot</code> ou <code>block_lot</code>); <code>None</code> para futuro e opção. <strong>Não há padrão</strong></td>
+</tr>
+<tr>
+<td><code>price_factor</code></td>
+<td>não está no arquivo: campo <code>PRIC_FCTR</code> do cadastro de instrumentos (<code>IN</code>). <strong>Não há padrão</strong></td>
+</tr>
+</tbody>
+</table>
+<p>O preço de uma unidade é <code>reference_price / price_factor</code>. Quando a divisão não termina, o quociente é
+truncado em 400 dígitos, sem depender do contexto decimal de quem chama.</p>
+<table>
+<thead>
+<tr>
+<th><code>market</code></th>
+<th>Código de mercado da B3</th>
+<th>Sufixo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>round_lot</code>, lote padrão</td>
+<td>10 (5 nos ETFs de renda fixa)</td>
+<td></td>
+</tr>
+<tr>
+<td><code>odd_lot</code>, fracionário</td>
+<td>20</td>
+<td><code>F</code></td>
+</tr>
+<tr>
+<td><code>block_lot</code>, grandes lotes (<code>BLOCK LOT</code>)</td>
+<td>21</td>
+<td><code>M</code> e <code>Q</code> (<a href="https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf">FAQ da B3</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>No cadastro de 23/12/2026, o mercado 21 também tem 79 códigos terminados em <code>R</code>, que o FAQ não explica.
+Vale o código de mercado: são <code>block_lot</code>.</p>
+<p>A perda no pior cenário de <code>odd_lot</code> e <code>block_lot</code> levanta <code>UncoveredPositionError</code>: o preço de referência
+deles é antigo. A margem requerida não usa esse preço e é respondida.</p>
+<h2 id="calculate_required_margin-e-calculate_worst_scenario_loss"><code>calculate_required_margin</code> e <code>calculate_worst_scenario_loss</code><a class="headerlink" href="#calculate_required_margin-e-calculate_worst_scenario_loss" title="Permanent link">&para;</a></h2>
+<p>A primeira dá a margem requerida, para comparar com o IMBARQ014. A segunda dá a perda no pior cenário,
+para comparar com o RCF. Não há medida padrão. As duas devolvem <code>UnitMargin</code>, com o instrumento, o
+<code>holding</code>, o prazo, a medida (<code>measure</code>) e o valor (<code>amount</code>).</p>
+<table>
+<thead>
+<tr>
+<th><code>holding</code></th>
+<th>Classe</th>
+<th>Margem requerida</th>
+<th>Perda no pior cenário</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>long</code></td>
+<td>futuro</td>
+<td><code>−long_value</code></td>
+<td>igual, sem o fluxo neutro, e por isso pode diferir do RCF (<a href="../../decisions/#em-futuro-a-margem-e-a-perda-sao-iguais">leitura</a>)</td>
+</tr>
+<tr>
+<td><code>long</code></td>
+<td>opção</td>
+<td><code>−long_value</code>, que é 0</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>short</code></td>
+<td>futuro</td>
+<td><code>−short_value</code></td>
+<td>igual, sem o fluxo neutro</td>
+</tr>
+<tr>
+<td><code>short</code></td>
+<td>opção</td>
+<td><code>−short_value</code></td>
+<td><code>−short_value − prêmio</code>, com prêmio = <code>reference_price / price_factor</code>; com prêmio 0 ou acima de <code>−short_value</code>, levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>settled</code></td>
+<td>ação</td>
+<td>0</td>
+<td><code>max(referência − long_value, 0)</code>; com referência 0, levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>unsettled</code></td>
+<td>ação</td>
+<td>com recurso: <code>max(preço de compra − long_value, 0)</code>; sem: preço de compra</td>
+<td><code>max(referência − long_value, 0)</code>; com referência 0, levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>borrowed</code></td>
+<td>ação</td>
+<td><code>short_value</code></td>
+<td><code>max(short_value − referência, 0)</code>; com referência 0, levanta <code>UncoveredPositionError</code></td>
+</tr>
+</tbody>
+</table>
+<p>Em todas as linhas, levantam <code>UncoveredPositionError</code>: um <code>holding</code> que não é da classe, e um registro com 0
+nas colunas comprada e vendida (<a href="#zero-nos-dois-lados">abaixo</a>), menos na margem requerida que não lê o
+arquivo. Num futuro, levanta o lado que o arquivo traz como 0, como o comprado do <code>DI1F27</code> a poucos dias
+do vencimento. Na perda de uma ação, levanta também o valor no pior cenário além do preço de referência:
+<code>long_value</code> acima dele, ou <code>short_value</code> abaixo, na tomada em empréstimo.</p>
+<p>A opção comprada não exige margem, mas o titular pode perder o prêmio. A perda seria o preço de referência
+menos o valor no pior cenário, e o arquivo não traz esse valor.</p>
+<p>Com várias compras do mesmo ativo e da mesma data de liquidação, <code>purchase_price</code> é o preço médio pago,
+ponderado pela quantidade (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306">Manual, seção 7.4.2.6, p. 306</a>). Datas de liquidação diferentes ficam
+em cálculos separados.</p>
+<p><code>unsettled</code> exige, na margem requerida, <code>purchase_price</code> e <code>sale_covered_by_liquidity</code>; nos outros casos
+os dois são recusados. <code>sale_covered_by_liquidity=True</code> diz que um recurso de liquidez cobre toda a
+venda; <code>False</code>, que não há recurso. <strong>Não há padrão.</strong> Um recurso que cobre só uma parte não é coberto:
+a função não o aceita. O cálculo de carteira (<code>calculate_balance</code>) aceita a compra não liquidada como
+<code>SpotTrade(settled=False)</code>, com o recurso de liquidez limitado por <code>LiquidityResource.limit</code>
+(<a href="../core0/">API</a>).</p>
+<div class="admonition warning">
+<p class="admonition-title">Compra não liquidada</p>
+<p>O número depende do recurso de liquidez: com ele sobra o que a venda não paga, sem ele a B3 pede o
+preço inteiro (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264">Manual, seção 7.4.2.2 (a), p. 264</a>, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265">Manual, seção 7.4.2.2 (a), p. 265</a> e
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304">Manual, seção 7.4.2, p. 304</a>). E o participante pode colateralizar as operações à vista no lugar do
+comitente, e então elas não entram na margem dele. Veja
+<a href="../../method/#m3-compra-a-vista-ainda-nao-liquidada">Método</a>.</p>
+</div>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3</span><span class="w"> </span><span class="kn">import</span> <span class="n">MaximumMargin</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">purecore_b3.unit_margin</span><span class="w"> </span><span class="kn">import</span> <span class="n">calculate_required_margin</span><span class="p">,</span> <span class="n">calculate_worst_scenario_loss</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">bova11</span> <span class="o">=</span> <span class="n">MaximumMargin</span><span class="p">(</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">instrument_id</span><span class="o">=</span><span class="s2">"200003162198"</span><span class="p">,</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">instrument_class</span><span class="o">=</span><span class="s2">"equity"</span><span class="p">,</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">holding_day</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">reference_price</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"164.69"</span><span class="p">),</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">long_value</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"135.0458"</span><span class="p">),</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">short_value</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"194.3342"</span><span class="p">),</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">market</span><span class="o">=</span><span class="s2">"round_lot"</span><span class="p">,</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">price_factor</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="p">)</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="nb">print</span><span class="p">(</span><span class="n">calculate_required_margin</span><span class="p">(</span><span class="n">bova11</span><span class="p">,</span> <span class="n">holding</span><span class="o">=</span><span class="s2">"borrowed"</span><span class="p">)</span><span class="o">.</span><span class="n">amount</span><span class="p">)</span>  <span class="c1"># 194.3342</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="nb">print</span><span class="p">(</span><span class="n">calculate_worst_scenario_loss</span><span class="p">(</span><span class="n">bova11</span><span class="p">,</span> <span class="n">holding</span><span class="o">=</span><span class="s2">"borrowed"</span><span class="p">)</span><span class="o">.</span><span class="n">amount</span><span class="p">)</span>  <span class="c1"># 29.6442</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="nb">print</span><span class="p">(</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="n">calculate_required_margin</span><span class="p">(</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>        <span class="n">bova11</span><span class="p">,</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>        <span class="n">holding</span><span class="o">=</span><span class="s2">"unsettled"</span><span class="p">,</span>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>        <span class="n">purchase_price</span><span class="o">=</span><span class="n">Decimal</span><span class="p">(</span><span class="s2">"170.00"</span><span class="p">),</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>        <span class="n">sale_covered_by_liquidity</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>    <span class="p">)</span><span class="o">.</span><span class="n">amount</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="p">)</span>  <span class="c1"># 34.9542</span>
+</span></code></pre></div>
+<h2 id="zero-nos-dois-lados">Zero nos dois lados<a class="headerlink" href="#zero-nos-dois-lados" title="Permanent link">&para;</a></h2>
+<p>Um registro com 0 nas colunas comprada e vendida não é uma margem calculada, e levanta
+<code>UncoveredPositionError</code>. A exceção é a margem requerida que não lê o arquivo: opção comprada, ação
+liquidada e compra não liquidada sem recurso. Numa opção, <code>long_value</code> diferente de 0 também é recusado. Veja <a href="../../decisions/">Decisões</a>.</p>
+<h2 id="calculate_haircut"><code>calculate_haircut</code><a class="headerlink" href="#calculate_haircut" title="Permanent link">&para;</a></h2>
+<p><code>calculate_haircut(reference_price=..., minimum_value=...)</code> devolve <code>1 − minimum_value / reference_price</code>,
+como fração (<code>0.18</code>). <code>minimum_value</code> é um dos dois valores mínimos de colateral do arquivo, <code>phi1</code> ou <code>phi2</code>.
+Preço 0, ou valor acima do preço, levanta <code>UncoveredPositionError</code>. Valor mínimo 0 dá deságio 1: o ativo
+não vale nada como garantia. Os dois valores são em reais, para <strong>uma</strong> unidade. O arquivo já traz o valor
+mínimo assim; só o preço de referência é dividido pelo <code>PRIC_FCTR</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Título público internacional</p>
+<p>O preço de referência dele está na moeda do título, para 100 de valor de face. Sem converter, o
+<code>Note 20271031</code> daria um deságio de 0,95, sem erro. Veja
+<a href="../../decisions/#desagio-1-valor-minimo-preco-de-referencia">Decisões</a>.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Generated from the lib-minimal template via <a href="https://github.com/guilhermegor/blueprintx">BlueprintX</a>. Imagem de capa: <a href="https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/">Rafael Minguet Delgado no Pexels</a>.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copiado para \u00e1rea de transfer\u00eancia", "clipboard.copy": "Copiar para \u00e1rea de transfer\u00eancia", "search.result.more.one": "mais 1 nesta p\u00e1gina", "search.result.more.other": "# mais nesta p\u00e1gina", "search.result.none": "Nenhum documento encontrado", "search.result.one": "1 documento encontrado", "search.result.other": "# documentos encontrados", "search.result.placeholder": "Digite para iniciar a busca", "search.result.term.missing": "Ausente", "select.version": "Selecione a vers\u00e3o"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
