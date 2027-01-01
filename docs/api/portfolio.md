@@ -10,7 +10,7 @@ o dicionário ou a matriz depois não altera o objeto.
 
 ## `Future`
 
-Um contrato futuro. Todos os campos são nomeados, e só `closeout_group` e `daily_liquidity_limit_after_transition` são opcionais. A coluna da direita diz onde a B3
+Um contrato futuro. Todos os campos são nomeados, e só `closeout_group`, `daily_liquidity_limit_after_transition` e `start` são opcionais. A coluna da direita diz onde a B3
 publica o dado.
 
 | Campo | Descrição | Arquivo da B3 |
@@ -25,7 +25,7 @@ publica o dado.
 | `days_to_maturity` | sessões de negociação até o vencimento, não dias úteis da taxa ([leitura](../decisions.md)); [`count_closeout_terms`](calendar.md) conta | arquivo de instrumentos, `WRKG_DAYS` |
 | `near_maturity_days` | a partir de quantos dias o contrato conta como perto do vencimento. O pacote compara com as sessões; o calendário da B3 [não é conhecido](../decisions.md) | `PG`, `PRAZO_PARA_SUBCARTEIRA` |
 | `optimized_closeout` | se a B3 encerra o contrato com a estratégia otimizada | tabela de parâmetros do modelo de risco |
-| `start` | só nas fórmulas 13 e 18: se o swap já começou a valorizar (opcional) | |
+| `start` | só nas fórmulas 13 e 18: se o swap já começou a valorizar; pode faltar no `Future`, mas sem ele o cálculo das duas levanta `UncoveredPositionError` | |
 | `closeout_group` | principal fator de risco (PFR) da estratégia otimizada, como `"USD"`; `None` se desconhecido | tabela de parâmetros do modelo de risco |
 | `liquidity_transition_day` | dia do encerramento, D+t, a partir do qual `daily_liquidity_limit` deixa de valer; obrigatório, e `None` afirma que vale em todos os dias | parâmetros do modelo de risco, item 18 |
 | `daily_liquidity_limit_after_transition` | limite a partir desse dia; `None` se desconhecido | |

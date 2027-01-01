@@ -469,6 +469,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | Motivo | Por que não é calculado |
 |--------|-------------------------|
 | fórmula de risco 13 ou 18 sem `Future.start`, 13 ainda sem valorizar, ou 19 | veja [o que fica sem cálculo](#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| fórmula de risco 4 (ouro) | a versão 1.19 a define, e a 1.22 a retirou |
 | fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
