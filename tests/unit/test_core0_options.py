@@ -23,7 +23,6 @@ from purecore_b3 import (
     Scenarios,
     UncoveredPositionError,
     UnitMargin,
-    core1,
     core2,
 )
 from purecore_b3._internal.closeout import option_flows, options
@@ -565,20 +564,6 @@ def test_minimum_margin_reduction_of_one_set_offsets_the_increase_of_another() -
     )
     float_want = 3 * (100 * 0.2 * 10 + _premium(spot=100, day=0)) + (130 * 1.2 - 130) * 10
     assert float(decimal_risk) == pytest.approx(float_want, abs=0.01)
-
-
-@pytest.mark.parametrize(
-    "kwargs",
-    [
-        {"positions": [OptionPosition(_option(), -3)]},
-        {"positions": [Position(_future(), 1)] * 3 + [OptionPosition(_option(), -3)]},
-        {"positions": [], "masters": {"a": [OptionPosition(_option(), -3)]}},
-    ],
-)
-def test_core1_refuses_an_option(kwargs: dict[str, object]) -> None:
-    """Only futures are covered in CORE1: an option is never counted as zero."""
-    with pytest.raises(UncoveredPositionError, match="OptionPosition"):
-        core1.calculate_risk(scenarios=_scenarios(), master_count=2, **kwargs)
 
 
 @pytest.mark.parametrize(

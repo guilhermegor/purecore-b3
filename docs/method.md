@@ -711,7 +711,13 @@ exigem o valor de crédito mínimo, que não é calculado.
 
 Código: [`core1`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core1/risk.py).
 O Manual não traz exemplo numérico desta seção, e nenhum número foi comparado com o simulador da B3.
-Só futuros são cobertos: uma posição em ativo levanta `UncoveredPositionError`.
+Só futuros e opções listadas são cobertos: uma posição em ativo ou de balcão levanta
+`UncoveredPositionError`. A opção é encerrada como no CORE0, sozinha. A margem mínima das lançadas não se
+aplica:
+
+> "Este processo é válido para o CORE 0 e CORE M."
+>
+> [Fórmulas 1.22, seção 6.1, p. 85](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85)
 
 ### 10.1 Ganho não compensa perda
 
