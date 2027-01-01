@@ -14,14 +14,16 @@ Módulo `purecore_b3.core0`: margem de posições alocadas, com garantia deposit
 | `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
 | `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
 
-## `calculate_risk(positions, *, scenarios, asset_positions=())`
+## `calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())`
 
-Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um `RiskResult`.
+Calcula a margem de uma carteira antes de qualquer garantia e devolve um `RiskResult`.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `positions` | sequência de `Position` | os futuros, com cada contrato no máximo uma vez; pode ser vazia |
 | `asset_positions` | sequência de `SpotTrade`, `Forward` e `Loan` | as [posições em ativos](#posicoes-em-ativos) |
+| `option_positions` | sequência de `OptionPosition` | [opções listadas](portfolio.md#option) com o prêmio pago na operação |
+| `minimum_margins` | sequência de `MinimumMargin` | uma por ativo-objeto com opção lançada |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
 
 `RiskResult.worst_scenario` é a linha dos fluxos somados da carteira que dá o risco, depois de tirar o
@@ -44,11 +46,11 @@ Um contrato com `optimized_closeout=True` só é calculado se sai no primeiro di
 todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
 [Método, 1.4](../method.md#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia).
 
-## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())`
+## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, ...)`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 `CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. `positions` e `scenarios` são os
-de `calculate_risk`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
+de `calculate_risk`, como `asset_positions`, `option_positions` e `minimum_margins`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
 junto com um conjunto independente. Só esta função recebe garantia e recurso. O saldo negativo é
 o déficit, e `margin_call` é o mesmo valor, positivo: se faltam 70 reais, `balance` é −70 e `margin_call` é 70.
 

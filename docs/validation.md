@@ -743,6 +743,49 @@ a linha 0, porque todas as linhas perdem o mesmo.
 Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
 com dois instrumentos por fator não são oferecidos pelo simulador.
 
+## Margem de opções contra o simulador, sessão de 23/12/2026
+
+**As opções do `calculate_risk` não foram comparadas com o simulador da B3,** que respondia HTTP 500 em
+31/12/2026.
+
+**Medido com um encerramento feito em um script à parte,** antes de as opções entrarem em `calculate_risk`,
+e não refeito através dele. Os prêmios são
+os do pacote, a volatilidade é a do ramo [#32](https://github.com/guilhermegor/purecore-b3/issues/32), e os
+10 mil cenários são os públicos da B3. O script encerra tudo em D+5, o prazo mínimo do grupo, e liquida o
+prêmio em D+6. As chamadas ao [simulador](https://simulador.b3.com.br/) foram feitas em 28/12/2026.
+
+Opção de compra de dólar (`DOLG27`) lançada, um contrato:
+
+| Exercício | Simulador | Pacote com 21 dias de saque | Diferença | Pacote com 19 dias de saque | Diferença |
+|-----------|-----------|-----------------------------|-----------|-----------------------------|-----------|
+| 5.650 | 57.925,39 | 58.241,63 | +0,546% | 57.931,40 | +0,010% |
+| 6.050 | 38.590,59 | 39.053,97 | +1,201% | 38.616,22 | +0,066% |
+| 6.500 | 19.458,00 | 20.263,16 | +4,138% | 19.528,86 | +0,364% |
+
+Com dez contratos a diferença relativa é a mesma. A compra do 6.050 e a compra do 6.050 com a venda do 6.500
+dão margem zero nos dois lados.
+
+**De onde vêm os 19 dias.** O arquivo de instrumentos da B3 traz, para cada data de vencimento, os dias
+corridos, os de saque e os de pregão a partir da sessão. Os cinco pregões depois de 23/12 são 28, 29 e 30/12 e
+4 e 5/01, a 2, 3, 4, 6 e 7 dias de saque: 24/12 e 31/12 contam para saque e não têm pregão. O `DOLG27` tem 26
+dias de saque em 23/12, então em D+5 restam 26 − 7 = 19, e não 26 − 5 = 21. O número foi lido do arquivo, não
+ajustado.
+
+**O que não explica a diferença que sobrou.** A volatilidade de hoje: somar ao cenário a distância entre a
+implícita no prêmio de referência e a da superfície leva as diferenças a +0,011%, +0,106% e −0,274%. As 4
+casas decimais das taxas: meia unidade da última casa muda um prêmio em no máximo R$ 2,30 por contrato.
+
+**O número do cenário.** O simulador responde o cenário 193 e o script o 5. Os dois têm os mesmos fatores e o
+mesmo prêmio: é um empate.
+
+**Em aberto:**
+
+- 0,364% no exercício de 6.500 (R$ 70,86 por contrato), sem causa conhecida.
+- O milho (`CCMF27C009500`, 39,60 por contrato no simulador) não tem número do pacote: falta um leitor público
+  da curva ([opendata-b3#435](https://github.com/guilhermegor/opendata-b3/issues/435)).
+- A margem mínima não foi testada: no pior cenário ela só valeria com um delta mínimo acima de 0,59, e a B3
+  não publica esse parâmetro nos arquivos conferidos.
+
 ## Opções flexíveis com barreira
 
 Nenhum preço com barreira knock-in ou knock-out foi comparado com a B3. A conferência é contra uma integração

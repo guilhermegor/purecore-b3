@@ -153,6 +153,34 @@ Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrat
 carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do
 vencimento, repita o último valor, que é lido mas não soma ao risco.
 
+## `Option`
+
+Uma opção listada com o prêmio pago na operação. Os campos de liquidez, prazo e independência são os de
+`Future`. Os próprios:
+
+| Campo | Descrição |
+|-------|-----------|
+| `formula_id` | `60`, `61`, `62`, `64` ou `65` |
+| `strike` | preço de exercício, na escala do nível do ativo-objeto vezes `trading_unit` |
+| `is_call` | o tipo: `True` é opção de compra (*call*), `False` é opção de venda (*put*) |
+| `risk_factors` | `0` preço do ativo-objeto (ou do futuro, em `62` e `65`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
+| `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
+| `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
+
+## `OptionPosition`
+
+`option` e `quantity`. O `quantity` é o lado da posição: positivo na comprada (titular), negativo na
+lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
+
+## `MinimumMargin`
+
+| Campo | Descrição |
+|-------|-----------|
+| `underlying` | nome, em `Scenarios.levels`, do preço do ativo-objeto (o qualificador `0` das opções) |
+| `envelope_down` e `envelope_up` | menor e maior retorno dos cenários do envelope |
+| `neutral_price` | preço no cenário neutro do CORE, na escala dos exercícios |
+| `minimum_delta` | o delta mínimo da B3, de 0 a 1 |
+
 ## `RiskResult`
 
 Valores em reais, positivos ou zero, truncados em centavos.

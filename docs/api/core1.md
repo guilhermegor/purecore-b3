@@ -28,6 +28,8 @@ liquidez diária inteiro, e o Manual não diz se o dividem. Veja
 Operações estruturadas não são modeladas: a B3 as avalia por estrutura, e passar as pernas como posições
 separadas também pode dar um risco menor que o dela.
 
+Uma opção (`OptionPosition`) levanta `UncoveredPositionError`.
+
 Levanta `ValueError` se não há operação, se uma conta máster está vazia, se `master_count` é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e `UncoveredPositionError` para uma
 posição que precisa de uma regra que esta versão não tem.

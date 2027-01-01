@@ -21,11 +21,13 @@ from numpy.typing import NDArray
 
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Future, Position
+from purecore_b3.portfolio import Future, Option, OptionPosition, Position
 
 
 @type_checker
-def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.float64]:
+def open_quantities(
+    cls_position: Position | OptionPosition, *, int_horizon: int
+) -> NDArray[np.float64]:
     """Return the contracts open at the start of each day, closed as early as the limit allows.
 
     A contract closed during a day still takes that day's adjustment, which is why the count is
@@ -33,7 +35,7 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
 
     Parameters
     ----------
-    cls_position : Position
+    cls_position : Position | OptionPosition
         The position.
     int_horizon : int
         Last day of the closeout, B3's ``T``.
@@ -43,7 +45,7 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
     NDArray[np.float64]
         Signed contracts, for D+1 to D+T.
     """
-    cls_future = cls_position.future
+    cls_future = cls_position.contract
     list_closed = accumulate(
         _daily_limits(cls_future, int_horizon=int_horizon), initial=Fraction(0)
     )
@@ -56,7 +58,7 @@ def open_quantities(cls_position: Position, *, int_horizon: int) -> NDArray[np.f
 
 
 @type_checker
-def _daily_limits(cls_future: Future, *, int_horizon: int) -> list[Fraction]:
+def _daily_limits(cls_future: Future | Option, *, int_horizon: int) -> list[Fraction]:
     """Return the most contracts that can be closed on each day.
 
     An unknown limit after the liquidity transition counts as zero, so that what would still be
@@ -64,7 +66,7 @@ def _daily_limits(cls_future: Future, *, int_horizon: int) -> list[Fraction]:
 
     Parameters
     ----------
-    cls_future : Future
+    cls_future : Future | Option
         The contract.
     int_horizon : int
         Last day of the closeout.
@@ -88,14 +90,14 @@ def _daily_limits(cls_future: Future, *, int_horizon: int) -> list[Fraction]:
 
 
 @type_checker
-def check_common_first_day(positions: Sequence[Position]) -> None:
+def check_common_first_day(positions: Sequence[Position | OptionPosition]) -> None:
     """Refuse a group with optimised closeout that cannot close all of it on the same day.
 
     A contract with no group is taken to be in any of them.
 
     Parameters
     ----------
-    positions : Sequence[Position]
+    positions : Sequence[Position | OptionPosition]
         The portfolio.
 
     Raises
@@ -104,9 +106,9 @@ def check_common_first_day(positions: Sequence[Position]) -> None:
         If the first days of closeout of one group differ.
     """
     set_pairs = {
-        (cls_position.future.closeout_group, cls_position.future.minimum_closeout_day)
+        (cls_position.contract.closeout_group, cls_position.contract.minimum_closeout_day)
         for cls_position in positions
-        if cls_position.future.optimized_closeout
+        if cls_position.contract.optimized_closeout
     }
     list_days = [
         sorted({int_day for str_other, int_day in set_pairs if str_other in {str_group, None}})
@@ -120,12 +122,14 @@ def check_common_first_day(positions: Sequence[Position]) -> None:
 
 
 @type_checker
-def _check_covered(cls_position: Position, *, list_open: Sequence[Fraction]) -> None:
+def _check_covered(
+    cls_position: Position | OptionPosition, *, list_open: Sequence[Fraction]
+) -> None:
     """Refuse a closeout that needs a rule or a limit this version does not have.
 
     Parameters
     ----------
-    cls_position : Position
+    cls_position : Position | OptionPosition
         The position.
     list_open : Sequence[Fraction]
         Contracts open at the start of each day, from D+1 to D+T, exact: a remainder too small
@@ -138,7 +142,7 @@ def _check_covered(cls_position: Position, *, list_open: Sequence[Fraction]) -> 
         in a contract B3 closes with the optimised strategy, or reaches a liquidity transition
         whose new limit is not given.
     """
-    cls_future = cls_position.future
+    cls_future = cls_position.contract
     int_horizon = len(list_open)
     int_last_day = sum(frac_open > 0 for frac_open in list_open)
     int_change = cls_future.liquidity_transition_day or int_horizon + 1

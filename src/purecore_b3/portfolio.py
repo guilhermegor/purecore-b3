@@ -76,6 +76,25 @@ class AccrualPending(metaclass=TypeChecker):
 
 
 @type_checker
+def _copy_int(value: int) -> int:
+    """Return one element of a collection as a plain integer, refusing a float.
+
+    The check of a whole collection only looks at some of its elements.
+
+    Parameters
+    ----------
+    value : int
+        The element, a Python or NumPy integer.
+
+    Returns
+    -------
+    int
+        The same number.
+    """
+    return int(value)
+
+
+@type_checker
 def _copy_day(int_day: int | None) -> int | None:
     """Return an optional day as a plain integer.
 
@@ -186,19 +205,19 @@ class Future(metaclass=TypeChecker):
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
                 "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
-                "independent_factors": frozenset(self.independent_factors),
+                "independent_factors": frozenset(map(_copy_int, self.independent_factors)),
             },
         )
         _check_ranges(self)
 
 
 @type_checker
-def _check_ranges(cls_future: Future) -> None:
+def _check_ranges(cls_future: Future | Option) -> None:
     """Refuse a field of a future outside its range.
 
     Parameters
     ----------
-    cls_future : Future
+    cls_future : Future | Option
         The contract, with its fields already stored.
     """
     dict_valid = {
@@ -277,6 +296,217 @@ class Position(metaclass=TypeChecker):
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.future.symbol}: quantity cannot be zero")
+
+    @property
+    def contract(self) -> Future:
+        """The contract held, under the name options share.
+
+        Returns
+        -------
+        Future
+            :attr:`future`.
+        """
+        return self.future
+
+
+@dataclass(frozen=True, kw_only=True)
+class Option(metaclass=TypeChecker):
+    """A listed option whose premium is paid on the trade, with the parameters B3 publishes.
+
+    Attributes
+    ----------
+    symbol : str
+        Trading code, such as ``DOLG27C006500``.
+    formula_id : int
+        B3's risk formula: ``60``, ``61``, ``62``, ``64`` or ``65``.
+    strike : Decimal
+        Exercise price, on the scale of the underlying level times ``trading_unit``.
+    is_call : bool
+        A call or a put.
+    risk_factors : Mapping[int, str]
+        The scenario of each term, by B3's qualifier: ``0`` price of the underlying (of the
+        underlying future in ``62`` and ``65``), ``1`` interest rate factor and ``2`` carry factor
+        for the term left (``2`` only in ``60`` and ``64``), and ``4`` the volatility of this
+        option, annual, as a fraction. Its matrix holds the volatility of this strike on each
+        scenario and day.
+    multiplier : Decimal
+        Contract multiplier, the ``M`` of the formula.
+    trading_unit : Decimal
+        The ``N`` of formula ``60``; ``1`` in the others.
+    daily_liquidity_limit : Decimal
+        Most contracts B3 assumes it can close in one day.
+    minimum_closeout_day : int
+        First day of the closeout on which the option can be traded.
+    days_to_maturity : int
+        Trading sessions of B3 from today to maturity, as in :attr:`Future.days_to_maturity`.
+    near_maturity_days : int
+        As in :attr:`Future.near_maturity_days`.
+    rate_business_days : tuple[int, ...]
+        Business days a rate counts, left on today and on each day D+1 to D+T: the field of the
+        same name of :func:`~purecore_b3.calendar.count_closeout_terms`. It is the term of the
+        premium.
+    optimized_closeout : bool
+        Whether B3's parameter table puts the option in a group with optimised closeout.
+    liquidity_transition_day : int | None
+        As in :attr:`Future.liquidity_transition_day`.
+    independent_factors : frozenset[int]
+        As in :attr:`Future.independent_factors`. An option with any is not covered.
+    independent_set : str | None
+        As in :attr:`Future.independent_set`. An option in a set is not covered.
+    closeout_group : str | None
+        As in :attr:`Future.closeout_group`.
+    daily_liquidity_limit_after_transition : Decimal | None
+        As in :attr:`Future.daily_liquidity_limit_after_transition`.
+    """
+
+    symbol: str
+    formula_id: int
+    strike: Decimal
+    is_call: bool
+    risk_factors: Mapping[int, str]
+    multiplier: Decimal
+    trading_unit: Decimal
+    daily_liquidity_limit: Decimal
+    minimum_closeout_day: int
+    days_to_maturity: int
+    near_maturity_days: int
+    rate_business_days: tuple[int, ...]
+    optimized_closeout: bool
+    liquidity_transition_day: int | None
+    independent_factors: frozenset[int]
+    independent_set: str | None
+    closeout_group: str | None = None
+    daily_liquidity_limit_after_transition: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "formula_id": int(self.formula_id),
+                "risk_factors": MappingProxyType(
+                    dict(
+                        copy_risk_factor(int_qualifier, str_factor=str_factor)
+                        for int_qualifier, str_factor in self.risk_factors.items()
+                    )
+                ),
+                "minimum_closeout_day": int(self.minimum_closeout_day),
+                "days_to_maturity": int(self.days_to_maturity),
+                "near_maturity_days": int(self.near_maturity_days),
+                "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
+                "independent_factors": frozenset(map(_copy_int, self.independent_factors)),
+                "rate_business_days": tuple(map(_copy_int, self.rate_business_days)),
+            },
+        )
+        _check_ranges(self)
+        _check_option_ranges(self)
+
+
+@type_checker
+def _check_option_ranges(cls_option: Option) -> None:
+    """Refuse a strike or a list of terms outside its range.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, with its fields already stored.
+    """
+    require(
+        0 <= float(cls_option.strike) < inf,
+        message=f"{cls_option.symbol}: strike must be zero or more, and finite",
+    )
+    tuple_days = cls_option.rate_business_days
+    require(
+        len(tuple_days) > 1
+        and tuple_days[-1] >= 0
+        and all(
+            before >= after for before, after in zip(tuple_days, tuple_days[1:], strict=False)
+        ),
+        message=f"{cls_option.symbol}: rate_business_days counts down to zero, today first",
+    )
+    _check_maturity_day(cls_option)
+
+
+@type_checker
+def _check_maturity_day(cls_option: Option) -> None:
+    """Refuse terms that disagree with the days to maturity.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, with its fields already stored.
+    """
+    tuple_days = cls_option.rate_business_days
+    int_maturity = cls_option.days_to_maturity
+    require(
+        all(days > 0 for days in tuple_days[:int_maturity])
+        and not any(tuple_days[int_maturity : int_maturity + 1]),
+        message=f"{cls_option.symbol}: rate_business_days is positive before the maturity and "
+        "zero on it",
+    )
+
+
+@dataclass(frozen=True)
+class OptionPosition(metaclass=TypeChecker):
+    """Contracts held in one option.
+
+    Attributes
+    ----------
+    option : Option
+        The option.
+    quantity : int
+        Contracts, positive when bought and negative when written.
+    """
+
+    option: Option
+    quantity: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a position with no contracts."""
+        validate_fields(self)
+        store_fields(self, dict_values={"quantity": int(self.quantity)})
+        require(self.quantity != 0, message=f"{self.option.symbol}: quantity cannot be zero")
+
+    @property
+    def contract(self) -> Option:
+        """The contract held, under the name futures share.
+
+        Returns
+        -------
+        Option
+            :attr:`option`.
+        """
+        return self.option
+
+
+@dataclass(frozen=True, kw_only=True)
+class MinimumMargin(metaclass=TypeChecker):
+    """What the minimum margin of written options needs about one underlying.
+
+    Attributes
+    ----------
+    underlying : str
+        Name in :attr:`Scenarios.levels` of the underlying's price, qualifier ``0`` of the options.
+    envelope_down : Decimal
+        Smallest return of the envelope scenarios, such as ``Decimal("-0.15")``.
+    envelope_up : Decimal
+        Largest return of the envelope scenarios.
+    neutral_price : Decimal
+        Price in CORE's neutral scenario, on the scale of the strikes.
+    minimum_delta : Decimal
+        B3's minimum delta parameter, from 0 to 1.
+    """
+
+    underlying: str
+    envelope_down: Decimal
+    envelope_up: Decimal
+    neutral_price: Decimal
+    minimum_delta: Decimal
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type; the ranges are checked when the rule runs."""
+        validate_fields(self)
 
 
 @dataclass(frozen=True, eq=False)

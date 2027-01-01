@@ -39,7 +39,7 @@ from purecore_b3._internal.validation import require, validate_fields
 from purecore_b3.core0.assets import AssetPosition
 from purecore_b3.core0.risk import _portfolio_flows, _to_decimal, _truncate_to_cents
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Future, Position, Scenarios
+from purecore_b3.portfolio import Future, OptionPosition, Position, Scenarios
 
 
 _INT_MINIMUM_MASTERS = 2
@@ -82,10 +82,12 @@ class UnallocatedRisk(metaclass=TypeChecker):
 
 @type_checker
 def calculate_risk(
-    positions: Sequence[AssetPosition | Position],
+    positions: Sequence[AssetPosition | Position | OptionPosition],
     *,
     scenarios: Scenarios,
-    masters: Mapping[str, Sequence[AssetPosition | Position]] = MappingProxyType({}),
+    masters: Mapping[str, Sequence[AssetPosition | Position | OptionPosition]] = MappingProxyType(
+        {}
+    ),
     master_count: int,
 ) -> UnallocatedRisk:
     """Calculate the risk of the trades a participant has not allocated yet.
@@ -105,12 +107,12 @@ def calculate_risk(
 
     Parameters
     ----------
-    positions : Sequence[AssetPosition | Position]
+    positions : Sequence[AssetPosition | Position | OptionPosition]
         Trades not indicated for an eligible master account: positive bought, negative sold. A
         contract may repeat. Only futures are covered.
     scenarios : Scenarios
         The path of every risk factor the contracts use.
-    masters : Mapping[str, Sequence[AssetPosition | Position]]
+    masters : Mapping[str, Sequence[AssetPosition | Position | OptionPosition]]
         Trades indicated for each eligible master account, by any label of it. B3's criteria of
         eligibility are not checked here.
     master_count : int
@@ -166,12 +168,12 @@ def calculate_risk(
 
 
 @type_checker
-def _require_future(cls_position: AssetPosition | Position) -> Position:
+def _require_future(cls_position: AssetPosition | Position | OptionPosition) -> Position:
     """Refuse a position that is not a future.
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position
+    cls_position : AssetPosition | Position | OptionPosition
         One trade.
 
     Returns
