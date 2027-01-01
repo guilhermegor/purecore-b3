@@ -145,6 +145,35 @@ def _is_paid_first_day(
 
 
 @type_checker
+def _read_agreed(arr_reached: NDArray[np.bool_], *, str_symbol: str) -> bool:
+    """Return what every row says of today.
+
+    Parameters
+    ----------
+    arr_reached : NDArray[np.bool_]
+        Whether today's price of each row reaches the knock-out.
+    str_symbol : str
+        The contract, for the message.
+
+    Returns
+    -------
+    bool
+        It does.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it does in some rows only: today is one day, and the sub-portfolio is one for all.
+    """
+    bool_reached = bool(arr_reached.any())
+    if bool_reached != bool(arr_reached.all()):
+        raise UncoveredPositionError(
+            f"{str_symbol}: today's price reaches the knock-out in some scenarios only"
+        )
+    return bool_reached
+
+
+@type_checker
 def _is_knocked_out_today(
     cls_option: FlexibleOption, *, levels: Mapping[str, NDArray[np.float64]]
 ) -> bool:
@@ -160,7 +189,7 @@ def _is_knocked_out_today(
     Returns
     -------
     bool
-        It does, in some row.
+        It does.
     """
     cls_barrier = cls_option.knock_out
     if cls_barrier is None:
@@ -172,7 +201,7 @@ def _is_knocked_out_today(
     arr_price = arr_today * otc._or_ones(arr_helper, like=levels[cls_option.spot_factor])[:, 0]
     float_level = float(cls_barrier.level)
     dict_reached = {True: arr_price <= float_level, False: arr_price >= float_level}
-    return bool(dict_reached[cls_barrier.is_down].any())
+    return _read_agreed(dict_reached[cls_barrier.is_down], str_symbol=cls_option.symbol)
 
 
 @type_checker

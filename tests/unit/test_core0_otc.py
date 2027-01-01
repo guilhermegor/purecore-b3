@@ -503,6 +503,20 @@ def test_contract_that_settles_on_the_first_day_is_also_left_out(
     assert (cls_result.risk, cls_result.left_out) == (Decimal("1000.00"), (str_symbol,))
 
 
+def test_knock_out_that_today_reaches_in_some_rows_only_raises() -> None:
+    """Today is one day: rows that disagree on it cannot say whether the rebate is due."""
+    cls_option = replace(
+        _OPTION,
+        notional=Decimal(1),
+        knock_out=KnockBarrier(level=Decimal("4.5"), is_down=False, was_breached=False),
+        rebate=Decimal(30),
+    )
+    arr_spot = np.array([[4.0, 4, 4, 4], [5.0, 5, 4, 5]])
+    cls_scenarios = Scenarios({**_SCENARIOS.levels, "spot": arr_spot})
+    with pytest.raises(UncoveredPositionError, match="FLX1: .*today"):
+        calculate_risk([], scenarios=cls_scenarios, otc_positions=[OtcPosition(cls_option, 1)])
+
+
 def test_contract_with_no_days_of_saque_raises() -> None:
     """An empty count is a wrong input, named like any other."""
     with pytest.raises(ValueError, match="SWP1"):
