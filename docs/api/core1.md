@@ -70,5 +70,8 @@ print(result.risk)  # 2700.00: perdem os 3 comprados, e os 2 vendidos não compe
 | `risk` | `Decimal` | risco sem garantias, zero ou positivo |
 | `unlinked_loss` | `Decimal` | parte das operações sem conta máster |
 | `master_loss` | `Decimal` | parte das contas máster em `masters` |
-| `worst_scenario` | `int` | linha do cenário que dá o risco |
+| `worst_scenario` | `int` | linha do cenário que dá o risco; com conjuntos ou fatores independentes, essa linha sozinha não refaz o risco |
 | `masters` | `tuple[str, ...]` | contas máster somadas nesse cenário, em ordem de nome |
+
+`risk`, `unlinked_loss` e `master_loss` são truncados nos centavos cada um por si, e as duas partes podem não
+somar `risk`.
