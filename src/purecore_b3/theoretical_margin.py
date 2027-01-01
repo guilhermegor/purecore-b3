@@ -53,9 +53,13 @@ class MarginPosition(metaclass=TypeChecker):
     holding_day: int | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a field of the wrong type or a quantity that is not positive."""
+        """Refuse a wrong type, a quantity that is not positive or a negative day."""
         validate_fields(self)
         require(self.quantity > 0, message=f"{self.instrument_id}: quantity must be positive")
+        require(
+            self.holding_day is None or self.holding_day >= 0,
+            message=f"{self.instrument_id}: holding_day cannot be negative",
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

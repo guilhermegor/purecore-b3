@@ -260,6 +260,12 @@ def test_negative_holding_day_is_refused() -> None:
         calculate_theoretical_margin([], unit_margins=[], holding_day=-1)
 
 
+def test_negative_holding_day_of_a_position_is_refused() -> None:
+    """Refuse it on the position as on the call."""
+    with pytest.raises(ValueError, match="holding_day"):
+        _held(int_day=-1)
+
+
 def test_precision_of_the_caller_does_not_change_the_total() -> None:
     """Multiply and add with the package's own decimal context."""
     with localcontext(prec=3):
