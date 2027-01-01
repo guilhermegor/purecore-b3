@@ -541,6 +541,17 @@ A entrega acontece assim que o ativo chega, em partes se for preciso, e cada par
 O valor volta no dia da entrega, pelo mesmo preço, como nas figuras 7.50a e 7.50b
 ([Manual, seção 7.4.2.4, p. 289](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289)).
 
+**Proventos em dinheiro** do ativo tomado (`Loan.payments`):
+
+> "o correspondente fluxo financeiro será representado no processo de encerramento por um débito, na data mais
+> próxima dentre a data de pagamento do evento corporativo pelo emissor e D+T"
+>
+> [Manual, seção 7.4.2.4, p. 294](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=294)
+
+Cada `CorporatePayment` é um débito de `quantidade × amount` no dia `min(days_to_payment, T)`. Testes:
+`test_payment_of_a_borrowed_asset_is_debited_on_its_day_or_on_the_last` e
+`test_payments_of_one_loan_add_to_the_margin`. Nenhum número foi comparado com o simulador da B3.
+
 ### 8.5 Termo vendido sem cobertura que vence depois de D+T
 
 > "A diferença entre os dois fluxos no vencimento, quando negativa, é provisionada e lançada em D+"

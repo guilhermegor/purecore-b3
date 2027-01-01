@@ -53,7 +53,8 @@ se o investidor é pessoa física ou instituição.
 | Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima | coberto; [limites](decisions.md#leituras-do-encerramento-das-opcoes) |
 | Opções das fórmulas 63, 67 a 71, e com fator ou conjunto independente | levanta erro |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
-| Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
+| Proventos em dinheiro do ativo tomado emprestado, informados em `Loan.payments` | coberto |
+| Renda fixa, compromissadas e recompra | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto; não é a margem da carteira |
 | Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` e `152` e opção flexível; [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
@@ -73,9 +74,10 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
 
-!!! warning "Evento corporativo de um ativo tomado emprestado não é visto"
-    O tomador paga o provento, e não há como informá-lo: a margem sai **menor** que a da B3. Veja
-    [Decisões](decisions.md#o-que-falta-nas-posicoes-em-ativos).
+!!! warning "O pacote não sabe se falta um provento do ativo tomado emprestado"
+    Proventos em dinheiro são calculados quando informados em `Loan.payments`, que começa vazio. Se um faltar,
+    não há erro, e a margem sai **menor** que a da B3. Veja
+    [Decisões](decisions.md#proventos-do-ativo-tomado-emprestado).
 
 !!! warning "As posições elegíveis ao recurso de liquidez também são informadas por quem chama"
     O pacote não confere `LiquidityResource.eligible`. Marcar um contrato que não é elegível reduz a
