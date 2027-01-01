@@ -175,6 +175,7 @@ def option_premiums(int_formula: int, *, cls_terms: OptionTerms) -> NDArray[np.f
         _price(cls_terms, cls_model=cls_model, arr_spot=arr_spot)
         * _optional_term(cls_terms, str_name=cls_model.converter)
         * cls_terms.multiplier
+        * _one_per_scenario(arr_spot, cls_terms.rate, cls_terms.carry, cls_terms.volatility)
     )
     _require_finite(arr_premium, str_name="premium")
     return arr_premium
@@ -229,7 +230,9 @@ def di_option_premiums(
     float_growth = (1 + strike_rate) ** ((int_future - int_option) / 252)
     float_sign = 1.0 if is_call else -1.0
     if int_option == 0:
-        arr_premium = np.maximum(float_sign * (notional / float_growth - long_future), 0.0)
+        arr_premium = np.maximum(
+            float_sign * (notional / float_growth - long_future), 0.0
+        ) * _one_per_scenario(long_future, short_future, volatility)
         _require_finite(arr_premium, str_name="premium")
         return arr_premium
     int_option_calendar, int_future_calendar = calendar_days
@@ -255,6 +258,25 @@ def di_option_premiums(
     arr_premium = long_future * float_tenor / (1 + float_strike * float_tenor) * arr_price
     _require_finite(arr_premium, str_name="premium")
     return arr_premium
+
+
+@type_checker
+def _one_per_scenario(*arr_terms: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return a one per scenario, refusing terms with different numbers of scenarios.
+
+    On the maturity day the premium does not use every term, and NumPy would not see them.
+
+    Parameters
+    ----------
+    *arr_terms : NDArray[np.float64]
+        Terms with one value, or one per scenario.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Ones, in the common shape.
+    """
+    return np.ones(np.broadcast_shapes(*(arr_term.shape for arr_term in arr_terms)))
 
 
 @type_checker

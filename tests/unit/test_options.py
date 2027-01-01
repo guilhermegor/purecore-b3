@@ -566,3 +566,41 @@ def test_long_options_of_different_multipliers_have_no_minimum() -> None:
         _leg(80.0, int_quantity=-10, is_call=False),
     )
     assert _minimum(*legs) == {False: pytest.approx(-15.0)}
+
+
+def _maturity_di(**kwargs: object) -> NDArray[np.float64]:
+    dict_terms = {
+        "long_future": _array(90000.0),
+        "short_future": _array(95000.0),
+        "strike_rate": 0.1,
+        "volatility": _array(0.1),
+        "notional": 100000.0,
+        "calendar_days": (0, 370),
+        "business_days": (0, 252),
+        "is_call": True,
+    }
+    return options.di_option_premiums(**{**dict_terms, **kwargs})
+
+
+def test_maturity_day_gives_one_premium_per_scenario() -> None:
+    """The volatility has three scenarios, and the spot is shared by them."""
+    cls_terms = _terms(business_days=0, volatility=np.full(3, 0.3), spot=_array(120.0))
+    assert options.option_premiums(61, cls_terms=cls_terms).tolist() == [20.0] * 3
+
+
+def test_di_maturity_day_gives_one_premium_per_scenario() -> None:
+    """The same for formula ``63``."""
+    assert _maturity_di(volatility=np.full(3, 0.1)).shape == (3,)
+
+
+def test_maturity_day_refuses_different_scenario_counts() -> None:
+    """A term the maturity day does not use still has to match."""
+    cls_terms = _terms(business_days=0, volatility=np.full(3, 0.3), spot=np.full(2, 100.0))
+    with pytest.raises(ValueError, match="shape"):
+        options.option_premiums(61, cls_terms=cls_terms)
+
+
+def test_di_maturity_day_refuses_different_scenario_counts() -> None:
+    """The same for formula ``63``."""
+    with pytest.raises(ValueError, match="shape"):
+        _maturity_di(volatility=np.full(3, 0.1), long_future=np.full(2, 90000.0))
