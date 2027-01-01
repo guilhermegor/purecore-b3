@@ -63,6 +63,7 @@ from purecore_b3.core0.assets import (
     Forward,
     SpotTrade,
     _close_assets,
+    _owed_after_the_first_day,
     _require_usable_loans,
 )
 from purecore_b3.core0.collateral import Collateral, CollateralAsset
@@ -396,7 +397,8 @@ def _list_measures(
                     cls_position
                     for int_place, cls_position in enumerate(asset_positions)
                     if int_place not in tuple_dropped
-                ],
+                ]
+                + _owed_after_the_first_day([asset_positions[i] for i in tuple_dropped]),
                 tuple_left_out=tuple_out,
                 cls_shared=cls_shared,
             ),

@@ -121,6 +121,32 @@ def _fund(*floats_path: float, **dict_others: list[float]) -> Scenarios:
     )
 
 
+def _borrowed(*payments: CorporatePayment, **dict_change: object) -> Loan:
+    """Return ten units borrowed that the lender cannot recall, due on D+30.
+
+    Parameters
+    ----------
+    *payments : CorporatePayment
+        What the asset pays.
+    **dict_change : object
+        Fields to change.
+
+    Returns
+    -------
+    Loan
+        The loan.
+    """
+    dict_fields: dict[str, object] = {
+        "asset": STOCK,
+        "quantity": -10,
+        "maturity": 30,
+        "grace": None,
+        "payments": payments,
+        **dict_change,
+    }
+    return Loan(**dict_fields)  # type: ignore[arg-type]
+
+
 MANUAL = [
     Loan(asset=STOCK, quantity=31000, maturity=1, grace=None),
     _purchase(-18200, settlement_day=1, price=Decimal("12.80")),
@@ -806,32 +832,6 @@ def test_numpy_integers_are_accepted_in_asset_positions() -> None:
     assert cls_result.risk >= 0
 
 
-def _borrowed(*payments: CorporatePayment, **dict_change: object) -> Loan:
-    """Return ten units borrowed that the lender cannot recall, due on D+30.
-
-    Parameters
-    ----------
-    *payments : CorporatePayment
-        What the asset pays.
-    **dict_change : object
-        Fields to change.
-
-    Returns
-    -------
-    Loan
-        The loan.
-    """
-    dict_fields: dict[str, object] = {
-        "asset": STOCK,
-        "quantity": -10,
-        "maturity": 30,
-        "grace": None,
-        "payments": payments,
-        **dict_change,
-    }
-    return Loan(**dict_fields)  # type: ignore[arg-type]
-
-
 @pytest.mark.parametrize(
     ("int_day", "int_column"), [(3, 2), (10, 9), (25, 9)], ids=["before", "on", "after"]
 )
@@ -919,3 +919,37 @@ def test_loan_refuses_a_payment_that_is_not_one() -> None:
     """Every element is checked."""
     with pytest.raises(TypeError):
         _borrowed(Decimal(1))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("int_maturity", "int_day", "str_risk"),
+    [(1, 3, "160.00"), (30, 1, "160.00"), (1, 1, "150.00")],
+    ids=["paid_after_the_return", "paid_on_d1_returned_later", "both_on_d1"],
+)
+def test_payment_in_the_calculation_without_what_settles_on_the_first_day(
+    *, int_maturity: int, int_day: int, str_risk: str
+) -> None:
+    """Section 7.6.7, p. 341: it leaves out what settles on D+1, and no more.
+
+    The other positions lose 150 there. The loan is covered, so only its payment of 10 counts.
+
+    Parameters
+    ----------
+    int_maturity : int
+        Days to the return of the loan.
+    int_day : int
+        Days to the payment.
+    str_risk : str
+        Margin.
+    """
+    cls_loan = _borrowed(
+        CorporatePayment(amount=Decimal(1), days_to_payment=int_day),
+        asset=replace(STOCK, symbol="VALE3", risk_factor="vale3"),
+        maturity=int_maturity,
+        covered=True,
+    )
+    list_positions = [_purchase(settlement_day=1), _purchase(-10, price=Decimal(15)), cls_loan]
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(10, 30, vale3=[10.0]), asset_positions=list_positions
+    )
+    assert cls_result.risk == Decimal(str_risk)

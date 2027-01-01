@@ -17,7 +17,7 @@ References
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 import numpy as np
@@ -512,8 +512,11 @@ class Loan(metaclass=TypeChecker):
 
     ``payments`` is empty by default, and the package cannot know that one is missing: a borrowed
     asset with an event that is not informed gets a margin below B3's, with no error (Manual,
-    section 7.4.2.4, p. 294). A payment is debited on its day even after the asset is returned. An
-    event that changes the quantity, such as a split, is informed by changing ``quantity``.
+    section 7.4.2.4, p. 294). A payment is debited on its day even after the asset is returned.
+
+    A split with a future date is not modelled: change ``quantity`` only for an event already
+    completed, with prices in the same basis. Changing it early makes the margin of a purchase
+    or a lent asset lower than B3's.
 
     Attributes
     ----------
@@ -691,6 +694,32 @@ def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
 
 
 AssetPosition = SpotTrade | Forward | Loan
+
+
+@type_checker
+def _owed_after_the_first_day(positions: Sequence[AssetPosition]) -> list[Loan]:
+    """Return what loans left out on D+1 still owe, equation 7.19.
+
+    Section 7.6.7, p. 341, leaves out what settles on D+1. A payment dated later is still owed
+    after the loan is returned.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The positions a calculation leaves out.
+
+    Returns
+    -------
+    list[Loan]
+        A covered copy of each borrowed loan with later payments, which brings only those.
+    """
+    return [
+        replace(cls_loan, covered=True, payments=tuple_later)
+        for cls_loan in positions
+        if isinstance(cls_loan, Loan)
+        for tuple_later in [tuple(p for p in cls_loan.payments if p.days_to_payment > 1)]
+        if tuple_later
+    ]
 
 
 @type_checker
