@@ -972,6 +972,7 @@ Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/pu
 | Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
 |------------------|----------|------------------------|
 | 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 153 e 154 | termo de câmbio composto, direta e inversa | seção 2.5 c e d, p. 22-23, e 3.4 c e d, p. 54 |
 | 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
 | 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
 | 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
