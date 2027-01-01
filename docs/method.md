@@ -48,6 +48,12 @@ Para futuros esse prazo é 2:
 >
 > [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
 
+O ajuste de cada dia é pago no dia seguinte (`settle_next_day`):
+
+> "é liquidado em D+2"
+>
+> [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
+
 ### 1.2 O limite de liquidez diária divide o encerramento em dias
 
 A cada dia saem no máximo `daily_liquidity_limit` contratos, o quanto antes.
@@ -361,6 +367,19 @@ instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (neg
 >
 > [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
 
+Um ativo (`Asset`) declara a mesma marca que um contrato, em `independent` e `independent_set`. A
+exposição dele é o que o encerramento negocia em cada dia, e não o que falta negociar:
+
+> "cujo valor é dado pela quantidade a ser liquidamente comprada (valor negativo de exposição) ou
+> vendida (valor positivo de exposição) dos instrumentos, em cada data D+t, de acordo com a estratégia
+> de encerramento do portfólio"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um dia sem negócio tem exposição zero, e leva a ponta superior. **Leitura nossa:** o principal de um
+ativo tomado emprestado e entregue com atraso é avaliado por essa mesma regra; nenhum exemplo do
+Manual o mostra.
+
 Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
 pior cenário é escolhido só para eles, separado do resto da carteira.
 
@@ -446,6 +465,108 @@ Manual (seção 6, com a citação da p. 364).
 A seção 7.6 do Manual inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
 resto. Por isso `liquidity` com um contrato em conjunto levanta `UncoveredPositionError`. **Leitura nossa:** o
 grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
+
+## 8. Posições que entregam um ativo
+
+Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). Os tipos públicos estão em
+[`core0/assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/assets.py).
+Só posições à vista em ETFs foram comparadas com o simulador da B3, em sete carteiras
+([Validação](validation.md#etfs-com-fator-independente)). Termo, empréstimo, dois ativos no mesmo fator e
+conjuntos não foram ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### 8.1 A projeção do que cada posição entrega e recebe
+
+| Posição | Dia projetado | Fonte |
+|---------|---------------|-------|
+| à vista e posição de falha | a data de liquidação | [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306) |
+| termo comprado | o vencimento, ou D+4 se vence depois | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) |
+| ativo tomado, recuperável pelo doador | o maior entre D+1 e o dia seguinte à carência, mais a liquidação, limitado ao vencimento e a D+T | [Manual, seção 7.4.2.6, p. 308](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=308) |
+| ativo tomado, não recuperável | o vencimento ou D+T, o menor | [Manual, seção 7.4.2.6, p. 309](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=309) |
+| ativo doado, recuperável | o maior entre D+2 e o dia seguinte à carência, mais a liquidação e um dia, limitado ao vencimento | [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291) |
+| ativo doado, não recuperável, que vence depois de D+T | ignorado | [Manual, seção 7.4.2.6, p. 302](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=302) |
+
+O ativo doado com antecipação segue a p. 291, e não o texto da p. 307 (veja
+[Decisões](decisions.md#problemas-encontrados-nos-documentos)):
+
+> "Supõe-se o registro do pedido de antecipação na tarde de D+2, portanto, a liquidar em D+N+3 (N+1 dias após o
+> pedido)."
+>
+> [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291)
+
+Uma venda coberta entrega a própria cobertura no mesmo dia: não há operação, só o recebimento de `Q × P`
+([Manual, seção 7.4.2.2, p. 271](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=271)).
+
+### 8.2 As operações de encerramento, por ativo
+
+> "Comprar, o quanto antes possível, o equivalente ao pior saldo negativo acumulado projetado entre a primeira
+> data possível de liquidação de uma operação de compra e D+T."
+>
+> [Manual, seção 7.4.2.6, passo 2, p. 310](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=310)
+
+> "vender o equivalente ao valor mínimo dessa sequência para evitar que sejam geradas novas obrigações de
+> entrega"
+>
+> [Manual, seção 7.4.2.6, passo 4, p. 310](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=310)
+
+As operações começam em D+2 e respeitam o limite de liquidez diária. Teste:
+`test_trades_of_the_manual_example_of_five_steps`.
+
+### 8.3 A falha de entrega adia o dinheiro
+
+> "A última etapa da metodologia identifica essas falhas, postergando as liquidações correspondentes."
+>
+> [Manual, seção 7.4.2.6, etapa 3, p. 312](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=312)
+
+A entrega acontece assim que o ativo chega, em partes se for preciso, e cada parte leva o seu dinheiro.
+
+### 8.4 Quem tomou emprestado paga o principal enquanto falha
+
+> "a débito do tomador e a crédito do doador, correspondente ao valor principal dos ativos (avaliado ao preço
+> de fechamento do dia anterior à falha)"
+>
+> [Manual, seção 7.4.2.4, p. 287](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=287)
+
+O valor volta no dia da entrega, pelo mesmo preço, como nas figuras 7.50a e 7.50b
+([Manual, seção 7.4.2.4, p. 289](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289)).
+
+### 8.5 Termo vendido sem cobertura que vence depois de D+T
+
+> "A diferença entre os dois fluxos no vencimento, quando negativa, é provisionada e lançada em D+"
+>
+> [Manual, seção 7.4.2.4, p. 286](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=286)
+
+A diferença é `Q × min(P − P2 × (1 + i), 0)`. Com vencimento até D+T, o termo é tratado como uma venda à
+vista.
+
+### 8.6 Compra à vista ainda não liquidada, e ação já liquidada
+
+Os dois casos saem do mesmo encerramento, sem regra própria. Na compra não liquidada, `Q × P` é pago em D+2
+e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q × max(P − P2, 0)`:
+
+> "o risco remanescente"
+>
+> [Manual, seção 7.4.2.2, p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264)
+
+A operação já liquidada (`settled=True`) não entra no encerramento: não traz ativo nem dinheiro, não cobre
+outra entrega e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
+a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
+`test_settled_stock_requires_no_margin`. Conferido com o simulador da B3 em dois
+ETFs: [Validação](validation.md#etfs-com-fator-independente).
+
+### 8.7 A subcarteira sem o que liquida em D+1
+
+> "No segundo cálculo, são desconsideradas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+
+Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
+refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
+[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+
+### 8.8 Operações que o participante colateraliza ficam fora
+
+As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
+[Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
 
 ## Margem por unidade e deságio
 

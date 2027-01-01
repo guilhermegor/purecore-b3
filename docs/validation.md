@@ -560,6 +560,40 @@ vez, que é a do pacote.
 
 Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.
 
+## ETFs com fator independente
+
+Simulador em 28/12/2026. O `MP` marca `HASH11` e `BITH11` como de fator independente. Cada carteira tem
+100 cotas, compra a R$ 1.000,00 ou venda a R$ 1,00, preços fora do mercado para que o saldo revele o preço
+usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 bilhão.
+
+| Carteira | Déficit (R$) | O que mostra |
+|----------|--------------|--------------|
+| compra de `HASH11` | 98.635,00 | vende a 13,65, a ponta inferior |
+| venda de `HASH11` | 5.920,00 | recompra a 60,20, a ponta superior |
+| compra de `BITH11` | 98.682,42 | |
+| venda de `BITH11` | 8.883,50 | |
+| compra de `HASH11` e venda de `BITH11` | 107.518,50 | soma exata: não se compensam |
+| compra de `HASH11` e de `BITH11` | 197.317,42 | soma exata |
+| compra e venda de `HASH11` | 99.900,00 | as quantidades se anulam, e nenhum preço entra |
+
+Controle com fatores comuns: a compra de `PETR4` (97.127,20) e a venda de `VALE3` (6.787,50) juntas dão
+103.175,98, menos que a soma de 103.914,70.
+
+### O pacote nas mesmas carteiras
+
+Calculado em 29/12/2026 com os envelopes do arquivo `CN` de 23/12/2026 (`HASH11`: 60,20 e 13,65;
+`BITH11`: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
+diária do arquivo (313.100 e 103.600 cotas). O déficit (`calculate_balance`) e o risco antes do recurso
+(`calculate_risk`, igual ao `riskWithoutCollateral`) dão os mesmos centavos do simulador nas sete
+carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+não entram na conta.
+
+Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
+a linha 0, porque todas as linhas perdem o mesmo.
+
+Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
+com dois instrumentos por fator não são oferecidos pelo simulador.
+
 ## Falta conferir
 
 A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados das fórmulas 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator
