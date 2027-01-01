@@ -627,12 +627,47 @@ que nenhuma margem zero apareça por omissão.
 **Cuidado:** a margem `preço pago − pior preço de venda` só vale quando o recurso de liquidez cobre a venda
 inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
 
+### Proventos do ativo tomado emprestado
+
+**O documento:** o fluxo em dinheiro do evento é um débito da posição tomadora, na data do pagamento ou em D+T,
+[Manual, seção 7.4.2.4, p. 294](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=294).
+
+**Leitura:** o tomador coberto também deve o provento: a cobertura separa o ativo, não o dinheiro. O valor por
+unidade é o que o tomador deve, informado por quem chama; o pacote não calcula imposto. Um evento em ativo
+(desdobramento, grupamento) só pode ser informado depois de concluído: veja abaixo.
+
+**Subcarteira 1:** o segundo cálculo desconsidera "as posições a liquidar em D+1",
+[Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341), e não fala dos proventos. **Leitura:** um empréstimo que vence depois continua nos dois cálculos
+com todos os proventos, inclusive o de D+1. Um empréstimo que vence em D+1 sai do segundo cálculo, e com ele o
+provento de D+1; um provento posterior continua, porque a devolução do ativo não o paga. **Descartado:** tirar o
+provento posterior junto com o empréstimo, que pode deixar a margem menor que a da B3. Teste:
+`test_payment_in_the_calculation_without_what_settles_on_the_first_day`.
+
+**Evento em ativo (desdobramento, grupamento, bonificação em ações):** um evento com data futura não é modelado.
+Informe `quantity` só de um evento já concluído, com preços e cenários na mesma base. A B3 reflete o ajuste das
+garantias em D+3 do evento, [Manual, seção 6.7.2, p. 247](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=247). Ajustar antes multiplica a quantidade com o preço antigo: numa compra, o
+encerramento conta um dinheiro que não vai receber, e a margem sai **menor** que a da B3; num ativo tomado, sai
+maior.
+
+**Datas:** o débito fica no dia do pagamento, ou em D+T, mesmo que o encerramento devolva o ativo antes, e mesmo
+que o pagamento seja depois do vencimento do empréstimo. Um pagamento em D+0 (`days_to_payment=0`) levanta
+`ValueError`: o trecho projeta o débito no processo de encerramento, que começa em D+1, e um provento de hoje já
+está no saldo do dia.
+
+**Descartado:** exigir que todo empréstimo declare os proventos. Quebraria quem já usa `Loan`, e o pacote não
+teria como conferir uma lista vazia.
+
+**Doador:** o trecho fala da posição tomadora. `payments` em um empréstimo doado levanta `ValueError`.
+
+**Como conferir:** `test_covered_borrower_still_owes_the_payment`.
+
 ### O que falta nas posições em ativos
 
 | Não coberto | O que acontece |
 |-------------|----------------|
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
-| eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
+| evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
+| provento recebido pelo doador | não há como informar; o crédito não entra, e a margem não fica menor por isso |
 | posição de recompra do devedor | não há como informar |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |

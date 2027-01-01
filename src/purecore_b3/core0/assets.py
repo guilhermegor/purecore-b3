@@ -17,7 +17,7 @@ References
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 
 import numpy as np
@@ -33,7 +33,7 @@ from purecore_b3._internal.closeout.assets import (
     measure_forward_shortfall,
 )
 from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
-from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker, validate_type
 from purecore_b3._internal.validation import (
     require,
     require_amount,
@@ -485,11 +485,38 @@ def _project_long_sale(cls_forward: Forward) -> _Projection:
 
 
 @dataclass(frozen=True, kw_only=True)
+class CorporatePayment(metaclass=TypeChecker):
+    """Money that the issuer of a borrowed asset pays, and that the borrower owes.
+
+    Attributes
+    ----------
+    amount : Decimal
+        Reais per unit that the borrower owes, such as a dividend or an interest on equity.
+    days_to_payment : int
+        Days to the payment date of the issuer, counted like ``maturity``: ``1`` is D+1.
+    """
+
+    amount: Decimal
+    days_to_payment: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        _check_fields(self, "days_to_payment")
+        require_amount(self.amount, name="amount")
+        require(self.days_to_payment > 0, message="days_to_payment must be positive")
+
+
+@dataclass(frozen=True, kw_only=True)
 class Loan(metaclass=TypeChecker):
     """A securities lending contract.
 
-    Corporate events of a borrowed asset cannot be informed, and the package cannot notice them:
-    the borrower pays them, so the margin comes out below B3's (Manual, section 7.4.2.4, p. 294).
+    ``payments`` is empty by default, and the package cannot know that one is missing: a borrowed
+    asset with an event that is not informed gets a margin below B3's, with no error (Manual,
+    section 7.4.2.4, p. 294). A payment is debited on its day even after the asset is returned.
+
+    A split with a future date is not modelled: change ``quantity`` only for an event already
+    completed, with prices in the same basis. Changing it early makes the margin of a purchase
+    or a lent asset lower than B3's.
 
     Attributes
     ----------
@@ -506,6 +533,8 @@ class Loan(metaclass=TypeChecker):
         Whether a borrowed asset has its return set aside.
     to_collateral : bool
         Whether a lent asset returns straight into a collateral portfolio, which is not covered.
+    payments : Sequence[CorporatePayment]
+        What a borrowed asset pays while borrowed, kept as a tuple.
     """
 
     asset: Asset
@@ -514,6 +543,7 @@ class Loan(metaclass=TypeChecker):
     grace: int | None
     covered: bool = False
     to_collateral: bool = False
+    payments: Sequence[CorporatePayment] = ()
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -532,6 +562,14 @@ class Loan(metaclass=TypeChecker):
             not self.to_collateral or self.quantity > 0,
             message=f"{self.asset.symbol}: only a lent asset can return into collateral",
         )
+        tuple_payments = tuple(self.payments)
+        for cls_payment in tuple_payments:
+            validate_type(cls_payment, expected_type=CorporatePayment, param_name="payments")
+        require(
+            self.quantity < 0 or not tuple_payments,
+            message=f"{self.asset.symbol}: only a borrowed asset owes a payment",
+        )
+        store_fields(self, dict_values={"payments": tuple_payments})
 
     @property
     def settles_first_day(self) -> bool:
@@ -632,10 +670,17 @@ def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
     Returns
     -------
     _Projection
-        Nothing when it is covered.
+        The return of the asset, unless it is covered, and what the borrower owes.
     """
+    tuple_cash = tuple(
+        (
+            min(cls_payment.days_to_payment, int_horizon),
+            cls_loan.quantity * float(cls_payment.amount),
+        )
+        for cls_payment in cls_loan.payments
+    )
     if cls_loan.covered:
-        return _Projection()
+        return _Projection(cash=tuple_cash)
     int_day = find_borrowed_return_day(
         maturity=cls_loan.maturity,
         grace=cls_loan.grace,
@@ -643,11 +688,38 @@ def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
         horizon=int_horizon,
     )
     return _Projection(
-        movements=(Movement(day=int_day, quantity=cls_loan.quantity, borrowed=True),)
+        movements=(Movement(day=int_day, quantity=cls_loan.quantity, borrowed=True),),
+        cash=tuple_cash,
     )
 
 
 AssetPosition = SpotTrade | Forward | Loan
+
+
+@type_checker
+def _owed_after_the_first_day(positions: Sequence[AssetPosition]) -> list[Loan]:
+    """Return what loans left out on D+1 still owe, equation 7.19.
+
+    Section 7.6.7, p. 341, leaves out what settles on D+1. A payment dated later is still owed
+    after the loan is returned.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The positions a calculation leaves out.
+
+    Returns
+    -------
+    list[Loan]
+        A covered copy of each borrowed loan with later payments, which brings only those.
+    """
+    return [
+        replace(cls_loan, covered=True, payments=tuple_later)
+        for cls_loan in positions
+        if isinstance(cls_loan, Loan)
+        for tuple_later in [tuple(p for p in cls_loan.payments if p.days_to_payment > 1)]
+        if tuple_later
+    ]
 
 
 @type_checker

@@ -12,6 +12,7 @@ import pytest
 from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
 from purecore_b3.core0 import (
     Asset,
+    CorporatePayment,
     Forward,
     LiquidityResource,
     Loan,
@@ -118,6 +119,32 @@ def _fund(*floats_path: float, **dict_others: list[float]) -> Scenarios:
     return Scenarios(
         cls_plain.levels, envelopes={"petr4": tuple_envelope, "other": tuple_envelope}
     )
+
+
+def _borrowed(*payments: CorporatePayment, **dict_change: object) -> Loan:
+    """Return ten units borrowed that the lender cannot recall, due on D+30.
+
+    Parameters
+    ----------
+    *payments : CorporatePayment
+        What the asset pays.
+    **dict_change : object
+        Fields to change.
+
+    Returns
+    -------
+    Loan
+        The loan.
+    """
+    dict_fields: dict[str, object] = {
+        "asset": STOCK,
+        "quantity": -10,
+        "maturity": 30,
+        "grace": None,
+        "payments": payments,
+        **dict_change,
+    }
+    return Loan(**dict_fields)  # type: ignore[arg-type]
 
 
 MANUAL = [
@@ -803,3 +830,126 @@ def test_numpy_integers_are_accepted_in_asset_positions() -> None:
     ]
     cls_result = calculate_risk([], scenarios=_scenarios(10), asset_positions=list_positions)
     assert cls_result.risk >= 0
+
+
+@pytest.mark.parametrize(
+    ("int_day", "int_column"), [(3, 2), (10, 9), (25, 9)], ids=["before", "on", "after"]
+)
+def test_payment_of_a_borrowed_asset_is_debited_on_its_day_or_on_the_last(
+    *, int_day: int, int_column: int
+) -> None:
+    """Section 7.4.2.4, p. 294: the payment date or D+T, whichever comes first.
+
+    Parameters
+    ----------
+    int_day : int
+        Days to the payment.
+    int_column : int
+        Column of the debit, from D+1 as 0.
+    """
+    cls_payment = CorporatePayment(amount=Decimal("0.50"), days_to_payment=int_day)
+    arr_with = _close_assets([_borrowed(cls_payment)], scenarios=_scenarios(10))[0]["PETR4"]
+    arr_without = _close_assets([_borrowed()], scenarios=_scenarios(10))[0]["PETR4"]
+    assert (arr_with - arr_without)[0].tolist() == [0] * int_column + [-5] + [0] * (9 - int_column)
+
+
+def test_payment_after_the_asset_is_returned_is_still_debited_on_its_day() -> None:
+    """The closeout returns it on D+5, and the payment of D+7 stays on D+7."""
+    cls_loan = _borrowed(CorporatePayment(amount=Decimal(1), days_to_payment=7), grace=0)
+    cls_plain = _borrowed(grace=0)
+    arr_with = _close_assets([cls_loan], scenarios=_scenarios(10))[0]["PETR4"]
+    arr_without = _close_assets([cls_plain], scenarios=_scenarios(10))[0]["PETR4"]
+    assert (arr_with - arr_without)[0].tolist() == [0] * 6 + [-10] + [0] * 3
+
+
+def test_payments_of_one_loan_add_to_the_margin() -> None:
+    """Two payments of 0.50 and 1 on ten units cost 15 more."""
+    list_payments = [
+        CorporatePayment(amount=Decimal("0.50"), days_to_payment=3),
+        CorporatePayment(amount=Decimal(1), days_to_payment=5),
+    ]
+    cls_with = calculate_risk(
+        [], scenarios=_scenarios(10), asset_positions=[_borrowed(*list_payments)]
+    )
+    cls_without = calculate_risk([], scenarios=_scenarios(10), asset_positions=[_borrowed()])
+    assert cls_with.permanent_loss - cls_without.permanent_loss == 15
+
+
+def test_covered_borrower_still_owes_the_payment() -> None:
+    """The cover sets the asset aside, not the money."""
+    cls_payment = CorporatePayment(amount=Decimal(2), days_to_payment=3)
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(10), asset_positions=[_borrowed(cls_payment, covered=True)]
+    )
+    assert cls_result.risk == 20
+
+
+def test_payment_on_a_lent_asset_raises() -> None:
+    """No page says when the lender's receipt enters the closeout."""
+    cls_payment = CorporatePayment(amount=Decimal(1), days_to_payment=3)
+    with pytest.raises(ValueError, match="only a borrowed asset owes a payment"):
+        _borrowed(cls_payment, quantity=10)
+
+
+@pytest.mark.parametrize(
+    ("str_amount", "int_day", "str_message"),
+    [
+        ("-1", 3, "amount must be zero or more"),
+        ("NaN", 3, "amount must be zero or more"),
+        ("1", 0, "days_to_payment must be positive"),
+    ],
+)
+def test_impossible_payment_raises(*, str_amount: str, int_day: int, str_message: str) -> None:
+    """A bad field is named.
+
+    Parameters
+    ----------
+    str_amount : str
+        Reais per unit.
+    int_day : int
+        Days to the payment.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        CorporatePayment(amount=Decimal(str_amount), days_to_payment=int_day)
+
+
+def test_loan_refuses_a_payment_that_is_not_one() -> None:
+    """Every element is checked."""
+    with pytest.raises(TypeError):
+        _borrowed(Decimal(1))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("int_maturity", "int_day", "str_risk"),
+    [(1, 3, "160.00"), (30, 1, "160.00"), (1, 1, "150.00")],
+    ids=["paid_after_the_return", "paid_on_d1_returned_later", "both_on_d1"],
+)
+def test_payment_in_the_calculation_without_what_settles_on_the_first_day(
+    *, int_maturity: int, int_day: int, str_risk: str
+) -> None:
+    """Section 7.6.7, p. 341: it leaves out what settles on D+1, and no more.
+
+    The other positions lose 150 there. The loan is covered, so only its payment of 10 counts.
+
+    Parameters
+    ----------
+    int_maturity : int
+        Days to the return of the loan.
+    int_day : int
+        Days to the payment.
+    str_risk : str
+        Margin.
+    """
+    cls_loan = _borrowed(
+        CorporatePayment(amount=Decimal(1), days_to_payment=int_day),
+        asset=replace(STOCK, symbol="VALE3", risk_factor="vale3"),
+        maturity=int_maturity,
+        covered=True,
+    )
+    list_positions = [_purchase(settlement_day=1), _purchase(-10, price=Decimal(15)), cls_loan]
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(10, 30, vale3=[10.0]), asset_positions=list_positions
+    )
+    assert cls_result.risk == Decimal(str_risk)
