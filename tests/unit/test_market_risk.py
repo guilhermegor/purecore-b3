@@ -14,11 +14,19 @@ from purecore_b3 import (
     Scenarios,
     UncoveredPositionError,
 )
-from purecore_b3._internal.closeout.market_risk import daily_adjustments
+from purecore_b3._internal.closeout.market_risk import check_coverage, daily_adjustments
 from purecore_b3.core0 import calculate_risk
 
 
 _Paths = dict[int, tuple[float, float]]
+
+
+class _Started(AccrualStarted):
+    """A caller's subclass."""
+
+
+class _Pending(AccrualPending):
+    """A caller's subclass."""
 
 
 def _future(
@@ -551,6 +559,11 @@ def test_auction_factor_that_is_not_a_factor_raises(str_factor: str) -> None:
         (2, {3: (1, 1), 0: (1, 1e200), 1: (1, 1), 2: (1, 1e200), 5: (1, 1e200)}),
         (16, {1: (1, 1e200), 5: (1, 1e200), 9: (1, 1), 10: (1, 1)}),
         (12, {7: (1, 1e-200), 5: (1, 1e-200)}),
+        (22, {0: (1, 1), 1: (1, 1), 2: (1, 1e200), 7: (1, 1e200)}),
+        (
+            2,
+            {3: (1e-200, 2e-200), 0: (1e-200, 1e-200), 1: (1, 1), 2: (1, 1), 5: (1e-100, 1e-100)},
+        ),
     ],
 )
 def test_product_outside_the_float_range_raises(*, int_formula: int, dict_paths: _Paths) -> None:
@@ -722,3 +735,27 @@ def test_accrual_that_starts_after_the_maturity_raises() -> None:
     cls_start = replace(_PENDING, sessions_to_start=54)
     with pytest.raises(ValueError, match="after the contract matures"):
         _swap(18, start=cls_start, dict_paths=_DICT_PENDING_PATHS)
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "cls_start"),
+    [
+        (13, _Started()),
+        (18, _Pending(auction_factor=Decimal("1.05"), sessions_to_start=20)),
+    ],
+    ids=["started", "pending"],
+)
+def test_subclass_of_a_start_uses_the_formulas_of_its_base(
+    *, int_formula: int, cls_start: AccrualStarted | AccrualPending
+) -> None:
+    """A subclass is accepted as a ``Future.start``, so it picks a formula too.
+
+    Parameters
+    ----------
+    int_formula : int
+        Risk formula.
+    cls_start : AccrualStarted | AccrualPending
+        An instance of a subclass.
+    """
+    cls_future = replace(_future(int_formula, list_qualifiers=[]), start=cls_start)
+    assert check_coverage(cls_future) is None

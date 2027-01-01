@@ -5,13 +5,10 @@ of ``_DICT_FORMULAS``, and the same function calculates them all.
 
 References
 ----------
-.. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.19, March 2025. Risk formulas, p. 4-14; pricing
-   formulas, p. 32-37.
-   https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4
-.. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas 23 and 24, p. 7,
-   13, p. 8, and 18, p. 10; pricing, p. 35-36.
-   https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7
-.. [3] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
+.. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026. Risk formulas, p. 4-15;
+   pricing formulas, p. 33-38.
+   https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4
+.. [2] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.10.2.1,
    p. 362-363 (independent factors, equation 7.45), behind the refusals of an independent term.
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=362
 
@@ -248,7 +245,11 @@ def _select_formula(cls_future: Future) -> _Formula:
     UncoveredPositionError
         If this version does not have it.
     """
-    dict_formulas = _DICT_BRANCHES[type(cls_future.start)]
+    dict_formulas = next(
+        dict_branch
+        for type_start, dict_branch in _DICT_BRANCHES.items()
+        if isinstance(cls_future.start, type_start)
+    )
     if cls_future.formula_id not in dict_formulas:
         str_hint = (
             " with this Future.start"
