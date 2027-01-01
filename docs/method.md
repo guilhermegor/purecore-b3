@@ -127,8 +127,9 @@ contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.
 
 ### 1.6 A estratégia otimizada, como estimativa
 
-Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Nenhum cálculo do
-pacote usa este módulo ainda**: a posição da seção 1.4 continua levantando erro. As regras que o
+Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Só
+[`estimate_risk`](api/core0.md) usa este módulo**: no `calculate_risk`, a posição da seção 1.4 continua
+levantando erro. As regras que o
 Manual deixa em aberto estão em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado).
 
 Em cada dia, nesta ordem: encerrar o que reduz a exposição direcional ao PFR, imunizar o resto, encerrar
