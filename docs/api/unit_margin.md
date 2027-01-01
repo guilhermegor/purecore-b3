@@ -78,7 +78,9 @@ em cálculos separados.
 `unsettled` exige, na margem requerida, `purchase_price` e `sale_covered_by_liquidity`; nos outros casos
 os dois são recusados. `sale_covered_by_liquidity=True` diz que um recurso de liquidez cobre toda a
 venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é coberto:
-a função não o aceita, e o cálculo de carteira (`calculate_balance`) só trata futuros.
+a função não o aceita. O cálculo de carteira (`calculate_balance`) aceita a compra não liquidada como
+`SpotTrade(settled=False)`, com o recurso de liquidez limitado por `LiquidityResource.limit`
+([API](core0.md)).
 
 !!! warning "Compra não liquidada"
     O número depende do recurso de liquidez: com ele sobra o que a venda não paga, sem ele a B3 pede o
