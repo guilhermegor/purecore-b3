@@ -440,7 +440,8 @@ class CollateralBalance(metaclass=TypeChecker):
         factors or sets it does not rebuild the balance on its own, as in
         :attr:`RiskResult.worst_scenario`.
     left_out : tuple[str, ...]
-        Contracts near maturity left out of the worst portfolio; empty when it is the whole one.
+        Symbols of the contracts near maturity, and of the assets with a settlement on D+1, that
+        the worst portfolio leaves out; empty when it is the whole one.
     """
 
     balance: Decimal

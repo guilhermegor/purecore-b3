@@ -50,7 +50,9 @@ se o investidor é pessoa física ou instituição.
 | Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
 | Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
-| Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
+| Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
+| Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
+| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
@@ -66,6 +68,10 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     errada sem aviso: o futuro `XFI` (como `XFIG27`) tem fator independente, e o futuro `BIT` (como
     `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
+
+!!! warning "Evento corporativo de um ativo tomado emprestado não é visto"
+    O tomador paga o provento, e não há como informá-lo: a margem sai **menor** que a da B3. Veja
+    [Decisões](decisions.md#o-que-falta-nas-posicoes-em-ativos).
 
 !!! warning "As posições elegíveis ao recurso de liquidez também são informadas por quem chama"
     O pacote não confere `LiquidityResource.eligible`. Marcar um contrato que não é elegível reduz a

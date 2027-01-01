@@ -631,6 +631,40 @@ vez, que é a do pacote.
 
 Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.
 
+## ETFs com fator independente
+
+Simulador em 28/12/2026. O `MP` marca `HASH11` e `BITH11` como de fator independente. Cada carteira tem
+100 cotas, compra a R$ 1.000,00 ou venda a R$ 1,00, preços fora do mercado para que o saldo revele o preço
+usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 bilhão.
+
+| Carteira | Déficit (R$) | O que mostra |
+|----------|--------------|--------------|
+| compra de `HASH11` | 98.635,00 | vende a 13,65, a ponta inferior |
+| venda de `HASH11` | 5.920,00 | recompra a 60,20, a ponta superior |
+| compra de `BITH11` | 98.682,42 | |
+| venda de `BITH11` | 8.883,50 | |
+| compra de `HASH11` e venda de `BITH11` | 107.518,50 | soma exata: não se compensam |
+| compra de `HASH11` e de `BITH11` | 197.317,42 | soma exata |
+| compra e venda de `HASH11` | 99.900,00 | as quantidades se anulam, e nenhum preço entra |
+
+Controle com fatores comuns: a compra de `PETR4` (97.127,20) e a venda de `VALE3` (6.787,50) juntas dão
+103.175,98, menos que a soma de 103.914,70.
+
+### O pacote nas mesmas carteiras
+
+Calculado em 29/12/2026 com os envelopes do arquivo `CN` de 23/12/2026 (`HASH11`: 60,20 e 13,65;
+`BITH11`: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
+diária do arquivo (313.100 e 103.600 cotas). O déficit (`calculate_balance`) e o risco antes do recurso
+(`calculate_risk`, igual ao `riskWithoutCollateral`) dão os mesmos centavos do simulador nas sete
+carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+não entram na conta.
+
+Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
+a linha 0, porque todas as linhas perdem o mesmo.
+
+Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
+com dois instrumentos por fator não são oferecidos pelo simulador.
+
 ## Falta conferir
 
 A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados das fórmulas 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator
@@ -639,3 +673,41 @@ Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.
+
+## Margem por unidade
+
+`unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
+com um exemplo **construído** a partir do `USIM5` da Nota técnica, que só confere a coluna escolhida (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
+de nocional como unidade).
+
+### Compra não liquidada
+
+Comparada com o simulador da B3 em 28/12/2026, com 1.000.000 de recurso de liquidez e 100 unidades. O valor é
+o `totalDeficitSurplus` da resposta, com o sinal trocado.
+
+| Posição | Simulador | `100 × max(preço − venda no pior cenário, 0)` |
+|---------|-----------|-----------------------------------------------|
+| `BOVA11` comprado a 130,00 | 0 | 0 |
+| `BOVA11` comprado a 164,69 | 2.964,42 | 2.964,42 |
+| `BOVA11` comprado a 170,00 | 3.495,42 | 3.495,42 |
+| `BOVA11` liquidado | 0 | 0 |
+| `PETR4` comprado a 50,00 | 2.127,20 | 2.127,20 |
+
+A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 135,0458 no `BOVA11` e 28,728 no
+`PETR4`.
+
+**Sem recurso de liquidez** o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
+`BOVA11`, o mesmo que a função com `sale_covered_by_liquidity=False`.
+
+**Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
+As opções estão na seção seguinte. Futuros, ação emprestada, a perda no pior cenário e o deságio não foram
+comparados.
+
+### Opção comprada
+
+Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de `PETRA6` e de `PETRE485`, com preço de compra
+informado e sem recurso de liquidez. A função responde o mesmo. No mesmo dia, outras 13 compradas, com
+calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. As 16 vendidas de controle (100 unidades) pediram `−100 × short_value` do `MT` de
+23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
+sobre `PETR4`. O que isso não prova está em
+[Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
