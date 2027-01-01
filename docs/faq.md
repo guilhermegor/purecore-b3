@@ -27,7 +27,10 @@ também podem ser sintéticos, para um teste.
 
 Porque ele precisa de uma regra que esta versão não tem. A lista está em [Início](index.md). Contar a
 posição como zero daria uma margem errada, sem aviso: menor que a real, ou maior quando ela protege
-outra posição da carteira. Os motivos, com o porquê de cada um, estão em\n[Decisões](decisions.md#uma-posicao-sem-cobertura-levanta-erro).\n\n## Como adiciono ou atualizo uma dependência?
+outra posição da carteira. Os motivos, com o porquê de cada um, estão em
+[Decisões](decisions.md#uma-posicao-sem-cobertura-levanta-erro).
+
+## Como adiciono ou atualizo uma dependência?
 
 Use o Poetry para que o arquivo de lock continue sendo a fonte da verdade:
 

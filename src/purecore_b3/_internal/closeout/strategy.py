@@ -110,22 +110,25 @@ def check_common_first_day(positions: Sequence[Position | OptionPosition]) -> No
         for cls_position in positions
         if cls_position.contract.optimized_closeout
     ]
-    list_groups = [
-        [
-            cls_other
-            for cls_other in list_optimised
-            if cls_other.closeout_group in {cls_contract.closeout_group, None}
-        ]
+    set_pairs = {
+        (cls_contract.closeout_group, cls_contract.minimum_closeout_day)
         for cls_contract in list_optimised
-    ]
+    }
     list_mixed = [
-        list_group
-        for list_group in list_groups
-        if len({cls_contract.minimum_closeout_day for cls_contract in list_group}) > 1
+        str_group
+        for str_group in dict.fromkeys(
+            cls_contract.closeout_group for cls_contract in list_optimised
+        )
+        if len({int_day for str_other, int_day in set_pairs if str_other in {str_group, None}}) > 1
     ]
     if list_mixed:
-        str_symbols = ", ".join(sorted({cls_contract.symbol for cls_contract in list_mixed[0]}))
-        list_days = sorted({cls_contract.minimum_closeout_day for cls_contract in list_mixed[0]})
+        list_conflict = [
+            cls_contract
+            for cls_contract in list_optimised
+            if cls_contract.closeout_group in {list_mixed[0], None}
+        ]
+        str_symbols = ", ".join(sorted({cls_contract.symbol for cls_contract in list_conflict}))
+        list_days = sorted({cls_contract.minimum_closeout_day for cls_contract in list_conflict})
         raise UncoveredPositionError(
             f"{str_symbols}: optimised closeout with different first days is not covered: "
             f"{list_days}"
