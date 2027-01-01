@@ -934,9 +934,10 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
 - o prazo entre a transferência e o pagamento é o `PRAZO_DE_LIQUIDACAO` do arquivo `PG`, informado por quem
   chama;
 - o expoente das fórmulas conta dias de saque, e a coluna `t` é o `t`-ésimo pregão. Quando há dia de saque sem
-  pregão, quem chama informa `rate_business_days`, os dias de saque que restam em cada coluna (o mesmo de
-  `CloseoutTerms`), e `days_to_maturity` segue em pregões. Sem ele, os dois são o mesmo número. Nos fluxos, o
-  fator vale 1 quando não resta dia de saque. **Descartado:** usar o número da coluna nos dois, que apreça
+  pregão, as duas contagens diferem, e o Manual não diz que uma serve pelas duas. Por isso quem chama sempre
+  informa `rate_business_days`, os dias de saque que restam em cada coluna (o mesmo de
+  `CloseoutTerms`); `days_to_maturity`, em pregões, só coloca o vencimento de uma opção na coluna. O
+  fator vale 1 quando não resta dia de saque. **Descartado:** um padrão igual à contagem de pregões, que apreça
   com um prazo menor perto de um feriado só da bolsa.
 
 **Fica fora, levantando erro ou sem função:**

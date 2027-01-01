@@ -31,6 +31,24 @@ from purecore_b3.core0 import Asset, SpotTrade, calculate_balance, calculate_ris
 from purecore_b3.core2 import calculate_risk as calculate_participant_risk
 
 
+def _left(days: int, *, columns: int) -> tuple[int, ...]:
+    """Return the days of saque left on each column, when every one has a session.
+
+    Parameters
+    ----------
+    days : int
+        Days from today to maturity.
+    columns : int
+        Days of the scenarios, from D+0.
+
+    Returns
+    -------
+    tuple[int, ...]
+        A number per column.
+    """
+    return tuple(max(days - column, 0) for column in range(columns))
+
+
 def _path(*floats: float) -> NDArray[np.float64]:
     """Return one scenario, from today on.
 
@@ -55,7 +73,7 @@ def test_metal_forward_is_the_discounted_difference() -> None:
         helper=_path(5, 6),
         notional=10.0,
         start_price=99.0,
-        days_to_maturity=50,
+        rate_business_days=_left(50, columns=2),
     )
     assert arr_values.tolist()[0] == pytest.approx([5 * 10 * (100 - 79.2), 6 * 10 * (110 - 90)])
 
@@ -68,7 +86,7 @@ def test_fx_forward_is_the_intrinsic_value_on_and_after_maturity() -> None:
         carry=_path(1.1, 1.1, 1.1),
         notional=1000.0,
         start_price=5.5,
-        days_to_maturity=1,
+        rate_business_days=_left(1, columns=3),
     )
     assert arr_values.tolist()[0] == pytest.approx([1000 * (5 / 1.1 - 5.5 / 1.2), 500, 1500])
 
@@ -80,7 +98,7 @@ def test_swap_at_the_market_rate_is_worth_zero_at_the_start() -> None:
         rate=_path(float_factor, float_factor),
         value=1e6,
         contract_rate=0.12,
-        days_to_maturity=504,
+        rate_business_days=_left(504, columns=2),
     )
     arr_floating = rate_leg_values(
         rate=_path(float_factor, float_factor),
@@ -88,7 +106,7 @@ def test_swap_at_the_market_rate_is_worth_zero_at_the_start() -> None:
         value=1e6,
         contract_rate=0.0,
         percentage=1.0,
-        days_to_maturity=504,
+        rate_business_days=_left(504, columns=2),
     )
     assert arr_fixed[0, 0] - arr_floating[0, 0] == pytest.approx(0, abs=1e-6)
 
@@ -101,7 +119,7 @@ def test_floating_leg_at_the_whole_rate_accrues_the_index() -> None:
         value=1000.0,
         contract_rate=0.0,
         percentage=1.0,
-        days_to_maturity=100,
+        rate_business_days=_left(100, columns=3),
     )
     assert arr_values.tolist()[0] == pytest.approx([1000, 1005, 1015])
 
@@ -114,7 +132,7 @@ def test_floating_leg_at_a_percentage_of_the_rate() -> None:
         value=1000.0,
         contract_rate=0.0,
         percentage=0.5,
-        days_to_maturity=3,
+        rate_business_days=_left(3, columns=2),
     )
     float_current = 1000 * (1 + 0.02 * 0.5)
     float_projected = (1 + (1.21**0.5 - 1) * 0.5) ** 2
@@ -143,6 +161,7 @@ def test_flexible_options_keep_put_call_parity(*, int_formula: int, float_carry:
         "strike": 95.0,
         "notional": 10.0,
         "days_to_maturity": 126,
+        "rate_business_days": (126, 125),
     }
     arr_call = flexible_option_values(
         int_formula, cls_option=FlexOption(is_call=True, **dict_terms)
@@ -166,6 +185,7 @@ def test_flexible_option_on_its_maturity_day_is_worth_its_intrinsic_value() -> N
         strike=95.0,
         notional=10.0,
         days_to_maturity=1,
+        rate_business_days=(1, 0),
         is_call=True,
     )
     assert flexible_option_values(181, cls_option=cls_option)[0, 1] == pytest.approx(250)
@@ -264,10 +284,13 @@ def test_transfer_after_the_last_day_raises() -> None:
             helper=_path(1, 1),
             notional=1.0,
             start_price=1.0,
-            days_to_maturity=9,
+            rate_business_days=_left(9, columns=2),
         ),
         lambda: prefixed_leg_values(
-            rate=_path(1, np.nan), value=1.0, contract_rate=0.1, days_to_maturity=9
+            rate=_path(1, np.nan),
+            value=1.0,
+            contract_rate=0.1,
+            rate_business_days=_left(9, columns=2),
         ),
         lambda: fx_forward_values(
             spot=_path(1, 1),
@@ -275,7 +298,7 @@ def test_transfer_after_the_last_day_raises() -> None:
             carry=_path(1),
             notional=1.0,
             start_price=1.0,
-            days_to_maturity=9,
+            rate_business_days=_left(9, columns=2),
         ),
         lambda: rate_leg_values(
             rate=_path(1, 1),
@@ -283,7 +306,7 @@ def test_transfer_after_the_last_day_raises() -> None:
             value=1.0,
             contract_rate=0.0,
             percentage=1.0,
-            days_to_maturity=9,
+            rate_business_days=_left(9, columns=2),
         ),
         lambda: rate_leg_values(
             rate=_path(1, 0.01),
@@ -291,10 +314,10 @@ def test_transfer_after_the_last_day_raises() -> None:
             value=1.0,
             contract_rate=0.0,
             percentage=50.0,
-            days_to_maturity=2,
+            rate_business_days=_left(2, columns=2),
         ),
         lambda: prefixed_leg_values(
-            rate=_path(1, 1), value=1.0, contract_rate=0.1, days_to_maturity=0
+            rate=_path(1, 1), value=1.0, contract_rate=0.1, rate_business_days=_left(0, columns=2)
         ),
     ],
 )
@@ -522,7 +545,12 @@ def _option(**dict_change: object) -> FlexOption:
         "days_to_maturity": 126,
         "is_call": True,
     }
-    return FlexOption(**{**dict_fields, **dict_change})  # type: ignore[arg-type]
+    dict_fields.update(dict_change)
+    dict_fields.setdefault(
+        "rate_business_days",
+        _left(dict_fields["days_to_maturity"], columns=dict_fields["spot"].shape[1]),
+    )
+    return FlexOption(**dict_fields)  # type: ignore[arg-type]
 
 
 def test_composed_option_keeps_put_call_parity() -> None:
@@ -1031,7 +1059,7 @@ def test_fixed_leg_with_a_base_date_ahead_compounds_from_it() -> None:
         rate=_path(1.1, 1.2),
         value=1000.0,
         contract_rate=0.12,
-        days_to_maturity=504,
+        rate_business_days=_left(504, columns=2),
         days_to_base=126,
     )
     float_growth = 1.12 ** (378 / 252)
@@ -1048,7 +1076,7 @@ def test_floating_leg_with_a_base_date_ahead_projects_from_it() -> None:
         value=1000.0,
         contract_rate=0.02,
         percentage=1.0,
-        days_to_maturity=504,
+        rate_business_days=_left(504, columns=2),
         base=BaseAhead(days=126, rate=_path(1.05, 1.06)),
     )
     float_growth = 1.02 ** (378 / 252)
@@ -1093,7 +1121,7 @@ def test_interest_rate_leg_with_a_wrong_base_date_raises(
             value=1.0,
             contract_rate=0.0,
             percentage=1.0,
-            days_to_maturity=504,
+            rate_business_days=_left(504, columns=2),
             base=BaseAhead(days=int_base, rate=arr_base_rate),
         )
 
@@ -1255,7 +1283,6 @@ def test_no_margin_counts_a_contract_as_zero(fn_calculate: Callable[[object], ob
             rate=_path(1.1, 1.1),
             value=1000.0,
             contract_rate=0.12,
-            days_to_maturity=126,
             rate_business_days=days,
         ),
         lambda days: rate_leg_values(
@@ -1264,22 +1291,21 @@ def test_no_margin_counts_a_contract_as_zero(fn_calculate: Callable[[object], ob
             value=1000.0,
             contract_rate=0.12,
             percentage=1.0,
-            days_to_maturity=126,
             rate_business_days=days,
         ),
     ],
 )
 def test_term_of_the_rate_can_differ_from_the_sessions(
-    fn_price: Callable[[tuple[int, int] | None], NDArray[np.float64]],
+    fn_price: Callable[[tuple[int, int]], NDArray[np.float64]],
 ) -> None:
     """Two more days of saque than sessions, as around a holiday of the exchange only.
 
     Parameters
     ----------
-    fn_price : Callable[[tuple[int, int] | None], NDArray[np.float64]]
+    fn_price : Callable[[tuple[int, int]], NDArray[np.float64]]
         A price, given the days of saque left on D+0 and D+1.
     """
-    assert fn_price((128, 127))[0, 0] != pytest.approx(fn_price(None)[0, 0], rel=1e-9)
+    assert fn_price((128, 127))[0, 0] != pytest.approx(fn_price((126, 125))[0, 0], rel=1e-9)
 
 
 def test_term_of_the_rate_prices_the_option() -> None:
@@ -1297,7 +1323,6 @@ def test_factor_is_one_only_once_no_day_of_saque_is_left() -> None:
         carry=_path(1.1, 1.1),
         notional=1000.0,
         start_price=5.5,
-        days_to_maturity=1,
         rate_business_days=(2, 1),
     )
     assert arr_values[0, 1] == pytest.approx(1000 * (6 / 1.1 - 5.5 / 1.2))
@@ -1332,3 +1357,9 @@ def test_option_with_misaligned_days_raises(dict_change: dict[str, object]) -> N
     """
     with pytest.raises(ValueError, match="otc:"):
         flexible_option_values(181, cls_option=_option(**dict_change))
+
+
+def test_days_of_saque_cannot_be_left_out() -> None:
+    """The count of sessions must never stand in for it without the caller saying so."""
+    with pytest.raises(TypeError, match="rate_business_days"):
+        prefixed_leg_values(rate=_path(1, 1), value=1.0, contract_rate=0.1)  # type: ignore[call-arg]
