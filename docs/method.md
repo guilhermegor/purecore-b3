@@ -423,8 +423,16 @@ conjuntos não foram ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)
 | termo comprado | o vencimento, ou D+4 se vence depois | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) |
 | ativo tomado, recuperável pelo doador | o maior entre D+1 e o dia seguinte à carência, mais a liquidação, limitado ao vencimento e a D+T | [Manual, seção 7.4.2.6, p. 308](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=308) |
 | ativo tomado, não recuperável | o vencimento ou D+T, o menor | [Manual, seção 7.4.2.6, p. 309](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=309) |
-| ativo doado, recuperável | o maior entre D+2 e o dia seguinte à carência, mais a liquidação e um dia, limitado ao vencimento | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) |
+| ativo doado, recuperável | o maior entre D+2 e o dia seguinte à carência, mais a liquidação e um dia, limitado ao vencimento | [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291) |
 | ativo doado, não recuperável, que vence depois de D+T | ignorado | [Manual, seção 7.4.2.6, p. 302](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=302) |
+
+O ativo doado com antecipação segue a p. 291, e não o texto da p. 307 (veja
+[Decisões](decisions.md#problemas-encontrados-nos-documentos)):
+
+> "Supõe-se o registro do pedido de antecipação na tarde de D+2, portanto, a liquidar em D+N+3 (N+1 dias após o
+> pedido)."
+>
+> [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291)
 
 Uma venda coberta entrega a própria cobertura no mesmo dia: não há operação, só o recebimento de `Q × P`
 ([Manual, seção 7.4.2.2, p. 271](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=271)).
