@@ -1,7 +1,7 @@
 <!-- readme-archetype: library -->
 # purecore-b3
 
-<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/purecore-b3/main/assets/logo_lorem_ipsum.png" width="200" alt="purecore-b3 logo"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/guilhermegor/purecore-b3/main/assets/hero.jpg" width="600" alt="Gráfico financeiro em fundo escuro, com a linha azul que cai e fica vermelha"></p>
 
 [![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 ![Python Version](https://img.shields.io/badge/python-3.11%2B-blue.svg)
@@ -26,16 +26,47 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** taxa de câmbio, DI1, índice e curva forward.
+- **`core0` para futuros listados:** fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
+  câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
+- **Opções listadas** das fórmulas 60, 61, 62, 64 e 65, com o encerramento e a margem mínima das
+  lançadas.
+- **`core1` para operações não alocadas:** os mesmos futuros, sem compensar ganho com perda, com as
+  contas máster. Não foi comparado com o simulador da B3, e o risco pode sair menor que o dela quando compra, venda ou contas
+  máster disputam o limite de liquidez diária, ou em operações estruturadas, que não são modeladas.
+- **`core2` para operações à vista colateralizadas pelo participante:** em cada cenário, soma os `N`
+  comitentes que juntos mais perdem; o `N` da B3 é informado por quem chama.
+- **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal. Em compra à vista não
+  liquidada, quem chama diz se há recurso de liquidez.
+- **Margem teórica bruta** de uma lista de posições: a soma sem compensação, que não é a margem da carteira.
+- **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
-- **Posição sem cobertura levanta erro**, nunca conta como zero. Há duas exceções que o pacote
-  ainda não percebe, os fatores de risco independentes e a transição de liquidez do dólar: veja
-  [Decisões](https://guilhermegor.github.io/purecore-b3/latest/decisions/).
+- **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
+- **Garantia em dinheiro, ações e cotas de ETF de renda fixa, e recurso de liquidez**, com saldo de garantias e chamada de margem. As
+  posições elegíveis são informadas por quem chama, e o pacote não confere.
+- **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
+  independentes são declarados em cada contrato e calculados. Uma declaração errada, como não informar a
+  transição de liquidez de um DOL perto do vencimento, dá uma margem errada sem aviso.
+- **Prazos a partir de datas:** `count_closeout_terms` conta sessões, dias úteis e dias corridos de cada
+  dia do encerramento.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado ainda não foi
-comparado com o simulador da B3.
+O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk` o **estima**, sem ser a
+margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
+
+No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, ações e cotas de ETF de renda fixa, renda fixa,
+compromissadas, recompra e balcão ainda não são cobertos (a margem por unidade, acima,
+é à parte), e o resultado só foi
+comparado com a B3 em parte:
+
+- **comparadas com o simulador:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5,
+  7, 9, 11, 15, 16, 18, 20, 22, 23 e 24 em um ou dois contratos de cada;
+- **comparadas com o arquivo `MT`:** as 9, 16, 18, 22, 23 e 24 nos contratos com liquidez, fora o
+  primeiro vencimento, onde um valor da 24 não confere (`TIEZ27` vendido, 0,93% acima);
+- **não comparadas:** as fórmulas 1, 12, 13, 17 e 21, a 18 antes de começar a valorizar
+  e o encerramento de opções.
+
+Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 
 <!-- slug: documentation -->
 ## Documentação
@@ -57,8 +88,6 @@ pip install purecore-b3
 poetry add purecore-b3
 ```
 
-Estes comandos funcionam depois que a primeira versão for publicada no PyPI.
-
 #### Para desenvolver
 
 ```bash
@@ -78,25 +107,15 @@ no lugar, rode o `init` por `bash bin/poe_exec.sh init`, para que o bundle de CA
 ### Uso
 
 ```python
+from datetime import date
 from decimal import Decimal
 
 import numpy as np
 
 from purecore_b3 import Future, Position, Scenarios
+from purecore_b3.calendar import count_closeout_terms
 from purecore_b3.core0 import calculate_risk
 
-corn = Future(
-    symbol="CCMH27",
-    formula_id=10,  # futuro baseado em curva forward
-    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
-    multiplier=Decimal(450),
-    trading_unit=Decimal(1),
-    daily_liquidity_limit=Decimal(2000),
-    minimum_closeout_day=2,
-    days_to_maturity=54,
-    near_maturity_days=3,
-    optimized_closeout=False,
-)
 scenarios = Scenarios(
     {
         "milho": np.array(
@@ -108,6 +127,26 @@ scenarios = Scenarios(
     }
 )
 
+terms = count_closeout_terms(
+    date(2026, 12, 23),  # data do cálculo
+    maturity=date(2027, 3, 15),
+    last_day=scenarios.horizon,
+)
+corn = Future(
+    symbol="CCMH27",
+    formula_id=10,  # futuro baseado em curva forward
+    risk_factors={7: "milho"},  # 7 é o qualificador da B3 para a curva forward
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(2000),
+    minimum_closeout_day=2,
+    days_to_maturity=terms.trading_sessions[0],  # em sessões de negociação
+    near_maturity_days=3,
+    optimized_closeout=False,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
+)
 result = calculate_risk([Position(corn, 10)], scenarios=scenarios)
 print(result.risk)  # 24660.00
 print(result.worst_scenario)  # 0
@@ -195,5 +234,5 @@ Este projeto é licenciado sob MIT; veja [LICENSE](LICENSE).
 
 ---
 
-<sub>Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx).</sub>
+<sub>Gerado a partir do template lib-minimal via [BlueprintX](https://github.com/guilhermegor/blueprintx). Implementação independente, sem patrocínio, endosso ou revisão da B3. O resultado é uma estimativa: vale o cálculo da B3. Imagem de capa: [Rafael Minguet Delgado no Pexels](https://www.pexels.com/pt-br/foto/grafico-financeiro-que-exibe-as-tendencias-de-mercado-39511471/).</sub>
 <!-- disclaimers and credits go inside the sub tag above, never in the body: e.g. "Unofficial, community library. Not affiliated with or endorsed by ORG_NAME." and "Logo photo by AUTHOR on Pexels." -->

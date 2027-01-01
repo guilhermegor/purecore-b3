@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+from math import inf
 from typing import get_type_hints
 
 from purecore_b3._internal.utils.typing import type_checker, validate_type
@@ -73,3 +75,25 @@ def require(bool_condition: bool, *, message: str) -> None:
     """
     if not bool_condition:
         raise ValueError(message)
+
+
+@type_checker
+def require_amount(decimal_amount: Decimal, *, name: str) -> None:
+    """Refuse an amount of money that is negative or not finite.
+
+    Parameters
+    ----------
+    decimal_amount : Decimal
+        Reais.
+    name : str
+        The argument, for the message.
+
+    Raises
+    ------
+    ValueError
+        If it is not zero or more, and finite.
+    """
+    require(
+        decimal_amount.is_finite() and decimal_amount >= 0 and float(decimal_amount) < inf,
+        message=f"{name} must be zero or more, and finite",
+    )

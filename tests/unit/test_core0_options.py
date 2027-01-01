@@ -1,0 +1,658 @@
+"""Options in the margin of CORE0.
+
+With no days of term left to discount, the expected flows are the premiums of the option pricing,
+taken from the same functions that the tests of the pricing check.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from decimal import Decimal
+
+import numpy as np
+from numpy.typing import NDArray
+import pytest
+
+from purecore_b3 import (
+    Future,
+    LiquidityResource,
+    MinimumMargin,
+    Option,
+    OptionPosition,
+    Position,
+    Scenarios,
+    UncoveredPositionError,
+    UnitMargin,
+    core1,
+    core2,
+)
+from purecore_b3._internal.closeout import options
+from purecore_b3.core0 import (
+    Asset,
+    Collateral,
+    CollateralAsset,
+    SpotTrade,
+    calculate_balance,
+    calculate_risk,
+)
+from purecore_b3.theoretical_margin import MarginPosition, calculate_theoretical_margin
+
+
+_INT_HORIZON = 4
+_TUPLE_DAYS = (30, 29, 28, 27, 26)
+
+
+def _paths(*list_rows: list[float]) -> NDArray[np.float64]:
+    return np.array(list_rows, dtype=np.float64)
+
+
+def _scenarios(**kwargs: NDArray[np.float64]) -> Scenarios:
+    dict_levels = {
+        "spot": _paths([100, 100, 100, 100, 100], [100, 110, 130, 130, 130]),
+        "rate": np.full((2, 5), 1.0),
+        "vol": np.full((2, 5), 0.2),
+    }
+    return Scenarios({**dict_levels, **kwargs})
+
+
+def _option(**kwargs: object) -> Option:
+    dict_option = {
+        "symbol": "CALL130",
+        "formula_id": 61,
+        "strike": Decimal(130),
+        "is_call": True,
+        "risk_factors": {0: "spot", 1: "rate", 4: "vol"},
+        "multiplier": Decimal(10),
+        "trading_unit": Decimal(1),
+        "daily_liquidity_limit": Decimal(1000),
+        "minimum_closeout_day": 2,
+        "days_to_maturity": 25,
+        "near_maturity_days": 1,
+        "rate_business_days": _TUPLE_DAYS,
+        "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
+    }
+    return Option(**{**dict_option, **kwargs})
+
+
+def _premium(*, spot: float, day: int, strike: float = 130.0, is_call: bool = True) -> float:
+    cls_terms = options.OptionTerms(
+        spot=_paths([spot])[0],
+        strike=strike,
+        rate=_paths([0.0])[0],
+        carry=_paths([0.0])[0],
+        volatility=_paths([0.2])[0],
+        business_days=_TUPLE_DAYS[day],
+        is_call=is_call,
+        multiplier=10.0,
+    )
+    return float(options.option_premiums(61, cls_terms=cls_terms)[0])
+
+
+def _margin_data(**kwargs: object) -> MinimumMargin:
+    dict_data = {
+        "underlying": "spot",
+        "envelope_down": Decimal("-0.2"),
+        "envelope_up": Decimal("0.2"),
+        "neutral_price": Decimal(100),
+        "minimum_delta": Decimal(0),
+    }
+    return MinimumMargin(**{**dict_data, **kwargs})
+
+
+def _risk(*positions: OptionPosition, **kwargs: object) -> Decimal:
+    dict_kwargs = {"scenarios": _scenarios(), "minimum_margins": [_margin_data()], **kwargs}
+    return calculate_risk([], option_positions=positions, **dict_kwargs).risk
+
+
+def _future(**kwargs: object) -> Future:
+    dict_future = {
+        "symbol": "FUT",
+        "formula_id": 10,
+        "risk_factors": {7: "idx"},
+        "multiplier": Decimal(10),
+        "trading_unit": Decimal(1),
+        "daily_liquidity_limit": Decimal(1000),
+        "minimum_closeout_day": 2,
+        "days_to_maturity": 25,
+        "near_maturity_days": 1,
+        "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
+    }
+    return Future(**{**dict_future, **kwargs})
+
+
+def _stock(**kwargs: object) -> Asset:
+    dict_asset = {
+        "symbol": "STOCK",
+        "risk_factor": "spot",
+        "settlement_days": 2,
+        "daily_liquidity_limit": Decimal(1000000),
+        "independent": False,
+        "independent_set": None,
+    }
+    return Asset(**{**dict_asset, **kwargs})
+
+
+def _purchase(**kwargs: object) -> SpotTrade:
+    return SpotTrade(
+        asset=_stock(**kwargs),
+        quantity=30,
+        settled=False,
+        settlement_day=2,
+        price=Decimal(100),
+    )
+
+
+def test_written_option_pays_the_premium_of_the_closeout_day() -> None:
+    """Three contracts bought back on D+2, in the scenario where the price rose."""
+    decimal_risk = _risk(OptionPosition(_option(), -3))
+    assert float(decimal_risk) == pytest.approx(3 * _premium(spot=130, day=2), abs=0.01)
+
+
+def test_bought_option_requires_no_margin() -> None:
+    """Selling it only brings money in."""
+    assert _risk(OptionPosition(_option(), 3)) == 0
+
+
+def test_daily_limit_splits_the_closeout_over_two_days() -> None:
+    """One contract on D+2 and one on D+3, each at the premium of its day."""
+    cls_option = _option(daily_liquidity_limit=Decimal(1))
+    float_want = _premium(spot=130, day=2) + _premium(spot=130, day=3)
+    float_got = float(_risk(OptionPosition(cls_option, -2), minimum_margins=[_margin_data()]))
+    assert float_got == pytest.approx(float_want, abs=0.01)
+
+
+def test_bought_option_offsets_a_written_one() -> None:
+    """The same contract on both sides but one symbol apart nets to zero."""
+    cls_other = _option(symbol="OTHER")
+    assert _risk(OptionPosition(_option(), -3), OptionPosition(cls_other, 3)) == 0
+
+
+def test_option_offsets_a_future_in_the_same_scenario() -> None:
+    """A written call and a bought future lose in opposite scenarios."""
+    cls_future = Future(
+        symbol="FUT",
+        formula_id=10,
+        risk_factors={7: "spot"},
+        multiplier=Decimal(10),
+        trading_unit=Decimal(1),
+        daily_liquidity_limit=Decimal(1000),
+        minimum_closeout_day=2,
+        days_to_maturity=25,
+        near_maturity_days=1,
+        optimized_closeout=False,
+        liquidity_transition_day=None,
+        independent_factors=frozenset(),
+        independent_set=None,
+    )
+    cls_result = calculate_risk(
+        [Position(cls_future, 3)],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(),
+        minimum_margins=[_margin_data()],
+    )
+    assert cls_result.risk == 0
+
+
+def test_collateral_reduces_the_margin_call() -> None:
+    """The balance takes the premium from the cash deposited."""
+    cls_balance = calculate_balance(
+        [],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(),
+        collateral=Decimal(1_000_000),
+        minimum_margins=[_margin_data()],
+    )
+    assert float(cls_balance.balance) == pytest.approx(
+        1_000_000 - 3 * _premium(spot=130, day=2), abs=0.01
+    )
+
+
+def test_option_near_maturity_is_also_left_out() -> None:
+    """A bought call near maturity no longer protects the written one."""
+    cls_near = _option(
+        symbol="NEAR",
+        days_to_maturity=3,
+        near_maturity_days=3,
+        rate_business_days=(3, 2, 1, 0, 0),
+    )
+    decimal_risk = _risk(OptionPosition(_option(), -3), OptionPosition(cls_near, 3))
+    assert float(decimal_risk) == pytest.approx(3 * _premium(spot=130, day=2), abs=0.01)
+
+
+def test_minimum_margin_raises_the_payment_of_a_far_option() -> None:
+    """``S × delta × envelope`` plus today's premium, instead of a small scenario premium."""
+    cls_scenarios = _scenarios(spot=_paths([100] * 5, [100, 101, 101, 101, 101]))
+    decimal_risk = _risk(
+        OptionPosition(_option(), -3),
+        scenarios=cls_scenarios,
+        minimum_margins=[_margin_data(minimum_delta=Decimal("0.05"))],
+    )
+    float_minimum = 100 * 0.05 * 0.2 * 10 + _premium(spot=100, day=0)
+    assert float(decimal_risk) == pytest.approx(3 * float_minimum, abs=0.01)
+
+
+def test_minimum_margin_that_does_not_bind_changes_nothing() -> None:
+    """The scenario premium is already above the minimum."""
+    with_rule = _risk(
+        OptionPosition(_option(), -3),
+        minimum_margins=[_margin_data(minimum_delta=Decimal("0.001"))],
+    )
+    assert with_rule == _risk(OptionPosition(_option(), -3))
+
+
+def test_minimum_margin_over_two_days_raises() -> None:
+    """No page says which day's premium the rule takes."""
+    with pytest.raises(UncoveredPositionError, match="one day"):
+        _risk(
+            OptionPosition(_option(daily_liquidity_limit=Decimal(1)), -2),
+            scenarios=_scenarios(spot=_paths([100] * 5, [100, 101, 101, 101, 101])),
+            minimum_margins=[_margin_data(minimum_delta=Decimal("0.05"))],
+        )
+
+
+def test_written_option_without_minimum_margin_data_raises() -> None:
+    """The margin could be understated."""
+    with pytest.raises(UncoveredPositionError, match="MinimumMargin"):
+        _risk(OptionPosition(_option(), -3), minimum_margins=[])
+
+
+def test_two_data_for_one_underlying_raise() -> None:
+    """One of them would be ignored."""
+    with pytest.raises(ValueError, match="one MinimumMargin"):
+        _risk(OptionPosition(_option(), -3), minimum_margins=[_margin_data()] * 2)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"formula_id": 63}, "formula 63"),
+        ({"formula_id": 67}, "formula 67"),
+        ({"independent_factors": frozenset({0})}, "independent"),
+        ({"independent_set": "set"}, "independent"),
+        (
+            {
+                "days_to_maturity": 2,
+                "daily_liquidity_limit": Decimal(1),
+                "rate_business_days": (2, 1, 0, 0, 0),
+            },
+            "matures",
+        ),
+        ({"optimized_closeout": True, "daily_liquidity_limit": Decimal(1)}, "optimised"),
+    ],
+)
+def test_option_outside_the_scope_raises(*, kwargs: dict[str, object], match: str) -> None:
+    """What no rule here covers."""
+    with pytest.raises(UncoveredPositionError, match=match):
+        _risk(OptionPosition(_option(**kwargs), -3))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"risk_factors": {0: "spot", 4: "vol"}}, "qualifiers"),
+        ({"risk_factors": {0: "spot", 1: "rate", 4: "none"}}, "no scenario"),
+        ({"rate_business_days": (30, 29)}, "every day"),
+    ],
+)
+def test_option_with_missing_scenarios_raises(*, kwargs: dict[str, object], match: str) -> None:
+    """A term left out never becomes a zero."""
+    with pytest.raises(ValueError, match=match):
+        _risk(OptionPosition(_option(**kwargs), -3))
+
+
+@pytest.mark.parametrize(("name", "value"), [("rate", 0.0), ("vol", -0.1), ("spot", 0.0)])
+def test_impossible_level_raises(*, name: str, value: float) -> None:
+    """A factor, volatility or price that would give a premium with no error."""
+    with pytest.raises(ValueError, match="positive|negative"):
+        _risk(
+            OptionPosition(_option(), -3), scenarios=_scenarios(**{name: np.full((2, 5), value)})
+        )
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"strike": Decimal(-1)},
+        {"strike": Decimal("NaN")},
+        {"rate_business_days": (30,)},
+        {"rate_business_days": (30, 31, 28, 27, 26)},
+        {"rate_business_days": (3, 2, 1, 0, -1)},
+        {"multiplier": Decimal(0)},
+    ],
+)
+def test_option_outside_its_ranges_raises(kwargs: dict[str, object]) -> None:
+    """Refused when it is built."""
+    with pytest.raises((ValueError, ArithmeticError), match="CALL130|invalid"):
+        _option(**kwargs)
+
+
+def test_option_position_with_no_contracts_raises() -> None:
+    """As for a future."""
+    with pytest.raises(ValueError, match="quantity"):
+        OptionPosition(_option(), 0)
+
+
+def test_a_symbol_held_twice_raises() -> None:
+    """Quantities are added first."""
+    with pytest.raises(ValueError, match="twice"):
+        _risk(OptionPosition(_option(), -3), OptionPosition(replace(_option()), 1))
+
+
+def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> None:
+    """Section 7.4.2.1 (b), p. 258: three calls struck at 100, exercised at 110 on D+1."""
+    cls_option = _option(
+        strike=Decimal(100), days_to_maturity=1, rate_business_days=(1, 0, 0, 0, 0)
+    )
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
+
+
+def test_expiring_option_with_days_of_term_left_at_maturity_raises() -> None:
+    """The premium of that day would not be the intrinsic value."""
+    with pytest.raises(ValueError, match="rate_business_days"):
+        _risk(OptionPosition(_option(days_to_maturity=1, rate_business_days=(3, 2, 1, 0, 0)), -3))
+
+
+def test_mixed_trading_units_on_one_underlying_raise() -> None:
+    """Their strikes are on different scales, and the rule could switch off with no error."""
+    cls_other = _option(
+        symbol="UNIT",
+        formula_id=60,
+        risk_factors={0: "spot", 1: "rate", 2: "rate", 4: "vol"},
+        trading_unit=Decimal(2),
+        strike=Decimal(260),
+    )
+    with pytest.raises(UncoveredPositionError, match="trading unit"):
+        _risk(OptionPosition(_option(), -3), OptionPosition(cls_other, -3))
+
+
+@pytest.mark.parametrize("order", [[0, 1], [1, 0]])
+def test_minimum_margin_of_tied_scenarios_ignores_their_order(order: list[int]) -> None:
+    """Neither row loses before the rule, and only the one where the call is cheap does after."""
+    cls_result = calculate_risk(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(
+            spot=_paths([100] * 5, [100] + [200] * 4)[order],
+            idx=_paths([100] + [101] * 4, [100] + [200] * 4)[order],
+        ),
+        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
+    )
+    float_minimum = 100 * 0.2 * 10 + _premium(spot=100, day=0)
+    assert float(cls_result.risk) == pytest.approx(3 * float_minimum - 30, abs=0.01)
+
+
+def test_minimum_margin_is_applied_after_the_sub_portfolios() -> None:
+    """Equation 7.21, p. 349: the portfolio without the future would add more, and is not worst."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    cls_result = calculate_risk(
+        [Position(_future(days_to_maturity=3, near_maturity_days=3), 1)],
+        option_positions=[OptionPosition(_option(), -1), OptionPosition(cls_other, -1)],
+        scenarios=_scenarios(
+            spot=_paths([100] + [160] * 4, [100] + [200] * 4),
+            spot_b=_paths([100] + [160] * 4, [100] * 5),
+            idx=_paths([100] + [80] * 4, [100] * 5),
+        ),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    )
+    float_want = 200 + 2 * _premium(spot=160, day=2)
+    assert float(cls_result.risk) == pytest.approx(float_want, abs=0.01)
+
+
+def test_eligible_option_takes_part_in_the_liquidity_resource() -> None:
+    """The premium paid on D+3 is covered by what the eligible future receives on D+4."""
+    cls_balance = calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 3)],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(
+            spot=_paths([100] + [130] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 200, 200]),
+        ),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(
+            limit=Decimal(1_000_000), eligible=frozenset({"FUT", "CALL130"})
+        ),
+        minimum_margins=[_margin_data()],
+    )
+    assert cls_balance.balance == 0
+
+
+def test_option_with_a_stock_on_the_same_underlying_is_calculated() -> None:
+    """3000 paid for the stock on D+2, and the premium of the call a day before the sale."""
+    cls_option = OptionPosition(_option(), -3)
+    decimal_risk = _risk(cls_option, asset_positions=[_purchase()])
+    assert decimal_risk == _risk(cls_option) + Decimal(3000)
+
+
+def test_option_on_the_factor_of_an_independent_stock_raises() -> None:
+    """The stock is netted apart from the scenarios."""
+    cls_scenarios = replace(
+        _scenarios(), envelopes={"spot": (np.full(4, 50.0), np.full(4, 200.0))}
+    )
+    with pytest.raises(UncoveredPositionError, match="independent"):
+        _risk(
+            OptionPosition(_option(), -3),
+            scenarios=cls_scenarios,
+            asset_positions=[_purchase(independent=True)],
+        )
+
+
+@pytest.mark.parametrize("int_trades", [0, 3])
+def test_core2_refuses_an_option(int_trades: int) -> None:
+    """Only spot trades can be collateralised by the participant: never counted as zero."""
+    own = [*[_purchase()] * int_trades, OptionPosition(_option(), -3)]
+    with pytest.raises(UncoveredPositionError, match="OptionPosition"):
+        core2.calculate_risk({"a": own}, scenarios=_scenarios(), defaulting_customers=2)
+
+
+def test_theoretical_margin_sums_the_margin_per_unit_of_a_written_option() -> None:
+    """It reads B3's figure per unit, and does not close out the option."""
+    cls_unit = UnitMargin(
+        instrument_id="CALL130",
+        holding="short",
+        holding_day=2,
+        measure="required_margin",
+        amount=Decimal("12.5"),
+    )
+    cls_held = MarginPosition(instrument_id="CALL130", holding="short", quantity=3)
+    assert calculate_theoretical_margin([cls_held], unit_margins=[cls_unit]).total == Decimal(
+        "37.5"
+    )
+
+
+def test_theoretical_margin_lists_an_option_without_margin_per_unit() -> None:
+    """It is not in the total as a zero: the total says it is partial."""
+    cls_held = MarginPosition(instrument_id="CALL130", holding="short", quantity=3)
+    assert calculate_theoretical_margin([cls_held], unit_margins=[]).missing == (cls_held,)
+
+
+def test_theoretical_margin_refuses_an_option_position() -> None:
+    """It takes units of an instrument, not the option and its parameters."""
+    with pytest.raises(TypeError):
+        calculate_theoretical_margin([OptionPosition(_option(), -3)], unit_margins=[])
+
+
+def test_pricing_error_names_the_option() -> None:
+    """A carry of 100% for one day is beyond the American approximation."""
+    cls_option = _option(
+        formula_id=64,
+        risk_factors={0: "spot", 1: "rate", 2: "carry", 4: "vol"},
+        rate_business_days=(1,) * 5,
+    )
+    cls_scenarios = _scenarios(carry=np.full((2, 5), 2.0), vol=np.zeros((2, 5)))
+    with pytest.raises(UncoveredPositionError, match="CALL130: the American"):
+        _risk(OptionPosition(cls_option, -3), scenarios=cls_scenarios)
+
+
+def test_mixed_multipliers_that_would_cover_each_other_name_the_underlying() -> None:
+    """A bought call and a written one of another size, in one set."""
+    cls_other = _option(symbol="BIG", multiplier=Decimal(100))
+    with pytest.raises(UncoveredPositionError, match="spot: minimum margin"):
+        _risk(OptionPosition(_option(), -30), OptionPosition(cls_other, 1))
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"rate_business_days": (30, 29, 28.9, 27, 26)},
+        {"rate_business_days": (30, 29, 28, 27, np.float64(26.5))},
+        {"independent_factors": frozenset({1.0})},
+    ],
+)
+def test_option_with_a_float_where_an_integer_goes_raises(kwargs: dict[str, object]) -> None:
+    """Never truncated: every element is checked, not one taken as a sample."""
+    with pytest.raises(TypeError):
+        _option(**kwargs)
+
+
+def test_option_takes_numpy_integers() -> None:
+    """The days counted with NumPy are stored as plain integers."""
+    cls_option = _option(rate_business_days=tuple(np.array(_TUPLE_DAYS)))
+    assert cls_option.rate_business_days == _TUPLE_DAYS
+
+
+def test_minimum_margin_reduction_of_one_set_offsets_the_increase_of_another() -> None:
+    """Step 6, p. 91: the calls on ``spot_b`` are worth less than ``Pay_min``, which caps them."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    decimal_risk = _risk(
+        OptionPosition(_option(), -3),
+        OptionPosition(cls_other, -1),
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            spot_b=_paths([100] + [200] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+        ),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    )
+    float_want = 3 * (100 * 0.2 * 10 + _premium(spot=100, day=0)) + (130 * 1.2 - 130) * 10
+    assert float(decimal_risk) == pytest.approx(float_want, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"positions": [OptionPosition(_option(), -3)]},
+        {"positions": [Position(_future(), 1)] * 3 + [OptionPosition(_option(), -3)]},
+        {"positions": [], "masters": {"a": [OptionPosition(_option(), -3)]}},
+    ],
+)
+def test_core1_refuses_an_option(kwargs: dict[str, object]) -> None:
+    """Only futures are covered in CORE1: an option is never counted as zero."""
+    with pytest.raises(UncoveredPositionError, match="OptionPosition"):
+        core1.calculate_risk(scenarios=_scenarios(), master_count=2, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("maturity", "days"),
+    [
+        (3, (30, 29, 28, 27, 26)),
+        (4, (30, 29, 28, 27, 26)),
+        (3, (3, 2, 0, 0, 0)),
+    ],
+)
+def test_terms_that_disagree_with_the_maturity_raise(
+    *, maturity: int, days: tuple[int, ...]
+) -> None:
+    """Zero days left on the maturity day, and some on every day before it."""
+    with pytest.raises(ValueError, match="rate_business_days"):
+        _option(days_to_maturity=maturity, rate_business_days=days)
+
+
+def _balance_of_two_sets(*positions: OptionPosition, eligible: set[str]) -> Decimal:
+    """Hold a future and options on ``spot``, out of the money, and on ``spot_b``, in it."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 30)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            spot_b=_paths([100] + [200] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 200, 200]),
+        ),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(1_000_000), eligible=frozenset(eligible)),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    ).balance
+
+
+def test_reduction_of_an_eligible_set_reaches_the_liquidity_resource() -> None:
+    """The eligible call pays ``Pay_min`` only, so the resource covers only that much."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    decimal_balance = _balance_of_two_sets(
+        OptionPosition(_option(), -3), OptionPosition(cls_other, -1), eligible={"FUT", "B"}
+    )
+    float_ineligible = 3 * (100 * 0.2 * 10 + _premium(spot=100, day=0))
+    assert float(decimal_balance) == pytest.approx(-float_ineligible, abs=0.01)
+
+
+def test_set_that_is_only_partly_eligible_raises_when_the_rule_changes_it() -> None:
+    """No page says how the replaced value of a set is split among its options."""
+    cls_other = _option(symbol="C", strike=Decimal(131))
+    with pytest.raises(UncoveredPositionError, match="eligible"):
+        _balance_of_two_sets(
+            OptionPosition(_option(), -3),
+            OptionPosition(cls_other, -3),
+            eligible={"FUT", "CALL130"},
+        )
+
+
+def _deposit(**kwargs: object) -> CollateralAsset:
+    return CollateralAsset(asset=_stock(**kwargs), quantity=10, liquid=True)
+
+
+def test_collateral_pays_the_premium_of_a_written_option() -> None:
+    """Ten shares are sold beside the reversal of the option: the balance gains their price."""
+    cls_position = OptionPosition(_option(), -3)
+    dict_kwargs = {
+        "scenarios": _scenarios(),
+        "collateral": Decimal(0),
+        "option_positions": [cls_position],
+        "minimum_margins": [_margin_data()],
+    }
+    decimal_alone = calculate_balance([], **dict_kwargs).balance
+    decimal_covered = calculate_balance(
+        [],
+        **{**dict_kwargs, "collateral": Collateral(cash=Decimal(0), assets=[_deposit()])},
+    ).balance
+    assert decimal_covered > decimal_alone
+
+
+def test_option_on_the_independent_factor_of_a_collateral_raises() -> None:
+    """An option cannot be priced on a factor that the collateral fixes."""
+    with pytest.raises(UncoveredPositionError):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(),
+            collateral=Collateral(cash=Decimal(0), assets=[_deposit(independent=True)]),
+            option_positions=[OptionPosition(_option(), -3)],
+            minimum_margins=[_margin_data()],
+        )
+
+
+def test_collateral_with_the_symbol_of_an_option_raises() -> None:
+    """One symbol is one thing."""
+    with pytest.raises(ValueError, match="two different contracts or assets"):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(),
+            collateral=Collateral(cash=Decimal(0), assets=[_deposit(symbol=_option().symbol)]),
+            option_positions=[OptionPosition(_option(), 3)],
+        )
