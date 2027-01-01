@@ -673,8 +673,8 @@ Consultado em 28/12/2026, com o [simulador](https://simulador.b3.com.br/):
 | 1.000 `PETR4` a liquidar, a 50,00 | 1.000.000.000 | 50.000,00 | 28.728,00 | −21.272,00 |
 
 **O que conferiu:** um futuro não usa o recurso, e a compra a liquidar usa o menor entre o `VRL` e o que a venda
-recupera. O teste `test_resource_on_an_unsettled_purchase_matches_the_simulator` faz a mesma conta. O pacote
-ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.
+recupera. O teste `test_resource_on_an_unsettled_purchase_matches_the_simulator` faz a mesma conta. Essa comparação é só da regra
+do recurso, com o preço de venda da B3.
 
 **O nome muda:** o `riskWithoutCollateral` da B3 é o valor antes do recurso e da garantia, e o
 `totalDeficitSurplus`, o saldo depois dos dois:
@@ -734,7 +734,8 @@ Calculado em 29/12/2026 com os envelopes do arquivo `CN` de 23/12/2026 (`HASH11`
 `BITH11`: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
 diária do arquivo (313.100 e 103.600 cotas). O déficit (`calculate_balance`) e o risco antes do recurso
 (`calculate_risk`, igual ao `riskWithoutCollateral`) dão os mesmos centavos do simulador nas sete
-carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+carteiras da tabela. Na compra, o risco antes do recurso é o
+pagamento inteiro: para o `HASH11`, R$ 100.000,00, contra o déficit de R$ 98.635,00 depois do recurso. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
 não entram na conta.
 
 Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
