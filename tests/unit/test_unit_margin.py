@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal, localcontext
 
+import numpy as np
 import pytest
 
 from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
@@ -768,3 +769,32 @@ def test_haircut_of_unusable_amounts_raises(*, str_reference: str, str_minimum: 
         calculate_haircut(
             reference_price=Decimal(str_reference), minimum_value=Decimal(str_minimum)
         )
+
+
+def test_bought_stock_worth_nothing_in_the_worst_scenario() -> None:
+    """Lose the whole reference price of ``BDLL3``, whose bought column is 0."""
+    cls_margin = _row_of(("equity", "4.5", "0", "13.5"))
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="settled")
+
+    assert result.amount == Decimal("4.5")
+
+
+def test_matches_the_simulator_of_a_short_option() -> None:
+    """Give B3's simulator amount of 2026-12-28 for 100 ``PETRA6`` sold."""
+    cls_margin = _row_of(("option", "6.49", "0", "-18.002"))
+
+    result = calculate_required_margin(cls_margin, holding="short")
+
+    assert result.amount * 100 == Decimal("1800.20")
+
+
+def test_numpy_integers_are_accepted_and_stored_as_int() -> None:
+    """Accept the integers a NumPy or pandas column gives, as ``Future`` does."""
+    cls_margin = replace(
+        _row_of(_BOVA11),
+        holding_day=np.int64(2),  # type: ignore[arg-type]
+        price_factor=np.int64(1),  # type: ignore[arg-type]
+    )
+
+    assert (type(cls_margin.holding_day), type(cls_margin.price_factor)) == (int, int)

@@ -25,7 +25,7 @@ from decimal import ROUND_DOWN, ROUND_UP, Context, Decimal, localcontext
 from typing import Literal
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3._internal.validation import require, store_fields, validate_fields
 from purecore_b3.errors import UncoveredPositionError
 
 
@@ -101,6 +101,13 @@ class MaximumMargin(metaclass=TypeChecker):
             If a field is missing or of another type.
         """
         validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "holding_day": int(self.holding_day),
+                "price_factor": int(self.price_factor),
+            },
+        )
         require(self.instrument_id != "", message="instrument_id cannot be empty")
         require(
             (self.market is not None) == (self.instrument_class == "equity"),
@@ -266,12 +273,15 @@ def calculate_required_margin(
 def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) -> UnitMargin:
     """Return what one unit loses in the worst scenario.
 
-    For a future it is the same number as the required margin, a reading of this package. A short
+    For a future it is the same number as the required margin, a reading of this package: the
+    file has no neutral flow, so the number can differ from the RCF by that amount. A short
     option loses what the buyback costs above the premium of one unit,
-    ``|short_value| - reference_price / price_factor``. A stock that
-    was bought, settled or not, loses ``max(reference_price - long_value, 0)``, and a borrowed
-    one ``max(short_value - reference_price, 0)``. A long option raises: its required margin is
-    0, but the holder can lose the premium, and the file has no value in the worst scenario.
+    ``|short_value| - reference_price / price_factor``. With that same price of one unit, a
+    stock that was bought, settled or not, loses
+    ``max(reference_price / price_factor - long_value, 0)``, and a borrowed one
+    ``max(short_value - reference_price / price_factor, 0)``. A long option raises: its required
+    margin is 0, but the holder can lose the premium, and the file has no value in the worst
+    scenario.
 
 
     Parameters
@@ -299,8 +309,9 @@ def calculate_worst_scenario_loss(margin: MaximumMargin, *, holding: Holding) ->
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3,
        p. 147-148.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
-    .. [2] B3. Technical note on fund leverage, April 2024, section 4.2, p. 14-16.
-       https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=14
+    .. [2] B3. Technical note on fund leverage, April 2024, section 3.2, p. 9 (worst scenario
+       minus market value) and section 4.2, p. 14-16 (borrowed stock).
+       https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9
     """
     _require_holding(margin, str_holding=holding)
     _require_loss_in_file(margin, str_holding=holding)
@@ -333,8 +344,9 @@ def calculate_haircut(*, reference_price: Decimal, minimum_value: Decimal) -> De
     The ``MT`` file has two minimum values, ``phi1`` and ``phi2``; the caller chooses one. The
     result is a fraction, such as ``0.18``, and is not the ``PercDeságio`` of the manual.
 
-    Both amounts are the price of one unit: divide each by the ``PRIC_FCTR`` of the record when
-    it is not 1.
+    Both amounts are in reais for one unit. The file already gives the minimum value so; divide
+    only the reference price by the ``PRIC_FCTR`` of the record. The reference price of a foreign
+    government bond is in its own currency, for 100 of face value: convert it first.
 
     Parameters
     ----------
@@ -663,7 +675,7 @@ def _price_of_one_unit(cls_margin: MaximumMargin) -> Decimal:
         ``reference_price / price_factor``, truncated at 400 significant digits.
     """
     with localcontext(_EXACT):
-        return cls_margin.reference_price / int(cls_margin.price_factor)
+        return cls_margin.reference_price / cls_margin.price_factor
 
 
 @type_checker

@@ -23,10 +23,27 @@ pacote, por ser um valor em reais. O corte em vez do arredondamento segue o que 
 **Evidência do corte em quatro casas:** no arquivo [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), o `DOLG27` comprado vale 35.591,9044 e o `WDOG27` vale 7.118,3808. Um
 quinto do primeiro é 7.118,38088, que arredondado seria 7.118,3809. A B3 publicou o valor truncado.
 
-**Detalhe:** antes do corte, o valor binário é lido com 8 casas, para que 0,29 guardado como
-0,28999999999999998 não vire 0,28. O risco é cortado depois da soma das perdas, então as duas perdas somadas
-nunca passam dele. A leitura com 8 casas pode subir cada perda em até 0,000000005, e portanto o risco, que é a
-soma das duas, em até 0,00000001. Ela só muda o centavo de um resultado que esteja a essa distância dele. A escolha da pior carteira também é feita antes do corte.
+**Detalhe:** as perdas permanente e transitória são somadas em `float64`, a soma é lida **uma vez** com 8 casas,
+para que 0,29 guardado como 0,28999999999999998 não vire 0,28, e só então cortada. O mesmo vale para o saldo,
+a chamada de margem e a escolha da pior carteira. Somar primeiro e arredondar depois é decisão do dono do
+projeto (28/12/2026). Foi descartado ler cada perda com 8 casas e depois somar.
+
+O que vale:
+
+- A garantia e o limite do recurso de liquidez são subtraídos em `Decimal`, antes da leitura com 8 casas. Se a
+  garantia tiver mais de 8 casas, a nona é arredondada: 1,009999999999 sem nenhuma perda é lido como 1,01.
+- O risco pode ficar até 0,000000005 acima da soma em `float64`, e isso só muda o centavo quando a soma está a
+  essa distância, abaixo, de um centavo inteiro. Acontece em cenários reais: veja
+  [Validação](validation.md#ordem-da-soma-e-do-arredondamento).
+- `permanent_loss` e `transitory_loss` são lidas e cortadas cada uma por si. A soma delas pode ficar um centavo
+  **abaixo** do risco e, em um caso de fronteira, um centavo **acima**: perdas de 0,009999996 e 0,999999998 dão
+  risco 1,00 e parcelas 0,01 e 1,00. Na medição com cenários reais a soma nunca passou do risco.
+- Sem garantia e sem recurso de liquidez usado, a chamada de margem é o mesmo número que o risco, a menos do
+  último bit do `float64`, porque as duas somas são feitas por caminhos diferentes.
+
+**Como conferir:** `test_losses_are_added_before_they_are_read`, `test_margin_call_adds_before_it_reads` e
+`test_real_scenarios_add_before_they_read`, em
+[`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py).
 
 ### O contrato conta como perto do vencimento a partir de X dias, inclusive
 
@@ -254,6 +271,89 @@ risco e na de apreçamento.
 
 **Escolha:** manter a 4. Ela segue **só a versão 1.19**.
 
+### Só dinheiro em reais conta como garantia
+
+**Por quê:** um título ou uma ação em garantia precisa de encerramento próprio, com preço nos cenários,
+limite de liquidez e teto para ativos ilíquidos, [Manual, equações 7.5 a 7.7, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337). Nada disso está
+implementado, então a função só aceita um valor em reais. Com dinheiro, o excesso de garantias ilíquidas e
+o recurso gasto com elas (`ExGarIliq` e `RLGarIliq`) são zero.
+
+**Descartado:** aceitar o valor de mercado de um título como se fosse dinheiro. Ele não muda com o cenário, e
+a margem sairia menor que a devida.
+
+**Como conferir:** `test_balance_is_the_collateral_less_the_loss`.
+
+### `PT_SemGar` é a perda transitória das posições sozinhas
+
+**O documento:** define `PT_SemGar` como a perda transitória "de todas as posições, excluindo-se as
+garantias", [Manual, seção 7.7.1, p. 345](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=345). No exemplo da [p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) imprime −207.974 para ela.
+Pelos fluxos do próprio exemplo, sem a garantia de 139.896, a equação 7.9 dá −68.078. O número impresso é
+o pior fluxo das posições (−271.040) menos a perda permanente **com** garantia (−63.066).
+
+**Escolha:** seguir a definição. Ela nunca dá um recurso maior que a outra conta, então a margem nunca sai
+menor por causa dessa dúvida. No exemplo as duas dão RL de 30.000.
+
+**Como conferir:** `test_resource_of_the_manual_is_the_limit`, em [`test_losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_losses.py).
+
+### Um só grupo elegível, informado por quem chama
+
+**O documento:** a lista de instrumentos elegíveis fica na tabela de parâmetros do modelo de risco, e há um
+grupo por conjunto de posições, sem compensação entre grupos, [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339). A equação 7.14
+mostra um grupo, e não diz como somar o recurso de vários. A
+[tabela publicada](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf),
+conferida em 27/12/2026, não traz a lista de grupos.
+
+**Escolha:** `LiquidityResource` descreve um grupo. Sem ela, nenhum recurso é usado, que é a leitura que
+pode aumentar a margem.
+
+**Cuidado:** o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
+margem sem aviso. Para futuros de moeda, a B3 escreve que "Posições em futuros de moedas e dinheiro não
+geram recurso de liquidez" ([Nota técnica, seção 3, p. 11](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=11)). O Manual, por outro lado, diz
+que posições com encerramento otimizado podem se tornar elegíveis, [p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318), por isso o
+pacote não recusa nenhuma fórmula.
+
+**Recusado:** um símbolo em `eligible` sem posição levanta `ValueError`, para que um erro de digitação não
+tire o recurso em silêncio.
+
+### Sem perda em vários cenários, vale o menor saldo
+
+**O documento:** o saldo é o do cenário que gera a pior perda agregada, [Manual, seção 7.7, p. 344](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344). Quando a
+garantia cobre tudo, a perda é zero em todos, e ele não diz qual escolher.
+
+**Leitura:** o que o mesmo trecho chama de "pior saldo de garantias": o menor. Vale também entre as duas
+carteiras da subcarteira. Sem garantia, todos os empatados têm saldo zero, e o resultado é o mesmo de antes.
+
+**Perdas iguais com 8 casas:** a mesma leitura vale quando a perda não é zero. O saldo do desempate mantém 10
+casas, porque uma garantia com mais de 8 casas pode transformar uma diferença menor em um centavo. Diferenças
+abaixo de 1e-10 contam como ruído do `float64`, e vale o primeiro cenário.
+
+**Como conferir:** `test_among_scenarios_with_no_loss_the_smallest_balance_is_the_worst`,
+`test_order_of_the_scenarios_does_not_hide_a_cent`,
+`test_equal_loss_of_two_portfolios_gives_the_smallest_balance` e
+`test_balance_with_no_loss_comes_from_the_portfolio_with_least_excess`.
+
+### Com recurso de liquidez e valores muito altos, a chamada pode sair um centavo menor
+
+**Escolha (dono do pacote, 31/12/2026):** os fluxos, o teto recuperável do recurso de liquidez e a ordem dos
+cenários ficam em `float64`. Perto de R$ 1 bilhão, o `float64` só distingue valores a cerca de 0,0000001 um do
+outro, e isso basta para mudar um resultado que esteja na borda de um centavo.
+
+**Exemplos**, um contrato de fórmula 10 com multiplicador 1, elegível ao recurso e sem garantia. A chamada certa é
+0,01, e o pacote devolve 0,00:
+
+| Onde | Preços, a partir de hoje | Primeiro dia | Limite do recurso |
+|------|--------------------------|--------------|-------------------|
+| teto do recurso | `[0, -1e9, 0, -0.01, -0.01]` | D+3 | 1.000.000.000 |
+| ordem dos cenários | `[0, -1e9, 0, 0]` e `[0, -0.009999994, -0.009999994, -0.009999994]` | D+2 | 999.999.999,99 |
+
+**Medido:** trocando 1e9 por 1e5, 1e6, 1e7, 1e8 e 1e10, os dois casos dão 0,01. São exemplos feitos para cair na
+borda, e não uma prova de que outros valores estejam livres do erro.
+
+**Descartado:** calcular em `Decimal` o teto e os cenários quase empatados. Seria mais código no núcleo e mais
+lento quando muitos cenários empatam, e os fluxos, que entram em `float64`, continuariam com o mesmo limite.
+
+**Como conferir:** chamar `calculate_balance` com as linhas da tabela.
+
 ### Duas convenções de sinal no arquivo `MT`
 
 **O que nenhum documento diz:** o layout não explica o sinal das colunas.
@@ -394,7 +494,14 @@ cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 1
 **É uma leitura do pacote.** A Nota técnica define o risco de capital como o pior cenário menos o cenário neutro, e
 no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: entra o juro sobre o ajuste, −98.525
 ([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
-deixa de fora esse carrego.
+deixa de fora esse carrego, e o número pode diferir do RCF nesse valor.
+
+**Descartado:** levantar `UncoveredPositionError`, que tiraria a perda de todo futuro por um carrego que o
+arquivo não informa; e estimar o fluxo neutro, que pede a curva de juros e a estratégia de encerramento, dados que
+este módulo não recebe.
+
+**Como conferir:** calcular o cenário neutro de um futuro com o `core0`, na mesma sessão e no mesmo prazo, e
+comparar o pior cenário menos o neutro com a coluna do `MT`. Ainda não foi feito.
 
 ### Perda de opção vendida: o custo de recomprar menos o prêmio
 
@@ -428,6 +535,14 @@ se confirma não vira zero.
 
 **Como conferir:** `test_future_side_with_zero_raises` (o lado 0 levanta nas duas medidas) e
 `test_future_side_with_a_value_is_answered` (o outro lado é respondido), em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
+
+**Em ação, o zero de um lado é respondido.** A comprada em 0 com a vendida positiva diz que a venda no
+pior cenário não recupera nada: a ação comprada perde o preço de referência inteiro, e a compra não
+liquidada exige o preço de compra. No `MT261223` são 10.283 linhas assim, 1.135 no prazo 2, como `BDLL3`
+(referência 4,5, comprada 0, vendida 13,5) e `FNAM11` (vendida 0,0016). Levantar erro tiraria a resposta de
+todas elas, e o resultado é o maior possível para quem comprou, nunca uma margem menor. Que esse 0 é um valor
+calculado é uma leitura, sem documento da B3 que a diga. **Como conferir:**
+`test_bought_stock_worth_nothing_in_the_worst_scenario`.
 
 ### Duas medidas, sem padrão
 
@@ -484,6 +599,17 @@ deságio menor que o real, que é o que truncar faria.
 **`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
 layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
 [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
+
+**O valor mínimo já é de uma unidade, em reais:** no `MT` de 23/12/2026, dia 2, ele é igual ao `long_value` nos
+1.192 instrumentos que trazem os dois, e as colunas de margem são por unidade mesmo com fator diferente de 1
+(`IBOV11`: referência 166.987,43 e pior cenário entre 1.369,30 e 1.970,45). Por isso só a referência é dividida
+pelo `PRIC_FCTR`. É uma leitura: no [cadastro do mesmo dia](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip), nenhum
+instrumento com valor mínimo tem fator diferente de 1.
+
+**Título público internacional:** a referência está na moeda do título, para 100 de valor de face, e o valor
+mínimo em reais, para 1. O `Note 20271031` traz 100,191273 e 4,9794: sem converter, o deságio sairia 0,95. O
+cadastro dá a moeda (`USD`) e não dá `PRIC_FCTR`. A função recebe dois números e não tem como perceber: quem
+chama converte.
 
 **Referência antiga não afeta o deságio:** nas quatro sessões (18, 21, 22 e 23/12), nenhuma linha dos
 mercados 20 e 21 do cadastro (sufixos `F`, `M` e `Q`) traz valor mínimo de colateral; no dia 23/12 são
@@ -549,6 +675,34 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
 para cada motivo.
+
+### Garantia e recurso de liquidez com fatores e conjuntos independentes
+
+**O documento:** o fator independente tem o nível fixado pela exposição da carteira, [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363),
+e o conjunto independente tem medidas próprias pela seção 7.6, [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364).
+
+**Escolha:** garantia em dinheiro e fator independente são calculados. Recurso de liquidez com um contrato em
+conjunto levanta `UncoveredPositionError`, mesmo que o contrato do conjunto não seja elegível, porque a equação
+7.14 usa a perda transitória de todas as posições.
+
+**Descartado:** aplicar o recurso sobre os fluxos somados do conjunto e do resto, que pode antecipar o dinheiro
+de um para o outro e reduzir a margem sem aviso.
+
+**Como conferir:** `test_resource_with_an_independent_set_raises`,
+`test_collateral_covers_the_loss_of_an_independent_set` e
+`test_resource_applies_to_the_fixed_levels_of_an_independent_factor`.
+
+### Só `calculate_balance` recebe garantia e recurso de liquidez
+
+**Por quê:** o simulador da B3 chama de `riskWithoutCollateral` o valor antes do recurso, e de
+`totalDeficitSurplus` o saldo depois do recurso e da garantia. Com o recurso em `calculate_risk`, quem
+comparasse o risco com o primeiro campo leria uma margem menor, sem aviso: 21.272 contra 50.000 em
+[Validação](validation.md#recurso-de-liquidez-e-garantia-no-simulador).
+
+**Descartado:** um argumento `liquidity` em `calculate_risk`.
+
+**Como conferir:** `test_risk_takes_no_liquidity_resource`, e a tabela em
+[`core0`](api/core0.md#qual-funcao-devolve-o-que).
 
 ### Fatores e conjuntos independentes são declarados por quem chama
 
@@ -689,7 +843,7 @@ A soma e o corte usam um contexto decimal próprio, de 400 dígitos, que comport
 
 ### As etapas ficam privadas
 
-O resultado de uma etapa sozinha parece uma margem e não é. Só `calculate_risk` é público. `core0` é um
+O resultado de uma etapa sozinha parece uma margem e não é. Só `calculate_risk` e `calculate_balance` são públicos. `core0` é um
 subpacote para que `core1` e `core2` possam ter uma função de mesmo nome.
 
 **Como conferir:** as etapas estão em `src/purecore_b3/_internal/closeout/`, e nenhuma aparece no
@@ -790,6 +944,7 @@ o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF
 | Onde | Problema | O que o pacote faz |
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
+| [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
 
@@ -819,8 +974,14 @@ de preços.
 taxa contínua, a (c), linear, é nova e está na seção seguinte, e a (d), spline, é a das curvas de
 volatilidade.
 
-**Evidência que falta:** os vencimentos de DI1, dólar e índice conferidos abaixo caem todos em um vértice, e
-não distinguem um método do outro. Entre vértices ficam os dias do encerramento.
+**Entre vértices, na `PRE`:** nos arquivos `CN` nenhum vencimento de `IND` cai em um vértice da `PRE`. O arquivo
+[`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_) traz a `PRE` nesses prazos, com 3 casas no percentual. A forward, calculada
+a partir dos valores do próprio `TS` nos prazos dos vértices do `CN` e arredondada em 3 casas, reproduz os 52
+casos das sessões de 18, 21, 22 e 23/12/2026. A interpolação linear da taxa reproduz 22.
+
+**Limite:** é uma curva composta em base 252, e o `TS` é de taxas de referência, não de cenários. Os vencimentos
+de DI1 e de dólar conferidos abaixo caem em vértices, e não distinguem os métodos. A curva `CUPOM` continua em
+aberto, na seção seguinte.
 
 ### Curvas de taxa simples em base 360: o método está em aberto
 
@@ -925,13 +1086,31 @@ Cenário 9998 do arquivo [`CN`](https://www.b3.com.br/pesquisapregao/download?fi
 | Contratos | Curvas | Resultado |
 |-----------|--------|-----------|
 | dólar, até 1.258 dias úteis | `PRE` composta 252 e `CUPOM` simples 360 | `DOLG27` dá 5.687,39, contra 5.687,41; o maior desvio é 1,9 ponto |
-| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; é o que se espera se o `CN` corta a taxa na quarta casa |
-| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN` |
+| DI1 | `PRE` | de 0 a 22 pontos de PU, sempre acima; inferimos que o `CN` corta a taxa na quarta casa (abaixo) |
+| `IND` e `WIN`, 36 a 493 dias úteis | `PRE` e `FCYBR` compostas 252 | não fecha com o `IBVSP` do `CN`, que é o fechamento |
 
-**O índice:** com o `IBVSP` 9998 (166.987), o `INDG27` sai cerca de 0,19% acima do preço da B3. O mesmo
-desvio aparece em todos os vencimentos: os 13 de `IND` fecham com um preço à vista entre 166.658 e 166.682.
-A leitura mais provável é que a curva `FCYBR` está certa e que o preço à vista é outro: o desvio é o mesmo
-em todos os vencimentos, e uma taxa errada o faria crescer com o prazo. Não é uma causa confirmada
-([Validação](validation.md)). **O que falta:** um documento
-ou arquivo que diga qual preço do Ibovespa a B3 usa no preço de referência. O número 166.675 não está nos
-arquivos conferidos, e o pacote não o calcula.
+**O índice:** o preço à vista que liga as curvas ao preço de ajuste é o valor de liquidação do Ibovespa, e não
+o fechamento que o `CN` traz
+([Validação](validation.md#preco-de-ajuste-do-futuro-de-ibovespa)). Com o valor de liquidação e as taxas do
+arquivo [`TS`](https://www.b3.com.br/pesquisapregao/download?filelist=TS261223.ex_), a equação 3.7 do Manual de Apreçamento fecha nos 13 vencimentos de `IND`.
+O Manual a escreve na seção do dia do vencimento do primeiro vencimento (3.1.4), e nenhuma das quatro sessões é um
+dia desses: usá-la nelas é uma extensão nossa.
+A `CYI` usada é a do mesmo dia, e o Manual pede a do dia útil anterior ([Manual de Apreçamento de Futuros, 07/11/2025, seção 3.1.4, p. 73](https://www.b3.com.br/data/files/82/03/D1/1D/12F6A9105B12E5A9AC094EA8/Manual%20de%20Aprecamento%20-%20Futuros%20-%20V59.pdf#page=73)). Por isso a
+conta é em parte circular: ela mostra qual preço à vista a B3 usa, e não que a equação forma o preço do dia.
+
+**As 4 casas do `CN`, uma inferência:** nenhum documento lido diz como o `CN` reduz as taxas a 4 casas. O que
+se mediu, nas quatro sessões de 18 a 23/12/2026, comparando a `PRE` do cenário 9998 com a do `TS`:
+
+- nos 43 vértices, a do `CN` nunca fica acima, e fica no máximo 0,0001 abaixo;
+- só de 26 a 29 dos 43 ficam a até meia unidade da quarta casa, o máximo que um arredondamento deixaria;
+- a `FCYBR` está na mesma relação com a curva `CYI`, nunca acima e a no máximo 0,0001 abaixo.
+
+Daí inferimos que o `CN` **corta** a taxa na quarta casa. Com a `PRE` do `TS`, o PU dos 42 vencimentos de DI1
+sai a no máximo 0,005 do preço de ajuste, nas quatro sessões, e por isso atribuímos ao corte os até 22 pontos
+da tabela.
+
+**Os arquivos completos de cenários não mostram o corte:** em 23/12/2026, o nível de hoje dos fatores 2962
+(`PRE`, 43 vértices) e 2951 (`FCYBR`, 14) fica a no máximo meia unidade da quarta casa da `PRE` e da `CYI` do
+`TS`, para cima e para baixo, como num arredondamento.
+
+**O que isto muda no pacote:** nada. Ele calcula com os cenários que recebe.

@@ -44,7 +44,9 @@ se o investidor é pessoa física ou instituição.
 | Conjunto independente de fatores | coberto, declarado no contrato |
 | Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | [falta](https://github.com/guilhermegor/purecore-b3/issues/5) |
-| Garantias e recurso de liquidez | [falta](https://github.com/guilhermegor/purecore-b3/issues/6) |
+| Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem | coberto |
+| Recurso de liquidez com conjunto independente de fatores | levanta erro |
+| Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
 | Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
@@ -66,6 +68,10 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     errada sem aviso: o futuro `XFI` (como `XFIG27`) tem fator independente, e o futuro `BIT` (como
     `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
+
+!!! warning "As posições elegíveis ao recurso de liquidez também são informadas por quem chama"
+    O pacote não confere `LiquidityResource.eligible`. Marcar um contrato que não é elegível reduz a
+    margem sem aviso. Veja [Decisões](decisions.md#um-so-grupo-elegivel-informado-por-quem-chama).
 
 !!! warning "A transição de liquidez também é informada por quem chama"
     Num DOL, WDO ou DDI perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem

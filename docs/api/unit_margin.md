@@ -8,9 +8,9 @@ positiva, em reais, e calcula o deságio de um ativo dado em garantia.
 ---
 
 !!! warning "Ainda não conferido"
-    Comparadas com o simulador da B3, em 100 unidades e sem recurso de liquidez: a compra de ação liquidada
-    e a não liquidada, a opção comprada (15 opções, o simulador pede 0) e a vendida (16 opções, o simulador
-    pede o `short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
+    Comparadas com o simulador da B3, em 100 unidades: a compra de ação liquidada e a não liquidada, com
+    recurso de liquidez e sem ele, e, sem recurso, a opção comprada (15 opções, o simulador pede 0) e a vendida
+    (16 opções, o simulador pede `−100 × short_value` do arquivo, com diferença abaixo de 0,01). Para opções, um preço informado não muda
     a resposta, o que não prova que um prêmio por pagar nunca é chamado. Futuros, ação emprestada, a perda no
     pior cenário e o deságio **não** foram comparados ([Validação](../validation.md#opcao-comprada),
     [#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
@@ -54,9 +54,9 @@ para comparar com o RCF. Não há medida padrão. As duas devolvem `UnitMargin`,
 
 | `holding` | Classe | Margem requerida | Perda no pior cenário |
 |-----------|--------|------------------|-----------------------|
-| `long` | futuro | `−long_value` | igual |
+| `long` | futuro | `−long_value` | igual, sem o fluxo neutro, e por isso pode diferir do RCF ([leitura](../decisions.md#em-futuro-a-margem-e-a-perda-sao-iguais)) |
 | `long` | opção | `−long_value`, que é 0 | levanta `UncoveredPositionError` |
-| `short` | futuro | `−short_value` | igual |
+| `short` | futuro | `−short_value` | igual, sem o fluxo neutro |
 | `short` | opção | `−short_value` | `−short_value − prêmio`, com prêmio = `reference_price / price_factor`; com prêmio 0 ou acima de `−short_value`, levanta `UncoveredPositionError` |
 | `settled` | ação | 0 | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
 | `unsettled` | ação | com recurso: `max(preço de compra − long_value, 0)`; sem: preço de compra | `max(referência − long_value, 0)`; com referência 0, levanta `UncoveredPositionError` |
@@ -77,9 +77,8 @@ em cálculos separados. Exemplo em [Margem teórica bruta](theoretical_margin.md
 
 `unsettled` exige, na margem requerida, `purchase_price` e `sale_covered_by_liquidity`; nos outros casos
 os dois são recusados. `sale_covered_by_liquidity=True` diz que um recurso de liquidez cobre toda a
-venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é aceito
-aqui: use o cálculo da carteira (`calculate_balance`, do
-[#6](https://github.com/guilhermegor/purecore-b3/issues/6), que ainda não está nesta versão).
+venda; `False`, que não há recurso. **Não há padrão.** Um recurso que cobre só uma parte não é coberto:
+a função não o aceita, e o cálculo de carteira (`calculate_balance`) só trata futuros.
 
 !!! warning "Compra não liquidada"
     O número depende do recurso de liquidez: com ele sobra o que a venda não paga, sem ele a B3 pede o
@@ -128,5 +127,10 @@ liquidada e compra não liquidada sem recurso. Numa opção, `long_value` difere
 `calculate_haircut(reference_price=..., minimum_value=...)` devolve `1 − minimum_value / reference_price`,
 como fração (`0.18`). `minimum_value` é um dos dois valores mínimos de colateral do arquivo, `phi1` ou `phi2`.
 Preço 0, ou valor acima do preço, levanta `UncoveredPositionError`. Valor mínimo 0 dá deságio 1: o ativo
-não vale nada como garantia. Os dois valores são o preço de **uma** unidade: divida pelo `PRIC_FCTR` quando
-ele não for 1.
+não vale nada como garantia. Os dois valores são em reais, para **uma** unidade. O arquivo já traz o valor
+mínimo assim; só o preço de referência é dividido pelo `PRIC_FCTR`.
+
+!!! warning "Título público internacional"
+    O preço de referência dele está na moeda do título, para 100 de valor de face. Sem converter, o
+    `Note 20271031` daria um deságio de 0,95, sem erro. Veja
+    [Decisões](../decisions.md#desagio-1-valor-minimo-preco-de-referencia).

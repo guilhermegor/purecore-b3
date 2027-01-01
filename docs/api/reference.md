@@ -10,6 +10,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | Nome | O que é | Página |
 |------|---------|--------|
 | `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `core0.calculate_balance` | calcula o saldo de garantias e a chamada de margem | [`core0`](core0.md) |
 | `calendar.count_closeout_terms` | conta os prazos até um vencimento | [Calendário](calendar.md) |
 | `calendar.CloseoutTerms` | os prazos de cada dia | [Calendário](calendar.md) |
 | `curves.convert_rates` | taxa ao ano em fator ao período | [Curvas](curves.md) |
@@ -26,5 +27,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `UnitMargin` | margem por unidade | [Margem por unidade](unit_margin.md) |
 | `calculate_theoretical_margin` | soma da margem de cada posição sozinha | [Margem teórica bruta](theoretical_margin.md) |
 | `MarginPosition`, `MarginLine`, `GrossTheoreticalMargin` | entrada e saída da soma | [Margem teórica bruta](theoretical_margin.md) |
+| `LiquidityResource` | recurso de liquidez e posições elegíveis | [`core0`](core0.md) |
+| `CollateralBalance` | saldo de garantias e chamada de margem | [`core0`](core0.md) |
 | `PurecoreB3Error` | base dos erros | [Erros](errors.md) |
 | `UncoveredPositionError` | posição que esta versão não cobre | [Erros](errors.md) |
