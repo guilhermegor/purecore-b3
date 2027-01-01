@@ -1104,6 +1104,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
 | fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
 | preço neutro | "cenário neutro do CORE" | entra como argumento |
+| passos 4.c e 4.e, p. 89 | contam quantidades, e não tratam de tamanhos de contrato diferentes | com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta `UncoveredPositionError`: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo |
 
 **O que falta para ligar:** com o encerramento em vários dias, `P_cen` muda de dia para dia, e o documento
 não diz qual usar.
@@ -1117,7 +1118,8 @@ não diz qual usar.
   estoura. `log` é lido como logaritmo natural.
 - **Aproximação americana sem valor confiável:** o pacote levanta `UncoveredPositionError` se o resultado não
   for finito, passar do preço do ativo, ficar abaixo do valor intrínseco ou abaixo do europeu por mais de
-  0,1% do maior entre preço e exercício. A aproximação fica um pouco abaixo do europeu em alguns casos, e a
+  0,1% do maior entre preço e exercício, ou se ficar negativo (a folga aceitaria um prêmio de −0,10 num
+  exercício de 100; um resíduo de arredondamento até 1e-9 do exercício vira zero). A aproximação fica um pouco abaixo do europeu em alguns casos, e a
   folga de 0,1% é escolha do pacote.
 - **`float64` no lugar de `Decimal`:** prêmio é resultado de modelo aproximado.
 - **Sem cobertura:** fórmula `68`, porque a seção 2.3 j, p. 19, define `F = F(S; i; c)` e usa `S` na fórmula;
@@ -1151,6 +1153,24 @@ um encerramento de um dia.
 
 **O que falta:** uma função que dê os prazos a partir da data da sessão e do vencimento
 ([#40](https://github.com/guilhermegor/purecore-b3/issues/40)).
+
+## Volatilidade
+
+As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os testes estão em
+[`test_volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_volatility.py).
+
+| Ponto | O que o documento diz | O que o pacote faz, e por quê |
+|-------|----------------------|-------------------------------|
+| delta de uma opção de venda, p. 70 e 83 | `ΔG` com `φ`, que é negativo na venda | usa o delta de **compra** para as duas. A superfície vai de 0,01 a 0,99, e os prêmios de derivativos da B3 cumprem a paridade, o que pede uma só volatilidade por exercício. Conferido: ler a venda com o módulo do delta dela se afasta mais da B3 |
+| índice do spline no prazo, p. 80 | não diz se são dias corridos ou de saque | dias de saque, como o `T` das fórmulas. Os dados não separam as duas leituras, porque quase todo vencimento cai em um vértice |
+| volatilidade zero | a fórmula de prêmio a troca por 10⁻⁷, p. 38 | aceita zero na superfície (a do IDI tem zeros) e usa 10⁻⁷ no delta |
+| várias volatilidades servem | fica a de menor erro, p. 84 | segue o documento; só levanta se duas empatarem no menor erro |
+| `Q = 1.000`, p. 82 | define o passo para `151 < Q < 1.000`, `151` e `1.001`, e nunca para `1.000`, o máximo | levanta `UncoveredPositionError`. Exige um *smile* com quase 100 pontos de amplitude |
+| `P` e `Q` não inteiros, p. 80 e 82 | `Q` arredonda para cima; `P` não diz | `P` arredonda para baixo, para a partição não passar do último delta |
+
+**Cenários:** a superfície é "para o cenário de risco analisado". O arquivo público
+`CenariosTipoSuperficie261223.zip` traz todos, 10 mil cenários e os dias 0 a 10 de cada fator, e a `opendata-b3` o lê
+(`surface_scenarios`). Eles entram como argumento.
 
 ## Problemas encontrados nos documentos
 

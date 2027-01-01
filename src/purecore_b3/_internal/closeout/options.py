@@ -25,6 +25,7 @@ from purecore_b3.errors import UncoveredPositionError
 _FLOAT_MINIMUM = 1e-7
 _FLOAT_EXPONENT_LIMIT = 300.0
 _FLOAT_TOLERANCE = 1e-3
+_FLOAT_NOISE = 1e-9
 
 _TUPLE_A = (
     0.0352624965998911,
@@ -169,7 +170,7 @@ def option_premiums(int_formula: int, *, cls_terms: OptionTerms) -> NDArray[np.f
     cls_model = _DICT_MODELS[int_formula]
     _check_terms(cls_terms, cls_model=cls_model)
     arr_unit = float(cls_terms.trading_unit) * _optional_term(cls_terms, str_name=cls_model.scale)
-    arr_spot = cls_terms.spot * arr_unit
+    arr_spot = np.atleast_1d(cls_terms.spot * arr_unit)
     arr_premium = (
         _price(cls_terms, cls_model=cls_model, arr_spot=arr_spot)
         * _optional_term(cls_terms, str_name=cls_model.converter)
@@ -224,6 +225,7 @@ def di_option_premiums(
     require(0 <= strike_rate < np.inf, message="strike rate cannot be negative")
     require(0 < notional < np.inf, message="notional must be positive")
     _require_positive(long_future, str_name="long future")
+    long_future, short_future = np.atleast_1d(long_future, short_future)
     float_growth = (1 + strike_rate) ** ((int_future - int_option) / 252)
     float_sign = 1.0 if is_call else -1.0
     if int_option == 0:
@@ -330,8 +332,10 @@ def _require_finite(arr_values: NDArray[np.float64], *, str_name: str) -> None:
         What they are, for the message.
     """
     require(
-        not np.ma.is_masked(arr_values) and bool(np.isfinite(arr_values).all()),
-        message=f"{str_name}: every value must be a finite number",
+        arr_values.ndim <= 1
+        and not np.ma.is_masked(arr_values)
+        and bool(np.isfinite(arr_values).all()),
+        message=f"{str_name}: must be one finite number per scenario",
     )
 
 
@@ -553,14 +557,16 @@ def _american_call(
     arr_premium = np.where(carry > 0, arr_early, arr_european)
     arr_slack = _FLOAT_TOLERANCE * np.maximum(arr_spot, arr_strike)
     arr_floor = np.maximum(arr_european, np.where(carry > 0, arr_spot - arr_strike, 0.0))
-    arr_is_bounded = (arr_premium >= arr_floor - arr_slack) & (
-        (carry <= 0) | (arr_premium <= arr_spot + arr_slack)
+    arr_is_bounded = (
+        (arr_premium >= arr_floor - arr_slack)
+        & (arr_premium >= -_FLOAT_NOISE * arr_strike)
+        & ((carry <= 0) | (arr_premium <= arr_spot + arr_slack))
     )
     if not bool(arr_is_bounded.all()):
         raise UncoveredPositionError(
             "the American option approximation has no reliable value for these terms"
         )
-    return arr_premium
+    return np.maximum(arr_premium, 0.0)
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -1136,8 +1142,10 @@ def _set_value(
     Raises
     ------
     UncoveredPositionError
-        If the choice of covered short positions changes the result.
+        If the choice of covered short positions changes the result, or long and short
+        positions of different multipliers meet in the set.
     """
+    _require_one_size(legs)
     if not _is_net_short(legs, float_limit=float_limit):
         return None
     float_return = cls_underlying.envelope_up if legs[0].is_call else cls_underlying.envelope_down
@@ -1156,6 +1164,27 @@ def _set_value(
     ]
     _require_one_result(list_values)
     return list_values[0]
+
+
+@type_checker
+def _require_one_size(legs: Sequence[OptionLeg]) -> None:
+    """Raise when contracts of different multipliers would cover each other.
+
+    Parameters
+    ----------
+    legs : Sequence[OptionLeg]
+        Calls only, or puts only.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the set has long and short positions and more than one multiplier.
+    """
+    has_both = len({cls_leg.quantity > 0 for cls_leg in legs}) > 1
+    if has_both and len({cls_leg.multiplier for cls_leg in legs}) > 1:
+        raise UncoveredPositionError(
+            "minimum margin: contracts of different multipliers cannot cover each other"
+        )
 
 
 @type_checker
