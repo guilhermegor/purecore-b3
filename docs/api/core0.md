@@ -227,7 +227,9 @@ Os dois campos são obrigatórios. Só com dinheiro, passe o `Decimal` direto em
 | `liquid` | `bool` | se a B3 a lista como garantia líquida; sem valor padrão |
 
 Garantia ilíquida só vale até o `VRL`, informado em `liquidity`: um `LiquidityResource`, ou um
-`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, não dá benefício.
+`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, o valor contado da garantia ilíquida é zero,
+mas a venda dela ainda entra na exposição de um fator independente, e pode reduzir a chamada de margem
+([Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)).
 
 Informe só a quantidade que a B3 aceitou. A lista de instrumentos elegíveis ao recurso de liquidez não está nos
 documentos públicos lidos, e não há como informar mais de um grupo: veja [Decisões](../decisions.md).

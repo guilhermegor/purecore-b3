@@ -483,8 +483,9 @@ Foram lidos o Manual de 06/07/2026 e esses dois documentos.
 A equação 7.14 é escrita para um grupo `GN`, e nenhuma página procurada diz como repartir o `VRL` entre
 vários, ou se os recursos se somam.
 
-**Escolha:** `LiquidityResource` descreve um grupo, e não há como informar outro. Sem ela, nenhum recurso é usado, que é a leitura que
-pode aumentar a margem.
+**Escolha:** `LiquidityResource` descreve um grupo, e não há como informar outro. Com `liquidity=None`, nenhum recurso é usado,
+que é a leitura que pode aumentar a margem. Não ter posição elegível é outra coisa: um `LiquidityLimit` informa
+o `VRL` sem grupo, a garantia ilíquida conta até ele, e as posições não usam nada.
 
 **Cuidado:** o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
 margem sem aviso. Para futuros de moeda, a B3 escreve que "Posições em futuros de moedas e dinheiro não
