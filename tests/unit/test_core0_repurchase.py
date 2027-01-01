@@ -91,7 +91,7 @@ def test_repurchase_trades_nothing_and_adds_to_a_sale() -> None:
 
 
 def test_repurchase_of_d1_is_left_out_of_the_second_calculation() -> None:
-    """Our reading of section 7.6.7, p. 341: it leaves with the purchase of D+1.
+    """Sections 7.6.7, p. 341, and 7.7.3, p. 348: it leaves with the purchase of D+1.
 
     The sale is then bought at 30. Kept in, the debit of 20 would add to those 150.
     """

@@ -583,8 +583,17 @@ ETFs: [Validação](validation.md#etfs-com-fator-independente).
 > [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
 
 Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
-refeito com o que sobra. Uma recompra que liquida em D+1 também sai: é **leitura nossa**, porque nenhuma página a
-nomeia entre as posições desconsideradas. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
+refeito com o que sobra. A regra vale para toda posição que liquida em D+1, inclusive a recompra, e a única
+exceção é a do empréstimo doado que volta direto para a carteira de garantias:
+
+> "são desconsideradas as posições a liquidar em D+1, exceto as posições de empréstimo doadoras a liquidar em D+1
+> com a entrega do ativo diretamente na carteira de garantias B3"
+>
+> [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+
+> "excluídas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348) Combinada com a seção 4, há até quatro cálculos, e vale o pior,
 [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
 ### 8.8 Operações que o participante colateraliza ficam fora

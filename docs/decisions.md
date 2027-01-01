@@ -611,9 +611,9 @@ principal lançado no dia do registro da recompra já está no saldo desse dia, 
 credor, o principal que ainda não estivesse no saldo, e a B3 usar o `P4` do texto com o preço subindo no dia da
 liquidação.
 
-**Subcarteira 1 (leitura nossa):** uma recompra que liquida em D+1 sai do segundo cálculo. A [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
-desconsidera "as posições a liquidar em D+1", e nenhuma página diz se a recompra é uma delas. O cálculo com a
-carteira inteira continua valendo, e o pior dos dois é o resultado.
+**Subcarteira 1:** uma recompra que liquida em D+1 sai do segundo cálculo, como toda posição a liquidar em D+1,
+[Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) e [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). O cálculo com a carteira inteira mantém o débito, e o pior dos
+dois é o resultado.
 
 ### O que o encerramento de ativos ainda recusa
 
