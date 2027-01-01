@@ -963,6 +963,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#option" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optionposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OptionPosition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#minimummargin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MinimumMargin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#riskresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1343,6 +1376,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#option" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Option
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optionposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OptionPosition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#minimummargin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MinimumMargin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#riskresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1673,6 +1739,73 @@ aviso. Por exemplo, <code>"juro DOLG27"</code> e <code>"juro DOLH27"</code>; o p
 <p>Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
 carregamento zero ou negativo levanta <code>ValueError</code>. No dia do vencimento o fator é <code>1</code>, porque não resta prazo, e essa coluna entra na conta. Depois do
 vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
+<h2 id="option"><code>Option</code><a class="headerlink" href="#option" title="Permanent link">&para;</a></h2>
+<p>Uma opção listada com o prêmio pago na operação. Os campos de liquidez, prazo e independência são os de
+<code>Future</code>. Os próprios:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>formula_id</code></td>
+<td><code>60</code>, <code>61</code>, <code>62</code>, <code>64</code> ou <code>65</code></td>
+</tr>
+<tr>
+<td><code>strike</code></td>
+<td>preço de exercício, na escala do nível do ativo-objeto vezes <code>trading_unit</code></td>
+</tr>
+<tr>
+<td><code>is_call</code></td>
+<td>o tipo: <code>True</code> é opção de compra (<em>call</em>), <code>False</code> é opção de venda (<em>put</em>)</td>
+</tr>
+<tr>
+<td><code>risk_factors</code></td>
+<td><code>0</code> preço do ativo-objeto (ou do futuro, em <code>62</code> e <code>65</code>), <code>1</code> fator de juro, <code>2</code> fator de carregamento (só <code>60</code> e <code>64</code>) e <code>4</code> a volatilidade anual da opção, como fração: 20% ao ano é <code>0.20</code>, e não <code>20</code>, que dá uma margem errada sem aviso</td>
+</tr>
+<tr>
+<td><code>multiplier</code> e <code>trading_unit</code></td>
+<td>o <code>M</code> e o <code>N</code> da fórmula; <code>N</code> é <code>1</code> fora da <code>60</code></td>
+</tr>
+<tr>
+<td><code>rate_business_days</code></td>
+<td>dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de <a href="../calendar/"><code>count_closeout_terms</code></a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="optionposition"><code>OptionPosition</code><a class="headerlink" href="#optionposition" title="Permanent link">&para;</a></h2>
+<p><code>option</code> e <code>quantity</code>. O <code>quantity</code> é o lado da posição: positivo na comprada (titular), negativo na
+lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</p>
+<h2 id="minimummargin"><code>MinimumMargin</code><a class="headerlink" href="#minimummargin" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>underlying</code></td>
+<td>nome, em <code>Scenarios.levels</code>, do preço do ativo-objeto (o qualificador <code>0</code> das opções)</td>
+</tr>
+<tr>
+<td><code>envelope_down</code> e <code>envelope_up</code></td>
+<td>menor e maior retorno dos cenários do envelope</td>
+</tr>
+<tr>
+<td><code>neutral_price</code></td>
+<td>preço no cenário neutro do CORE, na escala dos exercícios</td>
+</tr>
+<tr>
+<td><code>minimum_delta</code></td>
+<td>o delta mínimo da B3, de 0 a 1</td>
+</tr>
+</tbody>
+</table>
 <h2 id="riskresult"><code>RiskResult</code><a class="headerlink" href="#riskresult" title="Permanent link">&para;</a></h2>
 <p>Valores em reais, positivos ou zero, truncados em centavos.</p>
 <table>

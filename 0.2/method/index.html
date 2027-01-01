@@ -1262,10 +1262,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#encerramento-de-uma-opcao-listada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encerramento de uma opção listada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#margem-minima-das-opcoes-lancadas" class="md-nav__link">
     <span class="md-ellipsis">
       
         Margem mínima das opções lançadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-margem-minima-no-calculo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A margem mínima no cálculo
       
     </span>
   </a>
@@ -2702,10 +2724,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#encerramento-de-uma-opcao-listada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Encerramento de uma opção listada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#margem-minima-das-opcoes-lancadas" class="md-nav__link">
     <span class="md-ellipsis">
       
         Margem mínima das opções lançadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-margem-minima-no-calculo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A margem mínima no cálculo
       
     </span>
   </a>
@@ -3622,8 +3666,27 @@ posições vendidas, em cada data de liquidação"</p>
 <p>A página não prevê um preço médio que junte compras de datas de liquidação diferentes.</p>
 <h2 id="opcoes-aprecamento-e-margem-minima">Opções: apreçamento e margem mínima<a class="headerlink" href="#opcoes-aprecamento-e-margem-minima" title="Permanent link">&para;</a></h2>
 <p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py"><code>options.py</code></a>.</p>
-<p><strong>Estas funções ainda não entram em <code>calculate_risk</code>.</strong> Uma carteira com opções não é calculada
-(<a href="https://github.com/guilhermegor/purecore-b3/issues/8">#8</a>).</p>
+<p><code>calculate_risk</code> e <code>calculate_balance</code> recebem as opções em <code>option_positions</code>, com as fórmulas <code>60</code>, <code>61</code>,
+<code>62</code>, <code>64</code> e <code>65</code>. O prêmio vem desta seção, e o encerramento está em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/option_flows.py"><code>option_flows.py</code></a>.
+As demais fórmulas, e opções com fator ou conjunto independente, levantam <code>UncoveredPositionError</code>.</p>
+<h3 id="encerramento-de-uma-opcao-listada">Encerramento de uma opção listada<a class="headerlink" href="#encerramento-de-uma-opcao-listada" title="Permanent link">&para;</a></h3>
+<p>Encerrar é uma operação só: vende-se a opção comprada e recompra-se a lançada.</p>
+<blockquote>
+<p>"supõe-se a execução de uma operação de encerramento a partir de seu prazo mínimo para execução"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=256">Manual, seção 7.4.2.1 (b), p. 256</a></p>
+</blockquote>
+<p>O prêmio do dia da operação é o da avaliação completa nos cenários, e liquida no dia seguinte. Com o limite
+diário menor que a posição, cada dia paga o prêmio dele (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257">Manual, seção 7.4.2.1 (b), p. 257</a>).</p>
+<p>A opção que vence antes do primeiro dia em que pode ser negociada não é encerrada:</p>
+<blockquote>
+<p>"Para opção financeira listada com vencimento anterior ao prazo mínimo para execução das operações de
+encerramento, seu fluxo de caixa é considerado no cálculo de risco na data de liquidação esperada e
+corresponde ao valor intrínseco da opção na data de vencimento, estimado conforme cenários de risco."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258">Manual, seção 7.4.2.1 (b), p. 258</a></p>
+</blockquote>
+<p>O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O <code>rate_business_days</code> do dia do
+vencimento tem de ser zero.</p>
 <p>Esta seção cita a versão <strong>1.22</strong> das Fórmulas, de dezembro de 2026:
 <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">CORE – Fórmulas e Mapeamentos</a>.</p>
 <table>
@@ -3716,6 +3779,19 @@ participante, e apenas o pior cenário de risco obtido pelo CORE."</p>
 <p>"A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"</p>
 <p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89">Fórmulas 1.22, seção 6.1, passo 4.e, p. 89</a></p>
 </blockquote>
+<h3 id="a-margem-minima-no-calculo">A margem mínima no cálculo<a class="headerlink" href="#a-margem-minima-no-calculo" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"O tratamento de margem mínima para opções é aplicado após a adoção dos procedimentos de subcarteira."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=349">Manual, seção 7.7.4, p. 349</a></p>
+</blockquote>
+<p>O <code>M*</code> do passo 6 toma o lugar do valor das lançadas de cada conjunto, para mais ou para menos. A exceção é o
+conjunto que encerra em vários dias: a redução é deixada de fora, e um acréscimo levanta
+<code>UncoveredPositionError</code>
+(<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91">Fórmulas 1.22, seção 6.1, p. 91</a>).</p>
+<p>A pior subcarteira é escolhida sem a margem mínima. Depois a diferença que a regra faz entra no pior
+cenário dela, no dia em que o conjunto encerra, e vale o pior dos dois resultados (equação 7.21). Cenários ou
+subcarteiras empatados como o pior recebem todos a regra, para a ordem deles não decidir o número. Veja as
+<a href="../decisions/#leituras-do-encerramento-das-opcoes">leituras</a>.</p>
 <h3 id="volatilidade-de-uma-opcao">Volatilidade de uma opção<a class="headerlink" href="#volatilidade-de-uma-opcao" title="Permanent link">&para;</a></h3>
 <p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/volatility.py"><code>volatility.py</code></a>.
 A superfície entra como argumento, e ainda não é ligada ao cálculo da margem. <code>implied_volatilities</code> lê

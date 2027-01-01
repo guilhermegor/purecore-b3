@@ -734,10 +734,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios-asset_positions" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios, asset_positions=())
+        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())
       
     </span>
   </a>
@@ -745,10 +745,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" class="md-nav__link">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None, ...)
       
     </span>
   </a>
@@ -1332,10 +1332,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios-asset_positions" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios, asset_positions=())
+        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())
       
     </span>
   </a>
@@ -1343,10 +1343,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" class="md-nav__link">
+  <a href="#calculate_balancepositions-scenarios-collateral-liquiditynone" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())
+        calculate_balance(positions, *, scenarios, collateral, liquidity=None, ...)
       
     </span>
   </a>
@@ -1458,8 +1458,8 @@
 </tr>
 </tbody>
 </table>
-<h2 id="calculate_riskpositions-scenarios-asset_positions"><code>calculate_risk(positions, *, scenarios, asset_positions=())</code><a class="headerlink" href="#calculate_riskpositions-scenarios-asset_positions" title="Permanent link">&para;</a></h2>
-<p>Calcula a margem de uma carteira de futuros antes de qualquer garantia e devolve um <code>RiskResult</code>.</p>
+<h2 id="calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins"><code>calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())</code><a class="headerlink" href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" title="Permanent link">&para;</a></h2>
+<p>Calcula a margem de uma carteira antes de qualquer garantia e devolve um <code>RiskResult</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1478,6 +1478,16 @@
 <td><code>asset_positions</code></td>
 <td>sequência de <code>SpotTrade</code>, <code>Forward</code> e <code>Loan</code></td>
 <td>as <a href="#posicoes-em-ativos">posições em ativos</a></td>
+</tr>
+<tr>
+<td><code>option_positions</code></td>
+<td>sequência de <code>OptionPosition</code></td>
+<td><a href="../portfolio/#option">opções listadas</a> com o prêmio pago na operação</td>
+</tr>
+<tr>
+<td><code>minimum_margins</code></td>
+<td>sequência de <code>MinimumMargin</code></td>
+<td>uma por ativo-objeto com opção lançada</td>
 </tr>
 <tr>
 <td><code>scenarios</code></td>
@@ -1502,10 +1512,10 @@ resultado.</p>
 <p>Um contrato com <code>optimized_closeout=True</code> só é calculado se sai no primeiro dia possível, e se
 todos os do mesmo <code>closeout_group</code> têm o mesmo primeiro dia. Veja
 <a href="../../method/#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia">Método, 1.4</a>.</p>
-<h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=())</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" title="Permanent link">&para;</a></h2>
+<h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None, ...)</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone" title="Permanent link">&para;</a></h2>
 <p>Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 <code>CollateralBalance</code>. <code>collateral</code> é um <code>Decimal</code> em reais, zero ou mais. <code>positions</code> e <code>scenarios</code> são os
-de <code>calculate_risk</code>. <code>liquidity</code> é um <code>LiquidityResource</code>, se alguma posição é elegível, e não é coberto
+de <code>calculate_risk</code>, como <code>asset_positions</code>, <code>option_positions</code> e <code>minimum_margins</code>. <code>liquidity</code> é um <code>LiquidityResource</code>, se alguma posição é elegível, e não é coberto
 junto com um conjunto independente. Só esta função recebe garantia e recurso. O saldo negativo é
 o déficit, e <code>margin_call</code> é o mesmo valor, positivo: se faltam 70 reais, <code>balance</code> é −70 e <code>margin_call</code> é 70.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>

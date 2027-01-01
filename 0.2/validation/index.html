@@ -912,6 +912,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#margem-de-opcoes-contra-o-simulador-sessao-de-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem de opções contra o simulador, sessão de 23/12/2026
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#opcoes-flexiveis-com-barreira" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1948,6 +1959,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#margem-de-opcoes-contra-o-simulador-sessao-de-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem de opções contra o simulador, sessão de 23/12/2026
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3957,6 +3979,73 @@ não entram na conta.</p>
 a linha 0, porque todas as linhas perdem o mesmo.</p>
 <p>Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
 com dois instrumentos por fator não são oferecidos pelo simulador.</p>
+<h2 id="margem-de-opcoes-contra-o-simulador-sessao-de-23122026">Margem de opções contra o simulador, sessão de 23/12/2026<a class="headerlink" href="#margem-de-opcoes-contra-o-simulador-sessao-de-23122026" title="Permanent link">&para;</a></h2>
+<p><strong>As opções do <code>calculate_risk</code> não foram comparadas com o simulador da B3,</strong> que respondia HTTP 500 em
+31/12/2026.</p>
+<p><strong>Medido com um encerramento feito em um script à parte,</strong> antes de as opções entrarem em <code>calculate_risk</code>,
+e não refeito através dele. Os prêmios são
+os do pacote, a volatilidade é a do ramo <a href="https://github.com/guilhermegor/purecore-b3/issues/32">#32</a>, e os
+10 mil cenários são os públicos da B3. O script encerra tudo em D+5, o prazo mínimo do grupo, e liquida o
+prêmio em D+6. As chamadas ao <a href="https://simulador.b3.com.br/">simulador</a> foram feitas em 28/12/2026.</p>
+<p>Opção de compra de dólar (<code>DOLG27</code>) lançada, um contrato:</p>
+<table>
+<thead>
+<tr>
+<th>Exercício</th>
+<th>Simulador</th>
+<th>Pacote com 21 dias de saque</th>
+<th>Diferença</th>
+<th>Pacote com 19 dias de saque</th>
+<th>Diferença</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5.650</td>
+<td>57.925,39</td>
+<td>58.241,63</td>
+<td>+0,546%</td>
+<td>57.931,40</td>
+<td>+0,010%</td>
+</tr>
+<tr>
+<td>6.050</td>
+<td>38.590,59</td>
+<td>39.053,97</td>
+<td>+1,201%</td>
+<td>38.616,22</td>
+<td>+0,066%</td>
+</tr>
+<tr>
+<td>6.500</td>
+<td>19.458,00</td>
+<td>20.263,16</td>
+<td>+4,138%</td>
+<td>19.528,86</td>
+<td>+0,364%</td>
+</tr>
+</tbody>
+</table>
+<p>Com dez contratos a diferença relativa é a mesma. A compra do 6.050 e a compra do 6.050 com a venda do 6.500
+dão margem zero nos dois lados.</p>
+<p><strong>De onde vêm os 19 dias.</strong> O arquivo de instrumentos da B3 traz, para cada data de vencimento, os dias
+corridos, os de saque e os de pregão a partir da sessão. Os cinco pregões depois de 23/12 são 28, 29 e 30/12 e
+4 e 5/01, a 2, 3, 4, 6 e 7 dias de saque: 24/12 e 31/12 contam para saque e não têm pregão. O <code>DOLG27</code> tem 26
+dias de saque em 23/12, então em D+5 restam 26 − 7 = 19, e não 26 − 5 = 21. O número foi lido do arquivo, não
+ajustado.</p>
+<p><strong>O que não explica a diferença que sobrou.</strong> A volatilidade de hoje: somar ao cenário a distância entre a
+implícita no prêmio de referência e a da superfície leva as diferenças a +0,011%, +0,106% e −0,274%. As 4
+casas decimais das taxas: meia unidade da última casa muda um prêmio em no máximo R$ 2,30 por contrato.</p>
+<p><strong>O número do cenário.</strong> O simulador responde o cenário 193 e o script o 5. Os dois têm os mesmos fatores e o
+mesmo prêmio: é um empate.</p>
+<p><strong>Em aberto:</strong></p>
+<ul>
+<li>0,364% no exercício de 6.500 (R$ 70,86 por contrato), sem causa conhecida.</li>
+<li>O milho (<code>CCMF27C009500</code>, 39,60 por contrato no simulador) não tem número do pacote: falta um leitor público
+  da curva (<a href="https://github.com/guilhermegor/opendata-b3/issues/435">opendata-b3#435</a>).</li>
+<li>A margem mínima não foi testada: no pior cenário ela só valeria com um delta mínimo acima de 0,59, e a B3
+  não publica esse parâmetro nos arquivos conferidos.</li>
+</ul>
 <h2 id="opcoes-flexiveis-com-barreira">Opções flexíveis com barreira<a class="headerlink" href="#opcoes-flexiveis-com-barreira" title="Permanent link">&para;</a></h2>
 <p>Nenhum preço com barreira knock-in ou knock-out foi comparado com a B3. A conferência é contra uma integração
 numérica própria, com a mesma leitura do custo de carregamento, então ela confere a conta, não a leitura.

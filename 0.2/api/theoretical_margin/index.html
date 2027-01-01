@@ -1476,6 +1476,9 @@ muda o número.</p>
 <p><strong>Leia <code>is_partial</code> junto com <code>total</code>.</strong> Quando ele é verdadeiro, <code>total</code> cobre só as linhas listadas em
 <code>lines</code>. Passe em <code>positions</code> também a posição cuja margem por unidade foi recusada, e deixe de fora só a
 margem: ela aparece em <code>missing</code>. Uma posição que não é passada não é vista, e <code>is_partial</code> fica falso. O que fazer com um contrato que a B3 não cobre é decisão de quem chama.</p>
+<p>Uma opção entra como as demais posições, com a margem por unidade de <a href="../unit_margin/"><code>unit_margin</code></a>: a
+função não encerra a opção, e um <code>OptionPosition</code> levanta <code>TypeError</code>. Sem margem por unidade, a opção
+aparece em <code>missing</code>.</p>
 <p>Uma lista vazia de posições devolve <code>total</code> 0, sem nada em <code>missing</code>.</p>
 <p>Levanta <code>ValueError</code> para margem por unidade de outra medida ou repetida, para um instrumento com margens de
 futuro ou opção e também de ação, e para posição que só tem margem de outro prazo.</p>

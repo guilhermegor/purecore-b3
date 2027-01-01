@@ -1468,6 +1468,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#leituras-do-encerramento-das-opcoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras do encerramento das opções
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#leituras-do-aprecamento" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1483,6 +1494,17 @@
     <span class="md-ellipsis">
       
         Conferência com os prêmios de referência da B3
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-prazo-de-cada-dia-do-encerramento-e-em-dias-de-saque" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O prazo de cada dia do encerramento é em dias de saque
       
     </span>
   </a>
@@ -3196,6 +3218,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#leituras-do-encerramento-das-opcoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras do encerramento das opções
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#leituras-do-aprecamento" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3211,6 +3244,17 @@
     <span class="md-ellipsis">
       
         Conferência com os prêmios de referência da B3
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#o-prazo-de-cada-dia-do-encerramento-e-em-dias-de-saque" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        O prazo de cada dia do encerramento é em dias de saque
       
     </span>
   </a>
@@ -4866,7 +4910,7 @@ código da bivariada, <a href="https://www.b3.com.br/data/files/7B/80/71/20/014A
 </ul>
 <p><strong>Custo:</strong> uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
 cópia segue um dono diferente.</p>
-<p><strong>Uso previsto:</strong> quando houver opções (<a href="https://github.com/guilhermegor/purecore-b3/issues/8">#8</a>), uma
+<p><strong>Uso previsto:</strong> uma
 biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
 desenvolvimento.</p>
 <p><strong>Como conferir:</strong> as dependências de execução em
@@ -4964,8 +5008,9 @@ nossa, medida em 28/12/2026. O valor do <code>DDIF27</code> não é igual a nenh
 <p><strong>Como conferir:</strong> a tabela em <a href="../validation/">Validação</a>.</p>
 <h2 id="opcoes">Opções<a class="headerlink" href="#opcoes" title="Permanent link">&para;</a></h2>
 <p>As funções de <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py"><code>options.py</code></a>
-ainda não entram no cálculo da margem. Os testes estão em
-<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py"><code>test_options.py</code></a>.
+dão o prêmio que o encerramento usa. Os testes estão em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py"><code>test_options.py</code></a> e em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_options.py"><code>test_core0_options.py</code></a>.
 As páginas abaixo são da <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85">versão 1.22 das Fórmulas</a>, que o
 <a href="../method/">Método</a> cita com link.</p>
 <h3 id="a-margem-minima-e-a-da-versao-122-nao-a-do-manual">A margem mínima é a da versão 1.22, não a do Manual<a class="headerlink" href="#a-margem-minima-e-a-da-versao-122-nao-a-do-manual" title="Permanent link">&para;</a></h3>
@@ -5035,8 +5080,65 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 </tr>
 </tbody>
 </table>
-<p><strong>O que falta para ligar:</strong> com o encerramento em vários dias, <code>P_cen</code> muda de dia para dia, e o documento
-não diz qual usar.</p>
+<h3 id="leituras-do-encerramento-das-opcoes">Leituras do encerramento das opções<a class="headerlink" href="#leituras-do-encerramento-das-opcoes" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Ponto</th>
+<th>O que o documento diz</th>
+<th>O que o pacote faz, e por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>liquidação no vencimento, Manual p. 258</td>
+<td>"data de liquidação esperada"</td>
+<td>o dia seguinte ao vencimento, como o prêmio de uma operação. Descartado: o próprio dia, que adianta o pagamento sem documento</td>
+</tr>
+<tr>
+<td>vence depois do primeiro dia possível e antes do fim do encerramento</td>
+<td>o Manual só descreve o vencimento anterior ao prazo mínimo</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>P_cen</code> com encerramento em vários dias</td>
+<td>não diz qual dia usar</td>
+<td>se a regra acrescentaria pagamento em algum dos dias, levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>unidades de negociação diferentes no mesmo ativo-objeto e vencimento</td>
+<td>não trata</td>
+<td>levanta <code>UncoveredPositionError</code>: os exercícios estão em escalas diferentes, e a regra poderia desligar sem aviso</td>
+</tr>
+<tr>
+<td>cenários empatados como o pior</td>
+<td>"apenas o pior cenário"</td>
+<td>cada um recebe o próprio pagamento, e vale o pior. Descartado: a primeira linha, que faz a margem depender da ordem dos cenários</td>
+</tr>
+<tr>
+<td>conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91</td>
+<td><code>max(Σ min(...); Pay_min)</code> toma o lugar do valor das lançadas</td>
+<td>o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora</td>
+</tr>
+<tr>
+<td>momento da margem mínima, Manual p. 349</td>
+<td>"após a adoção dos procedimentos de subcarteira"</td>
+<td>só a pior subcarteira recebe a regra, ou todas as empatadas como pior</td>
+</tr>
+<tr>
+<td>opção elegível ao recurso de liquidez</td>
+<td>o recurso usa os fluxos das posições elegíveis</td>
+<td>o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta <code>UncoveredPositionError</code>: nenhuma página diz como o <code>M*</code> se divide entre as opções</td>
+</tr>
+<tr>
+<td>opção comprada ainda não liquidada</td>
+<td>não coberto aqui</td>
+<td>as posições são tomadas como já pagas</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Como conferir:</strong> os testes de <code>test_core0_options.py</code>. Nenhum número do encerramento foi comparado com o
+simulador através de <code>calculate_risk</code>, ver <a href="../validation/">Validação</a>.</p>
 <h3 id="leituras-do-aprecamento">Leituras do apreçamento<a class="headerlink" href="#leituras-do-aprecamento" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Normal acumulada, p. 92:</strong> a fórmula impressa dá a cauda à esquerda de <code>−|x|</code>. Para <code>x &gt; 0</code> o pacote usa
@@ -5065,6 +5167,17 @@ não diz qual usar.</p>
 </ul>
 <p>Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
 contra uma árvore binomial.</p>
+<h3 id="o-prazo-de-cada-dia-do-encerramento-e-em-dias-de-saque">O prazo de cada dia do encerramento é em dias de saque<a class="headerlink" href="#o-prazo-de-cada-dia-do-encerramento-e-em-dias-de-saque" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o prazo das fórmulas é <code>ds / 252</code>, com <code>ds</code> o "Número de dias de saque para o vencimento do
+contrato", Fórmulas 1.22, seção 3.2 a, p. 39. No dia <code>t</code> do encerramento, <code>t</code> conta <strong>pregões</strong>.</p>
+<p><strong>Escolha:</strong> quem chama passa os dias de saque que restam na data do <code>t</code>-ésimo pregão, e não os de hoje menos
+<code>t</code>. Já <code>days_to_maturity</code>, <code>near_maturity_days</code> e <code>liquidity_transition_day</code> contam <strong>pregões</strong>.</p>
+<p><strong>Evidência:</strong> no simulador, a diferença das três opções de dólar cai de até 4,1% para até 0,4% quando o prazo
+em D+5 é o do calendário da B3, ver <a href="../validation/">Validação</a>. Só foi medido em opções de compra de dólar, em
+um encerramento de um dia.</p>
+<p><strong>Como obter os prazos:</strong> <a href="../api/calendar/"><code>count_closeout_terms</code></a> de <code>purecore_b3.calendar</code>, com a data da
+sessão, o vencimento e o último dia do encerramento. O campo <code>rate_business_days</code> do resultado vai para o
+campo de mesmo nome da <code>Option</code>, com hoje e os dias de D+1 a D+T.</p>
 <h2 id="volatilidade">Volatilidade<a class="headerlink" href="#volatilidade" title="Permanent link">&para;</a></h2>
 <p>As páginas são da versão 1.22 das Fórmulas, ver <a href="../method/">Método</a>. Os testes estão em
 <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_volatility.py"><code>test_volatility.py</code></a>.</p>
