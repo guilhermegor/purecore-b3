@@ -105,19 +105,30 @@ def check_common_first_day(positions: Sequence[Position | OptionPosition]) -> No
     UncoveredPositionError
         If the first days of closeout of one group differ.
     """
-    set_pairs = {
-        (cls_position.contract.closeout_group, cls_position.contract.minimum_closeout_day)
+    list_optimised = [
+        cls_position.contract
         for cls_position in positions
         if cls_position.contract.optimized_closeout
-    }
-    list_days = [
-        sorted({int_day for str_other, int_day in set_pairs if str_other in {str_group, None}})
-        for str_group, _ in set_pairs
     ]
-    list_mixed = [list_group for list_group in list_days if len(list_group) > 1]
+    list_groups = [
+        [
+            cls_other
+            for cls_other in list_optimised
+            if cls_other.closeout_group in {cls_contract.closeout_group, None}
+        ]
+        for cls_contract in list_optimised
+    ]
+    list_mixed = [
+        list_group
+        for list_group in list_groups
+        if len({cls_contract.minimum_closeout_day for cls_contract in list_group}) > 1
+    ]
     if list_mixed:
+        str_symbols = ", ".join(sorted({cls_contract.symbol for cls_contract in list_mixed[0]}))
+        list_days = sorted({cls_contract.minimum_closeout_day for cls_contract in list_mixed[0]})
         raise UncoveredPositionError(
-            f"optimised closeout with different first days is not covered: {max(list_mixed)}"
+            f"{str_symbols}: optimised closeout with different first days is not covered: "
+            f"{list_days}"
         )
 
 
