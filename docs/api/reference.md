@@ -10,6 +10,9 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | Nome | O que é | Página |
 |------|---------|--------|
 | `core0.calculate_risk` | calcula a margem de uma carteira | [`core0`](core0.md) |
+| `core0.estimate_risk` | **estima** a margem com o encerramento otimizado | [`core0`](core0.md) |
+| `core0.OptimisedCloseout`, `core0.Structured`, `core0.Rolling` | parâmetros da estimativa | [`core0`](core0.md) |
+| `core0.RiskEstimate` | o resultado da estimativa | [`core0`](core0.md) |
 | `core0.calculate_balance` | calcula o saldo de garantias e a chamada de margem | [`core0`](core0.md) |
 | `core1.calculate_risk` | calcula o risco das operações não alocadas | [`core1`](core1.md) |
 | `core1.UnallocatedRisk` | resultado desse cálculo | [`core1`](core1.md) |

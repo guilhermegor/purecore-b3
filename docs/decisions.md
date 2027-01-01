@@ -164,9 +164,16 @@ informada, como diz "A transição de liquidez é informada no contrato".
 ### A estimativa do encerramento otimizado
 
 [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py) aplica a melhor leitura do Manual e
-devolve as quantidades abertas em cada dia. **É uma estimativa**: um protótipo da mesma leitura não
-bateu com o simulador da B3 em todas as carteiras. Por isso nenhum cálculo a usa sem pedido
-explícito, que ainda não existe.
+devolve as quantidades abertas em cada dia. **É uma estimativa**: ela não
+bate com o simulador da B3 em todas as carteiras. Por isso só
+`core0.estimate_risk` a usa, e quem a chama pede a estimativa. O resultado é um `RiskEstimate`, que não
+herda de `RiskResult`, para não passar por margem. A estimativa também recusa fatores independentes,
+porque o extremo deles é escolhido pela exposição do encerramento simples.\n\n**Um principal fator de risco vale também para os hedges.** Os instrumentos de imunização são os do conjunto
+do mesmo PFR, [Manual, seção 7.4.2.7, item vi, p. 317](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317), e o exemplo diz o mesmo das pontas das
+operações estruturadas e de rolagem, [p. 322](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=322). Por isso um hedge com outro `closeout_group` é
+recusado; sem rótulo, ele é aceito.
+
+**Instrumento da estratégia perto do vencimento.** O segundo cálculo retira as posições originais a X dias\ndo vencimento, [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342), e o Manual não diz se a estratégia ainda pode negociar esse\ncontrato como hedge ou ponta de operação. Quando a imunização ou uma operação usa um contrato retirado, a\nestimativa levanta `UncoveredPositionError` com o nome dele. **Descartado:** manter o contrato disponível com\nquantidade zero, que seria um número sem regra; e retirá-lo das operações, que mudaria a estratégia pedida.\n**Como conferir:** `test_strategy_instrument_left_out_near_maturity_is_refused`.
 
 **Por quê:** a decisão é entregar a leitura atual e registrar a diferença conhecida, em vez de esperar as
 regras que faltam.
@@ -187,17 +194,11 @@ regras que faltam.
 **Tabela 7.22.** As 42 células de dia impressas (D+1 a D+6 e D+T) fecham, e concordam com as operações
 da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
 
-**Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
-[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **Este módulo ainda não
-foi comparado**, porque não está ligado aos fluxos de caixa. Negativo é abaixo da B3.
-
-| Carteira | Diferença em R$ |
-|----------|-----------------|
-| `DOLG27` comprado | −1,71, numa só das leituras |
-| `DOLG27` vendido | −421,89 |
-| `DOLH27` comprado | +341,99 |
-| `DOLH27` vendido | −588,25 |
-| `WDOG27`, e o par `DOLG27`/`DOLH27` | até 0,41 |
+**Diferença contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 23/12/2026, com um contrato por posição, a
+estimativa ficou **acima** da B3 no `DOLH27` em 15,8% (comprado) e 19,5% (vendido), e no `DOLG27` em 14,4% e
+23,4% quando o 1º vencimento fica sem limite após a transição, que é a leitura do exemplo do Manual. Por isso
+ela **não serve** para essas carteiras. A [medição](validation.md#estimativa-do-encerramento-otimizado) traz
+os valores.
 
 **Como conferir:** [`test_optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py).
 
@@ -1323,6 +1324,88 @@ chega a esse dia é recusado. Para o `SCS`, use a do `DDI`, 2 sessões antes do 
 nossa, medida em 28/12/2026. O valor do `DDIF27` não é igual a nenhum dia do `MT` e não tem explicação.
 
 **Como conferir:** a tabela em [Validação](validation.md).
+
+## Opções
+
+As funções de [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py)
+ainda não entram no cálculo da margem. Os testes estão em
+[`test_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py).
+As páginas abaixo são da [versão 1.22 das Fórmulas](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85), que o
+[Método](method.md) cita com link.
+
+### A margem mínima é a da versão 1.22, não a do Manual
+
+O [Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342),
+de 06/07/2026, ainda descreve o procedimento por delta. As Fórmulas 1.22, seção 6.1, p. 85 a 91, de
+dezembro de 2026, o substituem pelo procedimento por preço de exercício limite e payoff.
+
+**Escolha:** seguir o documento mais novo. **Descartado:** o procedimento por delta, e o maior dos dois.
+
+### Leituras da margem mínima
+
+| Ponto | O que está impresso | O que o pacote faz, e por quê |
+|-------|---------------------|-------------------------------|
+| passo 2.a, p. 86 | "`S_i > K^LimiteSup`" para compra, com `S_i` definido como o preço do ativo-objeto | compara o **preço de exercício**. Como está impresso, nunca seria verdade, e o título do passo e o passo 4.b falam do exercício |
+| conjuntos, p. 86 a 89 | o passo 3 agrupa por ativo-objeto e vencimento; os passos 2 e 4, também por mercado | o payoff soma compras e vendas; a seleção e a quantidade líquida separam as duas |
+| passo 3.e, p. 88 | não diz o que fazer quando vários preços dão o mesmo pior payoff | basta um deles estar além do limite, o que só pode aumentar a margem |
+| passo 4.c, p. 89 | não diz **quais** lançadas saem, nem em que ordem as titulares excluídas as alcançam | saem tantas quantas for possível. A margem é calculada com as duas escolhas extremas, e levanta `UncoveredPositionError` se elas diferirem |
+| passo 4.e, p. 89 | "quantidade total" das lançadas do conjunto selecionado | `P` e `Q_liq` usam a quantidade que **sobra** depois dos passos 4.b e 4.c, em cada posição |
+| passo 6, p. 91 | não diz como vale a quantidade excluída no passo 4.c | continua no prêmio do cenário `P_cen`: ela não entra em `Q_liq` |
+| payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
+| fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
+| preço neutro | "cenário neutro do CORE" | entra como argumento |
+| passos 4.c e 4.e, p. 89 | contam quantidades, e não tratam de tamanhos de contrato diferentes | com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta `UncoveredPositionError`: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo |
+
+**O que falta para ligar:** com o encerramento em vários dias, `P_cen` muda de dia para dia, e o documento
+não diz qual usar.
+
+### Leituras do apreçamento
+
+- **Normal acumulada, p. 92:** a fórmula impressa dá a cauda à esquerda de `−|x|`. Para `x > 0` o pacote usa
+  `1 − N`. Conferido contra `math.erfc`.
+- **Limites `lim` da fórmula americana, p. 40 a 42:** `min(γ; 300/log(S))` só é aplicado quando a base é
+  maior que 1. Com base menor ou igual a 1 o limite impresso ficaria negativo ou indefinido, e a potência não
+  estoura. `log` é lido como logaritmo natural.
+- **Aproximação americana sem valor confiável:** o pacote levanta `UncoveredPositionError` se o resultado não
+  for finito, passar do preço do ativo, ficar abaixo do valor intrínseco ou abaixo do europeu por mais de
+  0,1% do maior entre preço e exercício, ou se ficar negativo (a folga aceitaria um prêmio de −0,10 num
+  exercício de 100; um resíduo de arredondamento até 1e-9 do exercício vira zero). A aproximação fica um pouco abaixo do europeu em alguns casos, e a
+  folga de 0,1% é escolha do pacote.
+- **`float64` no lugar de `Decimal`:** prêmio é resultado de modelo aproximado.
+- **Sem cobertura:** fórmula `68`, porque a seção 2.3 j, p. 19, define `F = F(S; i; c)` e usa `S` na fórmula;
+  a `71` (digital do COPOM), que é calculada em conjunto por posição; e as opções flexíveis
+  ([#10](https://github.com/guilhermegor/purecore-b3/issues/10)).
+
+### Conferência com os prêmios de referência da B3
+
+No arquivo de [prêmios de referência de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_),
+`compra − venda` não depende da volatilidade, e confere as convenções:
+
+- **Dólar (60) e IDI (61):** o mesmo fator de desconto sai dos dois, e o IDI dá o mesmo preço à vista em todos
+  os vencimentos.
+- **DI1 (63):** `compra − venda` é linear em `(1 + i_k)^(−Δds/252)`, e os dois coeficientes são os PUs do DI1.
+  Isso confirma que a "compra" é uma compra de **taxa**.
+
+Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
+contra uma árvore binomial.
+
+## Volatilidade
+
+As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os testes estão em
+[`test_volatility.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_volatility.py).
+
+| Ponto | O que o documento diz | O que o pacote faz, e por quê |
+|-------|----------------------|-------------------------------|
+| delta de uma opção de venda, p. 70 e 83 | `ΔG` com `φ`, que é negativo na venda | usa o delta de **compra** para as duas. A superfície vai de 0,01 a 0,99, e os prêmios de derivativos da B3 cumprem a paridade, o que pede uma só volatilidade por exercício. Conferido: ler a venda com o módulo do delta dela se afasta mais da B3 |
+| índice do spline no prazo, p. 80 | não diz se são dias corridos ou de saque | dias de saque, como o `T` das fórmulas. Os dados não separam as duas leituras, porque quase todo vencimento cai em um vértice |
+| volatilidade zero | a fórmula de prêmio a troca por 10⁻⁷, p. 38 | aceita zero na superfície (a do IDI tem zeros) e usa 10⁻⁷ no delta |
+| várias volatilidades servem | fica a de menor erro, p. 84 | segue o documento; só levanta se duas empatarem no menor erro |
+| `Q = 1.000`, p. 82 | define o passo para `151 < Q < 1.000`, `151` e `1.001`, e nunca para `1.000`, o máximo | levanta `UncoveredPositionError`. Exige um *smile* com quase 100 pontos de amplitude |
+| `P` e `Q` não inteiros, p. 80 e 82 | `Q` arredonda para cima; `P` não diz | `P` arredonda para baixo, para a partição não passar do último delta |
+
+**Cenários:** a superfície é "para o cenário de risco analisado". O arquivo público
+`CenariosTipoSuperficie261223.zip` traz todos, 10 mil cenários e os dias 0 a 10 de cada fator, e a `opendata-b3` o lê
+(`surface_scenarios`). Eles entram como argumento.
 
 ## Problemas encontrados nos documentos
 

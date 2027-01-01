@@ -49,6 +49,9 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
+O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk` o **estima**, sem ser a
+margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
+
 No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, opções, renda fixa,
 compromissadas, eventos corporativos, recompra e balcão ainda não são cobertos (a margem por unidade, acima,
 é à parte), e o resultado só foi
