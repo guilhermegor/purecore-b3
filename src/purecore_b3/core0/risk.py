@@ -345,10 +345,7 @@ def _find_worst_portfolio(
         cls_liquidity,
         list_sets=[p.future.independent_set for p in tuple_positions]
         + [p.asset.independent_set for p in tuple_live],
-    )
-    require(
-        set_eligible <= set_all,
-        message=f"eligible symbols with no position: {sorted(set_eligible - set_all)}",
+        set_held=set_all,
     )
     dict_deposits = _plan_deposits(collateral_assets, int_horizon=cls_scenarios.horizon)
     check_otc(
@@ -837,7 +834,10 @@ def _require_one_side(
 
 @type_checker
 def _read_liquidity(
-    cls_liquidity: LiquidityLimit | None, *, list_sets: Sequence[str | None]
+    cls_liquidity: LiquidityLimit | None,
+    *,
+    list_sets: Sequence[str | None],
+    set_held: frozenset[str],
 ) -> tuple[frozenset[str], Decimal]:
     """Return the eligible symbols and the resource available.
 
@@ -847,6 +847,8 @@ def _read_liquidity(
         The liquidity resource.
     list_sets : Sequence[str | None]
         The independent set of every position, or ``None``.
+    set_held : frozenset[str]
+        Every symbol of a position.
 
     Returns
     -------
@@ -857,6 +859,10 @@ def _read_liquidity(
         return frozenset(), _DECIMAL_ZERO
     _require_no_set(list_sets)
     set_eligible: frozenset[str] = getattr(cls_liquidity, "eligible", frozenset())
+    require(
+        set_eligible <= set_held,
+        message=f"eligible symbols with no position: {sorted(set_eligible - set_held)}",
+    )
     return set_eligible, cls_liquidity.limit
 
 

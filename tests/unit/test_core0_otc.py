@@ -23,7 +23,13 @@ from purecore_b3 import (
     Swap,
     UncoveredPositionError,
 )
-from purecore_b3.core0 import calculate_balance, calculate_risk
+from purecore_b3.core0 import (
+    Asset,
+    Collateral,
+    CollateralAsset,
+    calculate_balance,
+    calculate_risk,
+)
 from purecore_b3.core1 import calculate_risk as calculate_unallocated_risk
 from purecore_b3.core2 import calculate_risk as calculate_participant_risk
 
@@ -348,3 +354,50 @@ def test_other_margins_refuse_a_contract(
     """
     with pytest.raises(UncoveredPositionError):
         fn_calculate(OtcPosition(_FORWARD, 1))
+
+
+def _deposit(*, independent: bool) -> Collateral:
+    """Return 200 units deposited whose price is the factor the forward is on.
+
+    Parameters
+    ----------
+    independent : bool
+        Whether B3 marks the factor of the price as independent.
+
+    Returns
+    -------
+    Collateral
+        No cash and one asset.
+    """
+    cls_asset = Asset(
+        symbol="STOCK",
+        risk_factor="spot",
+        settlement_days=1,
+        daily_liquidity_limit=Decimal(1000),
+        independent=independent,
+        independent_set=None,
+    )
+    cls_deposit = CollateralAsset(asset=cls_asset, quantity=200, liquid=True)
+    return Collateral(cash=Decimal(0), assets=(cls_deposit,))
+
+
+def test_deposit_and_contract_on_one_factor_net_in_each_scenario() -> None:
+    """Section 7.7.2, p. 347: where the forward loses 1000, the 200 units sell for 800."""
+    cls_balance = calculate_balance(
+        [],
+        scenarios=_SCENARIOS,
+        collateral=_deposit(independent=False),
+        otc_positions=[OtcPosition(_FORWARD, 1)],
+    )
+    assert cls_balance.margin_call == Decimal("200.00")
+
+
+def test_deposit_that_declares_the_factor_of_a_contract_independent_raises() -> None:
+    """The independent factor is closed apart, and no page says how a contract enters."""
+    with pytest.raises(UncoveredPositionError, match="NDF1"):
+        calculate_balance(
+            [],
+            scenarios=_SCENARIOS,
+            collateral=_deposit(independent=True),
+            otc_positions=[OtcPosition(_FORWARD, 1)],
+        )
