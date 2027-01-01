@@ -14,7 +14,32 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from purecore_b3._internal.utils.typing import TypeChecker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker, validate_type
+from purecore_b3._internal.validation import store_fields, validate_fields
+
+
+@type_checker
+def _copy_series(seq_values: Sequence[object], *, type_: type, name: str) -> tuple[object, ...]:
+    """Return a copy of a daily series, with every element checked.
+
+    Parameters
+    ----------
+    seq_values : Sequence[object]
+        One value per day.
+    type_ : type
+        The type each value has to be.
+    name : str
+        The field, for the error.
+
+    Returns
+    -------
+    tuple[object, ...]
+        The copy.
+    """
+    tuple_values = tuple(seq_values)
+    for obj_value in tuple_values:
+        validate_type(obj_value, expected_type=type_, param_name=name)
+    return tuple_values
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,6 +59,17 @@ class Structured(metaclass=TypeChecker):
     long_leg: str
     short_legs: Sequence[str]
     daily_limits: Sequence[int]
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type, and keep read-only copies of the series."""
+        validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "short_legs": _copy_series(self.short_legs, type_=str, name="short_legs"),
+                "daily_limits": _copy_series(self.daily_limits, type_=int, name="daily_limits"),
+            },
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -56,3 +92,7 @@ class Rolling(metaclass=TypeChecker):
     long_leg: str
     day: int
     limit: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type."""
+        validate_fields(self)

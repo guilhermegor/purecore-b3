@@ -218,7 +218,7 @@ def estimate_risk(
         for tuple_out in dict.fromkeys(((), tuple_near))
         if len(tuple_out) < len(tuple_positions)
     ]
-    return max(list_cases, key=lambda cls_case: cls_case.risk)
+    return max(list_cases, key=lambda tuple_case: tuple_case[0])[1]
 
 
 @type_checker
@@ -296,7 +296,11 @@ def _check_plan(
         "the strategy is only for contracts with optimized_closeout": all(
             cls_future.optimized_closeout for cls_future in list_planned
         ),
-        "one principal risk factor per call": len(set_groups) <= 1,
+        "one principal risk factor per call": (
+            len(set_groups) <= 1
+            and len({f.closeout_group for f in [*list_planned, *cls_closeout.hedges]} - {None})
+            <= 1
+        ),
         "a position of the same group has no unit exposure": not any(
             p.future.optimized_closeout
             and p.future.symbol not in set_named
@@ -423,7 +427,7 @@ def _measure(
     cls_closeout: OptimisedCloseout,
     cls_scenarios: Scenarios,
     tuple_left_out: tuple[str, ...],
-) -> RiskEstimate:
+) -> tuple[Decimal, RiskEstimate]:
     """Return the estimate of one portfolio.
 
     Parameters
@@ -439,8 +443,8 @@ def _measure(
 
     Returns
     -------
-    RiskEstimate
-        Its estimate.
+    tuple[Decimal, RiskEstimate]
+        The loss before truncating, which ranks the portfolios, and the estimate.
     """
     dict_planned = _plan_quantities(
         positions, cls_closeout=cls_closeout, int_horizon=cls_scenarios.horizon
@@ -466,8 +470,9 @@ def _measure(
     float_permanent = cls_losses.permanent[int_worst]
     float_dip = cls_losses.worst_positions[int_worst] - float_permanent
     decimal_over = max(Decimal(float(float_permanent)), _DECIMAL_ZERO)
-    return RiskEstimate(
-        risk=_truncate_to_cents(_to_decimal(float_permanent + float_dip)),
+    decimal_loss = _to_decimal(float_permanent + float_dip)
+    return decimal_loss, RiskEstimate(
+        risk=_truncate_to_cents(decimal_loss),
         permanent_loss=_truncate_to_cents(_to_decimal(float_permanent)),
         transitory_loss=_truncate_to_cents(
             _to_decimal(float_dip, cover=_CLS_CONTEXT.plus(decimal_over))

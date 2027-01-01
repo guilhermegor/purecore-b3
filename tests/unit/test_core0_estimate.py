@@ -11,7 +11,9 @@ from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositi
 from purecore_b3.core0 import (
     OptimisedCloseout,
     RiskEstimate,
+    Rolling,
     SpotTrade,
+    Structured,
     calculate_risk,
     estimate_risk,
 )
@@ -164,3 +166,61 @@ def test_strategy_instrument_left_out_near_maturity_is_refused() -> None:
         estimate_risk(
             [Position(STUCK, 10), Position(cls_near, 1)], scenarios=SCENARIOS, closeout=cls_plan
         )
+
+
+def test_hedge_of_another_group_is_refused() -> None:
+    """The immunisation instruments belong to the set of the same principal risk factor."""
+    cls_plan = replace(PLAN, hedges=[replace(HEDGE, closeout_group="RATE")])
+    with pytest.raises(ValueError, match="one principal risk factor"):
+        estimate_risk(
+            [Position(replace(STUCK, closeout_group="USD"), 10)],
+            scenarios=SCENARIOS,
+            closeout=cls_plan,
+        )
+
+
+@pytest.mark.parametrize(
+    "dict_change", [{"day": 1.5}, {"limit": 1.5}], ids=["fractional day", "fractional limit"]
+)
+def test_fractional_rolling_field_is_refused(dict_change: dict[str, float]) -> None:
+    """A day that no loop reaches would skip the operation in silence."""
+    dict_fields = {"short_leg": "A", "long_leg": "B", "day": 1, "limit": 1} | dict_change
+    with pytest.raises(TypeError):
+        Rolling(**dict_fields)
+
+
+def test_fractional_daily_limit_of_a_structured_operation_is_refused() -> None:
+    """Every element is checked, not one sampled."""
+    with pytest.raises(TypeError):
+        Structured(long_leg="A", short_legs=["B"] * 3, daily_limits=[1, 1.5, 1])
+
+
+def test_caller_cannot_change_a_stored_operation() -> None:
+    """The plan keeps its own copy of the daily series."""
+    list_limits = [1, 1]
+    cls_operation = Structured(long_leg="A", short_legs=["B"] * 2, daily_limits=list_limits)
+    list_limits[0] = 9
+    assert cls_operation.daily_limits == (1, 1)
+
+
+def test_worst_portfolio_is_chosen_before_truncating() -> None:
+    """Two portfolios a tenth of a cent apart report the one that loses more."""
+    cls_near = replace(
+        STUCK,
+        symbol="CCMN27",
+        risk_factors={7: "other"},
+        multiplier=Decimal("0.001"),
+        daily_liquidity_limit=Decimal(100),
+        days_to_maturity=3,
+        optimized_closeout=False,
+    )
+    cls_scenarios = Scenarios(
+        {
+            "corn": np.array([[70, 69, 66.999999, 63, 60]], dtype=np.float64),
+            "other": np.array([[10, 10, 11, 11, 11]], dtype=np.float64),
+        }
+    )
+    cls_estimate = estimate_risk(
+        [Position(STUCK, 10), Position(cls_near, 1)], scenarios=cls_scenarios, closeout=PLAN
+    )
+    assert cls_estimate.left_out == ("CCMN27",)
