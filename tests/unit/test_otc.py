@@ -235,6 +235,7 @@ def test_one_flow_on_the_day_it_settles(
     arr_flows = transfer_flows(
         _path(*range(11)),
         days_to_maturity=int_maturity,
+        rate_business_days=_left(int_maturity, columns=11),
         minimum_closeout_day=int_first,
         settlement_days=int_lag,
         is_option=bool_option,
@@ -257,6 +258,7 @@ def test_swap_maturing_after_the_transfer_day_raises(*, int_maturity: int, int_f
         transfer_flows(
             _path(*range(11)),
             days_to_maturity=int_maturity,
+            rate_business_days=_left(int_maturity, columns=11),
             minimum_closeout_day=int_first,
             settlement_days=1,
             is_option=False,
@@ -269,6 +271,7 @@ def test_transfer_after_the_last_day_raises() -> None:
         transfer_flows(
             _path(0, 1),
             days_to_maturity=99,
+            rate_business_days=_left(99, columns=2),
             minimum_closeout_day=2,
             settlement_days=0,
             is_option=False,
@@ -633,6 +636,24 @@ _LIST_CASES = [
 ]
 
 
+def _area(arr_y: NDArray[np.float64], *, arr_x: NDArray[np.float64]) -> np.float64:
+    """Return the trapezoidal integral, which NumPy renamed between 1.26 and 2.
+
+    Parameters
+    ----------
+    arr_y : NDArray[np.float64]
+        Values.
+    arr_x : NDArray[np.float64]
+        Points.
+
+    Returns
+    -------
+    np.float64
+        The area.
+    """
+    return np.sum((arr_y[1:] + arr_y[:-1]) * np.diff(arr_x)) / 2
+
+
 def _normal(arr_x: NDArray[np.float64]) -> NDArray[np.float64]:
     """Return a normal density.
 
@@ -678,11 +699,11 @@ def _integrated(
     float_phi = 1.0 if bool_call else -1.0
     arr_payoff = np.maximum(float_phi * (_FLOAT_SPOT * np.exp(arr_m) - float_strike), 0)
     float_discount = math.exp(-_FLOAT_RATE * _FLOAT_YEARS)
-    float_in = float_discount * np.trapezoid(
-        arr_weight * (arr_payoff * arr_hit + float_rebate * (1 - arr_hit)), arr_m
+    float_in = float_discount * _area(
+        arr_weight * (arr_payoff * arr_hit + float_rebate * (1 - arr_hit)), arr_x=arr_m
     )
-    float_out = float_discount * np.trapezoid(
-        arr_weight * arr_payoff * (1 - arr_hit), arr_m
+    float_out = float_discount * _area(
+        arr_weight * arr_payoff * (1 - arr_hit), arr_x=arr_m
     ) + float_rebate * _paid_on_first_passage(float_barrier)
     return float(float_in), float(float_out)
 
@@ -735,7 +756,7 @@ def _paid_on_first_passage(float_barrier: float) -> float:
         / (arr_spread * arr_time)
         * _normal((float_barrier - float_drift * arr_time) / arr_spread)
     )
-    return float(np.trapezoid(np.exp(-_FLOAT_RATE * arr_time) * arr_passage, arr_time))
+    return float(_area(np.exp(-_FLOAT_RATE * arr_time) * arr_passage, arr_x=arr_time))
 
 
 def _priced(
@@ -1363,3 +1384,85 @@ def test_days_of_saque_cannot_be_left_out() -> None:
     """The count of sessions must never stand in for it without the caller saying so."""
     with pytest.raises(TypeError, match="rate_business_days"):
         prefixed_leg_values(rate=_path(1, 1), value=1.0, contract_rate=0.1)  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("is_option", [True, False])
+def test_maturity_with_a_day_of_saque_left_raises(*, is_option: bool) -> None:
+    """A maturity with no session: the value on the last session is not yet what is paid.
+
+    Parameters
+    ----------
+    is_option : bool
+        A flexible option.
+    """
+    with pytest.raises(UncoveredPositionError, match="no trading session"):
+        transfer_flows(
+            _path(*range(11)),
+            days_to_maturity=4,
+            rate_business_days=_left(5, columns=11),
+            minimum_closeout_day=10,
+            settlement_days=0,
+            is_option=is_option,
+        )
+
+
+def test_knock_out_of_before_today_is_not_paid_again() -> None:
+    """Its rebate was due by today, so the contract has nothing left to close."""
+    cls_option = _barrier_option(
+        int_breach=11, knock_out=_knock(120.0, is_down=False, was_breached=True)
+    )
+    with pytest.raises(UncoveredPositionError, match="before today"):
+        flexible_option_flows(
+            181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
+        )
+
+
+@pytest.mark.parametrize("float_rate", [0.0, -5.0])
+@pytest.mark.parametrize(("int_formula", "arr_spread"), [(184, None), (185, _path(0, 0))])
+def test_exchange_rate_that_is_not_positive_raises(
+    *, int_formula: int, arr_spread: NDArray[np.float64] | None, float_rate: float
+) -> None:
+    """It would erase the premium or reverse its sign.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    arr_spread : NDArray[np.float64] | None
+        The spread formula 185 asks for.
+    float_rate : float
+        The wrong rate.
+    """
+    cls_option = _option(exchange_rate=_path(float_rate, float_rate), spread=arr_spread)
+    with pytest.raises(ValueError, match="otc:"):
+        flexible_option_values(int_formula, cls_option=cls_option)
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"spot": _path(-1, 1)},
+        {"helper": _path(0, 1)},
+        {"notional": -1.0},
+        {"notional": float("nan")},
+        {"start_price": float("inf")},
+    ],
+)
+def test_forward_with_a_wrong_input_raises(dict_change: dict[str, object]) -> None:
+    """A price, an exchange rate or a notional that cannot be one.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The wrong input.
+    """
+    dict_fields: dict[str, object] = {
+        "spot": _path(1, 1),
+        "rate": _path(1, 1),
+        "helper": _path(1, 1),
+        "notional": 1.0,
+        "start_price": 1.0,
+        "rate_business_days": (9, 8),
+    }
+    with pytest.raises(ValueError, match="otc:"):
+        metal_forward_values(**{**dict_fields, **dict_change})  # type: ignore[arg-type]

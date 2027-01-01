@@ -945,6 +945,8 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
 | O que | Por quê |
 |-------|---------|
 | swap ou termo que vence depois do dia da transferência e até D+T | o Manual só mostra a transferência em D+T. No `PG` de 23/12/2026, grupos de balcão permitem D+5 |
+| vencimento pago no encerramento em um dia de saque sem pregão | o último pregão ainda tem um dia de saque pela frente, e o valor dele não é o que o contrato paga. Nenhum documento diz qual preço fixa o pagamento |
+| opção com knock-out atingida antes de hoje | o rebate venceu no máximo hoje ([Manual, p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)), então não há o que encerrar: deixe o contrato fora da carteira |
 | termos 153 e 154 | a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada |
 | termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
 | pontas 121 e 122 com data-base dentro do encerramento | depois dela `H` passaria a contar de D+0, antes da data-base |

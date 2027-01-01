@@ -334,6 +334,7 @@ def metal_forward_values(
         ``H x N x (S - K / i)``.
     """
     _check_matrices(spot, rate, helper)
+    _check_forward(spot, helper, notional=notional, start_price=start_price)
     arr_left = _find_days_left(rate_business_days, columns=rate.shape[1])
     arr_rate = _factor_to_maturity(rate, days_left=arr_left)
     return helper * notional * (spot - start_price / arr_rate)
@@ -374,6 +375,7 @@ def fx_forward_values(
         ``N x (S / c - K / i)``.
     """
     _check_matrices(spot, rate, carry)
+    _check_forward(spot, notional=notional, start_price=start_price)
     arr_left = _find_days_left(rate_business_days, columns=rate.shape[1])
     arr_rate = _factor_to_maturity(rate, days_left=arr_left)
     arr_carry = _factor_to_maturity(carry, days_left=arr_left)
@@ -1307,6 +1309,7 @@ def transfer_flows(
     values: NDArray[np.float64],
     *,
     days_to_maturity: int,
+    rate_business_days: tuple[int, ...],
     minimum_closeout_day: int,
     settlement_days: int,
     is_option: bool,
@@ -1323,6 +1326,8 @@ def transfer_flows(
         Value of the contract, from D+0 to D+T.
     days_to_maturity : int
         Business days from today to maturity.
+    rate_business_days : tuple[int, ...]
+        Days of saque left to maturity on each column.
     minimum_closeout_day : int
         First day of the closeout on which it can be transferred.
     settlement_days : int
@@ -1339,7 +1344,7 @@ def transfer_flows(
     ------
     UncoveredPositionError
         If it cannot be transferred by D+T, or a swap or forward matures after the transfer day
-        and by D+T.
+        and by D+T, or the maturity is paid and has no trading session.
     """
     _check_matrices(values)
     require(
@@ -1356,6 +1361,13 @@ def transfer_flows(
             "a swap or forward that matures between the transfer day and D+T is not covered": (
                 not bool_matures and days_to_maturity <= int_horizon
             ),
+        }
+    )
+    arr_left = _find_days_left(rate_business_days, columns=values.shape[1])
+    _refuse_uncovered(
+        dict_problems={
+            "a maturity with no trading session, whose payoff is not on a column, "
+            "is not covered": bool_matures and bool(arr_left[days_to_maturity] > 0)
         }
     )
     int_priced = days_to_maturity if bool_matures else minimum_closeout_day
@@ -1394,11 +1406,26 @@ def flexible_option_flows(
     -------
     NDArray[np.float64]
         A column per day from D+1.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the knock-out was breached before today: the rebate was due by today, and the
+        contract has nothing left to close.
     """
+    cls_out = cls_option.knock_out
+    _refuse_uncovered(
+        dict_problems={
+            "an option knocked out before today is not covered: leave it out": (
+                cls_out is not None and cls_out.was_breached
+            )
+        }
+    )
     arr_values = flexible_option_values(int_formula, cls_option=cls_option)
     arr_flows = transfer_flows(
         arr_values,
         days_to_maturity=cls_option.days_to_maturity,
+        rate_business_days=cls_option.rate_business_days,
         minimum_closeout_day=minimum_closeout_day,
         settlement_days=settlement_days,
         is_option=True,
@@ -1417,6 +1444,29 @@ def flexible_option_flows(
     arr_flows[arr_rows] = 0.0
     arr_flows[arr_rows, arr_paid - 1] = arr_values[arr_rows, arr_days]
     return arr_flows
+
+
+@type_checker
+def _check_forward(*arr_prices: NDArray[np.float64], notional: float, start_price: float) -> None:
+    """Refuse prices, exchange rates or a notional that would erase or reverse a forward.
+
+    Parameters
+    ----------
+    *arr_prices : NDArray[np.float64]
+        Price of the underlying, and the helper exchange rate when there is one.
+    notional : float
+        Notional.
+    start_price : float
+        Price agreed by the parties.
+    """
+    require(
+        all(bool((arr_price > 0).all()) for arr_price in arr_prices),
+        message="otc: a price or exchange rate is not positive",
+    )
+    require(
+        0 < notional < inf and 0 <= start_price < inf,
+        message="otc: the notional must be positive, and the agreed price zero or more",
+    )
 
 
 @type_checker
@@ -1496,6 +1546,10 @@ def _check_flex_inputs(int_formula: int, *, cls_option: FlexOption) -> None:
         cls_option.volatility,
     )
     require(cls_option.days_to_maturity > 0, message="otc: days to maturity must be positive")
+    require(
+        bool((_or_ones(cls_option.exchange_rate, like=cls_option.spot) > 0).all()),
+        message="otc: an exchange rate is not positive",
+    )
 
 
 @type_checker
