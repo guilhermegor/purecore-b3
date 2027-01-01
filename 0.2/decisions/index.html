@@ -1357,6 +1357,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#opcoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opções
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Opções">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-margem-minima-e-a-da-versao-122-nao-a-do-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A margem mínima é a da versão 1.22, não a do Manual
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leituras-da-margem-minima" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras da margem mínima
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leituras-do-aprecamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras do apreçamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-com-os-premios-de-referencia-da-b3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência com os prêmios de referência da B3
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#volatilidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#problemas-encontrados-nos-documentos" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1801,6 +1873,34 @@
     
   
     Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operações
   
 
     
@@ -2880,6 +2980,78 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#opcoes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opções
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Opções">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-margem-minima-e-a-da-versao-122-nao-a-do-manual" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A margem mínima é a da versão 1.22, não a do Manual
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leituras-da-margem-minima" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras da margem mínima
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leituras-do-aprecamento" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leituras do apreçamento
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#conferencia-com-os-premios-de-referencia-da-b3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conferência com os prêmios de referência da B3
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#volatilidade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#problemas-encontrados-nos-documentos" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3205,9 +3377,15 @@ informada, como diz "A transição de liquidez é informada no contrato".</p>
 <code>test_position_of_the_manual_that_outlasts_the_first_day_raises</code>.</p>
 <h3 id="a-estimativa-do-encerramento-otimizado">A estimativa do encerramento otimizado<a class="headerlink" href="#a-estimativa-do-encerramento-otimizado" title="Permanent link">&para;</a></h3>
 <p><a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py"><code>optimised.py</code></a> aplica a melhor leitura do Manual e
-devolve as quantidades abertas em cada dia. <strong>É uma estimativa</strong>: um protótipo da mesma leitura não
-bateu com o simulador da B3 em todas as carteiras. Por isso nenhum cálculo a usa sem pedido
-explícito, que ainda não existe.</p>
+devolve as quantidades abertas em cada dia. <strong>É uma estimativa</strong>: ela não
+bate com o simulador da B3 em todas as carteiras. Por isso só
+<code>core0.estimate_risk</code> a usa, e quem a chama pede a estimativa. O resultado é um <code>RiskEstimate</code>, que não
+herda de <code>RiskResult</code>, para não passar por margem. A estimativa também recusa fatores independentes,
+porque o extremo deles é escolhido pela exposição do encerramento simples.\n\n<strong>Um principal fator de risco vale também para os hedges.</strong> Os instrumentos de imunização são os do conjunto
+do mesmo PFR, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=317">Manual, seção 7.4.2.7, item vi, p. 317</a>, e o exemplo diz o mesmo das pontas das
+operações estruturadas e de rolagem, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=322">p. 322</a>. Por isso um hedge com outro <code>closeout_group</code> é
+recusado; sem rótulo, ele é aceito.</p>
+<p><strong>Instrumento da estratégia perto do vencimento.</strong> O segundo cálculo retira as posições originais a X dias\ndo vencimento, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.8, p. 342</a>, e o Manual não diz se a estratégia ainda pode negociar esse\ncontrato como hedge ou ponta de operação. Quando a imunização ou uma operação usa um contrato retirado, a\nestimativa levanta <code>UncoveredPositionError</code> com o nome dele. <strong>Descartado:</strong> manter o contrato disponível com\nquantidade zero, que seria um número sem regra; e retirá-lo das operações, que mudaria a estratégia pedida.\n<strong>Como conferir:</strong> <code>test_strategy_instrument_left_out_near_maturity_is_refused</code>.</p>
 <p><strong>Por quê:</strong> a decisão é entregar a leitura atual e registrar a diferença conhecida, em vez de esperar as
 regras que faltam.</p>
 <p><strong>Leituras do pacote</strong> (o Manual não as escreve):</p>
@@ -3264,39 +3442,11 @@ regras que faltam.</p>
 </table>
 <p><strong>Tabela 7.22.</strong> As 42 células de dia impressas (D+1 a D+6 e D+T) fecham, e concordam com as operações
 da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.</p>
-<p><strong>Diferença conhecida contra a B3</strong>, registrada em <a href="https://github.com/guilhermegor/purecore-b3/issues/46">#46</a>. Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
-<a href="https://simulador.b3.com.br/">simulador de margem</a> sobre os cenários de 23/12/2026. <strong>Este módulo ainda não
-foi comparado</strong>, porque não está ligado aos fluxos de caixa. Negativo é abaixo da B3.</p>
-<table>
-<thead>
-<tr>
-<th>Carteira</th>
-<th>Diferença em R$</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>DOLG27</code> comprado</td>
-<td>−1,71, numa só das leituras</td>
-</tr>
-<tr>
-<td><code>DOLG27</code> vendido</td>
-<td>−421,89</td>
-</tr>
-<tr>
-<td><code>DOLH27</code> comprado</td>
-<td>+341,99</td>
-</tr>
-<tr>
-<td><code>DOLH27</code> vendido</td>
-<td>−588,25</td>
-</tr>
-<tr>
-<td><code>WDOG27</code>, e o par <code>DOLG27</code>/<code>DOLH27</code></td>
-<td>até 0,41</td>
-</tr>
-</tbody>
-</table>
+<p><strong>Diferença contra a B3</strong>, registrada em <a href="https://github.com/guilhermegor/purecore-b3/issues/46">#46</a>. Em 23/12/2026, com um contrato por posição, a
+estimativa ficou <strong>acima</strong> da B3 no <code>DOLH27</code> em 15,8% (comprado) e 19,5% (vendido), e no <code>DOLG27</code> em 14,4% e
+23,4% quando o 1º vencimento fica sem limite após a transição, que é a leitura do exemplo do Manual. Por isso
+ela <strong>não serve</strong> para essas carteiras. A <a href="../validation/#estimativa-do-encerramento-otimizado">medição</a> traz
+os valores.</p>
 <p><strong>Como conferir:</strong> <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py"><code>test_optimised.py</code></a>.</p>
 <h3 id="a-transicao-de-liquidez-e-informada-no-contrato">A transição de liquidez é informada no contrato<a class="headerlink" href="#a-transicao-de-liquidez-e-informada-no-contrato" title="Permanent link">&para;</a></h3>
 <p><strong>O documento:</strong> o limite passa ao vencimento seguinte alguns dias antes do primeiro vencimento, e quem o
@@ -4397,6 +4547,156 @@ vencimento, embora a
 chega a esse dia é recusado. Para o <code>SCS</code>, use a do <code>DDI</code>, 2 sessões antes do vencimento: é leitura
 nossa, medida em 28/12/2026. O valor do <code>DDIF27</code> não é igual a nenhum dia do <code>MT</code> e não tem explicação.</p>
 <p><strong>Como conferir:</strong> a tabela em <a href="../validation/">Validação</a>.</p>
+<h2 id="opcoes">Opções<a class="headerlink" href="#opcoes" title="Permanent link">&para;</a></h2>
+<p>As funções de <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py"><code>options.py</code></a>
+ainda não entram no cálculo da margem. Os testes estão em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py"><code>test_options.py</code></a>.
+As páginas abaixo são da <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85">versão 1.22 das Fórmulas</a>, que o
+<a href="../method/">Método</a> cita com link.</p>
+<h3 id="a-margem-minima-e-a-da-versao-122-nao-a-do-manual">A margem mínima é a da versão 1.22, não a do Manual<a class="headerlink" href="#a-margem-minima-e-a-da-versao-122-nao-a-do-manual" title="Permanent link">&para;</a></h3>
+<p>O <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.9, p. 342</a>,
+de 06/07/2026, ainda descreve o procedimento por delta. As Fórmulas 1.22, seção 6.1, p. 85 a 91, de
+dezembro de 2026, o substituem pelo procedimento por preço de exercício limite e payoff.</p>
+<p><strong>Escolha:</strong> seguir o documento mais novo. <strong>Descartado:</strong> o procedimento por delta, e o maior dos dois.</p>
+<h3 id="leituras-da-margem-minima">Leituras da margem mínima<a class="headerlink" href="#leituras-da-margem-minima" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Ponto</th>
+<th>O que está impresso</th>
+<th>O que o pacote faz, e por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>passo 2.a, p. 86</td>
+<td>"<code>S_i &gt; K^LimiteSup</code>" para compra, com <code>S_i</code> definido como o preço do ativo-objeto</td>
+<td>compara o <strong>preço de exercício</strong>. Como está impresso, nunca seria verdade, e o título do passo e o passo 4.b falam do exercício</td>
+</tr>
+<tr>
+<td>conjuntos, p. 86 a 89</td>
+<td>o passo 3 agrupa por ativo-objeto e vencimento; os passos 2 e 4, também por mercado</td>
+<td>o payoff soma compras e vendas; a seleção e a quantidade líquida separam as duas</td>
+</tr>
+<tr>
+<td>passo 3.e, p. 88</td>
+<td>não diz o que fazer quando vários preços dão o mesmo pior payoff</td>
+<td>basta um deles estar além do limite, o que só pode aumentar a margem</td>
+</tr>
+<tr>
+<td>passo 4.c, p. 89</td>
+<td>não diz <strong>quais</strong> lançadas saem, nem em que ordem as titulares excluídas as alcançam</td>
+<td>saem tantas quantas for possível. A margem é calculada com as duas escolhas extremas, e levanta <code>UncoveredPositionError</code> se elas diferirem</td>
+</tr>
+<tr>
+<td>passo 4.e, p. 89</td>
+<td>"quantidade total" das lançadas do conjunto selecionado</td>
+<td><code>P</code> e <code>Q_liq</code> usam a quantidade que <strong>sobra</strong> depois dos passos 4.b e 4.c, em cada posição</td>
+</tr>
+<tr>
+<td>passo 6, p. 91</td>
+<td>não diz como vale a quantidade excluída no passo 4.c</td>
+<td>continua no prêmio do cenário <code>P_cen</code>: ela não entra em <code>Q_liq</code></td>
+</tr>
+<tr>
+<td>payoff e prêmios, p. 87 a 91</td>
+<td>não usa o multiplicador</td>
+<td>multiplica o payoff e o termo <code>S × δ_min × |Env|</code> pelo multiplicador, para somar reais com reais</td>
+</tr>
+<tr>
+<td>fórmula do passo 6, p. 91</td>
+<td>não define o sinal</td>
+<td>valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo</td>
+</tr>
+<tr>
+<td>preço neutro</td>
+<td>"cenário neutro do CORE"</td>
+<td>entra como argumento</td>
+</tr>
+<tr>
+<td>passos 4.c e 4.e, p. 89</td>
+<td>contam quantidades, e não tratam de tamanhos de contrato diferentes</td>
+<td>com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta <code>UncoveredPositionError</code>: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo</td>
+</tr>
+</tbody>
+</table>
+<p><strong>O que falta para ligar:</strong> com o encerramento em vários dias, <code>P_cen</code> muda de dia para dia, e o documento
+não diz qual usar.</p>
+<h3 id="leituras-do-aprecamento">Leituras do apreçamento<a class="headerlink" href="#leituras-do-aprecamento" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Normal acumulada, p. 92:</strong> a fórmula impressa dá a cauda à esquerda de <code>−|x|</code>. Para <code>x &gt; 0</code> o pacote usa
+  <code>1 − N</code>. Conferido contra <code>math.erfc</code>.</li>
+<li><strong>Limites <code>lim</code> da fórmula americana, p. 40 a 42:</strong> <code>min(γ; 300/log(S))</code> só é aplicado quando a base é
+  maior que 1. Com base menor ou igual a 1 o limite impresso ficaria negativo ou indefinido, e a potência não
+  estoura. <code>log</code> é lido como logaritmo natural.</li>
+<li><strong>Aproximação americana sem valor confiável:</strong> o pacote levanta <code>UncoveredPositionError</code> se o resultado não
+  for finito, passar do preço do ativo, ficar abaixo do valor intrínseco ou abaixo do europeu por mais de
+  0,1% do maior entre preço e exercício, ou se ficar negativo (a folga aceitaria um prêmio de −0,10 num
+  exercício de 100; um resíduo de arredondamento até 1e-9 do exercício vira zero). A aproximação fica um pouco abaixo do europeu em alguns casos, e a
+  folga de 0,1% é escolha do pacote.</li>
+<li><strong><code>float64</code> no lugar de <code>Decimal</code>:</strong> prêmio é resultado de modelo aproximado.</li>
+<li><strong>Sem cobertura:</strong> fórmula <code>68</code>, porque a seção 2.3 j, p. 19, define <code>F = F(S; i; c)</code> e usa <code>S</code> na fórmula;
+  a <code>71</code> (digital do COPOM), que é calculada em conjunto por posição; e as opções flexíveis
+  (<a href="https://github.com/guilhermegor/purecore-b3/issues/10">#10</a>).</li>
+</ul>
+<h3 id="conferencia-com-os-premios-de-referencia-da-b3">Conferência com os prêmios de referência da B3<a class="headerlink" href="#conferencia-com-os-premios-de-referencia-da-b3" title="Permanent link">&para;</a></h3>
+<p>No arquivo de <a href="https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_">prêmios de referência de 23/12/2026</a>,
+<code>compra − venda</code> não depende da volatilidade, e confere as convenções:</p>
+<ul>
+<li><strong>Dólar (60) e IDI (61):</strong> o mesmo fator de desconto sai dos dois, e o IDI dá o mesmo preço à vista em todos
+  os vencimentos.</li>
+<li><strong>DI1 (63):</strong> <code>compra − venda</code> é linear em <code>(1 + i_k)^(−Δds/252)</code>, e os dois coeficientes são os PUs do DI1.
+  Isso confirma que a "compra" é uma compra de <strong>taxa</strong>.</li>
+</ul>
+<p>Isso não confere o valor do prêmio em si, que depende da volatilidade. A aproximação americana é conferida
+contra uma árvore binomial.</p>
+<h2 id="volatilidade">Volatilidade<a class="headerlink" href="#volatilidade" title="Permanent link">&para;</a></h2>
+<p>As páginas são da versão 1.22 das Fórmulas, ver <a href="../method/">Método</a>. Os testes estão em
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_volatility.py"><code>test_volatility.py</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Ponto</th>
+<th>O que o documento diz</th>
+<th>O que o pacote faz, e por quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>delta de uma opção de venda, p. 70 e 83</td>
+<td><code>ΔG</code> com <code>φ</code>, que é negativo na venda</td>
+<td>usa o delta de <strong>compra</strong> para as duas. A superfície vai de 0,01 a 0,99, e os prêmios de derivativos da B3 cumprem a paridade, o que pede uma só volatilidade por exercício. Conferido: ler a venda com o módulo do delta dela se afasta mais da B3</td>
+</tr>
+<tr>
+<td>índice do spline no prazo, p. 80</td>
+<td>não diz se são dias corridos ou de saque</td>
+<td>dias de saque, como o <code>T</code> das fórmulas. Os dados não separam as duas leituras, porque quase todo vencimento cai em um vértice</td>
+</tr>
+<tr>
+<td>volatilidade zero</td>
+<td>a fórmula de prêmio a troca por 10⁻⁷, p. 38</td>
+<td>aceita zero na superfície (a do IDI tem zeros) e usa 10⁻⁷ no delta</td>
+</tr>
+<tr>
+<td>várias volatilidades servem</td>
+<td>fica a de menor erro, p. 84</td>
+<td>segue o documento; só levanta se duas empatarem no menor erro</td>
+</tr>
+<tr>
+<td><code>Q = 1.000</code>, p. 82</td>
+<td>define o passo para <code>151 &lt; Q &lt; 1.000</code>, <code>151</code> e <code>1.001</code>, e nunca para <code>1.000</code>, o máximo</td>
+<td>levanta <code>UncoveredPositionError</code>. Exige um <em>smile</em> com quase 100 pontos de amplitude</td>
+</tr>
+<tr>
+<td><code>P</code> e <code>Q</code> não inteiros, p. 80 e 82</td>
+<td><code>Q</code> arredonda para cima; <code>P</code> não diz</td>
+<td><code>P</code> arredonda para baixo, para a partição não passar do último delta</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Cenários:</strong> a superfície é "para o cenário de risco analisado". O arquivo público
+<code>CenariosTipoSuperficie261223.zip</code> traz todos, 10 mil cenários e os dias 0 a 10 de cada fator, e a <code>opendata-b3</code> o lê
+(<code>surface_scenarios</code>). Eles entram como argumento.</p>
 <h2 id="problemas-encontrados-nos-documentos">Problemas encontrados nos documentos<a class="headerlink" href="#problemas-encontrados-nos-documentos" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

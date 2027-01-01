@@ -834,6 +834,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#volatilidade-e-nivel-do-premio-em-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade e nível do prêmio em 23/12/2026
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Volatilidade e nível do prêmio em 23/12/2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#diferencas-que-sobraram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diferenças que sobraram
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recurso-de-liquidez-e-garantia-no-simulador" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -930,6 +958,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimativa-do-encerramento-otimizado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Estimativa do encerramento otimizado
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1240,6 +1279,34 @@
     
   
     Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operações
   
 
     
@@ -1768,6 +1835,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#volatilidade-e-nivel-do-premio-em-23122026" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade e nível do prêmio em 23/12/2026
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Volatilidade e nível do prêmio em 23/12/2026">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#diferencas-que-sobraram" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Diferenças que sobraram
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#recurso-de-liquidez-e-garantia-no-simulador" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1864,6 +1959,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#estimativa-do-encerramento-otimizado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Estimativa do encerramento otimizado
+      
+    </span>
+  </a>
   
 </li>
       
@@ -3392,6 +3498,217 @@ vencimentos curtos o envelope não separa os dois lados.</p>
 então não é o limite. O <code>SCSF704</code> se comporta como um contrato que perdeu a liquidez 2 sessões antes do
 vencimento (leitura, <a href="../decisions/#transicao-de-liquidez-do-1o-vencimento">Decisões</a>). Informando essa
 transição, o pacote <strong>recusa</strong> o contrato. Sem informá-la, ele calcula o dia 2, abaixo da B3.</p>
+<h2 id="volatilidade-e-nivel-do-premio-em-23122026">Volatilidade e nível do prêmio em 23/12/2026<a class="headerlink" href="#volatilidade-e-nivel-do-premio-em-23122026" title="Permanent link">&para;</a></h2>
+<p>Superfície do arquivo
+<a href="https://download.bmfbovespa.com.br/FTP/IPNv2/RISCO/CenariosTipoSuperficie261223.zip"><code>CenariosTipoSuperficie261223.zip</code></a>
+contra os prêmios de referência da mesma sessão. O preço do ativo e o desconto saem da paridade entre
+compra e venda dos próprios prêmios, então o que se testa é a volatilidade. Os scripts baixam os arquivos e
+não são versionados.</p>
+<p><strong>Derivativos</strong> (arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=RE261223.ex_"><code>RE</code></a>), todas as
+séries com prêmio a partir de 0,02, que a coluna Séries conta (somam 6.531). O erro relativo e as
+porcentagens abaixo da tabela são só das de prêmio a partir de 1. Nas americanas sobre
+futuro, o preço do futuro é o de referência do arquivo <code>MT</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Ativo</th>
+<th>Fórmula</th>
+<th>Séries</th>
+<th>Diferença mediana (pacote − B3)</th>
+<th>Erro relativo, 10% a 90%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOL</code></td>
+<td>60</td>
+<td>2.156</td>
+<td>−0,029</td>
+<td>−0,9% a +0,4%</td>
+</tr>
+<tr>
+<td><code>WDO</code></td>
+<td>60</td>
+<td>114</td>
+<td>0,000</td>
+<td>−0,4% a +0,4%</td>
+</tr>
+<tr>
+<td><code>IDI</code></td>
+<td>61</td>
+<td>1.790</td>
+<td>+0,002</td>
+<td>−2,2% a +5,0%</td>
+</tr>
+<tr>
+<td><code>BGI</code></td>
+<td>65</td>
+<td>594</td>
+<td>+0,050</td>
+<td>−0,3% a +1,7%</td>
+</tr>
+<tr>
+<td><code>CCM</code></td>
+<td>65</td>
+<td>578</td>
+<td>+0,069</td>
+<td>+0,5% a +4,9%</td>
+</tr>
+<tr>
+<td><code>ETH</code></td>
+<td>65</td>
+<td>21</td>
+<td>+0,176</td>
+<td>−2,7% a +2,4%</td>
+</tr>
+<tr>
+<td><code>GLD</code></td>
+<td>69</td>
+<td>110</td>
+<td>+0,642</td>
+<td>−4,6% a +2,3%</td>
+</tr>
+<tr>
+<td><code>ICF</code></td>
+<td>69</td>
+<td>137</td>
+<td>+0,310</td>
+<td>+0,2% a +3,0%</td>
+</tr>
+<tr>
+<td><code>SJC</code></td>
+<td>69</td>
+<td>181</td>
+<td>+0,020</td>
+<td>+0,7% a +7,1%</td>
+</tr>
+<tr>
+<td><code>ISP</code></td>
+<td>69</td>
+<td>106</td>
+<td>−1,116</td>
+<td>−14% a +1%</td>
+</tr>
+<tr>
+<td><code>D12</code></td>
+<td>63</td>
+<td>80</td>
+<td>+0,005</td>
+<td>0% a +1,3%</td>
+</tr>
+<tr>
+<td><code>D13</code></td>
+<td>63</td>
+<td>72</td>
+<td>−0,005</td>
+<td>−1,2% a +0,6%</td>
+</tr>
+<tr>
+<td><code>D17</code></td>
+<td>63</td>
+<td>176</td>
+<td>+0,362</td>
+<td>−3% a +2,1%</td>
+</tr>
+<tr>
+<td><code>D11</code></td>
+<td>63</td>
+<td>42</td>
+<td>+0,735</td>
+<td>0% a +173%</td>
+</tr>
+<tr>
+<td><code>D15</code></td>
+<td>63</td>
+<td>78</td>
+<td>−51,0</td>
+<td>−64% a 0%</td>
+</tr>
+<tr>
+<td><code>BIT</code></td>
+<td>61</td>
+<td>82</td>
+<td>−7,3</td>
+<td>−0,5% a +0,3%</td>
+</tr>
+<tr>
+<td><code>ETR</code></td>
+<td>61</td>
+<td>76</td>
+<td>−0,105</td>
+<td>−0,7% a 0%</td>
+</tr>
+<tr>
+<td><code>SOL</code></td>
+<td>61</td>
+<td>68</td>
+<td>−0,002</td>
+<td>−0,4% a +0,1%</td>
+</tr>
+<tr>
+<td><code>WDT</code></td>
+<td>60</td>
+<td>70</td>
+<td>+1,08</td>
+<td>−4% a +90%</td>
+</tr>
+</tbody>
+</table>
+<p>Entre as 6.046 séries com prêmio a partir de 1, 69% ficam a menos de 1% da B3 e 91% a menos de 5%.
+Os dias de saque são os do arquivo de instrumentos da B3 (<code>WDRWL_DAYS</code>).</p>
+<p><strong>Americanas sobre futuro: o prêmio de referência da B3 é o europeu.</strong> Com a mesma volatilidade, a fórmula
+<code>62</code> (Black) fica a menos de 1% da B3 em 81% das séries, e a <code>65</code> (americana) em 44%. Os desvios medianos da
+<code>65</code> (<code>CCM</code> +2,6%, <code>SJC</code> +2,1%, <code>ICF</code> +1,0%) viram 0,2% ou menos com a <code>62</code>. O pacote mantém a <code>65</code>, que é a que
+o documento do CORE manda usar no risco.</p>
+<p><strong>Ações e índices</strong> (arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=PE261223.ex_"><code>PE</code></a>), em que
+a B3 também publica a volatilidade de cada série. Em 28.636 séries (as que têm o preço do ativo pela
+paridade, de 54.668), pacote menos B3, em pontos de volatilidade: mediana −0,08; 10% a 90% de −2,9 a +0,6. Nas
+opções de compra, de 87% a 91% ficam a menos de 1 ponto. Nas de venda, só 49%: a B3 publica para a venda uma
+volatilidade diferente da compra de mesmo exercício (em 87% dos pares), e a superfície do CORE tem uma só. A
+diferença mediana de prêmio é de −R$ 0,009.</p>
+<h3 id="diferencas-que-sobraram">Diferenças que sobraram<a class="headerlink" href="#diferencas-que-sobraram" title="Permanent link">&para;</a></h3>
+<p><code>BIT</code>, <code>ETR</code> e <code>SOL</code> divergiam porque a conferência estimava os dias de saque por interpolação, e errava
+nos vencimentos semanais. Com os dias da B3, concordam. O erro era do script de conferência, não do pacote.</p>
+<p>Para as que sobraram, a volatilidade implícita no prêmio da B3 foi calculada de volta com as mesmas
+fórmulas:</p>
+<table>
+<thead>
+<tr>
+<th>Ativo</th>
+<th>O que se vê</th>
+<th>O que foi descartado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>D15</code></td>
+<td>6 dias: a B3 usa cerca de 0,32 onde a superfície do grupo (<code>VL5DI</code>) dá 0,252. 129 dias: mediana −6% no prêmio</td>
+<td>nenhuma das 8 superfícies de DI reproduz os prêmios; dias de saque conferem; o preço do futuro da paridade é o PU do <code>DI1</code></td>
+</tr>
+<tr>
+<td><code>D11</code></td>
+<td>6 dias: perto do dinheiro a B3 usa cerca de 0,12, onde a superfície dá 0,255</td>
+<td>o mesmo</td>
+</tr>
+<tr>
+<td><code>WDT</code></td>
+<td>2 dias: a B3 usa cerca de metade da volatilidade do primeiro vértice da superfície, que é de 6 dias</td>
+<td>o grupo aponta para a superfície do dólar, a mesma do <code>DOL</code>, que concorda</td>
+</tr>
+<tr>
+<td><code>ISP</code></td>
+<td>opções fora do dinheiro cerca de 3% abaixo em volatilidade</td>
+<td>parte é a fórmula americana contra a europeia; o resto não foi explicado</td>
+</tr>
+</tbody>
+</table>
+<p>No <code>D12</code>, só a superfície do próprio grupo (<code>VL2DI</code>) reproduz a B3, o que confere o mapeamento. Dos dias corridos do DI,
+só o prazo entre os dois vencimentos se cancela na fórmula do prêmio; os da opção são o prazo até o
+vencimento e não foram descartados como causa. A leitura mais provável é
+que o prêmio de referência da B3 não sai da superfície do CORE nesses vencimentos curtos. Nenhum documento
+diz isso.</p>
+<p>Seis séries reais foram recusadas porque duas volatilidades empatam. Não foram conferidas as superfícies
+dos cenários de risco, que são públicas e a <code>opendata-b3</code> lê (<code>surface_scenarios</code>).</p>
 <h2 id="recurso-de-liquidez-e-garantia-no-simulador">Recurso de liquidez e garantia no simulador<a class="headerlink" href="#recurso-de-liquidez-e-garantia-no-simulador" title="Permanent link">&para;</a></h2>
 <p>Consultado em 28/12/2026, com o <a href="https://simulador.b3.com.br/">simulador</a>:</p>
 <table>
@@ -3653,6 +3970,59 @@ calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0.
 23/12/2026, com diferença abaixo de 0,01. <code>PETRA6</code> é uma opção sobre <code>PETR3</code>, e as demais de <code>PETR</code> são
 sobre <code>PETR4</code>. O que isso não prova está em
 <a href="../decisions/#premio-de-opcao-comprada-e-ainda-nao-liquidada">Decisões</a>.</p>
+<h2 id="estimativa-do-encerramento-otimizado">Estimativa do encerramento otimizado<a class="headerlink" href="#estimativa-do-encerramento-otimizado" title="Permanent link">&para;</a></h2>
+<p><code>core0.estimate_risk</code> contra os valores do simulador da B3 já registrados para 23/12/2026. O simulador não foi
+chamado de novo, e o código não foi ajustado a eles.</p>
+<p><strong>Conferência dos cenários, sem estratégia.</strong> <code>calculate_risk</code> dá 35.588,17 / 35.430,65 no <code>DOLG27</code> no dia 2
+(registrado 35.591,90 / 35.431,87) e 7.703,54 / 9.010,71 no <code>WDOG27</code> no dia 3 (7.703,66 / 9.010,31).</p>
+<p><strong>Cada carteira tem um contrato por posição</strong>, em 23/12/2026. Estimativa menos B3, em R$ e em relação ao
+valor da B3 (comprado / vendido). Positivo é <strong>acima</strong> da B3, e negativo, <strong>abaixo</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Carteira</th>
+<th>B3</th>
+<th>A: o 1º vencimento fica sem limite após a transição</th>
+<th>B: ele mantém o limite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOLG27</code></td>
+<td>35.800,85 / 35.901,99</td>
+<td>+5.165,20 (14,4%) / +8.408,51 (23,4%)</td>
+<td>-1,72 (0,0%) / -421,90 (1,2%)</td>
+</tr>
+<tr>
+<td><code>DOLH27</code></td>
+<td>36.804,61 / 37.708,37</td>
+<td>+5.804,31 (15,8%) / +7.368,34 (19,5%)</td>
+<td>+5.804,31 (15,8%) / +7.368,34 (19,5%)</td>
+</tr>
+<tr>
+<td><code>WDOG27</code></td>
+<td>7.703,66 / 9.010,31</td>
+<td>-0,12 / +0,40</td>
+<td>-0,12 / +0,40</td>
+</tr>
+<tr>
+<td><code>DOLG27</code> comprado, <code>DOLH27</code> vendido</td>
+<td>2.326,00</td>
+<td>-0,37</td>
+<td>-0,37</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A estimativa não serve para o <code>DOLH27</code></strong> em nenhuma das duas leituras, nem para o <code>DOLG27</code> na leitura A, que
+é a do exemplo do Manual. Que a leitura B chegue perto no <code>DOLG27</code> não a decide, porque o <code>DOLH27</code> fica longe
+nas duas.</p>
+<p><strong>Como repetir.</strong> Fatores 2906 (à vista), 2962 (<code>PRE</code>, composta 252) e 2945 (<code>CUPOM</code>, simples 360 em dias
+corridos, interpolada em dias úteis) de <code>CenariosTipoSpot261223.zip</code> e <code>CenariosTipoCurva261223.zip</code>, sem as
+linhas 9999 e 10000, com o prazo contado da sessão de cada dia. Fórmula 1, <code>M</code> 50 (<code>WDO</code> 10), <code>N</code> 1000.
+Sessões de D+1 a D+10: 28, 29 e 30/12, 04 a 08/01, 11 e 12/01. <code>DOLF27</code>: 4 sessões até o vencimento, limite
+53.000. Transição em D+3: <code>DOLG27</code> e <code>WDOG27</code> passam de 0 a 53.000; <code>DOLH27</code> fica em 0. Imunização: <code>DOLF27</code> em
+D+1 e D+2, <code>DOLG27</code> a partir de D+3. Exposição unitária: <code>M × N × fator PRE / fator de cupom</code> de hoje (leitura
+do pacote: a B3 não publica a fórmula). Sem operação estruturada nem de rolagem.</p>
 <h2 id="margem-teorica-bruta">Margem teórica bruta<a class="headerlink" href="#margem-teorica-bruta" title="Permanent link">&para;</a></h2>
 <p>A função foi testada com posições sintéticas e com um exemplo construído a partir do <code>USIM5</code>. A comparação da
 soma com a carteira usou só o simulador da B3, em 29/12/2026 (01:26 UTC), sem recurso de liquidez:</p>

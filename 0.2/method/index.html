@@ -1199,6 +1199,45 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opcoes-aprecamento-e-margem-minima" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opções: apreçamento e margem mínima
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Opções: apreçamento e margem mínima">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#margem-minima-das-opcoes-lancadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem mínima das opções lançadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#volatilidade-de-uma-opcao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade de uma opção
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1534,6 +1573,34 @@
     
   
     Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operações
   
 
     
@@ -2483,6 +2550,45 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#opcoes-aprecamento-e-margem-minima" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opções: apreçamento e margem mínima
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Opções: apreçamento e margem mínima">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#margem-minima-das-opcoes-lancadas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Margem mínima das opções lançadas
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#volatilidade-de-uma-opcao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volatilidade de uma opção
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2532,7 +2638,7 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.</p>
 </tr>
 <tr>
 <td>Fórmulas 1.22</td>
-<td>B3, <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">CORE – Fórmulas e Mapeamentos</a>, usado nas fórmulas 13, 18, 23 e 24</td>
+<td>B3, <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">CORE – Fórmulas e Mapeamentos</a>, usado nas fórmulas 13, 18, 23 e 24, nas opções e na volatilidade</td>
 <td>1.22, dezembro de 2026</td>
 </tr>
 <tr>
@@ -2656,8 +2762,9 @@ tem seu limite de liquidez diária alterado para zero."</p>
 <p>A partir de <code>liquidity_transition_day</code> vale <code>daily_liquidity_limit_after_transition</code>. Os prazos de cada
 contrato estão nos itens 18 e 19 da <a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela de parâmetros</a>.</p>
 <h3 id="16-a-estrategia-otimizada-como-estimativa">1.6 A estratégia otimizada, como estimativa<a class="headerlink" href="#16-a-estrategia-otimizada-como-estimativa" title="Permanent link">&para;</a></h3>
-<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py"><code>optimised.py</code></a>. <strong>Nenhum cálculo do
-pacote usa este módulo ainda</strong>: a posição da seção 1.4 continua levantando erro. As regras que o
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py"><code>optimised.py</code></a>. <strong>Só
+<a href="../api/core0/"><code>estimate_risk</code></a> usa este módulo</strong>: no <code>calculate_risk</code>, a posição da seção 1.4 continua
+levantando erro. As regras que o
 Manual deixa em aberto estão em <a href="../decisions/#a-estimativa-do-encerramento-otimizado">Decisões</a>.</p>
 <p>Em cada dia, nesta ordem: encerrar o que reduz a exposição direcional ao PFR, imunizar o resto, encerrar
 em conjunto o que se compensa, fazer as operações estruturadas e a rolagem.</p>
@@ -3324,6 +3431,131 @@ posições vendidas, em cada data de liquidação"</p>
 <p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306">Manual, seção 7.4.2.6, p. 306</a></p>
 </blockquote>
 <p>A página não prevê um preço médio que junte compras de datas de liquidação diferentes.</p>
+<h2 id="opcoes-aprecamento-e-margem-minima">Opções: apreçamento e margem mínima<a class="headerlink" href="#opcoes-aprecamento-e-margem-minima" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py"><code>options.py</code></a>.</p>
+<p><strong>Estas funções ainda não entram em <code>calculate_risk</code>.</strong> Uma carteira com opções não é calculada
+(<a href="https://github.com/guilhermegor/purecore-b3/issues/8">#8</a>).</p>
+<p>Esta seção cita a versão <strong>1.22</strong> das Fórmulas, de dezembro de 2026:
+<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">CORE – Fórmulas e Mapeamentos</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Fórmula</th>
+<th>Prêmio de um contrato</th>
+<th>Fórmulas 1.22</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>60</code> Garman</td>
+<td><code>P_G(S×N; K; i; c) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=15">seção 2.3 a, p. 15</a></td>
+</tr>
+<tr>
+<td><code>61</code> Black &amp; Scholes</td>
+<td><code>P_G(S; K; i; 0) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16">seção 2.3 c, p. 16</a></td>
+</tr>
+<tr>
+<td><code>62</code> Black sobre futuro</td>
+<td><code>P_G(F; K; i; i) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=17">seção 2.3 e, p. 17</a></td>
+</tr>
+<tr>
+<td><code>63</code> Black modificado (DI1)</td>
+<td><code>P_DI(F; K; i_k; σ; prazos)</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=17">seção 2.3 f, p. 17</a>, e <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=39">seção 3.2 b, p. 39</a></td>
+</tr>
+<tr>
+<td><code>64</code> americana sobre disponível</td>
+<td><code>P_A(S; K; i; c) × M</code>; na venda, <code>P_A(K; S; c; i) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=18">seção 2.3 g, p. 18</a></td>
+</tr>
+<tr>
+<td><code>65</code> americana sobre futuro de curva forward</td>
+<td>a <code>64</code> com <code>c = i</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19">seção 2.3 h, p. 19</a></td>
+</tr>
+<tr>
+<td><code>67</code> Garman com ajuste</td>
+<td><code>P_G(S×N; K; 0; c−i) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16">seção 2.3 b, p. 16</a></td>
+</tr>
+<tr>
+<td><code>69</code> americana em moeda estrangeira</td>
+<td>a <code>65</code> vezes a taxa de câmbio <code>H</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19">seção 2.3 i, p. 19</a></td>
+</tr>
+<tr>
+<td><code>70</code> Black &amp; Scholes com spread</td>
+<td><code>P_G(S×I; K; i; 0) × M</code></td>
+<td><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16">seção 2.3 d, p. 16</a></td>
+</tr>
+</tbody>
+</table>
+<p><code>P_G</code> é a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38">seção 3.2 a, p. 38</a>; <code>P_A</code> (Bjerksund e Stensland, chamada de <code>Haug</code>) é a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=40">seção 3.2 c, p. 40</a> a
+43; o valor intrínseco no vencimento é a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=43">seção 3.2 d, p. 43</a>. A normal acumulada é a da <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=92">seção 6.2 a, p. 92</a>,
+e a bivariada é o código <code>CBND</code> da <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=93">seção 6.2 c, p. 93</a> a 95. As taxas <code>i</code> e <code>c</code> são anuais e de
+capitalização contínua, e o prazo é <code>dias de saque / 252</code>.</p>
+<p>Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo:</p>
+<blockquote>
+<p>"valor_mínimo = (10)−7"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38">Fórmulas 1.22, seção 3.2 a, p. 38</a></p>
+</blockquote>
+<h3 id="margem-minima-das-opcoes-lancadas">Margem mínima das opções lançadas<a class="headerlink" href="#margem-minima-das-opcoes-lancadas" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"O cálculo do Prêmio Mínimo de opções deve ocorrer considerando-se apenas a carteira de opções do
+participante, e apenas o pior cenário de risco obtido pelo CORE."</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85">Fórmulas 1.22, seção 6.1, p. 85</a></p>
+</blockquote>
+<ol>
+<li>Preços de exercício limite: <code>S × (1 + Env_inf)</code> e <code>S × (1 + Env_sup)</code> (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85">p. 85</a>).</li>
+<li>Só segue o conjunto (compra ou venda, ativo-objeto e vencimento) com opção lançada além do limite (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=86">p. 86</a>).</li>
+<li>O pior payoff é o menor entre os preços <code>K_min</code>, todos os exercícios, o preço do cenário neutro e
+   <code>K_max</code>, somando compras e vendas do mesmo ativo-objeto e vencimento. Só segue se ele for negativo e sair
+   além de um limite (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=86">p. 86 a 88</a>).</li>
+<li>Saem as opções compradas além do limite, e a mesma quantidade das lançadas ainda mais longe. Da sobra,
+   cada lançada tem a fração <code>1 − titulares / lançadoras</code> do que restou nela liquidamente vendida (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89">p. 89</a>).</li>
+<li>Prêmio mínimo: <code>S × δ_min × |Env| + P_p</code> (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=90">p. 90</a>).</li>
+<li>O valor das lançadas do conjunto passa a ser <code>max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)</code>
+   (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91">p. 91</a>).</li>
+</ol>
+<p>O texto dos passos 4 e 6:</p>
+<blockquote>
+<p>"Exclusão das quantidades referentes a posições lançadoras com preços de exercício acima (para opção de compra) ou abaixo (para opção de venda) dos preços de exercício das posições titulares excluídas na etapa 4.b, até o limite da quantidade das posições de opções titulares desconsideradas."</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89">Fórmulas 1.22, seção 6.1, passo 4.c, p. 89</a></p>
+<p>"A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89">Fórmulas 1.22, seção 6.1, passo 4.e, p. 89</a></p>
+</blockquote>
+<h3 id="volatilidade-de-uma-opcao">Volatilidade de uma opção<a class="headerlink" href="#volatilidade-de-uma-opcao" title="Permanent link">&para;</a></h3>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/volatility.py"><code>volatility.py</code></a>.
+A superfície entra como argumento, e ainda não é ligada ao cálculo da margem. <code>implied_volatilities</code> lê
+todos os cenários de um dia em uma chamada, com uma superfície para cada um ou uma para todos, e levanta
+erro, com o número do cenário (a partir de 0), se algum deles não tiver resposta.</p>
+<blockquote>
+<p>"Obter o mapa da superfície de volatilidade implícita publicada pela B3 para o cenário de risco
+analisado."</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=80">Fórmulas 1.22, seção 5.1, p. 80</a></p>
+</blockquote>
+<ol>
+<li>Para cada delta, spline cúbico natural no prazo, o que dá o <em>smile</em> do vencimento (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=80">seção 5.1, p. 80</a>).</li>
+<li>Menor e maior volatilidade do <em>smile</em> numa partição de delta de passo 0,01, com até 150 pontos
+   (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=81">seção 5.1, p. 81</a>).</li>
+<li>Grade entre as duas: pelo menos 150 intervalos, ou passo 0,001 (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=82">seção 5.1, p. 82</a>).</li>
+<li>Para cada volatilidade da grade, o delta de Garman (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=70">seção 4.1, p. 70</a>), a volatilidade do <em>smile</em>
+   nesse delta e o erro quadrático (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=83">seção 5.1, p. 83</a>). Vale a de menor erro (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=84">seção 5.1, p. 84</a>).</li>
+</ol>
+<p>O texto do resultado da busca:</p>
+<blockquote>
+<p>"Obtém-se a Volatilidade Implícita (σ) da opção que corresponde ao menor erro quadrático dentre todos os valores de σq"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=84">Fórmulas 1.22, seção 5.1, passo 4, p. 84</a></p>
+</blockquote>
+<p>Fora da superfície, por delta ou por prazo, vale o que o spline manda:</p>
+<blockquote>
+<p>"Se x &lt; y1 ⇒ σ(x) = σ(y1)" e "Se x &gt; yN ⇒ σ(x) = σ(yN)"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99">Fórmulas 1.22, seção 6.4 d, p. 99</a></p>
+</blockquote>
+<p>A mesma página limita o valor interpolado ao menor e ao maior valor dos vértices.</p>
 
 
 

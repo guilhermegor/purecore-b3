@@ -788,6 +788,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#estimate_riskpositions-scenarios-closeout-asset_positions-option_positions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -952,6 +963,34 @@
     
   
     Tipos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operações
   
 
     
@@ -1319,6 +1358,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#estimate_riskpositions-scenarios-closeout-asset_positions-option_positions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1629,6 +1679,54 @@ ETFs de fator independente foram
 </tr>
 </tbody>
 </table>
+<h2 id="estimate_riskpositions-scenarios-closeout-asset_positions-option_positions"><code>estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())</code><a class="headerlink" href="#estimate_riskpositions-scenarios-closeout-asset_positions-option_positions" title="Permanent link">&para;</a></h2>
+<p><strong>É uma estimativa, e não a margem da B3.</strong> Calcula a perda de futuros cujo encerramento precisa da
+<a href="../../method/#16-a-estrategia-otimizada-como-estimativa">estratégia otimizada</a>. Nunca é usada sem
+esta chamada: <code>calculate_risk</code> e <code>calculate_balance</code> continuam levantando <code>UncoveredPositionError</code>.</p>
+<p><strong>Não use o resultado para o <code>DOLH27</code></strong>, nem para o <code>DOLG27</code> com a leitura do Manual para a transição de
+liquidez. Em 23/12/2026, com um contrato, o <code>DOLH27</code> ficou <strong>acima</strong> da B3 em 15,8% (comprado) e 19,5%
+(vendido), e o <code>DOLG27</code>, em 14,4% e 23,4%. A <a href="../../validation/#estimativa-do-encerramento-otimizado">medição</a>
+traz todas as carteiras, e o <a href="https://github.com/guilhermegor/purecore-b3/issues/46">#46</a> acompanha a diferença.</p>
+<table>
+<thead>
+<tr>
+<th>Parâmetro</th>
+<th>Tipo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>positions</code></td>
+<td>sequência de <code>Position</code></td>
+<td>futuros, cada contrato no máximo uma vez</td>
+</tr>
+<tr>
+<td><code>scenarios</code></td>
+<td><code>Scenarios</code></td>
+<td>os fatores de risco das posições e dos hedges</td>
+</tr>
+<tr>
+<td><code>closeout</code></td>
+<td><code>OptimisedCloseout</code></td>
+<td>os parâmetros da estratégia de um principal fator de risco</td>
+</tr>
+<tr>
+<td><code>asset_positions</code>, <code>option_positions</code></td>
+<td>sequências</td>
+<td>precisam estar vazias: fora da estimativa</td>
+</tr>
+</tbody>
+</table>
+<p><code>OptimisedCloseout</code> traz <code>unit_exposures</code> (por símbolo, das posições encerradas pela estratégia e dos
+hedges), <code>immunisation</code> (o instrumento de cada dia, ou <code>None</code>), <code>hedges</code> (instrumentos que a carteira não
+tem), <code>structured</code> (<code>Structured</code>) e <code>rolling</code> (<code>Rolling</code>). Quem chama tira esses dados da tabela de
+parâmetros da B3; a B3 não publica a fórmula da exposição unitária.</p>
+<p>Devolve <code>RiskEstimate</code>, que <strong>não</strong> é um <code>RiskResult</code>: <code>risk</code>, <code>permanent_loss</code>, <code>transitory_loss</code>,
+<code>worst_scenario</code>, <code>left_out</code>, <code>estimated_symbols</code>, <code>planned_quantities</code> (contratos abertos em D+1 a D+T) e
+<code>notice</code>, o aviso de estimativa.</p>
+<p>Ficam de fora, com <code>UncoveredPositionError</code>: ações, empréstimos e opções; fatores e conjuntos
+independentes; e uma transição de liquidez sem o limite de depois dela.</p>
 
 
 
