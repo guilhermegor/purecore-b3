@@ -1355,3 +1355,11 @@ def test_equal_loss_of_two_portfolios_gives_the_smallest_balance() -> None:
         collateral=Decimal("999271408.03428113106866455078125"),
     )
     assert cls_result.balance == Decimal("-0.01")
+
+
+def test_an_overflow_under_strict_numpy_settings_is_the_documented_error() -> None:
+    """The caller's ``np.errstate`` does not replace the ``ValueError``."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_scenarios = _corn(0, 1e308, 1e308, 1e308)
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="too large to add up"):
+        calculate_risk([Position(cls_future, 10)], scenarios=cls_scenarios)

@@ -32,6 +32,7 @@ from purecore_b3._internal.closeout.market_risk import (
     check_coverage,
     check_source_levels,
     daily_adjustments,
+    scale_adjustments,
 )
 from purecore_b3._internal.closeout.optimised import Instrument, estimate_open_quantities
 from purecore_b3._internal.closeout.strategy import (
@@ -515,13 +516,15 @@ def _measure(
     dict_futures = {p.future.symbol: p.future for p in positions}
     dict_futures.update({cls_future.symbol: cls_future for cls_future in cls_closeout.hedges})
     _check_limits_read(dict_planned, dict_futures=dict_futures, cls_closeout=cls_closeout)
+    dict_adjustments = {
+        str_symbol: daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios)
+        for str_symbol in dict_open
+        if str_symbol in dict_futures
+    }
     cls_losses = measure_losses(
         [
-            settle_next_day(
-                arr_open * daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios)
-            )
-            for str_symbol, arr_open in dict_open.items()
-            if str_symbol in dict_futures
+            settle_next_day(scale_adjustments(arr_adjustments, arr_open=dict_open[str_symbol]))
+            for str_symbol, arr_adjustments in dict_adjustments.items()
         ]
     )
     int_worst = find_worst_scenario(cls_losses)
