@@ -512,6 +512,26 @@ def test_collateral_refuses_a_bad_amount_of_cash(str_cash: str) -> None:
         Collateral(cash=Decimal(str_cash), assets=[])
 
 
+def test_liquid_collateral_can_move_the_balance_by_more_than_its_sale() -> None:
+    """Sold for 800 at 8, and the short is then bought back at 8, not 12: -550 becomes 450."""
+    cls_short = SpotTrade(
+        asset=replace(ALONE, symbol="PETR3"),
+        quantity=-50,
+        settled=False,
+        settlement_day=2,
+        price=Decimal(1),
+    )
+    cls_result = calculate_balance(
+        [],
+        scenarios=FIXED,
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)]
+        ),
+        asset_positions=[cls_short],
+    )
+    assert cls_result.balance == Decimal("450.00")
+
+
 @pytest.mark.parametrize(
     ("int_deposited", "str_call"), [(0, "550.00"), (100, "350.00")], ids=["without", "with"]
 )
