@@ -53,6 +53,7 @@ se o investidor é pessoa física ou instituição.
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
 | Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
+| Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto; não é a margem da carteira |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja

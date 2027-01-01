@@ -73,7 +73,7 @@ menos o valor no pior cenário, e o arquivo não traz esse valor.
 
 Com várias compras do mesmo ativo e da mesma data de liquidação, `purchase_price` é o preço médio pago,
 ponderado pela quantidade ([Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)). Datas de liquidação diferentes ficam
-em cálculos separados.
+em cálculos separados. Exemplo em [Margem teórica bruta](theoretical_margin.md).
 
 `unsettled` exige, na margem requerida, `purchase_price` e `sale_covered_by_liquidity`; nos outros casos
 os dois são recusados. `sale_covered_by_liquidity=True` diz que um recurso de liquidez cobre toda a

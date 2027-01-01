@@ -655,3 +655,36 @@ levanta. A leitura e a evidência estão em
 **Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
 [layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
 é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).
+
+## Margem teórica bruta de uma lista de posições
+
+Código: [`theoretical_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/theoretical_margin.py).
+O que foi comparado com o simulador da B3 está em [Validação](validation.md#margem-teorica-bruta).
+
+### T.1 A margem de uma unidade é a de uma carteira com uma unidade
+
+Por isso o total, quantidade vezes margem por unidade somada posição a posição, não compensa posições e
+não vê o tamanho delas.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151)
+
+### T.2 Em que a margem da carteira difere da soma
+
+A margem da B3 para a carteira (`core0`) compensa posições e usa o recurso de liquidez
+([Manual, seção 7.6, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337)): isso a deixa **abaixo** da soma. O limite de liquidez diária, que estica o encerramento, e o
+adicional de concentração ([Manual, seção 5.3, p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147)) a deixam **acima**. Por isso a soma não é teto nem piso.
+
+A ação tomada em empréstimo entra com o principal, como em [M.2](#m2-acao-tomada-em-emprestimo).
+
+### T.3 Várias compras não liquidadas do mesmo ativo
+
+O preço médio é um por data de liquidação:
+
+> "A atribuição de um preço médio para a soma das posições compradas e de um preço médio para a soma das
+> posições vendidas, em cada data de liquidação"
+>
+> [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)
+
+A página não prevê um preço médio que junte compras de datas de liquidação diferentes.
