@@ -1313,6 +1313,7 @@ def transfer_flows(
     minimum_closeout_day: int,
     settlement_days: int,
     is_option: bool,
+    reaches_maturity: bool = True,
 ) -> NDArray[np.float64]:
     """Return the one flow that closes a contract, on the day it is paid.
 
@@ -1334,6 +1335,9 @@ def transfer_flows(
         Days between the transfer and its payment.
     is_option : bool
         A flexible option, which matures first whenever it matures by D+T.
+    reaches_maturity : bool
+        ``False`` when a barrier ends the contract first in every scenario, so that the payoff
+        of the maturity is never read.
 
     Returns
     -------
@@ -1367,7 +1371,9 @@ def transfer_flows(
     _refuse_uncovered(
         dict_problems={
             "a maturity with no trading session, whose payoff is not on a column, "
-            "is not covered": bool_matures and bool(arr_left[days_to_maturity] > 0)
+            "is not covered": bool_matures
+            and reaches_maturity
+            and bool(arr_left[days_to_maturity] > 0)
         }
     )
     int_priced = days_to_maturity if bool_matures else minimum_closeout_day
@@ -1422,14 +1428,6 @@ def flexible_option_flows(
         }
     )
     arr_values = flexible_option_values(int_formula, cls_option=cls_option)
-    arr_flows = transfer_flows(
-        arr_values,
-        days_to_maturity=cls_option.days_to_maturity,
-        rate_business_days=cls_option.rate_business_days,
-        minimum_closeout_day=minimum_closeout_day,
-        settlement_days=settlement_days,
-        is_option=True,
-    )
     arr_out = _breached(
         cls_option.knock_out,
         arr_spot=_underlying(int_formula, cls_option=cls_option),
@@ -1441,6 +1439,15 @@ def flexible_option_flows(
     arr_rows = np.flatnonzero(arr_out[:, : int_priced + 1].any(axis=1))
     arr_days = arr_out[arr_rows].argmax(axis=1)
     arr_paid = np.minimum(arr_days + _INT_OPTION_MATURITY_LAG, int_horizon)
+    arr_flows = transfer_flows(
+        arr_values,
+        days_to_maturity=int_maturity,
+        rate_business_days=cls_option.rate_business_days,
+        minimum_closeout_day=minimum_closeout_day,
+        settlement_days=settlement_days,
+        is_option=True,
+        reaches_maturity=len(arr_rows) < len(arr_values),
+    )
     arr_flows[arr_rows] = 0.0
     arr_flows[arr_rows, arr_paid - 1] = arr_values[arr_rows, arr_days]
     return arr_flows
