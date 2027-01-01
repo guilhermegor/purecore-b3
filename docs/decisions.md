@@ -165,8 +165,10 @@ informada, como diz "A transição de liquidez é informada no contrato".
 
 [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py) aplica a melhor leitura do Manual e
 devolve as quantidades abertas em cada dia. **É uma estimativa**: um protótipo da mesma leitura não
-bateu com o simulador da B3 em todas as carteiras. Por isso nenhum cálculo a usa sem pedido
-explícito, que ainda não existe.
+bateu com o simulador da B3 em todas as carteiras. Por isso só
+`core0.estimate_risk` a usa, e quem a chama pede a estimativa. O resultado é um `RiskEstimate`, que não
+herda de `RiskResult`, para não passar por margem. A estimativa também recusa fatores independentes,
+porque o extremo deles é escolhido pela exposição do encerramento simples.
 
 **Por quê:** a decisão é entregar a leitura atual e registrar a diferença conhecida, em vez de esperar as
 regras que faltam.
@@ -188,8 +190,8 @@ regras que faltam.
 da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
 
 **Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
-[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **Este módulo ainda não
-foi comparado**, porque não está ligado aos fluxos de caixa. Negativo é abaixo da B3.
+[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **O código do pacote ainda não
+foi comparado**: faltam os cenários daquele dia montados para o dólar. Negativo é abaixo da B3.
 
 | Carteira | Diferença em R$ |
 |----------|-----------------|

@@ -26,6 +26,7 @@ from numpy.typing import NDArray
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
+from purecore_b3.operations import Rolling, Structured
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -46,47 +47,6 @@ class Instrument(metaclass=TypeChecker):
     unit_exposure: float
     days_to_maturity: int
     daily_limits: Sequence[int]
-
-
-@dataclass(frozen=True, kw_only=True)
-class Structured(metaclass=TypeChecker):
-    """A structured operation, such as an FRC.
-
-    Attributes
-    ----------
-    long_leg : str
-        Instrument whose position the operation closes.
-    short_legs : Sequence[str]
-        The short leg on each day, D+1 to D+T.
-    daily_limits : Sequence[int]
-        Most operations on each day, D+1 to D+T.
-    """
-
-    long_leg: str
-    short_legs: Sequence[str]
-    daily_limits: Sequence[int]
-
-
-@dataclass(frozen=True, kw_only=True)
-class Rolling(metaclass=TypeChecker):
-    """A structured rolling operation, such as the DR1.
-
-    Attributes
-    ----------
-    short_leg : str
-        The maturity rolled out of.
-    long_leg : str
-        The maturity rolled into.
-    day : int
-        The only day, D+t, on which it is traded, before the last day of the horizon.
-    limit : int
-        Most operations on that day.
-    """
-
-    short_leg: str
-    long_leg: str
-    day: int
-    limit: int
 
 
 @type_checker

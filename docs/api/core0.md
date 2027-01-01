@@ -159,3 +159,32 @@ ETFs de fator independente foram
 | ativo que não fecha até D+T pelo limite diário ou pelo horizonte | levanta `UncoveredPositionError` |
 | venda e devolução de empréstimo no mesmo dia, entregues só em parte | levanta `UncoveredPositionError` |
 | termo vendido sem cobertura, depois de D+T, acima do limite diário | levanta `UncoveredPositionError` |
+
+## `estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())`
+
+**É uma estimativa, e não a margem da B3.** Calcula a perda de futuros cujo encerramento precisa da
+[estratégia otimizada](../method.md#16-a-estrategia-otimizada-como-estimativa). Nunca é usada sem
+esta chamada: `calculate_risk` e `calculate_balance` continuam levantando `UncoveredPositionError`.
+
+Um protótipo anterior da mesma leitura, e não este código, diferiu do simulador da B3 nos cenários de
+23/12/2026, em reais: `DOLG27` comprado -1,71 e vendido -421,89, `DOLH27` comprado +341,99 e vendido
+-588,25 (negativo é abaixo da B3). Este código não foi comparado: [#46](https://github.com/guilhermegor/purecore-b3/issues/46).
+
+| Parâmetro | Tipo | Descrição |
+|-----------|------|-----------|
+| `positions` | sequência de `Position` | futuros, cada contrato no máximo uma vez |
+| `scenarios` | `Scenarios` | os fatores de risco das posições e dos hedges |
+| `closeout` | `OptimisedCloseout` | os parâmetros da estratégia de um principal fator de risco |
+| `asset_positions`, `option_positions` | sequências | precisam estar vazias: fora da estimativa |
+
+`OptimisedCloseout` traz `unit_exposures` (por símbolo, das posições encerradas pela estratégia e dos
+hedges), `immunisation` (o instrumento de cada dia, ou `None`), `hedges` (instrumentos que a carteira não
+tem), `structured` (`Structured`) e `rolling` (`Rolling`). Quem chama tira esses dados da tabela de
+parâmetros da B3; a B3 não publica a fórmula da exposição unitária.
+
+Devolve `RiskEstimate`, que **não** é um `RiskResult`: `risk`, `permanent_loss`, `transitory_loss`,
+`worst_scenario`, `left_out`, `estimated_symbols`, `planned_quantities` (contratos abertos em D+1 a D+T) e
+`notice`, o aviso de estimativa.
+
+Ficam de fora, com `UncoveredPositionError`: ações, empréstimos e opções; fatores e conjuntos
+independentes; e uma transição de liquidez sem o limite de depois dela.

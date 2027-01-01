@@ -1,0 +1,153 @@
+"""Test the estimate of the margin under the optimised closeout."""
+
+from dataclasses import replace
+from decimal import Decimal
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+
+from purecore_b3 import Future, Position, RiskResult, Scenarios, UncoveredPositionError
+from purecore_b3.core0 import (
+    OptimisedCloseout,
+    RiskEstimate,
+    SpotTrade,
+    calculate_risk,
+    estimate_risk,
+)
+
+
+STUCK = Future(
+    symbol="CCMH27",
+    formula_id=10,
+    risk_factors={7: "corn"},
+    multiplier=Decimal(450),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(0),
+    minimum_closeout_day=2,
+    days_to_maturity=54,
+    near_maturity_days=3,
+    optimized_closeout=True,
+    liquidity_transition_day=None,
+    independent_factors=frozenset(),
+    independent_set=None,
+)
+HEDGE = replace(STUCK, symbol="CCMF27", daily_liquidity_limit=Decimal(100))
+SCENARIOS = Scenarios({"corn": np.array([[70, 69, 67, 63, 60]], dtype=np.float64)})
+PLAN = OptimisedCloseout(
+    unit_exposures={"CCMH27": Decimal(1), "CCMF27": Decimal(1)},
+    immunisation=[None, "CCMF27", None, None],
+    hedges=[HEDGE],
+)
+
+
+@pytest.fixture
+def hedged() -> RiskEstimate:
+    """Return the estimate of 10 contracts that cannot be closed and are hedged on D+2."""
+    return estimate_risk([Position(STUCK, 10)], scenarios=SCENARIOS, closeout=PLAN)
+
+
+def test_the_default_calculation_still_refuses() -> None:
+    """The estimate is never reached without asking for it."""
+    with pytest.raises(UncoveredPositionError, match="optimised"):
+        calculate_risk([Position(STUCK, 10)], scenarios=SCENARIOS)
+
+
+def test_hedge_stops_the_loss_after_the_second_day(hedged: RiskEstimate) -> None:
+    """Only the falls of D+1 and D+2, 1 and 2 points, are lost."""
+    assert (hedged.risk, hedged.permanent_loss) == (Decimal("13500.00"), Decimal("13500.00"))
+
+
+def test_result_carries_the_hedge_quantities(hedged: RiskEstimate) -> None:
+    """The caller sees what the strategy holds on each day."""
+    assert hedged.planned_quantities["CCMF27"] == (0, 0, -10, -10)
+
+
+def test_result_says_it_is_an_estimate(hedged: RiskEstimate) -> None:
+    """The notice names the issue of the differences."""
+    assert (hedged.notice[:8], "issues/46" in hedged.notice) == ("Estimate", True)
+
+
+def test_result_never_passes_as_a_margin() -> None:
+    """A subclass would be accepted wherever a margin is."""
+    assert not issubclass(RiskEstimate, RiskResult)
+
+
+def test_position_that_leaves_by_the_limit_costs_the_same_as_the_margin() -> None:
+    """With nothing to hedge, the strategy is the plain closeout."""
+    cls_future = replace(STUCK, daily_liquidity_limit=Decimal(5))
+    cls_plan = OptimisedCloseout(unit_exposures={"CCMH27": Decimal(1)}, immunisation=[None] * 4)
+    cls_estimate = estimate_risk(
+        [Position(cls_future, 10)], scenarios=SCENARIOS, closeout=cls_plan
+    )
+    cls_margin = calculate_risk(
+        [Position(replace(cls_future, optimized_closeout=False), 10)], scenarios=SCENARIOS
+    )
+    assert cls_estimate.risk == cls_margin.risk
+
+
+def test_stock_position_is_refused_as_uncovered() -> None:
+    """Only futures are covered together with an estimate."""
+    with pytest.raises(UncoveredPositionError, match="stocks"):
+        estimate_risk(
+            [Position(STUCK, 10)],
+            scenarios=SCENARIOS,
+            closeout=PLAN,
+            asset_positions=[Mock(spec=SpotTrade)],
+        )
+
+
+def test_option_position_is_refused_as_uncovered() -> None:
+    """The error says what is missing."""
+    with pytest.raises(UncoveredPositionError, match="options"):
+        estimate_risk(
+            [Position(STUCK, 10)],
+            scenarios=SCENARIOS,
+            closeout=PLAN,
+            option_positions=[object()],
+        )
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "error", "message"),
+    [
+        ({"independent_set": "1"}, UncoveredPositionError, "independent"),
+        ({"liquidity_transition_day": 2}, UncoveredPositionError, "transition"),
+        ({"optimized_closeout": False}, ValueError, "only for contracts"),
+    ],
+)
+def test_contract_outside_the_scope_is_refused(
+    *, dict_change: dict[str, object], error: type[Exception], message: str
+) -> None:
+    """Each limit of the estimate has its own message."""
+    with pytest.raises(error, match=message):
+        estimate_risk(
+            [Position(replace(STUCK, **dict_change), 10)], scenarios=SCENARIOS, closeout=PLAN
+        )
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "message"),
+    [
+        ({"unit_exposures": {"CCMH27": Decimal(1)}}, "every hedge"),
+        ({"immunisation": [None]}, "one entry per day"),
+        ({"hedges": [HEDGE, HEDGE]}, "listed twice"),
+    ],
+)
+def test_parameters_that_do_not_fit_are_refused(
+    *, dict_change: dict[str, object], message: str
+) -> None:
+    """Nothing the caller passes is dropped in silence."""
+    with pytest.raises(ValueError, match=message):
+        estimate_risk(
+            [Position(STUCK, 10)], scenarios=SCENARIOS, closeout=replace(PLAN, **dict_change)
+        )
+
+
+def test_position_of_the_same_group_outside_the_plan_is_refused() -> None:
+    """A position of the PFR without exposure would be left out of the strategy."""
+    cls_other = replace(STUCK, symbol="CCMK27")
+    with pytest.raises(ValueError, match="no unit exposure"):
+        estimate_risk(
+            [Position(STUCK, 10), Position(cls_other, 1)], scenarios=SCENARIOS, closeout=PLAN
+        )

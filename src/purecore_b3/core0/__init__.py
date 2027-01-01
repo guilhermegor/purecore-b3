@@ -1,7 +1,9 @@
 """CORE0: margin of allocated positions whose collateral the customer posts."""
 
 from purecore_b3.core0.assets import Asset, AssetPosition, Forward, Loan, SpotTrade
+from purecore_b3.core0.estimate import OptimisedCloseout, RiskEstimate, estimate_risk
 from purecore_b3.core0.risk import calculate_balance, calculate_risk
+from purecore_b3.operations import Rolling, Structured
 from purecore_b3.portfolio import CollateralBalance, LiquidityResource
 
 
@@ -11,8 +13,13 @@ __all__ = [
     "calculate_balance",
     "calculate_risk",
     "CollateralBalance",
+    "estimate_risk",
     "Forward",
     "LiquidityResource",
     "Loan",
+    "OptimisedCloseout",
+    "RiskEstimate",
+    "Rolling",
     "SpotTrade",
+    "Structured",
 ]

@@ -711,3 +711,10 @@ calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0.
 23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
 sobre `PETR4`. O que isso não prova está em
 [Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
+
+## Estimativa do encerramento otimizado: ainda sem comparação
+
+`core0.estimate_risk` **não foi comparado** com o simulador da B3. Para `DOLG27`, `DOLH27`, `WDOG27` e o
+par, faltam os cenários de 23/12/2026 montados para esses contratos e para o 1º vencimento, usado como
+hedge. As diferenças conhecidas são as de um protótipo anterior, em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado)
+e em [#46](https://github.com/guilhermegor/purecore-b3/issues/46).
