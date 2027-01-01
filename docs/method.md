@@ -470,7 +470,7 @@ levanta. A leitura e a evidência estão em
 ## Margem teórica bruta de uma lista de posições
 
 Código: [`theoretical_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/theoretical_margin.py).
-Nada daqui foi comparado com o simulador da B3 ainda ([#23](https://github.com/guilhermegor/purecore-b3/issues/23)).
+O que foi comparado com o simulador da B3 está em [Validação](validation.md#margem-teorica-bruta).
 
 ### T.1 A margem de uma unidade é a de uma carteira com uma unidade
 

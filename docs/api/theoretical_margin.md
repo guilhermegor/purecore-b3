@@ -14,9 +14,11 @@ Módulo `purecore_b3.theoretical_margin`: a margem que cada posição exigiria s
       68.317,08 e a B3 pede 0;
     - **para baixo**, quando a posição passa do limite de liquidez diária (ou tem adicional de concentração):
       200.000 `DOLF27`, contra um limite de 53.000 por dia, pedem 8% (comprado) e 27% (vendido) mais que
-      200.000 vezes um contrato.
+      200.000 vezes um contrato;
+    - **para baixo** também com uma só posição de futuro de dólar: um `WDOG27` vendido pede 9.010,31, e a
+      margem por unidade do arquivo é 7.086,37.
 
-    Os dois casos foram medidos no simulador ([Validação](../validation.md#margem-teorica-bruta)).
+    Os casos foram medidos no simulador ([Validação](../validation.md#margem-teorica-bruta)).
 
 ## Uso
 

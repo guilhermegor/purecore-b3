@@ -623,5 +623,21 @@ soma com a carteira usou só o simulador da B3, em 29/12/2026 (01:26 UTC), sem r
 
 O limite de liquidez diária do `DOLF27` no arquivo `LD` de 23/12/2026 é 53.000 contratos.
 
-**Falta conferir:** a margem por unidade do arquivo `MT` contra o simulador para um futuro, uma opção, uma
-ação e um ETF sozinhos. Acompanhe em [#23](https://github.com/guilhermegor/purecore-b3/issues/23).
+### Um instrumento sozinho, comprado e vendido
+
+A conferência contra o simulador é a de [Um instrumento sozinho](#um-instrumento-sozinho), de 28/12/2026,
+feita com o `integrations_b3.margin_simulator`, fora do pacote. Em 31/12/2026, `calculate_theoretical_margin`
+rodou sobre o mesmo `MT` de 23/12/2026 (prazo 2), com uma posição por vez e as mesmas quantidades, e o total,
+truncado em centavos, ficou assim contra os valores do simulador:
+
+| Tipo | Instrumentos, nos dois lados | Simulador menos total |
+|------|------------------------------|-----------------------|
+| ETF | `BOVA11`, liquidado e emprestado | 0 |
+| ação | `PETR4`, liquidado e emprestado | 0 |
+| opção | `PETRA469W4` e `PETRM469W4` | 0 comprada, 0,01 vendida |
+| futuro | `DI1F29`, `INDG27`, `WING27`, `CCMH27` e `BGIG27` | 0 ou 0,01 |
+| futuro de dólar | `DOLG27` | 208,95 e 470,12 |
+| futuro de dólar | `WDOG27` | 585,28 e 1.923,94 |
+
+No dólar o simulador pediu **mais** que a soma, já com uma só posição: a causa está em
+[Um instrumento sozinho](#um-instrumento-sozinho). Não foi feita uma nova chamada ao simulador em 31/12.
