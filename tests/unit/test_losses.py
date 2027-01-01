@@ -223,3 +223,17 @@ def test_the_sum_of_the_positions_is_the_one_of_numpy(tuple_shape: tuple[int, in
     list_flows = [-cls_random.random(tuple_shape) for _ in range(40)]
     arr_expected = np.cumsum(np.sum(list_flows, axis=0), axis=1)[:, -1]
     assert measure_losses(list_flows).permanent.tolist() == arr_expected.tolist()
+
+
+@pytest.mark.parametrize("float_loss", [5e-324, 1.7976931348623157e308], ids=["tiny", "largest"])
+def test_ranking_raises_nothing_under_strict_numpy_settings(float_loss: float) -> None:
+    """The spacing of an amount at an end of the float range is no error of the caller.
+
+    Parameters
+    ----------
+    float_loss : float
+        The larger loss, in the second scenario.
+    """
+    cls_losses = measure_losses([np.array([[0.0, 0.0], [-float_loss, 0.0]])])
+    with np.errstate(all="raise"):
+        assert find_worst_scenario(cls_losses) in {0, 1}

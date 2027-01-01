@@ -261,6 +261,7 @@ def _drop_noise(arr_amounts: NDArray[np.float64], *, int_decimals: int) -> NDArr
         A new array.
     """
     arr_rounded = arr_amounts.copy()
-    arr_fine = np.spacing(np.abs(arr_amounts)) < 10.0**-int_decimals
-    arr_rounded[arr_fine] = np.round(arr_amounts[arr_fine], int_decimals)
+    with np.errstate(over="ignore", under="ignore"):
+        arr_fine = np.spacing(np.abs(arr_amounts)) < 10.0**-int_decimals
+        arr_rounded[arr_fine] = np.round(arr_amounts[arr_fine], int_decimals)
     return arr_rounded
