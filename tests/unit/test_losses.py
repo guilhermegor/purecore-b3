@@ -4,6 +4,9 @@ The collateral is the 139,896 of figure 7.77, p. 314. The eligible positions are
 p. 339, and all the positions are figure 7.83, p. 346, less the collateral.
 """
 
+from collections.abc import Callable
+import tracemalloc
+
 import numpy as np
 from numpy.typing import NDArray
 import pytest
@@ -175,3 +178,48 @@ def test_large_losses_a_float_can_tell_apart_do_not_tie() -> None:
     """Scaling 1e12 by 1e8 loses the last digits, and the smaller loss would win."""
     arr_flows = np.array([[-1000000000000.0299], [-1000000000000.03]])
     assert find_worst_scenario(measure_losses([arr_flows])) == 1
+
+
+@pytest.mark.parametrize(
+    "fn_call",
+    [
+        lambda: settle_next_day(np.array([[0.0, 1e308, 1e308]])),
+        lambda: measure_losses([np.array([[1e308, 0.0]])], collateral=1e308),
+    ],
+    ids=["settlement", "collateral"],
+)
+def test_strict_numpy_settings_raise_nothing_new(fn_call: Callable[[], object]) -> None:
+    """The caller's ``np.errstate`` does not turn a defined result into ``FloatingPointError``.
+
+    Parameters
+    ----------
+    fn_call : Callable[[], object]
+        A calculation whose addition leaves the float range.
+    """
+    with np.errstate(all="raise"):
+        assert fn_call() is not None
+
+
+def test_the_positions_are_not_stacked() -> None:
+    """Forty positions do not take forty matrices of memory."""
+    list_flows = [np.ones((10_000, 10)) for _ in range(40)]
+    tracemalloc.start()
+    measure_losses(list_flows)
+    int_peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert int_peak < 8 * list_flows[0].nbytes
+
+
+@pytest.mark.parametrize("tuple_shape", [(1, 1), (1, 3), (5, 1), (7, 11)], ids=str)
+def test_the_sum_of_the_positions_is_the_one_of_numpy(tuple_shape: tuple[int, int]) -> None:
+    """Bit for bit, so that no margin moves.
+
+    Parameters
+    ----------
+    tuple_shape : tuple[int, int]
+        Scenarios and days.
+    """
+    cls_random = np.random.default_rng(0)
+    list_flows = [-cls_random.random(tuple_shape) for _ in range(40)]
+    arr_expected = np.cumsum(np.sum(list_flows, axis=0), axis=1)[:, -1]
+    assert measure_losses(list_flows).permanent.tolist() == arr_expected.tolist()
