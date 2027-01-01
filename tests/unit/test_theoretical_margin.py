@@ -284,3 +284,20 @@ def test_precision_of_the_caller_does_not_change_the_total() -> None:
         result = calculate_theoretical_margin([_held()], unit_margins=[_unit("2739.6157")])
 
     assert result.total == Decimal("8218.8471")
+
+
+def test_margins_of_instruments_not_held_are_ignored() -> None:
+    """A duplicate or another measure of an instrument that is not held changes nothing."""
+    cls_other = UnitMargin(
+        instrument_id="DOL",
+        holding="short",
+        holding_day=2,
+        measure="worst_scenario_loss",
+        amount=Decimal(1),
+    )
+
+    cls_result = calculate_theoretical_margin(
+        [_held()], unit_margins=[_unit("20"), cls_other, cls_other]
+    )
+
+    assert cls_result.total == Decimal(60)

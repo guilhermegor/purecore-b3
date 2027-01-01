@@ -224,3 +224,46 @@ def test_worst_portfolio_is_chosen_before_truncating() -> None:
         [Position(STUCK, 10), Position(cls_near, 1)], scenarios=cls_scenarios, closeout=PLAN
     )
     assert cls_estimate.left_out == ("CCMN27",)
+
+
+@pytest.mark.parametrize(
+    ("int_day", "int_limit"),
+    [(5, 0), (4, 10)],
+    ids=["after_the_horizon", "closed_before_it"],
+)
+def test_unknown_limit_that_changes_nothing_is_accepted(*, int_day: int, int_limit: int) -> None:
+    """The limit after the transition is never read.
+
+    Parameters
+    ----------
+    int_day : int
+        Day of the transition.
+    int_limit : int
+        Limit before it.
+    """
+    cls_future = replace(
+        STUCK, daily_liquidity_limit=Decimal(int_limit), liquidity_transition_day=int_day
+    )
+    cls_plan = OptimisedCloseout(unit_exposures={"CCMH27": Decimal(1)}, immunisation=[None] * 4)
+    cls_estimate = estimate_risk(
+        [Position(cls_future, 10)], scenarios=SCENARIOS, closeout=cls_plan
+    )
+    assert cls_estimate.risk > 0
+
+
+@pytest.mark.parametrize("str_field", ["hedges", "structured", "rolling"])
+def test_wrong_element_of_the_closeout_is_refused_at_construction(*, str_field: str) -> None:
+    """Every element is checked, not only the one the type checker samples.
+
+    Parameters
+    ----------
+    str_field : str
+        The sequence with the wrong element.
+    """
+    dict_good = {
+        "hedges": HEDGE,
+        "structured": Structured(long_leg="A", short_legs=["B"], daily_limits=[1]),
+        "rolling": Rolling(short_leg="A", long_leg="B", day=1, limit=1),
+    }
+    with pytest.raises(TypeError, match=str_field.capitalize()):
+        replace(PLAN, **{str_field: [dict_good[str_field]] * 30 + ["wrong"]})

@@ -1466,3 +1466,17 @@ def test_forward_with_a_wrong_input_raises(dict_change: dict[str, object]) -> No
     }
     with pytest.raises(ValueError, match="otc:"):
         metal_forward_values(**{**dict_fields, **dict_change})  # type: ignore[arg-type]
+
+
+def test_knocked_out_option_needs_no_session_at_maturity() -> None:
+    """The rebate is defined, so the missing payoff of the maturity is never read."""
+    cls_option = _barrier_option(
+        int_breach=3,
+        days_to_maturity=7,
+        knock_out=_knock(120.0, is_down=False),
+        rate_business_days=tuple(max(8 - column, 0) for column in range(11)),
+    )
+    arr_flows = flexible_option_flows(
+        181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
+    )
+    assert np.flatnonzero(arr_flows[0]).tolist() == [3]
