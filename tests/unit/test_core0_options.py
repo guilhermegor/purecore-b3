@@ -148,6 +148,27 @@ def _purchase(**kwargs: object) -> SpotTrade:
     )
 
 
+def _balance_of_two_sets(*positions: OptionPosition, eligible: set[str]) -> Decimal:
+    """Hold a future and options on ``spot``, out of the money, and on ``spot_b``, in it."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 30)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            spot_b=_paths([100] + [200] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 200, 200]),
+        ),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(1_000_000), eligible=frozenset(eligible)),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    ).balance
+
+
 def test_written_option_pays_the_premium_of_the_closeout_day() -> None:
     """Three contracts bought back on D+2, in the scenario where the price rose."""
     decimal_risk = _risk(OptionPosition(_option(), -3))
@@ -306,9 +327,9 @@ def test_option_with_missing_scenarios_raises(*, kwargs: dict[str, object], matc
         _risk(OptionPosition(_option(**kwargs), -3))
 
 
-@pytest.mark.parametrize(("name", "value"), [("rate", 0.0), ("vol", -0.1), ("spot", 0.0)])
+@pytest.mark.parametrize(("name", "value"), [("rate", 0.0), ("spot", 0.0)])
 def test_impossible_level_raises(*, name: str, value: float) -> None:
-    """A factor, volatility or price that would give a premium with no error."""
+    """A factor or price that would give a premium with no error."""
     with pytest.raises(ValueError, match="positive|negative"):
         _risk(
             OptionPosition(_option(), -3), scenarios=_scenarios(**{name: np.full((2, 5), value)})
@@ -572,27 +593,6 @@ def test_terms_that_disagree_with_the_maturity_raise(
         _option(days_to_maturity=maturity, rate_business_days=days)
 
 
-def _balance_of_two_sets(*positions: OptionPosition, eligible: set[str]) -> Decimal:
-    """Hold a future and options on ``spot``, out of the money, and on ``spot_b``, in it."""
-    return calculate_balance(
-        [Position(_future(minimum_closeout_day=3), 30)],
-        option_positions=positions,
-        scenarios=_scenarios(
-            spot=_paths([100] * 5),
-            spot_b=_paths([100] + [200] * 4),
-            rate=np.full((1, 5), 1.0),
-            vol=np.full((1, 5), 0.2),
-            idx=_paths([100, 100, 100, 200, 200]),
-        ),
-        collateral=Decimal(0),
-        liquidity=LiquidityResource(limit=Decimal(1_000_000), eligible=frozenset(eligible)),
-        minimum_margins=[
-            _margin_data(minimum_delta=Decimal(1)),
-            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
-        ],
-    ).balance
-
-
 def test_reduction_of_an_eligible_set_reaches_the_liquidity_resource() -> None:
     """The eligible call pays ``Pay_min`` only, so the resource covers only that much."""
     cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
@@ -656,3 +656,22 @@ def test_collateral_with_the_symbol_of_an_option_raises() -> None:
             collateral=Collateral(cash=Decimal(0), assets=[_deposit(symbol=_option().symbol)]),
             option_positions=[OptionPosition(_option(), 3)],
         )
+
+
+@pytest.mark.parametrize("float_volatility", [0.0, -0.1])
+def test_volatility_at_or_below_zero_is_the_minimum_value(float_volatility: float) -> None:
+    """Formulas 1.22, section 3.2 a, p. 38: ``1e-7`` takes its place.
+
+    Parameters
+    ----------
+    float_volatility : float
+        Level of the scenarios.
+    """
+    list_risks = [
+        _risk(
+            OptionPosition(_option(), -3),
+            scenarios=_scenarios(vol=np.full((2, 5), float_level)),
+        )
+        for float_level in (float_volatility, 1e-7)
+    ]
+    assert list_risks[0] == list_risks[1]

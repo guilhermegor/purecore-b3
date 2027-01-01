@@ -194,10 +194,6 @@ def _premiums(
         int_qualifier: cls_scenarios.levels[str_factor][:, int_day]
         for int_qualifier, str_factor in cls_option.risk_factors.items()
     }
-    require(
-        bool((dict_levels[_INT_VOLATILITY] >= 0).all()),
-        message=f"{cls_option.symbol}: a volatility is negative",
-    )
     int_days = cls_option.rate_business_days[int_day]
     with _naming(cls_option.symbol):
         return option_premiums(
