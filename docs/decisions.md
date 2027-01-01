@@ -599,6 +599,9 @@ que discordam. **Descartado:** usar o nível do cenário para o termo e o envelo
 **Leitura:** o preço do dia anterior à liquidação, como nas figuras. O `P4` do texto não bate com o "em D+3" da
 mesma frase. **Descartado:** o preço do dia da liquidação.
 
+**Qual dá a margem maior:** nenhum dos dois sempre. Se o preço do cenário sobe do terceiro para o quarto dia, o
+`P4` daria margem maior; se cai, o `P3` dá. Vale o mesmo para o ETF, entre o dia 1 e o dia 2.
+
 **Quem chama informa** os dois preços médios da ordem de recompra e o dia da liquidação da reversão. O pacote
 calcula a reversão, e não a execução da ordem pelo credor antes dela, cujo preço não é conhecido. O débito do
 principal lançado no dia do registro da recompra já está no saldo desse dia, e não entra.
