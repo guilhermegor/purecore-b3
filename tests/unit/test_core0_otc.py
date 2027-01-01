@@ -401,3 +401,16 @@ def test_deposit_that_declares_the_factor_of_a_contract_independent_raises() -> 
             collateral=_deposit(independent=True),
             otc_positions=[OtcPosition(_FORWARD, 1)],
         )
+
+
+@pytest.mark.parametrize("obj_day", [28.9, True, "1"])
+def test_calendar_day_that_is_not_an_integer_raises(obj_day: object) -> None:
+    """Every day is checked, not one sampled: a truncated day would move the term of a leg.
+
+    Parameters
+    ----------
+    obj_day : object
+        What is not a number of days.
+    """
+    with pytest.raises(TypeError):
+        replace(_SWAP, calendar_days=(150, obj_day, 148, 147))

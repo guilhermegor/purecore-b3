@@ -183,9 +183,14 @@ lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 
 ## `OtcPosition`
 
-`contract` e `quantity`. O `quantity` positivo tem o contrato como descrito; o negativo, o outro lado. Num
-termo e numa opção, o positivo ganha com a alta do ativo-objeto (a opção, como titular); num swap, recebe a
-ponta `active` e paga a `passive`.
+`contract` e `quantity`. O `quantity` positivo tem o contrato como descrito; o negativo, o outro lado:
+
+| Contrato | `quantity` positivo |
+|----------|---------------------|
+| termo | ganha com a alta do ativo-objeto |
+| opção de compra (`is_call=True`) | é o titular, e ganha com a alta do ativo-objeto |
+| opção de venda (`is_call=False`) | é o titular, e ganha com a queda do ativo-objeto |
+| swap | recebe a ponta `active` e paga a `passive` |
 
 ## `OtcForward`, `FlexibleOption` e `Swap`
 

@@ -1112,6 +1112,10 @@ class Swap(metaclass=TypeChecker):
         validate_fields(self)
         _store_terms(self)
         tuple_calendar = self.calendar_days
+        if tuple_calendar is not None:
+            store_fields(
+                self, dict_values={"calendar_days": tuple(map(_copy_int, tuple_calendar))}
+            )
         require(
             tuple_calendar is None or len(tuple_calendar) == len(self.rate_business_days),
             message=f"{self.symbol}: calendar_days needs one number per day of the closeout",
