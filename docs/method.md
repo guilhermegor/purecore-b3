@@ -587,7 +587,12 @@ refeito com o que sobra. Uma recompra que liquida em D+1 também sai: é **leitu
 nomeia entre as posições desconsideradas. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
 [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
-### 8.8 Recompra registrada para quem falhou a entrega
+### 8.8 Operações que o participante colateraliza ficam fora
+
+As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
+[Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
+
+### 8.9 Recompra registrada para quem falhou a entrega
 
 > "a posição é considerada para fins de cálculo de risco, prevendo-se a ocorrência do fluxo financeiro devedor"
 >
@@ -614,11 +619,6 @@ o devedor paga (equação 3.4):
 Nada é comprado nem vendido. Código: `measure_repurchases` e `core0.Repurchase`. Testes:
 [`test_core0_repurchase.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repurchase.py).
 Nenhum número foi comparado com o simulador da B3.
-
-### 8.9 Operações que o participante colateraliza ficam fora
-
-As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
-[Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
 
 ## 9. Posições colateralizadas pelo participante (`core2`)
 

@@ -705,9 +705,10 @@ class Repurchase(metaclass=TypeChecker):
     Only the debtor's position enters the risk; B3 disregards the creditor's (Manual, section
     7.4.2.2, p. 279). It trades nothing: the debtor pays a difference when B3 reverses it.
 
-    The margin can be below B3's in two cases: an order that the creditor executes before the
-    reversal is not computed, and the principal debited when the repurchase is registered is
-    taken as already in the balance of that day.
+    The margin can be below B3's in three cases: an order that the creditor executes before the
+    reversal is not computed; the principal debited when the repurchase is registered is taken
+    as already in the balance of that day; and page 279 of the manual also names the price of
+    the settlement day (``P4``), which is higher when the price rises on that day.
 
     Attributes
     ----------
@@ -739,6 +740,10 @@ class Repurchase(metaclass=TypeChecker):
         )
         require_amount(self.debtor_price, name=f"{self.asset.symbol}: debtor_price")
         require_amount(self.creditor_price, name=f"{self.asset.symbol}: creditor_price")
+        require(
+            self.debtor_price > 0 and self.creditor_price > 0,
+            message=f"{self.asset.symbol}: the average prices of a repurchase must be positive",
+        )
         require(
             self.settlement_day > 0,
             message=f"{self.asset.symbol}: settlement_day must be positive",

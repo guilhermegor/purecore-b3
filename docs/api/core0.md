@@ -204,9 +204,11 @@ ETFs de fator independente foram
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | recompra de um ativo de fator independente, ou que liquida depois do último dia | levanta `UncoveredPositionError` |
-| recompra de renda fixa | não há como informar |
+| recompra de renda fixa privada ou pública (cotas de ETF são cobertas) | não há como informar |
 | ordem de recompra executada pelo credor antes da reversão | não é calculada: a margem pode sair **menor** que a da B3 |
 | principal debitado no registro da recompra | suposto já no saldo do dia; se não estiver, a margem sai **menor** |
+| preço da recompra | o da véspera da liquidação; se a B3 usar o do dia (`P4`) e o preço subir, a margem sai **menor** |
+| preço médio zero na ordem de recompra | levanta `ValueError` |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |

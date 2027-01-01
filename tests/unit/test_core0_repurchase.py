@@ -134,6 +134,8 @@ def test_settlement_past_the_scenarios_raises() -> None:
         ({"settlement_day": 0}, "settlement_day must be positive"),
         ({"debtor_price": Decimal(-1)}, "debtor_price must be zero or more"),
         ({"creditor_price": Decimal("NaN")}, "creditor_price must be zero or more"),
+        ({"debtor_price": Decimal(0)}, "prices of a repurchase must be positive"),
+        ({"creditor_price": Decimal(0)}, "prices of a repurchase must be positive"),
     ],
 )
 def test_impossible_repurchase_raises(*, dict_change: dict[str, object], str_message: str) -> None:
@@ -158,3 +160,11 @@ def test_two_repurchases_of_one_asset_are_added_in_every_scenario() -> None:
         [], scenarios=cls_scenarios, asset_positions=[cls_position, cls_position]
     )
     assert (cls_result.risk, cls_result.worst_scenario) == (Decimal(200), 1)
+
+
+def test_repurchase_settling_on_the_last_day_is_calculated() -> None:
+    """Ten days of prices: the debit of D+10 uses the price of D+9, 19."""
+    cls_result = calculate_risk(
+        [], scenarios=PRICES, asset_positions=[_repurchase(settlement_day=10)]
+    )
+    assert cls_result.risk == 90
