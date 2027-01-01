@@ -781,3 +781,25 @@ def test_bought_forward_that_settles_past_the_horizon_raises() -> None:
     cls_scenarios = Scenarios({"petr4": np.full((1, 4), 10.0)})
     with pytest.raises(UncoveredPositionError, match="after the last day"):
         calculate_risk([], scenarios=cls_scenarios, asset_positions=[cls_forward])
+
+
+def test_lender_is_compared_with_the_day_the_asset_is_due() -> None:
+    """Manual p. 293: recalled on D+12, before the delivery on D+23, though it matures later."""
+    list_positions = [
+        Loan(asset=STOCK, quantity=10, maturity=50, grace=8),
+        Loan(asset=STOCK, quantity=-10, maturity=40, grace=20),
+    ]
+    with pytest.raises(UncoveredPositionError, match="for a loan due after it"):
+        calculate_risk([], scenarios=_scenarios(10), asset_positions=list_positions)
+
+
+def test_numpy_integers_are_accepted_in_asset_positions() -> None:
+    """A quantity or a day read from an array is an integer, as ``Position`` takes it."""
+    cls_asset = replace(STOCK, settlement_days=np.int64(2))
+    list_positions = [
+        _purchase(np.int64(10), asset=cls_asset, settlement_day=np.int64(2)),
+        Forward(asset=cls_asset, quantity=np.int64(5), price=Decimal(10), maturity=np.int64(3)),
+        Loan(asset=cls_asset, quantity=np.int64(5), maturity=np.int64(8), grace=np.int64(0)),
+    ]
+    cls_result = calculate_risk([], scenarios=_scenarios(10), asset_positions=list_positions)
+    assert cls_result.risk >= 0

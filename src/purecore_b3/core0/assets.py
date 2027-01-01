@@ -34,12 +34,41 @@ from purecore_b3._internal.closeout.assets import (
 )
 from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require, require_amount, validate_fields
+from purecore_b3._internal.validation import (
+    require,
+    require_amount,
+    store_fields,
+    validate_fields,
+)
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Scenarios
 
 
 _INT_LARGEST_QUANTITY = 10**15
+
+
+@type_checker
+def _check_fields(cls_instance: object, *tuple_integers: str) -> None:
+    """Refuse a field of the wrong type, and keep the integer ones as plain ``int``.
+
+    A NumPy integer is accepted, and its comparisons would give a NumPy ``bool``.
+
+    Parameters
+    ----------
+    cls_instance : object
+        The object being built.
+    *tuple_integers : str
+        Fields that hold an integer or ``None``.
+    """
+    validate_fields(cls_instance)
+    dict_values = {str_name: getattr(cls_instance, str_name) for str_name in tuple_integers}
+    store_fields(
+        cls_instance,
+        dict_values={
+            str_name: None if obj_value is None else int(obj_value)
+            for str_name, obj_value in dict_values.items()
+        },
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -75,7 +104,7 @@ class Asset(metaclass=TypeChecker):
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
-        validate_fields(self)
+        _check_fields(self, "settlement_days")
         require_amount(self.daily_liquidity_limit, name=f"{self.symbol}: daily_liquidity_limit")
         require(
             self.settlement_days in {1, 2},
@@ -139,7 +168,7 @@ class SpotTrade(metaclass=TypeChecker):
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type, a missing term or a term out of range."""
-        validate_fields(self)
+        _check_fields(self, "quantity", "settlement_day")
         _require_quantity(self.quantity, str_symbol=self.asset.symbol)
         require(
             not self.covered or self.quantity < 0,
@@ -282,7 +311,7 @@ class Forward(metaclass=TypeChecker):
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
-        validate_fields(self)
+        _check_fields(self, "quantity", "maturity")
         _require_quantity(self.quantity, str_symbol=self.asset.symbol)
         require_amount(self.price, name=f"{self.asset.symbol}: price")
         require(self.maturity > 0, message=f"{self.asset.symbol}: maturity must be positive")
@@ -488,7 +517,7 @@ class Loan(metaclass=TypeChecker):
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
-        validate_fields(self)
+        _check_fields(self, "quantity", "maturity", "grace")
         _require_quantity(self.quantity, str_symbol=self.asset.symbol)
         require(self.maturity > 0, message=f"{self.asset.symbol}: maturity must be positive")
         require(
@@ -879,6 +908,13 @@ def _require_usable_loans(positions: Sequence[AssetPosition], *, horizon: int) -
     ------
     UncoveredPositionError
         If such a pair is in the portfolio.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.4,
+       p. 293-294: the lent asset helps when it settles before the delivery is due, each on the
+       day of the recall or of the maturity, whichever comes first.
+       https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=293
     """
     list_late = [
         cls_item
@@ -886,21 +922,46 @@ def _require_usable_loans(positions: Sequence[AssetPosition], *, horizon: int) -
         if isinstance(cls_item, Loan) and cls_item.maturity > horizon
     ]
     dict_due = {
-        cls_item.asset.symbol: cls_item.maturity
-        for cls_item in sorted(list_late, key=lambda cls_loan: cls_loan.maturity)
+        cls_item.asset.symbol: _find_expected_day(cls_item)
+        for cls_item in sorted(list_late, key=_find_expected_day)
         if _is_due_at_the_end(cls_item, int_horizon=horizon)
     }
     list_symbols = [
         cls_item.asset.symbol
         for cls_item in list_late
         if _is_ignored(cls_item, int_horizon=horizon)
-        and cls_item.maturity <= dict_due.get(cls_item.asset.symbol, 0)
+        and _find_expected_day(cls_item) <= dict_due.get(cls_item.asset.symbol, 0)
     ]
     if list_symbols:
         raise UncoveredPositionError(
             f"{list_symbols[0]}: a lent asset that returns after the closeout, for a loan due "
             "after it, is not covered"
         )
+
+
+@type_checker
+def _find_expected_day(cls_loan: Loan) -> int:
+    """Return the day the asset of a loan is expected to move, even after the closeout.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        The loan.
+
+    Returns
+    -------
+    int
+        The day of the recall or of the maturity, whichever comes first: the return day with
+        the horizon at the maturity, which cuts nothing off.
+    """
+    fn_find = find_lent_return_day if cls_loan.quantity > 0 else find_borrowed_return_day
+    int_day = fn_find(
+        maturity=cls_loan.maturity,
+        grace=cls_loan.grace,
+        lag=cls_loan.asset.settlement_days,
+        horizon=cls_loan.maturity,
+    )
+    return cls_loan.maturity if int_day is None else int_day
 
 
 @type_checker
