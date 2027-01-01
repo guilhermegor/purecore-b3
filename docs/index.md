@@ -46,6 +46,7 @@ se o investidor é pessoa física ou instituição.
 | Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |
 | Contrato com encerramento otimizado que não encerra no primeiro dia possível | recusado; só como estimativa, com `estimate_risk` ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)) |
 | Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem | coberto |
+| Garantia em ações e cotas de ETF de renda fixa | coberto |
 | Recurso de liquidez com conjunto independente de fatores | levanta erro |
 | Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
 | Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |

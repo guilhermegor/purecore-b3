@@ -27,7 +27,13 @@ from purecore_b3 import (
     core2,
 )
 from purecore_b3._internal.closeout import options
-from purecore_b3.core0 import Asset, SpotTrade, calculate_balance, calculate_risk
+from purecore_b3.core0 import (
+    Asset,
+    CollateralAsset,
+    SpotTrade,
+    calculate_balance,
+    calculate_risk,
+)
 from purecore_b3.theoretical_margin import MarginPosition, calculate_theoretical_margin
 
 
@@ -604,4 +610,47 @@ def test_set_that_is_only_partly_eligible_raises_when_the_rule_changes_it() -> N
             OptionPosition(_option(), -3),
             OptionPosition(cls_other, -3),
             eligible={"FUT", "CALL130"},
+        )
+
+
+def _deposit(**kwargs: object) -> CollateralAsset:
+    return CollateralAsset(asset=_stock(**kwargs), quantity=10, liquid=True)
+
+
+def test_collateral_pays_the_premium_of_a_written_option() -> None:
+    """Ten shares are sold beside the reversal of the option: the balance gains their price."""
+    cls_position = OptionPosition(_option(), -3)
+    dict_kwargs = {
+        "scenarios": _scenarios(),
+        "collateral": Decimal(0),
+        "option_positions": [cls_position],
+        "minimum_margins": [_margin_data()],
+    }
+    decimal_alone = calculate_balance([], **dict_kwargs).balance
+    decimal_covered = calculate_balance([], collateral_assets=[_deposit()], **dict_kwargs).balance
+    assert decimal_covered > decimal_alone
+
+
+def test_option_on_the_independent_factor_of_a_collateral_raises() -> None:
+    """An option cannot be priced on a factor that the collateral fixes."""
+    with pytest.raises(UncoveredPositionError):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(),
+            collateral=Decimal(0),
+            option_positions=[OptionPosition(_option(), -3)],
+            minimum_margins=[_margin_data()],
+            collateral_assets=[_deposit(independent=True)],
+        )
+
+
+def test_collateral_with_the_symbol_of_an_option_raises() -> None:
+    """One symbol is one thing."""
+    with pytest.raises(ValueError, match="two different contracts or assets"):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(),
+            collateral=Decimal(0),
+            option_positions=[OptionPosition(_option(), 3)],
+            collateral_assets=[_deposit(symbol=_option().symbol)],
         )

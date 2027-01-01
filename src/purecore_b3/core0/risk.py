@@ -30,12 +30,15 @@ from functools import partial
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.assets import plan_sales, value_sales
 from purecore_b3._internal.closeout.independent import (
     check_same_statements,
     fix_scenarios,
     pick_set_paths,
 )
 from purecore_b3._internal.closeout.losses import (
+    Losses,
+    cap_illiquid,
     find_worst_scenario,
     measure_losses,
     settle_next_day,
@@ -55,16 +58,18 @@ from purecore_b3._internal.closeout.strategy import check_common_first_day, open
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
 from purecore_b3.core0.assets import (
+    Asset,
     AssetPosition,
     Forward,
     SpotTrade,
     _close_assets,
     _require_usable_loans,
 )
+from purecore_b3.core0.collateral import CollateralAsset
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import (
     CollateralBalance,
-    LiquidityResource,
+    LiquidityLimit,
     MinimumMargin,
     OptionPosition,
     Position,
@@ -126,6 +131,8 @@ class _Shared(metaclass=TypeChecker):
         Largest liquidity resource available.
     minimum_margins : tuple[MinimumMargin, ...]
         The data of the minimum margin.
+    deposits : dict[str, tuple[Asset, bool, NDArray[np.int64]]]
+        By symbol, each asset deposited, whether it is liquid and the units sold on each day.
     """
 
     scenarios: Scenarios
@@ -133,6 +140,7 @@ class _Shared(metaclass=TypeChecker):
     eligible: frozenset[str]
     limit: Decimal
     minimum_margins: tuple[MinimumMargin, ...]
+    deposits: dict[str, tuple[Asset, bool, NDArray[np.int64]]]
 
 
 @type_checker
@@ -187,6 +195,7 @@ def calculate_risk(
         decimal_collateral=_DECIMAL_ZERO,
         cls_liquidity=None,
         asset_positions=asset_positions,
+        collateral_assets=(),
         option_positions=option_positions,
         minimum_margins=minimum_margins,
     )
@@ -205,15 +214,16 @@ def calculate_balance(
     *,
     scenarios: Scenarios,
     collateral: Decimal,
-    liquidity: LiquidityResource | None = None,
+    liquidity: LiquidityLimit | None = None,
     asset_positions: Sequence[AssetPosition] = (),
     option_positions: Sequence[OptionPosition] = (),
     minimum_margins: Sequence[MinimumMargin] = (),
+    collateral_assets: Sequence[CollateralAsset] = (),
 ) -> CollateralBalance:
     """Calculate the collateral balance of a customer's portfolio, and the margin call.
 
-    Only cash in reais is covered as collateral. Positions are taken as already marked at today's
-    settlement price.
+    Collateral is cash in reais, stocks and fixed income ETF shares. Positions are taken as
+    already marked at today's settlement price.
 
     Parameters
     ----------
@@ -223,14 +233,17 @@ def calculate_balance(
         The path of every risk factor the positions use.
     collateral : Decimal
         Cash in reais the customer has deposited.
-    liquidity : LiquidityResource | None
-        The liquidity resource, when some position is eligible for it.
+    liquidity : LiquidityLimit | None
+        The liquidity resource: a ``LiquidityResource`` when some position is eligible for it.
+        Without one the resource is zero, and illiquid collateral is worth nothing.
     asset_positions : Sequence[AssetPosition]
         Spot trades, forwards and loans.
     option_positions : Sequence[OptionPosition]
         Listed options whose premium is paid on the trade.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
+    collateral_assets : Sequence[CollateralAsset]
+        Assets deposited. Their value comes from the scenarios, never from the caller.
 
     Returns
     -------
@@ -254,6 +267,7 @@ def calculate_balance(
         decimal_collateral=collateral,
         cls_liquidity=liquidity,
         asset_positions=asset_positions,
+        collateral_assets=collateral_assets,
         option_positions=option_positions,
         minimum_margins=minimum_margins,
     )
@@ -274,10 +288,11 @@ def _find_worst_portfolio(
     *,
     cls_scenarios: Scenarios,
     decimal_collateral: Decimal,
-    cls_liquidity: LiquidityResource | None,
+    cls_liquidity: LiquidityLimit | None,
     asset_positions: Sequence[AssetPosition],
     option_positions: Sequence[OptionPosition],
     minimum_margins: Sequence[MinimumMargin],
+    collateral_assets: Sequence[CollateralAsset],
 ) -> _WorstCase:
     """Return the worst case among the portfolios to measure, equations 7.18 to 7.21.
 
@@ -289,7 +304,7 @@ def _find_worst_portfolio(
         The scenarios.
     decimal_collateral : Decimal
         Cash deposited.
-    cls_liquidity : LiquidityResource | None
+    cls_liquidity : LiquidityLimit | None
         The liquidity resource.
     asset_positions : Sequence[AssetPosition]
         Spot trades, forwards and loans.
@@ -297,6 +312,8 @@ def _find_worst_portfolio(
         The options.
     minimum_margins : Sequence[MinimumMargin]
         The data of the minimum margin.
+    collateral_assets : Sequence[CollateralAsset]
+        Assets deposited.
 
     Returns
     -------
@@ -313,6 +330,7 @@ def _find_worst_portfolio(
         asset_positions=tuple_assets,
         live_positions=tuple_live,
         cls_scenarios=cls_scenarios,
+        collateral_assets=tuple(collateral_assets),
     )
     set_eligible, decimal_limit = _read_liquidity(
         cls_liquidity,
@@ -323,34 +341,70 @@ def _find_worst_portfolio(
         set_eligible <= set_all,
         message=f"eligible symbols with no position: {sorted(set_eligible - set_all)}",
     )
+    dict_deposits = _plan_deposits(collateral_assets, int_horizon=cls_scenarios.horizon)
     cls_shared = _Shared(
-        scenarios=cls_scenarios,
-        collateral=decimal_collateral,
-        eligible=set_eligible,
-        limit=decimal_limit,
-        minimum_margins=tuple(minimum_margins),
+        cls_scenarios,
+        decimal_collateral,
+        set_eligible,
+        decimal_limit,
+        tuple(minimum_margins),
+        dict_deposits,
     )
-    list_measures = [
+    list_measures = _list_measures(
+        tuple_positions,
+        option_positions=tuple_options,
+        asset_positions=tuple_assets,
+        cls_shared=cls_shared,
+    )
+    return _apply_minimum(list_measures, cls_shared=cls_shared)
+
+
+@type_checker
+def _list_measures(
+    positions: tuple[Position, ...],
+    *,
+    option_positions: tuple[OptionPosition, ...],
+    asset_positions: tuple[AssetPosition, ...],
+    cls_shared: _Shared,
+) -> list[tuple[partial[_WorstCase], list[OptionPosition]]]:
+    """Return how to measure each portfolio, equations 7.18 and 7.19.
+
+    Parameters
+    ----------
+    positions : tuple[Position, ...]
+        The futures.
+    option_positions : tuple[OptionPosition, ...]
+        The options.
+    asset_positions : tuple[AssetPosition, ...]
+        The positions in assets.
+    cls_shared : _Shared
+        What every portfolio shares.
+
+    Returns
+    -------
+    list[tuple[partial[_WorstCase], list[OptionPosition]]]
+        How to measure each portfolio, and its options.
+    """
+    return [
         (
             partial(
                 _find_worst_case,
-                [p for p in tuple_positions if p.future.symbol not in tuple_out],
-                option_positions=[p for p in tuple_options if p.option.symbol not in tuple_out],
+                [p for p in positions if p.future.symbol not in tuple_out],
+                option_positions=[p for p in option_positions if p.option.symbol not in tuple_out],
                 asset_positions=[
                     cls_position
-                    for int_place, cls_position in enumerate(tuple_assets)
+                    for int_place, cls_position in enumerate(asset_positions)
                     if int_place not in tuple_dropped
                 ],
                 tuple_left_out=tuple_out,
                 cls_shared=cls_shared,
             ),
-            [p for p in tuple_options if p.option.symbol not in tuple_out],
+            [p for p in option_positions if p.option.symbol not in tuple_out],
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
-            (*tuple_positions, *tuple_options), asset_positions=tuple_assets
+            (*positions, *option_positions), asset_positions=asset_positions
         )
     ]
-    return _apply_minimum(list_measures, cls_shared=cls_shared)
 
 
 @type_checker
@@ -403,6 +457,7 @@ def _check_portfolio(
     asset_positions: tuple[AssetPosition, ...],
     live_positions: tuple[AssetPosition, ...],
     cls_scenarios: Scenarios,
+    collateral_assets: tuple[CollateralAsset, ...],
 ) -> frozenset[str]:
     """Refuse a portfolio this version cannot measure.
 
@@ -418,11 +473,13 @@ def _check_portfolio(
         The positions in assets without the settled spot trades.
     cls_scenarios : Scenarios
         The scenarios.
+    collateral_assets : tuple[CollateralAsset, ...]
+        Assets deposited.
 
     Returns
     -------
     frozenset[str]
-        Every symbol held.
+        Every symbol of a position.
     """
     require(
         len(positions) + len(asset_positions) + len(option_positions) > 0,
@@ -440,30 +497,36 @@ def _check_portfolio(
         message="a contract appears twice: add its quantities first",
     )
     set_assets = _find_symbols(asset_positions, set_futures=frozenset(set_symbols))
+    _find_symbols((*asset_positions, *collateral_assets), set_futures=frozenset(set_symbols))
+    _require_no_deposit_set(collateral_assets)
+    tuple_deposited = tuple(cls_deposit.asset for cls_deposit in collateral_assets)
     _require_same_factors(
         positions,
         asset_positions=live_positions,
+        deposited=tuple_deposited,
         set_interest=_find_interest_factors(live_positions, horizon=cls_scenarios.horizon),
     )
     _require_usable_loans(asset_positions, horizon=cls_scenarios.horizon)
     check_options(
         option_positions,
         cls_scenarios=cls_scenarios,
-        set_fixed=_find_fixed_factors(positions, asset_positions=live_positions),
+        set_fixed=_find_fixed_factors(
+            positions, asset_positions=live_positions, deposited=tuple_deposited
+        ),
     )
     return set_assets | set_symbols
 
 
 @type_checker
 def _find_symbols(
-    asset_positions: Sequence[AssetPosition], *, set_futures: frozenset[str]
+    asset_positions: Sequence[AssetPosition | CollateralAsset], *, set_futures: frozenset[str]
 ) -> frozenset[str]:
     """Return the symbols of the assets, one asset for each.
 
     Parameters
     ----------
-    asset_positions : Sequence[AssetPosition]
-        Spot trades, forwards and loans.
+    asset_positions : Sequence[AssetPosition | CollateralAsset]
+        Spot trades, forwards, loans and assets deposited.
     set_futures : frozenset[str]
         Symbols of the futures.
 
@@ -482,11 +545,162 @@ def _find_symbols(
 
 
 @type_checker
+def _add_deposits(
+    collateral_assets: Sequence[CollateralAsset],
+) -> dict[tuple[Asset, bool], int]:
+    """Add up the deposits of each asset.
+
+    Parameters
+    ----------
+    collateral_assets : Sequence[CollateralAsset]
+        Assets deposited.
+
+    Returns
+    -------
+    dict[tuple[Asset, bool], int]
+        Units by asset and whether it is liquid.
+    """
+    dict_units: dict[tuple[Asset, bool], int] = {}
+    for cls_deposit in collateral_assets:
+        tuple_key = (cls_deposit.asset, cls_deposit.liquid)
+        dict_units[tuple_key] = dict_units.get(tuple_key, 0) + cls_deposit.quantity
+    require(
+        sum(dict_units.values()) <= 10**15,
+        message="the collateral quantities are too large to add up",
+    )
+    require(
+        len({cls_asset for cls_asset, _ in dict_units}) == len(dict_units),
+        message="an asset is deposited as liquid and as illiquid",
+    )
+    return dict_units
+
+
+@type_checker
+def _plan_deposits(
+    collateral_assets: Sequence[CollateralAsset], *, int_horizon: int
+) -> dict[str, tuple[Asset, bool, NDArray[np.int64]]]:
+    """Plan the sale of the assets deposited, adding the deposits of one asset together.
+
+    Parameters
+    ----------
+    collateral_assets : Sequence[CollateralAsset]
+        Assets deposited.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    dict[str, tuple[Asset, bool, NDArray[np.int64]]]
+        By symbol, the asset, whether it is liquid and the units sold on each day.
+    """
+    return {
+        cls_asset.symbol: (
+            cls_asset,
+            bool_liquid,
+            plan_sales(
+                horizon=int_horizon,
+                quantity=int_units,
+                lag=cls_asset.settlement_days,
+                daily_limit=int(cls_asset.daily_liquidity_limit),
+            ),
+        )
+        for (cls_asset, bool_liquid), int_units in _add_deposits(collateral_assets).items()
+    }
+
+
+@type_checker
+def _require_no_deposit_set(collateral_assets: Sequence[CollateralAsset]) -> None:
+    """Refuse collateral in an asset of an independent set of factors.
+
+    No page says in which measure of a set the sale of a collateral enters.
+
+    Parameters
+    ----------
+    collateral_assets : Sequence[CollateralAsset]
+        Assets deposited.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If one is in a set.
+    """
+    if any(cls_deposit.asset.independent_set is not None for cls_deposit in collateral_assets):
+        raise UncoveredPositionError(
+            "collateral of an asset in an independent set of factors is not covered"
+        )
+
+
+@type_checker
+def _value_deposits(
+    deposits: dict[str, tuple[Asset, bool, NDArray[np.int64]]],
+    *,
+    dict_prices: dict[str, NDArray[np.float64]],
+) -> list[tuple[bool, NDArray[np.float64]]]:
+    """Return what each asset deposited brings in one portfolio.
+
+    Parameters
+    ----------
+    deposits : dict[str, tuple[Asset, bool, NDArray[np.int64]]]
+        The assets deposited and their sales.
+    dict_prices : dict[str, NDArray[np.float64]]
+        Price of each asset in this portfolio.
+
+    Returns
+    -------
+    list[tuple[bool, NDArray[np.float64]]]
+        Whether each asset is liquid, and its value in every scenario.
+    """
+    return [
+        (bool_liquid, value_sales(dict_prices[str_symbol], sold=arr_sold))
+        for str_symbol, (_, bool_liquid, arr_sold) in deposits.items()
+    ]
+
+
+@type_checker
+def _count_deposits(
+    list_values: Sequence[tuple[bool, NDArray[np.float64]]],
+    *,
+    int_scenario: int,
+    decimal_limit: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """Return what the collateral in assets is worth in one scenario, and the resource left.
+
+    Illiquid collateral counts only up to the liquidity resource, which it uses, equations 7.6,
+    7.7 and 7.14.
+
+    Parameters
+    ----------
+    list_values : Sequence[tuple[bool, NDArray[np.float64]]]
+        Whether each asset is liquid, and its value in every scenario.
+    int_scenario : int
+        The row.
+    decimal_limit : Decimal
+        The liquidity resource of the customer.
+
+    Returns
+    -------
+    tuple[Decimal, Decimal]
+        Reais the collateral brings, and reais of resource left.
+    """
+    dict_sums = {True: _DECIMAL_ZERO, False: _DECIMAL_ZERO}
+    for bool_liquid, arr_value in list_values:
+        dict_sums[bool_liquid] = _CLS_CONTEXT.add(
+            dict_sums[bool_liquid], Decimal(float(arr_value[int_scenario]))
+        )
+    decimal_used = min(dict_sums[False], decimal_limit)
+    return (
+        _CLS_CONTEXT.add(dict_sums[True], decimal_used),
+        _CLS_CONTEXT.subtract(decimal_limit, decimal_used),
+    )
+
+
+@type_checker
 def _require_same_factors(
     positions: Sequence[Position],
     *,
     asset_positions: Sequence[AssetPosition],
     set_interest: frozenset[str],
+    deposited: Sequence[Asset] = (),
 ) -> None:
     """Refuse a factor that futures and assets state differently, or net as one independent.
 
@@ -498,6 +712,8 @@ def _require_same_factors(
         The positions in assets.
     set_interest : frozenset[str]
         Interest factors the forward sales use.
+    deposited : Sequence[Asset]
+        Assets deposited as collateral.
 
     Raises
     ------
@@ -509,9 +725,10 @@ def _require_same_factors(
         for p in positions
         for int_qualifier, str_factor in p.future.risk_factors.items()
     }
+    list_assets = [p.asset for p in asset_positions] + list(deposited)
     set_statements = {
-        (p.asset.risk_factor, p.asset.independent, p.asset.independent_set)
-        for p in asset_positions
+        (cls_asset.risk_factor, cls_asset.independent, cls_asset.independent_set)
+        for cls_asset in list_assets
     }
     set_statements |= {
         (str_factor, *tuple_said) for str_factor, tuple_said in dict_futures.items()
@@ -527,7 +744,7 @@ def _require_same_factors(
     _require_one_side(
         {str_factor for str_factor, independent, _ in set_statements if independent},
         set_futures=frozenset(dict_futures),
-        set_assets=frozenset(p.asset.risk_factor for p in asset_positions),
+        set_assets=frozenset(cls_asset.risk_factor for cls_asset in list_assets),
     )
 
 
@@ -589,13 +806,13 @@ def _require_one_side(
 
 @type_checker
 def _read_liquidity(
-    cls_liquidity: LiquidityResource | None, *, list_sets: Sequence[str | None]
+    cls_liquidity: LiquidityLimit | None, *, list_sets: Sequence[str | None]
 ) -> tuple[frozenset[str], Decimal]:
     """Return the eligible symbols and the resource available.
 
     Parameters
     ----------
-    cls_liquidity : LiquidityResource | None
+    cls_liquidity : LiquidityLimit | None
         The liquidity resource.
     list_sets : Sequence[str | None]
         The independent set of every position, or ``None``.
@@ -608,7 +825,8 @@ def _read_liquidity(
     if cls_liquidity is None:
         return frozenset(), _DECIMAL_ZERO
     _require_no_set(list_sets)
-    return cls_liquidity.eligible, cls_liquidity.limit
+    set_eligible: frozenset[str] = getattr(cls_liquidity, "eligible", frozenset())
+    return set_eligible, cls_liquidity.limit
 
 
 @type_checker
@@ -724,7 +942,10 @@ def _is_near_maturity(cls_position: Position | OptionPosition) -> bool:
 
 @type_checker
 def _find_fixed_factors(
-    positions: Sequence[Position], *, asset_positions: Sequence[AssetPosition]
+    positions: Sequence[Position],
+    *,
+    asset_positions: Sequence[AssetPosition],
+    deposited: Sequence[Asset],
 ) -> frozenset[str]:
     """Return the factors some future or asset declares independent or in a set.
 
@@ -734,6 +955,8 @@ def _find_fixed_factors(
         The futures.
     asset_positions : Sequence[AssetPosition]
         The positions in assets.
+    deposited : Sequence[Asset]
+        Assets deposited as collateral.
 
     Returns
     -------
@@ -747,9 +970,9 @@ def _find_fixed_factors(
         if int_qualifier in p.future.independent_factors or p.future.independent_set is not None
     }
     set_assets = {
-        p.asset.risk_factor
-        for p in asset_positions
-        if p.asset.independent or p.asset.independent_set is not None
+        cls_asset.risk_factor
+        for cls_asset in [p.asset for p in asset_positions] + list(deposited)
+        if cls_asset.independent or cls_asset.independent_set is not None
     }
     return frozenset(set_futures | set_assets)
 
@@ -809,6 +1032,45 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 
 
 @type_checker
+def _close_with_deposits(
+    asset_positions: Sequence[AssetPosition], *, cls_shared: _Shared
+) -> tuple[
+    dict[str, NDArray[np.float64]],
+    list[tuple[bool, NDArray[np.float64]]],
+    NDArray[np.float64],
+    NDArray[np.float64],
+]:
+    """Close the assets of one portfolio together with the assets deposited.
+
+    Parameters
+    ----------
+    asset_positions : Sequence[AssetPosition]
+        The positions in assets of this portfolio.
+    cls_shared : _Shared
+        What every portfolio shares.
+
+    Returns
+    -------
+    tuple
+        Flows by symbol, the value of each deposit with whether it is liquid, what the
+        collateral brings in each scenario and the liquidity resource it leaves.
+    """
+    dict_assets, dict_prices = _close_assets(
+        asset_positions,
+        scenarios=cls_shared.scenarios,
+        deposits={s: (a, sold) for s, (a, _, sold) in cls_shared.deposits.items()},
+    )
+    list_values = _value_deposits(cls_shared.deposits, dict_prices=dict_prices)
+    arr_assets, arr_limit = cap_illiquid(
+        list_liquid=[arr_value for bool_liquid, arr_value in list_values if bool_liquid],
+        list_illiquid=[arr for bool_liquid, arr in list_values if not bool_liquid],
+        scenarios=len(next(iter(cls_shared.scenarios.levels.values()))),
+        limit=float(cls_shared.limit),
+    )
+    return dict_assets, list_values, arr_assets, arr_limit
+
+
+@type_checker
 def _find_worst_case(
     positions: Sequence[Position],
     *,
@@ -820,9 +1082,10 @@ def _find_worst_case(
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
-    The scenarios are ordered without the collateral: an amount equal in every row moves no
-    row ahead of another, and as a float it would round the losses. The limit of the liquidity
-    resource is a float only for that order, and is subtracted in ``Decimal``.
+    The scenarios are ordered without the cash: an amount equal in every row moves no row
+    ahead of another, and as a float it would round the losses. The collateral in assets and
+    the limit of the liquidity resource are floats only for that order: what is reported
+    adds and subtracts them in ``Decimal``.
 
     Parameters
     ----------
@@ -850,48 +1113,100 @@ def _find_worst_case(
     }
     list_extra = [*dict_options.values(), *(arr_flows for _, arr_flows in list_minimum)]
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_shared.scenarios)
-    dict_assets = _close_assets(asset_positions, scenarios=cls_shared.scenarios)
+    dict_assets, list_values, arr_assets, arr_limit = _close_with_deposits(
+        asset_positions, cls_shared=cls_shared
+    )
     dict_sets = {p.asset.symbol: p.asset.independent_set for p in asset_positions}
-    cls_losses = measure_losses(
-        pick_set_paths(
-            [p.future.independent_set for p in positions]
-            + [dict_sets[str_symbol] for str_symbol in dict_assets]
-            + [None] * len(list_extra),
-            list_flows=[*list_flows, *dict_assets.values(), *list_extra],
-        ),
-        eligible=_select_eligible(
-            {
-                **{
-                    cls_position.future.symbol: arr_flows
-                    for cls_position, arr_flows in zip(positions, list_flows, strict=True)
-                },
-                **dict_assets,
-                **dict_options,
+    list_picked = pick_set_paths(
+        [p.future.independent_set for p in positions]
+        + [dict_sets[str_symbol] for str_symbol in dict_assets]
+        + [None] * len(list_extra),
+        list_flows=[*list_flows, *dict_assets.values(), *list_extra],
+    )
+    list_eligible = _select_eligible(
+        {
+            **{
+                cls_position.future.symbol: arr_flows
+                for cls_position, arr_flows in zip(positions, list_flows, strict=True)
             },
-            list_minimum=list_minimum,
-            set_eligible=cls_shared.eligible,
-        ),
-        limit=float(cls_shared.limit),
+            **dict_assets,
+            **dict_options,
+        },
+        list_minimum=list_minimum,
+        set_eligible=cls_shared.eligible,
+    )
+    cls_losses = measure_losses(
+        list_picked, collateral=arr_assets, eligible=list_eligible, limit=arr_limit
     )
     int_worst = find_worst_scenario(cls_losses)
-    float_permanent = cls_losses.permanent[int_worst]
-    float_dip = cls_losses.worst_positions[int_worst] - float_permanent
-    decimal_resource = min(Decimal(float(cls_losses.needed[int_worst])), cls_shared.limit)
-    decimal_cover = _CLS_CONTEXT.add(cls_shared.collateral, decimal_resource)
+    decimal_assets, decimal_left = _count_deposits(
+        list_values, int_scenario=int_worst, decimal_limit=cls_shared.limit
+    )
+    return _report_case(
+        measure_losses(list_picked, eligible=list_eligible),
+        int_scenario=int_worst,
+        decimal_collateral=cls_shared.collateral,
+        decimal_assets=decimal_assets,
+        decimal_left=decimal_left,
+        tuple_left_out=tuple_left_out,
+        tuple_tied=find_tied(cls_losses, int_worst=int_worst),
+    )
+
+
+@type_checker
+def _report_case(
+    cls_plain: Losses,
+    *,
+    int_scenario: int,
+    decimal_collateral: Decimal,
+    decimal_assets: Decimal,
+    decimal_left: Decimal,
+    tuple_left_out: tuple[str, ...],
+    tuple_tied: tuple[int, ...],
+) -> _WorstCase:
+    """Return the amounts of the chosen scenario, added and subtracted in ``Decimal``.
+
+    Parameters
+    ----------
+    cls_plain : Losses
+        The losses of the positions alone, without any collateral.
+    int_scenario : int
+        The row.
+    decimal_collateral : Decimal
+        Cash deposited.
+    decimal_assets : Decimal
+        What the collateral in assets brings.
+    decimal_left : Decimal
+        Liquidity resource left for the positions.
+    tuple_left_out : tuple[str, ...]
+        Contracts the portfolio leaves out.
+    tuple_tied : tuple[int, ...]
+        Rows with the same loss and balance as the chosen one.
+
+    Returns
+    -------
+    _WorstCase
+        The losses, not truncated yet.
+    """
+    float_permanent = cls_plain.permanent[int_scenario]
+    float_dip = cls_plain.worst_positions[int_scenario] - float_permanent
+    decimal_resource = min(Decimal(float(cls_plain.needed[int_scenario])), decimal_left)
+    decimal_held = _CLS_CONTEXT.add(decimal_collateral, decimal_assets)
+    decimal_cover = _CLS_CONTEXT.add(decimal_held, decimal_resource)
     decimal_over = max(
-        _CLS_CONTEXT.add(cls_shared.collateral, Decimal(float(float_permanent))), _DECIMAL_ZERO
+        _CLS_CONTEXT.add(decimal_held, Decimal(float(float_permanent))), _DECIMAL_ZERO
     )
     decimal_balance = _CLS_CONTEXT.add(
-        decimal_cover, Decimal(float(cls_losses.worst_positions[int_worst]))
+        decimal_cover, Decimal(float(cls_plain.worst_positions[int_scenario]))
     )
     return _WorstCase(
-        permanent=_to_decimal(float_permanent, cover=cls_shared.collateral),
+        permanent=_to_decimal(float_permanent, cover=decimal_held),
         transitory=_to_decimal(float_dip, cover=_CLS_CONTEXT.add(decimal_over, decimal_resource)),
-        scenario=int_worst,
+        scenario=int_scenario,
         left_out=tuple_left_out,
         balance=_read_amount(decimal_balance),
         loss=_to_decimal(float_permanent + float_dip, cover=decimal_cover),
-        tied=find_tied(cls_losses, int_worst=int_worst),
+        tied=tuple_tied,
     )
 
 

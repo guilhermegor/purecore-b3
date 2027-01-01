@@ -132,7 +132,7 @@ MANUAL = [
 
 def test_whole_portfolio_of_the_manual() -> None:
     """Figures 7.73 and 7.82: +232,960, then -48,380, then -13,080 from D+4."""
-    arr_flows = _close_assets(MANUAL, scenarios=_scenarios(9.02))["PETR4"]
+    arr_flows = _close_assets(MANUAL, scenarios=_scenarios(9.02))[0]["PETR4"]
     assert np.cumsum(arr_flows[0]).round(2).tolist() == [232960, -48380, -48380] + [-13080] * 7
 
 

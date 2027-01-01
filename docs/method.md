@@ -1002,3 +1002,54 @@ A opção que vence sem a knock-in atingida paga o rebate:
 > para liquidação em um dia, no valor do rebate (no exemplo, R) definido no contrato."
 >
 > [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+
+## 11. Garantias em ativos
+
+Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py) e
+[`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py). Ações e cotas de ETF de renda
+fixa, em `collateral_assets`, só em `core0.calculate_balance`. `calculate_risk`, `estimate_risk`, `core1` e
+`core2` não recebem garantia. Nenhum número foi comparado com o simulador da B3.
+
+### 11.1 A venda da garantia e o dia em que o dinheiro entra
+
+> "Assim, tais operações também são submetidas aos parâmetros de prazo mínimo para execução e limite de
+> liquidez diária"
+>
+> [Manual, seção 7.4.2.5, p. 298](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=298)
+
+As vendas começam em D+2 ao preço do cenário do dia, e o valor todo entra em D+1,
+[Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299). O que não é vendido até D+T levanta `UncoveredPositionError`.
+
+### 11.2 Garantia ilíquida vale até o recurso de liquidez
+
+Equações 7.6 e 7.7: o valor ilíquido até o `VRL` usa o recurso, e o excesso é debitado em D+1. As posições
+ficam com `VRL − RLGarIliq` (equação 7.14).
+
+> "A representação deste limite no fluxo de caixa proveniente do encerramento de garantias ilíquidas é um
+> fluxo de caixa negativo"
+>
+> [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299)
+
+Quem chama diz se o ativo é líquido (`liquid`, sem valor padrão): a B3 divulga a lista,
+[Manual, seção 6.3.5, p. 200](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200).
+
+### 11.3 O mesmo ativo em garantia e em posição
+
+> "Neste caso prioriza-se o encerramento das garantias"
+>
+> [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299)
+
+O limite diário é um só, e a posição usa o que sobra em cada dia.
+
+### 11.4 O que a garantia encontra na carteira
+
+| Na carteira | O que o pacote faz |
+|-------------|--------------------|
+| opção listada, mesmo no ativo objeto depositado | a opção é revertida e a garantia é vendida; os fluxos se somam. Cada um tem o seu limite diário, porque o limite é por instrumento (seção 7.4.1, p. 253) |
+| margem mínima de opções | calculada depois, com a garantia nos cenários (seção 7.7.4, p. 349) |
+| recurso de liquidez | a garantia ilíquida usa o `VRL` primeiro, e posições e opções elegíveis ficam com o resto (equação 7.14) |
+| posição comprada no mesmo ativo | o limite diário é um só, com prioridade da garantia (p. 299) |
+| entrega do mesmo ativo | `UncoveredPositionError` |
+| fator independente do ativo depositado em uma opção | `UncoveredPositionError`, como para um ativo da carteira |
+| ativo depositado em um conjunto independente | `UncoveredPositionError` |
+| subcarteiras | a garantia entra inteira em cada uma (seção 7.7.3, p. 348) |

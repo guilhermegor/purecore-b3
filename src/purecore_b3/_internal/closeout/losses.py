@@ -54,9 +54,9 @@ class Losses(metaclass=TypeChecker):
 def measure_losses(
     list_flows: Sequence[NDArray[np.float64]],
     *,
-    collateral: float = 0.0,
+    collateral: float | NDArray[np.float64] = 0.0,
     eligible: Sequence[NDArray[np.float64]] = (),
-    limit: float = 0.0,
+    limit: float | NDArray[np.float64] = 0.0,
 ) -> Losses:
     """Return the losses of a portfolio in every scenario.
 
@@ -65,12 +65,12 @@ def measure_losses(
     list_flows : Sequence[NDArray[np.float64]]
         Cash flow of each position: a row per scenario, and a column per day. Gains and losses
         of the same scenario and day offset each other.
-    collateral : float
-        Cash deposited, in reais. It is a positive flow on the first day.
+    collateral : float | NDArray[np.float64]
+        What the collateral brings on the first day, in reais: one amount, or one per scenario.
     eligible : Sequence[NDArray[np.float64]]
         The flows, among ``list_flows``, of the positions eligible for the liquidity resource.
-    limit : float
-        Largest liquidity resource available, in reais.
+    limit : float | NDArray[np.float64]
+        Largest liquidity resource available, in reais: one amount, or one per scenario.
 
     Returns
     -------
@@ -95,6 +95,41 @@ def measure_losses(
         resource=arr_resource,
         balance=collateral + arr_worst + arr_resource,
     )
+
+
+@type_checker
+def cap_illiquid(
+    *,
+    list_liquid: Sequence[NDArray[np.float64]],
+    list_illiquid: Sequence[NDArray[np.float64]],
+    scenarios: int,
+    limit: float,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return what the collateral in assets brings, and the resource left for the positions.
+
+    Illiquid collateral counts only up to the liquidity resource, which it uses, equations 7.6,
+    7.7 and 7.14.
+
+    Parameters
+    ----------
+    list_liquid : Sequence[NDArray[np.float64]]
+        Value of each liquid asset in every scenario.
+    list_illiquid : Sequence[NDArray[np.float64]]
+        Value of each illiquid asset in every scenario.
+    scenarios : int
+        Number of scenarios.
+    limit : float
+        The liquidity resource of the customer.
+
+    Returns
+    -------
+    tuple[NDArray[np.float64], NDArray[np.float64]]
+        Reais the collateral brings, and reais of resource left, per scenario.
+    """
+    arr_liquid = np.sum([np.zeros(scenarios), *list_liquid], axis=0)
+    arr_illiquid = np.sum([np.zeros(scenarios), *list_illiquid], axis=0)
+    arr_used = np.minimum(arr_illiquid, limit)
+    return arr_liquid + arr_used, limit - arr_used
 
 
 @type_checker
