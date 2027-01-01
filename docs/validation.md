@@ -651,8 +651,9 @@ fórmulas:
 | `WDT` | 2 dias: a B3 usa cerca de metade da volatilidade do primeiro vértice da superfície, que é de 6 dias | o grupo aponta para a superfície do dólar, a mesma do `DOL`, que concorda |
 | `ISP` | opções fora do dinheiro cerca de 3% abaixo em volatilidade | parte é a fórmula americana contra a europeia; o resto não foi explicado |
 
-No `D12`, só a superfície do próprio grupo (`VL2DI`) reproduz a B3, o que confere o mapeamento. Os prazos em
-dias corridos do DI se cancelam na fórmula do prêmio, então não causam diferença. A leitura mais provável é
+No `D12`, só a superfície do próprio grupo (`VL2DI`) reproduz a B3, o que confere o mapeamento. Dos dias corridos do DI,
+só o prazo entre os dois vencimentos se cancela na fórmula do prêmio; os da opção são o prazo até o
+vencimento e não foram descartados como causa. A leitura mais provável é
 que o prêmio de referência da B3 não sai da superfície do CORE nesses vencimentos curtos. Nenhum documento
 diz isso.
 

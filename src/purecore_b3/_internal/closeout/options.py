@@ -578,7 +578,7 @@ def _american_call(
         )
     arr_premium = np.where(carry > 0, arr_early, arr_european)
     arr_slack = _FLOAT_TOLERANCE * np.maximum(arr_spot, arr_strike)
-    arr_floor = np.maximum(arr_european, np.where(carry > 0, arr_spot - arr_strike, 0.0))
+    arr_floor = np.maximum(arr_european, arr_spot - arr_strike)
     arr_is_bounded = (
         (arr_premium >= arr_floor - arr_slack)
         & (arr_premium >= -_FLOAT_NOISE * arr_strike)

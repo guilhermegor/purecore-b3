@@ -6,3 +6,5 @@
 - [x] Method, decisions and validation written
 - [x] Every scenario of a day in one call
 - [x] Differences from B3's premiums investigated
+
+Completed — kept as a record.

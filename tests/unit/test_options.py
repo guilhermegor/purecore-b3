@@ -604,3 +604,16 @@ def test_di_maturity_day_refuses_different_scenario_counts() -> None:
     """The same for formula ``63``."""
     with pytest.raises(ValueError, match="shape"):
         _maturity_di(volatility=np.full(3, 0.1), long_future=np.full(2, 90000.0))
+
+
+def test_american_value_below_immediate_exercise_raises() -> None:
+    """With a negative rate and no carry the European value is under ``S - K``."""
+    with pytest.raises(UncoveredPositionError, match="no reliable value"):
+        _premium(
+            64,
+            spot=_array(120.0),
+            rate=_array(-0.1),
+            carry=_array(0.0),
+            volatility=_array(0.01),
+            business_days=252,
+        )
