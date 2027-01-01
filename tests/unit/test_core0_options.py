@@ -754,3 +754,20 @@ def test_disagreement_about_one_underlying_raises() -> None:
             OptionPosition(_expiring(underlying_traded_spot=True), -3),
             OptionPosition(cls_other, -1),
         )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "strike",
+        "multiplier",
+        "trading_unit",
+        "daily_liquidity_limit",
+        "daily_liquidity_limit_after_transition",
+    ],
+)
+def test_signalling_nan_names_the_field(field: str) -> None:
+    """``float`` of it would raise without saying which one."""
+    kwargs = {"liquidity_transition_day": 3, field: Decimal("sNaN")}
+    with pytest.raises(ValueError, match=f"{field} must be"):
+        _option(**kwargs)

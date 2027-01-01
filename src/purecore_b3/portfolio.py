@@ -212,6 +212,23 @@ class Future(metaclass=TypeChecker):
 
 
 @type_checker
+def _as_float(amount: Decimal) -> float:
+    """Return an amount as a float, and a signalling NaN as NaN.
+
+    Parameters
+    ----------
+    amount : Decimal
+        A field of a contract.
+
+    Returns
+    -------
+    float
+        The same number. ``float`` alone raises on a signalling NaN, without naming the field.
+    """
+    return float("nan") if amount.is_snan() else float(amount)
+
+
+@type_checker
 def _check_ranges(cls_future: Future | Option) -> None:
     """Refuse a field of a future outside its range.
 
@@ -221,10 +238,11 @@ def _check_ranges(cls_future: Future | Option) -> None:
         The contract, with its fields already stored.
     """
     dict_valid = {
-        "multiplier must be positive and finite": 0 < float(cls_future.multiplier) < inf,
-        "trading_unit must be positive and finite": 0 < float(cls_future.trading_unit) < inf,
+        "multiplier must be positive and finite": 0 < _as_float(cls_future.multiplier) < inf,
+        "trading_unit must be positive and finite": 0 < _as_float(cls_future.trading_unit) < inf,
         "daily_liquidity_limit must be zero or more, and finite": (
-            float(cls_future.daily_liquidity_limit) < inf and cls_future.daily_liquidity_limit >= 0
+            _as_float(cls_future.daily_liquidity_limit) < inf
+            and cls_future.daily_liquidity_limit >= 0
         ),
         "minimum_closeout_day must be positive": cls_future.minimum_closeout_day > 0,
         "days_to_maturity must be positive": cls_future.days_to_maturity > 0,
@@ -247,7 +265,7 @@ def _check_ranges(cls_future: Future | Option) -> None:
             or cls_future.liquidity_transition_day is not None
         ),
         "daily_liquidity_limit_after_transition must be zero or more, and finite": (
-            0 <= float(cls_future.daily_liquidity_limit_after_transition or 0) < inf
+            0 <= _as_float(cls_future.daily_liquidity_limit_after_transition or Decimal(0)) < inf
             and (cls_future.daily_liquidity_limit_after_transition or 0) >= 0
         ),
         "independent_factors must be qualifiers of risk_factors": (
@@ -418,7 +436,7 @@ def _check_option_ranges(cls_option: Option) -> None:
         The option, with its fields already stored.
     """
     require(
-        0 <= float(cls_option.strike) < inf,
+        0 <= _as_float(cls_option.strike) < inf,
         message=f"{cls_option.symbol}: strike must be zero or more, and finite",
     )
     tuple_days = cls_option.rate_business_days
