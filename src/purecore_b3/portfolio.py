@@ -425,6 +425,26 @@ def _check_option_ranges(cls_option: Option) -> None:
         ),
         message=f"{cls_option.symbol}: rate_business_days counts down to zero, today first",
     )
+    _check_maturity_day(cls_option)
+
+
+@type_checker
+def _check_maturity_day(cls_option: Option) -> None:
+    """Refuse terms that disagree with the days to maturity.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, with its fields already stored.
+    """
+    tuple_days = cls_option.rate_business_days
+    int_maturity = cls_option.days_to_maturity
+    require(
+        all(days > 0 for days in tuple_days[:int_maturity])
+        and not any(tuple_days[int_maturity : int_maturity + 1]),
+        message=f"{cls_option.symbol}: rate_business_days is positive before the maturity and "
+        "zero on it",
+    )
 
 
 @dataclass(frozen=True)

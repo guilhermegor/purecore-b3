@@ -1456,7 +1456,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | cenários empatados como o pior | "apenas o pior cenário" | cada um recebe o próprio pagamento, e vale o pior. Descartado: a primeira linha, que faz a margem depender da ordem dos cenários |
 | conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora |
 | momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
-| opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis. O acréscimo da margem mínima não entra, o que nunca aumenta o recurso |
+| opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta `UncoveredPositionError`: nenhuma página diz como o `M*` se divide entre as opções |
 | opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
 
 **Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o
@@ -1504,8 +1504,9 @@ contrato", Fórmulas 1.22, seção 3.2 a, p. 39. No dia `t` do encerramento, `t`
 em D+5 é o do calendário da B3, ver [Validação](validation.md). Só foi medido em opções de compra de dólar, em
 um encerramento de um dia.
 
-**O que falta:** uma função que dê os prazos a partir da data da sessão e do vencimento
-([#40](https://github.com/guilhermegor/purecore-b3/issues/40)).
+**Como obter os prazos:** [`count_closeout_terms`](api/calendar.md) de `purecore_b3.calendar`, com a data da
+sessão, o vencimento e o último dia do encerramento. O campo `rate_business_days` do resultado vai para o
+campo de mesmo nome da `Option`, com hoje e os dias de D+1 a D+T.
 
 ## Volatilidade
 

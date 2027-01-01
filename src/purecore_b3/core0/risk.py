@@ -816,7 +816,7 @@ def _find_worst_case(
     asset_positions: Sequence[AssetPosition],
     tuple_left_out: tuple[str, ...],
     cls_shared: _Shared,
-    list_minimum: Sequence[NDArray[np.float64]] = (),
+    list_minimum: Sequence[tuple[frozenset[str], NDArray[np.float64]]] = (),
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
@@ -836,8 +836,8 @@ def _find_worst_case(
         Contracts this portfolio leaves out.
     cls_shared : _Shared
         What every portfolio shares.
-    list_minimum : Sequence[NDArray[np.float64]]
-        Payments of the minimum margin.
+    list_minimum : Sequence[tuple[frozenset[str], NDArray[np.float64]]]
+        Payments of the minimum margin, with the written options of each set.
 
     Returns
     -------
@@ -848,7 +848,7 @@ def _find_worst_case(
         p.option.symbol: option_cash_flows(p, cls_scenarios=cls_shared.scenarios)
         for p in option_positions
     }
-    list_extra = [*dict_options.values(), *list_minimum]
+    list_extra = [*dict_options.values(), *(arr_flows for _, arr_flows in list_minimum)]
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_shared.scenarios)
     dict_assets = _close_assets(asset_positions, scenarios=cls_shared.scenarios)
     dict_sets = {p.asset.symbol: p.asset.independent_set for p in asset_positions}
@@ -859,16 +859,18 @@ def _find_worst_case(
             + [None] * len(list_extra),
             list_flows=[*list_flows, *dict_assets.values(), *list_extra],
         ),
-        eligible=[
-            list_flows[int_place]
-            for int_place, cls_position in enumerate(positions)
-            if cls_position.future.symbol in cls_shared.eligible
-        ]
-        + [
-            arr_flows
-            for symbol, arr_flows in (*dict_assets.items(), *dict_options.items())
-            if symbol in cls_shared.eligible
-        ],
+        eligible=_select_eligible(
+            {
+                **{
+                    cls_position.future.symbol: arr_flows
+                    for cls_position, arr_flows in zip(positions, list_flows, strict=True)
+                },
+                **dict_assets,
+                **dict_options,
+            },
+            list_minimum=list_minimum,
+            set_eligible=cls_shared.eligible,
+        ),
         limit=float(cls_shared.limit),
     )
     int_worst = find_worst_scenario(cls_losses)
@@ -891,6 +893,73 @@ def _find_worst_case(
         loss=_to_decimal(float_permanent + float_dip, cover=decimal_cover),
         tied=find_tied(cls_losses, int_worst=int_worst),
     )
+
+
+@type_checker
+def _select_eligible(
+    dict_flows: dict[str, NDArray[np.float64]],
+    *,
+    list_minimum: Sequence[tuple[frozenset[str], NDArray[np.float64]]],
+    set_eligible: frozenset[str],
+) -> list[NDArray[np.float64]]:
+    """Return the flows of the positions eligible for the liquidity resource.
+
+    Parameters
+    ----------
+    dict_flows : dict[str, NDArray[np.float64]]
+        Flows of every future, asset and option, by symbol.
+    list_minimum : Sequence[tuple[frozenset[str], NDArray[np.float64]]]
+        Payments of the minimum margin, with the written options of each set.
+    set_eligible : frozenset[str]
+        Eligible symbols.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        The eligible flows.
+    """
+    return [arr_flows for symbol, arr_flows in dict_flows.items() if symbol in set_eligible] + [
+        arr_flows
+        for set_written, arr_flows in list_minimum
+        if _is_eligible_set(set_written, arr_flows=arr_flows, set_eligible=set_eligible)
+    ]
+
+
+@type_checker
+def _is_eligible_set(
+    set_written: frozenset[str], *, arr_flows: NDArray[np.float64], set_eligible: frozenset[str]
+) -> bool:
+    """Return whether what the minimum margin changes in a set is eligible.
+
+    ``M*`` takes the place of the value of the written options of the set, so the change is
+    eligible when they all are.
+
+    Parameters
+    ----------
+    set_written : frozenset[str]
+        Written options of the set.
+    arr_flows : NDArray[np.float64]
+        What the rule changes.
+    set_eligible : frozenset[str]
+        Eligible symbols.
+
+    Returns
+    -------
+    bool
+        Whether every written option is eligible.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If only some are, and the rule changes the set.
+    """
+    bool_whole = set_written <= set_eligible
+    if not bool_whole and set_written & set_eligible and arr_flows.any():
+        raise UncoveredPositionError(
+            "minimum margin of a set with eligible and ineligible written options is not "
+            f"covered: {', '.join(sorted(set_written))}"
+        )
+    return bool_whole
 
 
 @type_checker

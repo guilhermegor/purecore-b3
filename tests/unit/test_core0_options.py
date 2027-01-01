@@ -100,6 +100,47 @@ def _risk(*positions: OptionPosition, **kwargs: object) -> Decimal:
     return calculate_risk([], option_positions=positions, **dict_kwargs).risk
 
 
+def _future(**kwargs: object) -> Future:
+    dict_future = {
+        "symbol": "FUT",
+        "formula_id": 10,
+        "risk_factors": {7: "idx"},
+        "multiplier": Decimal(10),
+        "trading_unit": Decimal(1),
+        "daily_liquidity_limit": Decimal(1000),
+        "minimum_closeout_day": 2,
+        "days_to_maturity": 25,
+        "near_maturity_days": 1,
+        "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
+    }
+    return Future(**{**dict_future, **kwargs})
+
+
+def _stock(**kwargs: object) -> Asset:
+    dict_asset = {
+        "symbol": "STOCK",
+        "risk_factor": "spot",
+        "settlement_days": 2,
+        "daily_liquidity_limit": Decimal(1000000),
+        "independent": False,
+        "independent_set": None,
+    }
+    return Asset(**{**dict_asset, **kwargs})
+
+
+def _purchase(**kwargs: object) -> SpotTrade:
+    return SpotTrade(
+        asset=_stock(**kwargs),
+        quantity=30,
+        settled=False,
+        settlement_day=2,
+        price=Decimal(100),
+    )
+
+
 def test_written_option_pays_the_premium_of_the_closeout_day() -> None:
     """Three contracts bought back on D+2, in the scenario where the price rose."""
     decimal_risk = _risk(OptionPosition(_option(), -3))
@@ -167,7 +208,12 @@ def test_collateral_reduces_the_margin_call() -> None:
 
 def test_option_near_maturity_is_also_left_out() -> None:
     """A bought call near maturity no longer protects the written one."""
-    cls_near = _option(symbol="NEAR", days_to_maturity=3, near_maturity_days=3)
+    cls_near = _option(
+        symbol="NEAR",
+        days_to_maturity=3,
+        near_maturity_days=3,
+        rate_business_days=(3, 2, 1, 0, 0),
+    )
     decimal_risk = _risk(OptionPosition(_option(), -3), OptionPosition(cls_near, 3))
     assert float(decimal_risk) == pytest.approx(3 * _premium(spot=130, day=2), abs=0.01)
 
@@ -222,7 +268,14 @@ def test_two_data_for_one_underlying_raise() -> None:
         ({"formula_id": 67}, "formula 67"),
         ({"independent_factors": frozenset({0})}, "independent"),
         ({"independent_set": "set"}, "independent"),
-        ({"days_to_maturity": 2, "daily_liquidity_limit": Decimal(1)}, "matures"),
+        (
+            {
+                "days_to_maturity": 2,
+                "daily_liquidity_limit": Decimal(1),
+                "rate_business_days": (2, 1, 0, 0, 0),
+            },
+            "matures",
+        ),
         ({"optimized_closeout": True, "daily_liquidity_limit": Decimal(1)}, "optimised"),
     ],
 )
@@ -284,25 +337,6 @@ def test_a_symbol_held_twice_raises() -> None:
         _risk(OptionPosition(_option(), -3), OptionPosition(replace(_option()), 1))
 
 
-def _future(**kwargs: object) -> Future:
-    dict_future = {
-        "symbol": "FUT",
-        "formula_id": 10,
-        "risk_factors": {7: "idx"},
-        "multiplier": Decimal(10),
-        "trading_unit": Decimal(1),
-        "daily_liquidity_limit": Decimal(1000),
-        "minimum_closeout_day": 2,
-        "days_to_maturity": 25,
-        "near_maturity_days": 1,
-        "optimized_closeout": False,
-        "liquidity_transition_day": None,
-        "independent_factors": frozenset(),
-        "independent_set": None,
-    }
-    return Future(**{**dict_future, **kwargs})
-
-
 def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> None:
     """Section 7.4.2.1 (b), p. 258: three calls struck at 100, exercised at 110 on D+1."""
     cls_option = _option(
@@ -313,9 +347,8 @@ def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> N
 
 def test_expiring_option_with_days_of_term_left_at_maturity_raises() -> None:
     """The premium of that day would not be the intrinsic value."""
-    cls_option = _option(days_to_maturity=1, rate_business_days=(3, 2, 1, 0, 0))
     with pytest.raises(ValueError, match="rate_business_days"):
-        _risk(OptionPosition(cls_option, -3))
+        _risk(OptionPosition(_option(days_to_maturity=1, rate_business_days=(3, 2, 1, 0, 0)), -3))
 
 
 def test_mixed_trading_units_on_one_underlying_raise() -> None:
@@ -385,28 +418,6 @@ def test_eligible_option_takes_part_in_the_liquidity_resource() -> None:
         minimum_margins=[_margin_data()],
     )
     assert cls_balance.balance == 0
-
-
-def _stock(**kwargs: object) -> Asset:
-    dict_asset = {
-        "symbol": "STOCK",
-        "risk_factor": "spot",
-        "settlement_days": 2,
-        "daily_liquidity_limit": Decimal(1000000),
-        "independent": False,
-        "independent_set": None,
-    }
-    return Asset(**{**dict_asset, **kwargs})
-
-
-def _purchase(**kwargs: object) -> SpotTrade:
-    return SpotTrade(
-        asset=_stock(**kwargs),
-        quantity=30,
-        settled=False,
-        settlement_day=2,
-        price=Decimal(100),
-    )
 
 
 def test_option_with_a_stock_on_the_same_underlying_is_calculated() -> None:
@@ -536,3 +547,61 @@ def test_core1_refuses_an_option(kwargs: dict[str, object]) -> None:
     """Only futures are covered in CORE1: an option is never counted as zero."""
     with pytest.raises(UncoveredPositionError, match="OptionPosition"):
         core1.calculate_risk(scenarios=_scenarios(), master_count=2, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("maturity", "days"),
+    [
+        (3, (30, 29, 28, 27, 26)),
+        (4, (30, 29, 28, 27, 26)),
+        (3, (3, 2, 0, 0, 0)),
+    ],
+)
+def test_terms_that_disagree_with_the_maturity_raise(
+    *, maturity: int, days: tuple[int, ...]
+) -> None:
+    """Zero days left on the maturity day, and some on every day before it."""
+    with pytest.raises(ValueError, match="rate_business_days"):
+        _option(days_to_maturity=maturity, rate_business_days=days)
+
+
+def _balance_of_two_sets(*positions: OptionPosition, eligible: set[str]) -> Decimal:
+    """Hold a future and options on ``spot``, out of the money, and on ``spot_b``, in it."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 30)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            spot_b=_paths([100] + [200] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 200, 200]),
+        ),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(1_000_000), eligible=frozenset(eligible)),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    ).balance
+
+
+def test_reduction_of_an_eligible_set_reaches_the_liquidity_resource() -> None:
+    """The eligible call pays ``Pay_min`` only, so the resource covers only that much."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    decimal_balance = _balance_of_two_sets(
+        OptionPosition(_option(), -3), OptionPosition(cls_other, -1), eligible={"FUT", "B"}
+    )
+    float_ineligible = 3 * (100 * 0.2 * 10 + _premium(spot=100, day=0))
+    assert float(decimal_balance) == pytest.approx(-float_ineligible, abs=0.01)
+
+
+def test_set_that_is_only_partly_eligible_raises_when_the_rule_changes_it() -> None:
+    """No page says how the replaced value of a set is split among its options."""
+    cls_other = _option(symbol="C", strike=Decimal(131))
+    with pytest.raises(UncoveredPositionError, match="eligible"):
+        _balance_of_two_sets(
+            OptionPosition(_option(), -3),
+            OptionPosition(cls_other, -3),
+            eligible={"FUT", "CALL130"},
+        )

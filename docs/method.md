@@ -907,7 +907,9 @@ O texto dos passos 4 e 6:
 >
 > [Manual, seção 7.7.4, p. 349](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=349)
 
-O `M*` do passo 6 toma o lugar do valor das lançadas de cada conjunto, para mais ou para menos
+O `M*` do passo 6 toma o lugar do valor das lançadas de cada conjunto, para mais ou para menos. A exceção é o
+conjunto que encerra em vários dias: a redução é deixada de fora, e um acréscimo levanta
+`UncoveredPositionError`
 ([Fórmulas 1.22, seção 6.1, p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
 
 A pior subcarteira é escolhida sem a margem mínima. Depois a diferença que a regra faz entra no pior

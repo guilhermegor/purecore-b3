@@ -286,14 +286,8 @@ def _matured(cls_position: OptionPosition, *, int_horizon: int) -> NDArray[np.fl
     NDArray[np.float64]
         Contracts, for D+1 to D+T.
     """
-    cls_option = cls_position.option
-    int_maturity = cls_option.days_to_maturity
-    require(
-        cls_option.rate_business_days[int_maturity] == 0,
-        message=f"{cls_option.symbol}: rate_business_days must be zero on the maturity day",
-    )
     arr_closed = np.zeros(int_horizon)
-    arr_closed[int_maturity - 1] = cls_position.quantity
+    arr_closed[cls_position.option.days_to_maturity - 1] = cls_position.quantity
     return arr_closed
 
 
@@ -331,7 +325,7 @@ def find_minimum_flows(
     cls_scenarios: Scenarios,
     minimum_margins: Sequence[MinimumMargin],
     int_rows: Sequence[int],
-) -> list[NDArray[np.float64]]:
+) -> list[tuple[frozenset[str], NDArray[np.float64]]]:
     """Return the payments the minimum margin adds to the worst scenario.
 
     Written options are grouped by underlying and maturity, B3's sets.
@@ -349,8 +343,9 @@ def find_minimum_flows(
 
     Returns
     -------
-    list[NDArray[np.float64]]
-        Reais: zero in every other scenario.
+    list[tuple[frozenset[str], NDArray[np.float64]]]
+        For each set, the symbols of its written options, and reais: zero in every other
+        scenario.
     """
     dict_data = {cls_data.underlying: cls_data for cls_data in minimum_margins}
     require(len(dict_data) == len(minimum_margins), message="one MinimumMargin per underlying")
@@ -360,11 +355,14 @@ def find_minimum_flows(
         tuple_key = (str_underlying, cls_position.option.days_to_maturity)
         dict_groups.setdefault(tuple_key, []).append(cls_position)
     return [
-        _group_flows(
-            list_positions,
-            cls_scenarios=cls_scenarios,
-            cls_data=_find_data(dict_data, str_underlying=str_underlying),
-            int_rows=int_rows,
+        (
+            frozenset(p.option.symbol for p in list_positions if p.quantity < 0),
+            _group_flows(
+                list_positions,
+                cls_scenarios=cls_scenarios,
+                cls_data=_find_data(dict_data, str_underlying=str_underlying),
+                int_rows=int_rows,
+            ),
         )
         for (str_underlying, _), list_positions in dict_groups.items()
         if any(p.quantity < 0 for p in list_positions)
