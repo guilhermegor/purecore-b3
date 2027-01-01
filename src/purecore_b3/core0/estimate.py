@@ -44,7 +44,7 @@ from purecore_b3._internal.validation import require, store_fields, validate_fie
 from purecore_b3.core0.assets import AssetPosition
 from purecore_b3.core0.risk import _CLS_CONTEXT, _DECIMAL_ZERO, _to_decimal, _truncate_to_cents
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.operations import Rolling, Structured
+from purecore_b3.operations import Rolling, Structured, _copy_series
 from purecore_b3.portfolio import Future, Position, Scenarios
 
 
@@ -93,9 +93,9 @@ class OptimisedCloseout(metaclass=TypeChecker):
             dict_values={
                 "unit_exposures": MappingProxyType(dict(self.unit_exposures)),
                 "immunisation": tuple(self.immunisation),
-                "hedges": tuple(self.hedges),
-                "structured": tuple(self.structured),
-                "rolling": tuple(self.rolling),
+                "hedges": _copy_series(self.hedges, type_=Future, name="hedges"),
+                "structured": _copy_series(self.structured, type_=Structured, name="structured"),
+                "rolling": _copy_series(self.rolling, type_=Rolling, name="rolling"),
             },
         )
 
@@ -248,12 +248,6 @@ def _check_scope(
             cls_future.independent_factors or cls_future.independent_set
             for cls_future in list_futures
         ),
-        "the limit after the liquidity transition is unknown": any(
-            cls_future.liquidity_transition_day is not None
-            and cls_future.daily_liquidity_limit_after_transition is None
-            for cls_future in list_futures
-            if cls_future.symbol in cls_closeout.unit_exposures
-        ),
     }
     list_found = [str_problem for str_problem, bool_found in dict_problems.items() if bool_found]
     if list_found:
@@ -357,15 +351,74 @@ def _check_left_out(tuple_out: tuple[str, ...], *, cls_closeout: OptimisedCloseo
     UncoveredPositionError
         If the immunisation, a structured or a rolling operation names one of them.
     """
+    set_used = _find_traded(cls_closeout)
+    list_found = [str_symbol for str_symbol in tuple_out if str_symbol in set_used]
+    if list_found:
+        raise UncoveredPositionError(
+            f"{', '.join(list_found)} is near maturity and an operation of the strategy uses it"
+        )
+
+
+@type_checker
+def _find_traded(cls_closeout: OptimisedCloseout) -> set[str | None]:
+    """Return the instruments that an operation of the strategy names.
+
+    Parameters
+    ----------
+    cls_closeout : OptimisedCloseout
+        The parameters.
+
+    Returns
+    -------
+    set[str | None]
+        The symbols, and ``None`` when a day has no immunisation instrument.
+    """
     set_used = set(cls_closeout.immunisation)
     set_used.update(cls_item.long_leg for cls_item in cls_closeout.structured)
     set_used.update(name for item in cls_closeout.structured for name in item.short_legs)
     set_used.update(cls_item.short_leg for cls_item in cls_closeout.rolling)
     set_used.update(cls_item.long_leg for cls_item in cls_closeout.rolling)
-    list_found = [str_symbol for str_symbol in tuple_out if str_symbol in set_used]
+    return set_used
+
+
+@type_checker
+def _check_limits_read(
+    dict_planned: dict[str, NDArray[np.float64]],
+    *,
+    dict_futures: dict[str, Future],
+    cls_closeout: OptimisedCloseout,
+) -> None:
+    """Refuse a plan that depends on an unknown limit after a liquidity transition.
+
+    The plan counts that limit as zero. It changes nothing only when no operation names the
+    contract and nothing of it is open from the transition on.
+
+    Parameters
+    ----------
+    dict_planned : dict[str, NDArray[np.float64]]
+        Contracts open for D+1 to D+T, by symbol.
+    dict_futures : dict[str, Future]
+        Positions and hedges.
+    cls_closeout : OptimisedCloseout
+        The parameters.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a contract can still need the limit.
+    """
+    set_traded = _find_traded(cls_closeout)
+    list_found = [
+        str_symbol
+        for str_symbol, arr_open in dict_planned.items()
+        if dict_futures[str_symbol].daily_liquidity_limit_after_transition is None
+        and (int_day := dict_futures[str_symbol].liquidity_transition_day) is not None
+        and int_day <= len(arr_open)
+        and (str_symbol in set_traded or bool(arr_open[int_day - 1 :].any()))
+    ]
     if list_found:
         raise UncoveredPositionError(
-            f"{', '.join(list_found)} is near maturity and an operation of the strategy uses it"
+            f"{', '.join(list_found)}: the limit after the liquidity transition is unknown"
         )
 
 
@@ -457,6 +510,7 @@ def _measure(
     dict_open.update(dict_planned)
     dict_futures = {p.future.symbol: p.future for p in positions}
     dict_futures.update({cls_future.symbol: cls_future for cls_future in cls_closeout.hedges})
+    _check_limits_read(dict_planned, dict_futures=dict_futures, cls_closeout=cls_closeout)
     cls_losses = measure_losses(
         [
             settle_next_day(
