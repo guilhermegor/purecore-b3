@@ -718,12 +718,14 @@ class LiquidityResource(LiquidityLimit):
 class CollateralBalance(metaclass=TypeChecker):
     """Collateral balance of a customer, in reais.
 
-    Amounts are truncated to cents.
+    Amounts are truncated to cents, so ``permanent_loss`` and ``transitory_loss`` can add up to
+    one cent less than ``margin_call`` or, at the edge of a cent, one more.
 
     Attributes
     ----------
     balance : Decimal
-        Excess of collateral when positive, and deficit when negative, B3's ``S``.
+        Excess of collateral when positive, and deficit when negative, B3's ``S``. An excess
+        includes the liquidity resource used during the closeout.
     margin_call : Decimal
         The deficit as a positive amount, zero when there is none. B3's residual risk.
     permanent_loss : Decimal
