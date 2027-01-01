@@ -106,6 +106,22 @@ def _tree_premium(*, spot: float, rate: float, carry: float, is_call: bool) -> f
     return float(reduce(fn_step, range(2000), tuple_leaves)[1][0])
 
 
+def _leg(float_strike: float, *, int_quantity: int, **kwargs: object) -> options.OptionLeg:
+    dict_leg = {
+        "strike": float_strike,
+        "is_call": True,
+        "quantity": int_quantity,
+        "multiplier": 1.0,
+        "scenario_premium": 1.0,
+        "market_premium": 0.5,
+    }
+    return options.OptionLeg(**{**dict_leg, **kwargs})
+
+
+def _minimum(*legs: options.OptionLeg, **kwargs: float) -> dict[bool, float]:
+    return options.minimum_margin_values(legs, cls_underlying=replace(_CLS_UNDERLYING, **kwargs))
+
+
 @pytest.mark.parametrize(
     ("strike", "call", "put"),
     [(4600.0, 1113.337, 0.043), (5500.0, 302.758, 59.774), (6500.0, 21.645, 745.671)],
@@ -294,22 +310,6 @@ def test_bad_di_terms_raise(kwargs: dict[str, object]) -> None:
 _CLS_UNDERLYING = options.Underlying(
     price=100.0, neutral_price=100.0, envelope_down=-0.1, envelope_up=0.1, minimum_delta=0.1
 )
-
-
-def _leg(float_strike: float, *, int_quantity: int, **kwargs: object) -> options.OptionLeg:
-    dict_leg = {
-        "strike": float_strike,
-        "is_call": True,
-        "quantity": int_quantity,
-        "multiplier": 1.0,
-        "scenario_premium": 1.0,
-        "market_premium": 0.5,
-    }
-    return options.OptionLeg(**{**dict_leg, **kwargs})
-
-
-def _minimum(*legs: options.OptionLeg, **kwargs: float) -> dict[bool, float]:
-    return options.minimum_margin_values(legs, cls_underlying=replace(_CLS_UNDERLYING, **kwargs))
 
 
 def test_short_far_call_pays_the_minimum_premium() -> None:
@@ -505,3 +505,115 @@ def test_bad_leg_raises(kwargs: dict[str, object]) -> None:
     """A wrong position must not turn the rule off."""
     with pytest.raises(ValueError, match="must|cannot|needs"):
         _minimum(replace(_leg(130.0, int_quantity=-10), **kwargs))
+
+
+def test_long_and_short_of_different_multipliers_raise() -> None:
+    """Contract counts of different sizes cannot cover each other."""
+    with pytest.raises(UncoveredPositionError, match="multipliers"):
+        _minimum(
+            _leg(130.0, int_quantity=-10, multiplier=50.0),
+            _leg(120.0, int_quantity=5, multiplier=10.0),
+        )
+
+
+def test_negative_american_approximation_raises() -> None:
+    """It is within the 0.1% slack of the European value, and still is not a premium."""
+    with pytest.raises(UncoveredPositionError, match="no reliable value"):
+        _premium(
+            64,
+            spot=_array(60.5),
+            strike=100.0,
+            rate=_array(0.02),
+            carry=_array(0.3),
+            volatility=_array(0.05),
+            business_days=63,
+        )
+
+
+def test_two_dimensional_terms_raise() -> None:
+    """``(n, 1)`` against ``(n,)`` would broadcast to ``n × n``."""
+    with pytest.raises(ValueError, match="spot"):
+        _premium(61, spot=np.full((2, 1), 100.0))
+
+
+@pytest.mark.parametrize("formula_id", [61, 64])
+def test_zero_dimensional_terms_give_one_premium(formula_id: int) -> None:
+    """One scenario can come as a scalar array."""
+    arr_got = options.option_premiums(formula_id, cls_terms=_terms(spot=np.array(100.0)))
+    assert arr_got.tolist() == [_premium(formula_id)]
+
+
+def test_zero_dimensional_di_futures_give_one_premium() -> None:
+    """One scenario can come as a scalar array."""
+    arr_got = options.di_option_premiums(
+        long_future=np.array(90000.0),
+        short_future=np.array(95000.0),
+        strike_rate=0.1,
+        volatility=np.array(0.1),
+        notional=100000.0,
+        calendar_days=(30, 400),
+        business_days=(21, 273),
+        is_call=True,
+    )
+    assert arr_got.shape == (1,)
+
+
+def test_long_options_of_different_multipliers_have_no_minimum() -> None:
+    """With nothing short there is nothing to cover."""
+    legs = (
+        _leg(130.0, int_quantity=5, multiplier=50.0),
+        _leg(120.0, int_quantity=5, multiplier=10.0),
+        _leg(80.0, int_quantity=-10, is_call=False),
+    )
+    assert _minimum(*legs) == {False: pytest.approx(-15.0)}
+
+
+def _maturity_di(**kwargs: object) -> NDArray[np.float64]:
+    dict_terms = {
+        "long_future": _array(90000.0),
+        "short_future": _array(95000.0),
+        "strike_rate": 0.1,
+        "volatility": _array(0.1),
+        "notional": 100000.0,
+        "calendar_days": (0, 370),
+        "business_days": (0, 252),
+        "is_call": True,
+    }
+    return options.di_option_premiums(**{**dict_terms, **kwargs})
+
+
+def test_maturity_day_gives_one_premium_per_scenario() -> None:
+    """The volatility has three scenarios, and the spot is shared by them."""
+    cls_terms = _terms(business_days=0, volatility=np.full(3, 0.3), spot=_array(120.0))
+    assert options.option_premiums(61, cls_terms=cls_terms).tolist() == [20.0] * 3
+
+
+def test_di_maturity_day_gives_one_premium_per_scenario() -> None:
+    """The same for formula ``63``."""
+    assert _maturity_di(volatility=np.full(3, 0.1)).shape == (3,)
+
+
+def test_maturity_day_refuses_different_scenario_counts() -> None:
+    """A term the maturity day does not use still has to match."""
+    cls_terms = _terms(business_days=0, volatility=np.full(3, 0.3), spot=np.full(2, 100.0))
+    with pytest.raises(ValueError, match="shape"):
+        options.option_premiums(61, cls_terms=cls_terms)
+
+
+def test_di_maturity_day_refuses_different_scenario_counts() -> None:
+    """The same for formula ``63``."""
+    with pytest.raises(ValueError, match="shape"):
+        _maturity_di(volatility=np.full(3, 0.1), long_future=np.full(2, 90000.0))
+
+
+def test_american_value_below_immediate_exercise_raises() -> None:
+    """With a negative rate and no carry the European value is under ``S - K``."""
+    with pytest.raises(UncoveredPositionError, match="no reliable value"):
+        _premium(
+            64,
+            spot=_array(120.0),
+            rate=_array(-0.1),
+            carry=_array(0.0),
+            volatility=_array(0.01),
+            business_days=252,
+        )

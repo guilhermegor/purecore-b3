@@ -100,7 +100,7 @@ class FlexOption(metaclass=TypeChecker):
     notional : float
         Notional, the ``N`` of the formulas.
     days_to_maturity : int
-        Business days from today to maturity.
+        Trading sessions from today to maturity.
     is_call : bool
         A call or a put.
     exchange_rate : NDArray[np.float64] | None
@@ -115,6 +115,10 @@ class FlexOption(metaclass=TypeChecker):
         The barrier that ends it.
     rebate : float
         B3's ``R``, paid by a knock barrier; only accepted with a notional of ``1``.
+    rate_business_days : tuple[int, ...] | None
+        Days of saque left to maturity on each column, as
+        :attr:`~purecore_b3.calendar.CloseoutTerms.rate_business_days`. ``None`` when every
+        day of saque up to the maturity has a trading session.
     """
 
     spot: NDArray[np.float64]
@@ -131,6 +135,23 @@ class FlexOption(metaclass=TypeChecker):
     knock_in: Barrier | None = None
     knock_out: Barrier | None = None
     rebate: float = 0.0
+    rate_business_days: tuple[int, ...] | None = None
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class BaseAhead(metaclass=TypeChecker):
+    """A base date that has not come yet, for legs ``121`` and ``122``.
+
+    Attributes
+    ----------
+    days : int
+        Days of saque from today to the base date.
+    rate : NDArray[np.float64]
+        Interest factor for the term to the base date.
+    """
+
+    days: int
+    rate: NDArray[np.float64]
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -287,6 +308,7 @@ def metal_forward_values(
     notional: float,
     start_price: float,
     days_to_maturity: int,
+    rate_business_days: tuple[int, ...] | None = None,
 ) -> NDArray[np.float64]:
     """Return the value of a forward on metals, risk formula ``151``.
 
@@ -304,6 +326,10 @@ def metal_forward_values(
         Price agreed by the parties.
     days_to_maturity : int
         Business days from today to maturity.
+    rate_business_days : tuple[int, ...] | None
+        Days of saque left to maturity on each column, as
+        :attr:`~purecore_b3.calendar.CloseoutTerms.rate_business_days`. ``None`` when every
+        day of saque up to the maturity has a trading session.
 
     Returns
     -------
@@ -311,7 +337,10 @@ def metal_forward_values(
         ``H x N x (S - K / i)``.
     """
     _check_matrices(spot, rate, helper)
-    arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
+    arr_left = _find_days_left(
+        rate_business_days, days_to_maturity=days_to_maturity, columns=rate.shape[1]
+    )
+    arr_rate = _factor_to_maturity(rate, days_left=arr_left)
     return helper * notional * (spot - start_price / arr_rate)
 
 
@@ -324,6 +353,7 @@ def fx_forward_values(
     notional: float,
     start_price: float,
     days_to_maturity: int,
+    rate_business_days: tuple[int, ...] | None = None,
 ) -> NDArray[np.float64]:
     """Return the value of a forward on an exchange rate, risk formula ``152``.
 
@@ -341,6 +371,10 @@ def fx_forward_values(
         Rate agreed by the parties.
     days_to_maturity : int
         Business days from today to maturity.
+    rate_business_days : tuple[int, ...] | None
+        Days of saque left to maturity on each column, as
+        :attr:`~purecore_b3.calendar.CloseoutTerms.rate_business_days`. ``None`` when every
+        day of saque up to the maturity has a trading session.
 
     Returns
     -------
@@ -348,8 +382,11 @@ def fx_forward_values(
         ``N x (S / c - K / i)``.
     """
     _check_matrices(spot, rate, carry)
-    arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
-    arr_carry = _factor_to_maturity(carry, days_to_maturity=days_to_maturity)
+    arr_left = _find_days_left(
+        rate_business_days, days_to_maturity=days_to_maturity, columns=rate.shape[1]
+    )
+    arr_rate = _factor_to_maturity(rate, days_left=arr_left)
+    arr_carry = _factor_to_maturity(carry, days_left=arr_left)
     return notional * (spot / arr_carry - start_price / arr_rate)
 
 
@@ -361,6 +398,7 @@ def prefixed_leg_values(
     contract_rate: float,
     days_to_maturity: int,
     days_to_base: int = 0,
+    rate_business_days: tuple[int, ...] | None = None,
 ) -> NDArray[np.float64]:
     """Return the value of a fixed swap leg, formula ``121``.
 
@@ -376,6 +414,10 @@ def prefixed_leg_values(
         Business days from today to maturity.
     days_to_base : int
         Business days from today to a base date still ahead; ``0`` or less when it has passed.
+    rate_business_days : tuple[int, ...] | None
+        Days of saque left to maturity on each column, as
+        :attr:`~purecore_b3.calendar.CloseoutTerms.rate_business_days`. ``None`` when every
+        day of saque up to the maturity has a trading session.
 
     Returns
     -------
@@ -383,11 +425,13 @@ def prefixed_leg_values(
         ``V0 x (1 + r) ^ ((T - T0) / 252) / i``.
     """
     _check_matrices(rate)
-    _check_base_date(days_to_base, days_to_maturity=days_to_maturity, columns=rate.shape[1])
-    arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
-    float_growth = _grow(
-        contract_rate, years=(days_to_maturity - max(days_to_base, 0)) / _INT_YEAR
+    arr_left = _find_days_left(
+        rate_business_days, days_to_maturity=days_to_maturity, columns=rate.shape[1]
     )
+    _check_base_date(days_to_base, days_left=arr_left)
+    arr_rate = _factor_to_maturity(rate, days_left=arr_left)
+    int_term = int(arr_left[0]) - max(days_to_base, 0)
+    float_growth = _grow(contract_rate, years=int_term / _INT_YEAR)
     return value * float_growth / arr_rate
 
 
@@ -400,8 +444,8 @@ def rate_leg_values(
     contract_rate: float,
     percentage: float,
     days_to_maturity: int,
-    days_to_base: int = 0,
-    base_rate: NDArray[np.float64] | None = None,
+    base: BaseAhead | None = None,
+    rate_business_days: tuple[int, ...] | None = None,
 ) -> NDArray[np.float64]:
     """Return the value of a swap leg on an interest rate, formula ``122``.
 
@@ -419,11 +463,13 @@ def rate_leg_values(
         Share of the floating rate, ``1`` for 100%.
     days_to_maturity : int
         Business days from today to maturity.
-    days_to_base : int
-        Business days from today to a base date still ahead; ``0`` or less when it has passed.
-    base_rate : NDArray[np.float64] | None
-        Interest factor for the term to a base date still ahead; only then. ``index`` is not
-        read in that case.
+    base : BaseAhead | None
+        A base date still ahead; ``index`` is not read in that case. ``None`` once it has
+        passed.
+    rate_business_days : tuple[int, ...] | None
+        Days of saque left to maturity on each column, as
+        :attr:`~purecore_b3.calendar.CloseoutTerms.rate_business_days`. ``None`` when every
+        day of saque up to the maturity has a trading session.
 
     Returns
     -------
@@ -431,23 +477,22 @@ def rate_leg_values(
         The accrued base value, carried to maturity and discounted.
     """
     _check_matrices(rate, index)
-    _check_base_date(days_to_base, days_to_maturity=days_to_maturity, columns=rate.shape[1])
     require(percentage >= 0, message="otc: the percentage cannot be negative")
-    require(
-        (base_rate is not None) == (days_to_base > 0),
-        message="otc: the base date factor goes with a base date ahead, and only with it",
+    arr_left = _find_days_left(
+        rate_business_days, days_to_maturity=days_to_maturity, columns=rate.shape[1]
     )
-    arr_rate = _factor_to_maturity(rate, days_to_maturity=days_to_maturity)
-    if base_rate is not None:
-        _check_matrices(rate, base_rate)
-        require(bool((base_rate > 0).all()), message="otc: a rate or carry factor is not positive")
-        int_term = days_to_maturity - days_to_base
+    arr_rate = _factor_to_maturity(rate, days_left=arr_left)
+    if base is not None:
+        require(base.days > 0, message="otc: a base date ahead is after today")
+        _check_base_date(base.days, days_left=arr_left)
+        _check_matrices(rate, base.rate)
+        require(bool((base.rate > 0).all()), message="otc: a rate or carry factor is not positive")
+        int_term = int(arr_left[0]) - base.days
         arr_forward = _scale_rate(
-            arr_rate / base_rate, days=np.asarray(int_term), percentage=percentage
+            arr_rate / base.rate, days=np.asarray(int_term), percentage=percentage
         )
         return value * _grow(contract_rate, years=int_term / _INT_YEAR) * arr_forward / arr_rate
-    arr_passed = np.minimum(np.arange(rate.shape[1]), days_to_maturity)
-    arr_left = days_to_maturity - arr_passed
+    arr_passed = arr_left[0] - arr_left
     arr_start = np.where(index[:, :1] == 0, _FLOAT_MINIMUM, index[:, :1])
     arr_accrued = _scale_rate(
         index / arr_start, days=np.maximum(arr_passed, 1), percentage=percentage
@@ -455,7 +500,7 @@ def rate_leg_values(
     arr_accrued[:, 0] = 1.0
     arr_projected = _scale_rate(arr_rate, days=np.maximum(arr_left, 1), percentage=percentage)
     arr_projected[:, arr_left == 0] = 1.0
-    float_growth = _grow(contract_rate, years=days_to_maturity / _INT_YEAR)
+    float_growth = _grow(contract_rate, years=int(arr_left[0]) / _INT_YEAR)
     return value * arr_accrued * float_growth * arr_projected / arr_rate
 
 
@@ -548,6 +593,11 @@ def _plain_premiums(
     arr_helper = cls_option.exchange_rate if int_formula == _INT_COMPOSED else None
     arr_spot = cls_option.spot * _or_ones(arr_helper, like=cls_option.spot)
     arr_carry = cls_option.carry + (0.0 if cls_option.spread is None else cls_option.spread)
+    arr_left = _find_days_left(
+        cls_option.rate_business_days,
+        days_to_maturity=cls_option.days_to_maturity,
+        columns=arr_spot.shape[1],
+    )
     list_days = [
         option_premiums(
             _DICT_FLEXIBLE[int_formula],
@@ -558,7 +608,7 @@ def _plain_premiums(
                 volatility=cls_option.volatility[:, int_day],
                 strike=strike,
                 multiplier=cls_option.notional,
-                business_days=max(cls_option.days_to_maturity - int_day, 0),
+                business_days=int(arr_left[int_day]),
                 is_call=cls_option.is_call,
             ),
         )
@@ -1008,7 +1058,13 @@ def _knock_day(
     tuple[NDArray[np.float64], NDArray[np.float64]]
         Active and waiting; at maturity the payoff and the rebate of an unbreached knock-in.
     """
-    int_left = cls_option.days_to_maturity - int_day
+    int_left = int(
+        _find_days_left(
+            cls_option.rate_business_days,
+            days_to_maturity=cls_option.days_to_maturity,
+            columns=cls_option.spot.shape[1],
+        )[int_day]
+    )
     if int_left <= 0:
         return arr_vanilla, np.full_like(arr_vanilla, cls_option.rebate)
     cls_market = KnockMarket(
@@ -1392,23 +1448,24 @@ def flexible_option_flows(
 
 
 @type_checker
-def _check_base_date(days_to_base: int, *, days_to_maturity: int, columns: int) -> None:
+def _check_base_date(days_to_base: int, *, days_left: NDArray[np.int64]) -> None:
     """Refuse a base date after maturity, or one that falls inside the closeout.
 
     Parameters
     ----------
     days_to_base : int
         Business days from today to the base date.
-    days_to_maturity : int
-        Business days from today to maturity.
-    columns : int
-        Days of the scenarios, from D+0.
+    days_left : NDArray[np.int64]
+        Days of saque left on each column.
     """
-    require(days_to_base < days_to_maturity, message="otc: the maturity comes after the base date")
+    require(
+        bool(days_to_base < days_left[0]),
+        message="otc: the maturity comes after the base date",
+    )
     _refuse_uncovered(
         dict_problems={
             "a swap whose base date falls inside the closeout is not covered": (
-                0 < days_to_base < columns
+                0 < days_to_base <= int(days_left[0] - days_left[-1])
             )
         }
     )
@@ -1464,6 +1521,7 @@ def _check_flex_inputs(int_formula: int, *, cls_option: FlexOption) -> None:
         cls_option.carry,
         _or_ones(cls_option.exchange_rate, like=cls_option.spot),
         _or_ones(cls_option.spread, like=cls_option.spot),
+        cls_option.volatility,
     )
     require(cls_option.days_to_maturity > 0, message="otc: days to maturity must be positive")
 
@@ -1516,10 +1574,6 @@ def _check_leg(cls_leg: SwapLeg, *arr_matrices: NDArray[np.float64], day_base: i
         and tuple_days[0] == 0
         and list(tuple_days) == sorted(set(tuple_days)),
         message="otc: elapsed days need one increasing number per column, from 0",
-    )
-    require(
-        day_base == _INT_CALENDAR_BASE or tuple_days == tuple(range(int_columns)),
-        message="otc: with a base of 252 the elapsed days are the columns",
     )
     require(
         0 < cls_leg.days_to_maturity > cls_leg.days_to_base,
@@ -1681,8 +1735,42 @@ def _check_matrices(*arr_matrices: NDArray[np.float64]) -> None:
 
 
 @type_checker
+def _find_days_left(
+    rate_business_days: tuple[int, ...] | None, *, days_to_maturity: int, columns: int
+) -> NDArray[np.int64]:
+    """Return the days of saque left to maturity on each column.
+
+    Parameters
+    ----------
+    rate_business_days : tuple[int, ...] | None
+        The caller's count; ``None`` when it is the trading sessions left.
+    days_to_maturity : int
+        Trading sessions from today to maturity.
+    columns : int
+        Days of the scenarios, from D+0.
+
+    Returns
+    -------
+    NDArray[np.int64]
+        A number per column, zero from the maturity on.
+    """
+    require(days_to_maturity > 0, message="otc: days to maturity must be positive")
+    if rate_business_days is None:
+        return np.maximum(days_to_maturity - np.arange(columns), 0)
+    arr_left = np.asarray(rate_business_days, dtype=np.int64)
+    require(
+        len(rate_business_days) == columns
+        and rate_business_days[0] > 0
+        and bool((arr_left >= 0).all())
+        and bool((np.diff(arr_left) <= 0).all()),
+        message="otc: days of saque need one number per column, from a positive one, not rising",
+    )
+    return arr_left
+
+
+@type_checker
 def _factor_to_maturity(
-    arr_factor: NDArray[np.float64], *, days_to_maturity: int
+    arr_factor: NDArray[np.float64], *, days_left: NDArray[np.int64]
 ) -> NDArray[np.float64]:
     """Return a rate or carry factor, which is one once no term is left.
 
@@ -1690,18 +1778,16 @@ def _factor_to_maturity(
     ----------
     arr_factor : NDArray[np.float64]
         Factor for the remaining term.
-    days_to_maturity : int
-        Business days from today to maturity.
+    days_left : NDArray[np.int64]
+        Days of saque left on each column.
 
     Returns
     -------
     NDArray[np.float64]
         The factor, one from the maturity day on.
     """
-    require(days_to_maturity > 0, message="otc: days to maturity must be positive")
     require(bool((arr_factor > 0).all()), message="otc: a rate or carry factor is not positive")
-    arr_days = np.arange(arr_factor.shape[1])
-    return np.where(arr_days >= days_to_maturity, 1.0, arr_factor)
+    return np.where(days_left == 0, 1.0, arr_factor)
 
 
 @type_checker

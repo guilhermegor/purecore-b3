@@ -47,7 +47,8 @@ nothing else: data comes in as arguments. The design is `.specs/purecore-b3/desi
 src/purecore_b3/
     core0/                 # calculate_risk; core1/ and core2/ when someone needs them. Each is a
                            #   subpackage because the three export the same name
-    portfolio.py           # what goes in and out: Future, Position, Scenarios, RiskResult
+    portfolio.py           # what goes in and out: Future, Position, Scenarios, results, resource
+    unit_margin.py         # margin per unit and haircut from B3's maximum theoretical margin
     curves.py              # rate conversion and interpolation of a curve by vertex
     errors.py              # every error the package raises on purpose
     _internal/
@@ -64,7 +65,8 @@ margin and is not one.
 
 ## Architecture
 
-- **Data classes live in `portfolio.py`**, since the three modules share them.
+- **The data classes of the calculation live in `portfolio.py`**, since the three modules share them.
+  A module with inputs of its own, such as `unit_margin.py`, keeps its data classes.
 - **Separate I/O from logic**: pure functions in the core, side effects at the edges.
 - Reach for a class only when there is **state + lifecycle**, **interface conformance**, or
   **dependency injection** — otherwise a module of functions is the right shape.

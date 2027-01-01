@@ -1,15 +1,17 @@
 """Over-the-counter prices and closeout, against identities and the manual's figures."""
 
 from collections.abc import Callable
+from decimal import Decimal
 import math
 
 import numpy as np
 from numpy.typing import NDArray
 import pytest
 
-from purecore_b3 import UncoveredPositionError
+from purecore_b3 import Scenarios, UncoveredPositionError, calculate_theoretical_margin
 from purecore_b3._internal.closeout.otc import (
     Barrier,
+    BaseAhead,
     FlexOption,
     KnockMarket,
     SwapLeg,
@@ -25,6 +27,8 @@ from purecore_b3._internal.closeout.otc import (
     rate_leg_values,
     transfer_flows,
 )
+from purecore_b3.core0 import Asset, SpotTrade, calculate_balance, calculate_risk
+from purecore_b3.core2 import calculate_risk as calculate_participant_risk
 
 
 def _path(*floats: float) -> NDArray[np.float64]:
@@ -1045,8 +1049,7 @@ def test_floating_leg_with_a_base_date_ahead_projects_from_it() -> None:
         contract_rate=0.02,
         percentage=1.0,
         days_to_maturity=504,
-        days_to_base=126,
-        base_rate=_path(1.05, 1.06),
+        base=BaseAhead(days=126, rate=_path(1.05, 1.06)),
     )
     float_growth = 1.02 ** (378 / 252)
     assert arr_values[0].tolist() == pytest.approx(
@@ -1058,7 +1061,7 @@ def test_floating_leg_with_a_base_date_ahead_projects_from_it() -> None:
     ("int_base", "arr_base_rate", "type_error", "str_match"),
     [
         (1, _path(1, 1), UncoveredPositionError, "inside the closeout"),
-        (9, None, ValueError, "otc:"),
+        (-1, _path(1, 1), ValueError, "otc:"),
         (0, _path(1, 1), ValueError, "otc:"),
         (504, _path(1, 1), ValueError, "otc:"),
     ],
@@ -1066,17 +1069,17 @@ def test_floating_leg_with_a_base_date_ahead_projects_from_it() -> None:
 def test_interest_rate_leg_with_a_wrong_base_date_raises(
     *,
     int_base: int,
-    arr_base_rate: NDArray[np.float64] | None,
+    arr_base_rate: NDArray[np.float64],
     type_error: type[Exception],
     str_match: str,
 ) -> None:
-    """A base date inside the closeout, after maturity, or without its own factor.
+    """A base date inside the closeout, not ahead, or after maturity.
 
     Parameters
     ----------
     int_base : int
         Days to the base date.
-    arr_base_rate : NDArray[np.float64] | None
+    arr_base_rate : NDArray[np.float64]
         Factor to the base date.
     type_error : type[Exception]
         Expected error.
@@ -1091,8 +1094,7 @@ def test_interest_rate_leg_with_a_wrong_base_date_raises(
             contract_rate=0.0,
             percentage=1.0,
             days_to_maturity=504,
-            days_to_base=int_base,
-            base_rate=arr_base_rate,
+            base=BaseAhead(days=int_base, rate=arr_base_rate),
         )
 
 
@@ -1201,3 +1203,132 @@ def test_each_scenario_has_its_own_knock_out_day() -> None:
         181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
     )
     assert [np.flatnonzero(arr_row).tolist() for arr_row in arr_flows] == [[3], [9]]
+
+
+_STOCK = Asset(
+    symbol="PETR4",
+    risk_factor="petr4",
+    settlement_days=2,
+    daily_liquidity_limit=Decimal(1000000),
+    independent=False,
+    independent_set=None,
+)
+_TRADE = SpotTrade(asset=_STOCK, quantity=100, settled=False, settlement_day=2, price=Decimal(10))
+_SCENARIOS = Scenarios({"petr4": np.full((1, 11), 10.0)})
+
+
+@pytest.mark.parametrize(
+    "fn_calculate",
+    [
+        lambda cls_otc: calculate_risk([cls_otc], scenarios=_SCENARIOS),
+        lambda cls_otc: calculate_risk(
+            [], asset_positions=[_TRADE, cls_otc], scenarios=_SCENARIOS
+        ),
+        lambda cls_otc: calculate_balance([cls_otc], scenarios=_SCENARIOS, collateral=Decimal(0)),
+        lambda cls_otc: calculate_participant_risk(
+            {"a": [_TRADE, cls_otc]}, scenarios=_SCENARIOS, defaulting_customers=2
+        ),
+        lambda cls_otc: calculate_theoretical_margin([cls_otc], unit_margins=[], holding_day=0),
+    ],
+)
+def test_no_margin_counts_a_contract_as_zero(fn_calculate: Callable[[object], object]) -> None:
+    """No calculation takes over-the-counter contracts yet, so each one refuses them.
+
+    Parameters
+    ----------
+    fn_calculate : Callable[[object], object]
+        A calculation, given a flexible option.
+    """
+    cls_otc = _option()
+    with pytest.raises((TypeError, AttributeError, UncoveredPositionError)):
+        fn_calculate(cls_otc)
+
+
+@pytest.mark.parametrize(
+    "fn_price",
+    [
+        lambda days: flexible_option_values(181, cls_option=_option(rate_business_days=days)),
+        lambda days: flexible_option_values(
+            181, cls_option=_option(rate_business_days=days, knock_out=_knock(80.0))
+        ),
+        lambda days: prefixed_leg_values(
+            rate=_path(1.1, 1.1),
+            value=1000.0,
+            contract_rate=0.12,
+            days_to_maturity=126,
+            rate_business_days=days,
+        ),
+        lambda days: rate_leg_values(
+            rate=_path(1.1, 1.1),
+            index=_path(100, 101),
+            value=1000.0,
+            contract_rate=0.12,
+            percentage=1.0,
+            days_to_maturity=126,
+            rate_business_days=days,
+        ),
+    ],
+)
+def test_term_of_the_rate_can_differ_from_the_sessions(
+    fn_price: Callable[[tuple[int, int] | None], NDArray[np.float64]],
+) -> None:
+    """Two more days of saque than sessions, as around a holiday of the exchange only.
+
+    Parameters
+    ----------
+    fn_price : Callable[[tuple[int, int] | None], NDArray[np.float64]]
+        A price, given the days of saque left on D+0 and D+1.
+    """
+    assert fn_price((128, 127))[0, 0] != pytest.approx(fn_price(None)[0, 0], rel=1e-9)
+
+
+def test_term_of_the_rate_prices_the_option() -> None:
+    """The exponent is in days of saque: 128 of them price as a maturity 128 away."""
+    arr_values = flexible_option_values(181, cls_option=_option(rate_business_days=(128, 127)))
+    arr_same = flexible_option_values(181, cls_option=_option(days_to_maturity=128))
+    assert arr_values.tolist() == arr_same.tolist()
+
+
+def test_factor_is_one_only_once_no_day_of_saque_is_left() -> None:
+    """A forward still discounts on the column where the sessions run out."""
+    arr_values = fx_forward_values(
+        spot=_path(5, 6),
+        rate=_path(1.2, 1.2),
+        carry=_path(1.1, 1.1),
+        notional=1000.0,
+        start_price=5.5,
+        days_to_maturity=1,
+        rate_business_days=(2, 1),
+    )
+    assert arr_values[0, 1] == pytest.approx(1000 * (6 / 1.1 - 5.5 / 1.2))
+
+
+def test_leg_on_business_days_can_elapse_more_days_than_sessions() -> None:
+    """On a base of 252 the elapsed days are days of saque, not columns."""
+    cls_leg = _leg(contract_rate=0.1, elapsed_days=(0, 2, 3), days_to_maturity=504)
+    arr_values = index_leg_values(
+        cls_leg=cls_leg, index=np.ones_like(cls_leg.carry), day_base=252, is_linear=False
+    )
+    assert np.isfinite(arr_values).all()
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"rate_business_days": (126,)},
+        {"rate_business_days": (125, 126)},
+        {"rate_business_days": (0, 0)},
+        {"rate_business_days": (1, -1)},
+        {"volatility": _path(0.3, 0.3, 0.3)},
+    ],
+)
+def test_option_with_misaligned_days_raises(dict_change: dict[str, object]) -> None:
+    """Days or a volatility that do not match the columns must not be priced.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The wrong input.
+    """
+    with pytest.raises(ValueError, match="otc:"):
+        flexible_option_values(181, cls_option=_option(**dict_change))

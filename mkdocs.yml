@@ -13,8 +13,11 @@ nav:
   - Referência da API:
       - Visão geral: api/index.md
       - core0: api/core0.md
+      - core2: api/core2.md
       - Calendário: api/calendar.md
       - Curvas: api/curves.md
+      - Margem por unidade: api/unit_margin.md
+      - Margem teórica bruta: api/theoretical_margin.md
       - Tipos: api/portfolio.md
       - Erros: api/errors.md
       - Índice de nomes: api/reference.md

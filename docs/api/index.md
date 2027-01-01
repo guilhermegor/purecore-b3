@@ -9,9 +9,12 @@ A interface pública, agrupada pela divisão de nível superior do próprio cód
 | Grupo | Conteúdo |
 |-------|----------|
 | [`core0`](core0.md) | Margem de posições alocadas, com garantia do comitente |
+| [`core2`](core2.md) | Risco das posições à vista colateralizadas pelo participante |
 | [Calendário](calendar.md) | O prazo até o vencimento em cada dia do encerramento |
 | [Curvas](curves.md) | Do cenário por vértice ao prazo do contrato |
 | [Tipos](portfolio.md) | O que entra no cálculo e o que sai dele |
+| [Margem por unidade](unit_margin.md) | Margem por unidade e deságio, do arquivo `MT` |
+| [Margem teórica bruta](theoretical_margin.md) | Margem de cada posição sozinha, e a soma |
 | [Erros](errors.md) | Os erros do pacote |
 | [Índice de nomes](reference.md) | Todo nome público e a página dele |
 

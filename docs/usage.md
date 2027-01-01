@@ -85,6 +85,10 @@ print(result.worst_scenario)  # 0
     ela **pode cair**. Em todos os casos sai errada. Veja
     [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
+!!! warning "Fórmulas 23 e 24 (juros internacionais)"
+    O fator de um dia, em `risk_factors[-1]`, cobre os dias corridos desde a sessão anterior. Veja
+    [tipos](api/portfolio.md).
+
 Os parâmetros do contrato e os cenários são de quem chama. A B3 publica os dois todo dia, e a página
 de [tipos](api/portfolio.md) diz em que arquivo está cada campo.
 

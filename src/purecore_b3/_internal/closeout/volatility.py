@@ -54,14 +54,15 @@ class VolatilitySurface(metaclass=TypeChecker):
     volatilities: NDArray[np.float64]
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True, kw_only=True, eq=False)
 class DeltaTerms(metaclass=TypeChecker):
     """What the delta of an option depends on, besides its volatility.
 
     Attributes
     ----------
     spot : float | NDArray[np.float64]
-        Price of the underlying, one or one per scenario.
+        Price of the underlying as the pricing formula uses it, one or one per scenario: times
+        ``N`` in formulas ``60`` and ``67``, and times ``I`` in ``70``.
     strike : float
         Exercise price.
     rate : float | NDArray[np.float64]
@@ -217,6 +218,11 @@ def _search(
     arr_errors = (
         arr_grid - _spline(arr_deltas, arr_values=arr_smiles, arr_points=arr_points)
     ) ** 2
+    _require_scenarios(
+        np.isfinite(arr_errors).all(axis=1),
+        message="the delta of the option is not a number for these terms",
+        int_first=int_first,
+    )
     arr_is_best = arr_errors == arr_errors.min(axis=1, keepdims=True)
     arr_low = np.where(arr_is_best, arr_grid, np.inf).min(axis=1)
     arr_high = np.where(arr_is_best, arr_grid, -np.inf).max(axis=1)
@@ -318,8 +324,12 @@ def _check_inputs(surface: VolatilitySurface, *, cls_terms: DeltaTerms, business
     """
     _check_axis(surface.deltas, str_name="deltas")
     _check_axis(surface.business_days, str_name="business days")
+    require(
+        bool(surface.deltas[0] >= 0 and surface.deltas[-1] <= 1),
+        message="deltas must be from 0 to 1",
+    )
     require(business_days > 0, message="business days must be positive")
-    require(0 < cls_terms.strike < np.inf, message="spot and strike must be positive")
+    require(0 <= cls_terms.strike < np.inf, message="strike cannot be negative")
     require(0 < cls_terms.years < np.inf, message="years must be positive")
     int_surfaces = _check_surface(surface)
     list_sizes = [
@@ -410,6 +420,7 @@ def _check_axis(arr_axis: NDArray[np.float64], *, str_name: str) -> None:
     """
     require(
         arr_axis.ndim == 1
+        and not np.ma.is_masked(arr_axis)
         and arr_axis.size >= _INT_MINIMUM_VERTICES
         and bool(np.isfinite(arr_axis).all())
         and bool((np.diff(arr_axis) > 0).all()),
@@ -489,7 +500,8 @@ def _call_deltas(
         for obj_value in (cls_terms.spot, cls_terms.rate, cls_terms.carry)
     )
     arr_deviation = np.maximum(arr_volatilities, _FLOAT_MINIMUM) * np.sqrt(cls_terms.years)
-    arr_drift = np.log(arr_spot / cls_terms.strike) + (arr_rate - arr_carry) * cls_terms.years
+    float_strike = max(cls_terms.strike, _FLOAT_MINIMUM)
+    arr_drift = np.log(arr_spot / float_strike) + (arr_rate - arr_carry) * cls_terms.years
     arr_d1 = arr_drift / arr_deviation + arr_deviation / 2
     return np.exp(-arr_carry * cls_terms.years) * _normal_cdf(arr_d1)
 
