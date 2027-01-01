@@ -211,7 +211,8 @@ class Future(metaclass=TypeChecker):
         _check_ranges(self)
 
 
-_SET_ON_FUTURES = frozenset({62, 65})
+_SET_ON_FUTURES = frozenset({62, 63, 65, 69})
+_INT_DI_OPTION = 63
 
 
 @type_checker
@@ -331,6 +332,46 @@ class Position(metaclass=TypeChecker):
 
 
 @dataclass(frozen=True, kw_only=True)
+class DiTerms(metaclass=TypeChecker):
+    """What an option on a DI1 future needs about that future, and the calendar days.
+
+    Every tuple has today and each day D+1 to D+T, as :attr:`Option.rate_business_days`.
+
+    Attributes
+    ----------
+    underlying_rate_factor : str
+        Name in :attr:`Scenarios.levels` of the interest rate factor for the term of the
+        underlying future, such as ``1.14``.
+    underlying_rate_business_days : tuple[int, ...]
+        Business days a rate counts, left to the maturity of the underlying future.
+    calendar_days : tuple[int, ...]
+        Calendar days left to the maturity of the option.
+    underlying_calendar_days : tuple[int, ...]
+        Calendar days left to the maturity of the underlying future.
+    """
+
+    underlying_rate_factor: str
+    underlying_rate_business_days: tuple[int, ...]
+    calendar_days: tuple[int, ...]
+    underlying_calendar_days: tuple[int, ...]
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type."""
+        validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                str_name: tuple(map(_copy_int, getattr(self, str_name)))
+                for str_name in (
+                    "underlying_rate_business_days",
+                    "calendar_days",
+                    "underlying_calendar_days",
+                )
+            },
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
 class Option(metaclass=TypeChecker):
     """A listed option whose premium is paid on the trade, with the parameters B3 publishes.
 
@@ -339,12 +380,13 @@ class Option(metaclass=TypeChecker):
     symbol : str
         Trading code, such as ``DOLG27C006500``.
     formula_id : int
-        B3's risk formula: ``60``, ``61``, ``62``, ``64``, ``65`` or ``69``. Only bought options of
-        ``69`` are covered in CORE0.
+        B3's risk formula: ``60``, ``61``, ``62``, ``63``, ``64``, ``65`` or ``69``. Only bought
+        options of ``63`` and ``69`` are covered in CORE0.
     strike : Decimal
-        Exercise price, on the scale of the underlying level times ``trading_unit``.
+        Exercise price, on the scale of the underlying level times ``trading_unit``. In ``63``, the
+        exercise rate as an annual fraction below 1: ``0.125`` for 12.5%.
     is_call : bool
-        A call or a put.
+        A call or a put. In ``63``, on the rate.
     risk_factors : Mapping[int, str]
         The scenario of each term, by B3's qualifier: ``0`` price of the underlying (of the
         underlying future in ``62`` and ``65``), ``1`` interest rate factor and ``2`` carry factor
@@ -355,7 +397,7 @@ class Option(metaclass=TypeChecker):
     multiplier : Decimal
         Contract multiplier, the ``M`` of the formula.
     trading_unit : Decimal
-        The ``N`` of formula ``60``; ``1`` in the others.
+        The ``N`` of formula ``60``, and the notional of the future in ``63``; ``1`` in the others.
     daily_liquidity_limit : Decimal
         Most contracts B3 assumes it can close in one day.
     minimum_closeout_day : int
@@ -384,8 +426,12 @@ class Option(metaclass=TypeChecker):
         Whether the underlying is a stock, a unit or an ETF share, traded in the spot equity
         market. Needed only by an option that matures up to its ``minimum_closeout_day``: its
         exercise is paid two days after the maturity, and that of the others one day after. An
-        option of formula ``62`` or ``65`` is on a future: ``None`` is stored as ``False``, and
-        ``True`` is refused.
+        option of formula ``62``, ``63``, ``65`` or ``69`` is on a future: ``None`` is stored
+        as ``False``, and ``True`` is refused.
+    di_terms : DiTerms | None
+        The underlying future of formula ``63``, and ``None`` in the others. There,
+        ``risk_factors`` has the qualifiers ``1``, the rate factor for the term of the option,
+        and ``4``.
     """
 
     symbol: str
@@ -407,6 +453,7 @@ class Option(metaclass=TypeChecker):
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
     underlying_traded_spot: bool | None = None
+    di_terms: DiTerms | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -458,6 +505,12 @@ def _check_option_ranges(cls_option: Option) -> None:
     _check_maturity_day(cls_option)
     if cls_option.formula_id in _SET_ON_FUTURES:
         _set_on_future(cls_option)
+    require(
+        (cls_option.di_terms is not None) == (cls_option.formula_id == _INT_DI_OPTION),
+        message=f"{cls_option.symbol}: di_terms goes with formula 63, and only with it",
+    )
+    if cls_option.di_terms is not None:
+        _check_di_option(cls_option, cls_terms=cls_option.di_terms)
 
 
 @type_checker
@@ -467,7 +520,7 @@ def _set_on_future(cls_option: Option) -> None:
     Parameters
     ----------
     cls_option : Option
-        An option of formula ``62`` or ``65``, with its fields already stored.
+        An option of formula ``62``, ``63``, ``65`` or ``69``, with its fields already stored.
     """
     require(
         not cls_option.underlying_traded_spot,
@@ -475,6 +528,90 @@ def _set_on_future(cls_option: Option) -> None:
         "so underlying_traded_spot cannot be True",
     )
     store_fields(cls_option, dict_values={"underlying_traded_spot": False})
+
+
+@type_checker
+def _check_di_option(cls_option: Option, *, cls_terms: DiTerms) -> None:
+    """Refuse an option on a DI1 future with a wrong strike, multiplier or days.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, of formula ``63``.
+    cls_terms : DiTerms
+        Its underlying future.
+    """
+    require(
+        float(cls_option.strike) < 1,
+        message=f"{cls_option.symbol}: the strike of formula 63 is the exercise rate, a "
+        "fraction below 1, such as 0.125 for 12.5%",
+    )
+    require(
+        cls_option.multiplier == 1,
+        message=f"{cls_option.symbol}: multiplier must be 1 in formula 63",
+    )
+    _check_di_days(
+        cls_option.symbol,
+        tuple_option=cls_option.rate_business_days,
+        tuple_future=cls_terms.underlying_rate_business_days,
+        str_name="business days",
+    )
+    _check_di_days(
+        cls_option.symbol,
+        tuple_option=cls_terms.calendar_days,
+        tuple_future=cls_terms.underlying_calendar_days,
+        str_name="calendar days",
+    )
+    require(
+        all(
+            (business == 0) == (calendar == 0) and calendar >= business
+            for business, calendar in zip(
+                (*cls_option.rate_business_days, *cls_terms.underlying_rate_business_days),
+                (*cls_terms.calendar_days, *cls_terms.underlying_calendar_days),
+                strict=True,
+            )
+        ),
+        message=f"{cls_option.symbol}: calendar days are at least the business days, and zero "
+        "with them",
+    )
+
+
+@type_checker
+def _check_di_days(
+    str_symbol: str,
+    *,
+    tuple_option: tuple[int, ...],
+    tuple_future: tuple[int, ...],
+    str_name: str,
+) -> None:
+    """Refuse days of the option and of the future that do not count down together.
+
+    Parameters
+    ----------
+    str_symbol : str
+        The option.
+    tuple_option : tuple[int, ...]
+        Days left to the maturity of the option.
+    tuple_future : tuple[int, ...]
+        Days left to the maturity of the underlying future.
+    str_name : str
+        Which days, for the message.
+    """
+    require(
+        len(tuple_future) == len(tuple_option)
+        and all(left > near for near, left in zip(tuple_option, tuple_future, strict=True)),
+        message=f"{str_symbol}: the underlying future must mature after the option, in {str_name} "
+        "of every day",
+    )
+    int_end = next((day for day, left in enumerate(tuple_option) if left == 0), len(tuple_option))
+    set_gaps = {
+        tuple_future[day] - tuple_option[day] for day in range(min(int_end + 1, len(tuple_option)))
+    }
+    require(
+        len(set_gaps) == 1,
+        message=f"{str_symbol}: {str_name} of the option and of the future do not count down "
+        "together",
+    )
 
 
 @type_checker

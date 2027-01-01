@@ -880,9 +880,14 @@ A página não prevê um preço médio que junte compras de datas de liquidaçã
 Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
 
 `calculate_risk` e `calculate_balance` recebem as opções em `option_positions`, com as fórmulas `60`, `61`,
-`62`, `64`, `65` e `69`. O prêmio vem desta seção, e o encerramento está em
+`62`, `63`, `64`, `65` e `69`. O prêmio vem desta seção, e o encerramento está em
 [`option_flows.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/option_flows.py).
 As demais fórmulas, e opções com fator ou conjunto independente, levantam `UncoveredPositionError`.
+
+Na `63`, o PU de cada futuro é `N` dividido pelo fator de juro do seu prazo. A opção que vence antes do prazo
+mínimo recebe ou paga a diferença entre o PU do exercício e o PU do futuro, um dia depois
+([Manual, seção 7.4.2.1 (b), p. 258](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258)). A lançada levanta `UncoveredPositionError`: a margem
+mínima compara o preço do ativo-objeto com os exercícios, e aqui o exercício é uma taxa.
 
 Na `69`, o prêmio em moeda estrangeira é convertido pela taxa `H` do próprio dia, o qualificador `3`
 ([Fórmulas 1.22, seção 2.3 i, p. 19](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19)). A lançada levanta `UncoveredPositionError`: a

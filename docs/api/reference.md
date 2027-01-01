@@ -25,6 +25,7 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `AccrualStarted` | swap futuro que já valoriza | [Tipos](portfolio.md) |
 | `AccrualPending` | swap futuro que ainda não valoriza | [Tipos](portfolio.md) |
 | `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
+| `DiTerms` | o futuro-objeto de uma opção sobre DI1 | [Tipos](portfolio.md) |
 | `Option` | uma opção listada e os parâmetros dela | [Tipos](portfolio.md) |
 | `OptionPosition` | contratos mantidos em uma opção | [Tipos](portfolio.md) |
 | `MinimumMargin` | o que a margem mínima das opções vendidas precisa saber de um ativo-objeto | [Tipos](portfolio.md) |

@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 import pytest
 
 from purecore_b3 import (
+    DiTerms,
     Future,
     LiquidityResource,
     MinimumMargin,
@@ -291,7 +292,6 @@ def test_two_data_for_one_underlying_raise() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
-        ({"formula_id": 63}, "formula 63"),
         ({"formula_id": 67}, "formula 67"),
         ({"independent_factors": frozenset({0})}, "independent"),
         ({"independent_set": "set"}, "independent"),
@@ -938,3 +938,138 @@ def test_exchange_rate_that_is_not_positive_raises(rate: float) -> None:
     )
     with pytest.raises(ValueError, match="CALL130: exchange_rate"):
         _risk(OptionPosition(_foreign(), 3), scenarios=cls_scenarios)
+
+
+def _di_terms(**kwargs: object) -> DiTerms:
+    dict_terms = {
+        "underlying_rate_factor": "future",
+        "underlying_rate_business_days": (68, 67, 66, 65, 64),
+        "calendar_days": (14, 13, 12, 11, 10),
+        "underlying_calendar_days": (101, 100, 99, 98, 97),
+    }
+    return DiTerms(**{**dict_terms, **kwargs})
+
+
+def _di_option(**kwargs: object) -> Option:
+    dict_option = {
+        "formula_id": 63,
+        "strike": Decimal("0.10"),
+        "risk_factors": {1: "short", 4: "vol"},
+        "multiplier": Decimal(1),
+        "trading_unit": Decimal(100000),
+        "near_maturity_days": 0,
+        "rate_business_days": (8, 7, 6, 5, 4),
+        "underlying_traded_spot": False,
+        "di_terms": _di_terms(),
+    }
+    return _option(**{**dict_option, **kwargs})
+
+
+def _di_margin_call(cls_option: Option, *, short_factor: float, future_factor: float) -> Decimal:
+    """Hold three bought options beside three futures that pay 60,000 on D+3."""
+    return calculate_balance(
+        [Position(_future(multiplier=Decimal(1000)), 3)],
+        option_positions=[OptionPosition(cls_option, 3)],
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            vol=np.full((1, 5), 0.1),
+            rate=np.full((1, 5), 1.0),
+            short=np.full((1, 5), short_factor),
+            future=np.full((1, 5), future_factor),
+            idx=_paths([100, 100, 80, 80, 80]),
+        ),
+        collateral=Decimal(0),
+    ).margin_call
+
+
+@pytest.mark.parametrize(
+    ("strike", "call", "put"),
+    [("0.10", 757.79, 0.01), ("0.1375", 18.50, 35.48), ("0.175", 0.01, 760.77)],
+)
+def test_bought_di_options_reproduce_b3_premiums_through_the_closeout(
+    *, strike: str, call: float, put: float
+) -> None:
+    """Sold on D+2: the call credits what the put does, plus B3's difference of premiums."""
+    dict_factors = {"short_factor": 100000 / 99695.73, "future_factor": 100000 / 96701.03}
+    decimal_call = _di_margin_call(_di_option(strike=Decimal(strike)), **dict_factors)
+    decimal_put = _di_margin_call(
+        _di_option(strike=Decimal(strike), is_call=False), **dict_factors
+    )
+    assert float(decimal_put - decimal_call) == pytest.approx(3 * (call - put), abs=6)
+
+
+@pytest.mark.parametrize(
+    ("is_call", "future_factor", "margin_call"),
+    [
+        (True, 1.25, "27272.72"),
+        (True, 1.05, "60000.00"),
+        (False, 1.05, "47012.98"),
+    ],
+)
+def test_exercised_di_option_pays_the_difference_of_unit_prices(
+    *, is_call: bool, future_factor: float, margin_call: str
+) -> None:
+    """A strike of 10% over 252 days is 90909.09; a factor of 1.25 puts the future at 80000."""
+    cls_option = _di_option(
+        is_call=is_call,
+        days_to_maturity=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        di_terms=_di_terms(
+            underlying_rate_business_days=(253, 252, 251, 250, 249),
+            calendar_days=(1, 0, 0, 0, 0),
+            underlying_calendar_days=(366, 365, 364, 363, 362),
+        ),
+    )
+    decimal_got = _di_margin_call(cls_option, short_factor=1.0, future_factor=future_factor)
+    assert decimal_got == Decimal(margin_call)
+
+
+def test_written_di_option_raises() -> None:
+    """Section 6.1 compares a price with strikes, and here the strike is a rate."""
+    with pytest.raises(UncoveredPositionError, match="CALL130: the minimum margin"):
+        _risk(
+            OptionPosition(_di_option(), -3),
+            scenarios=_scenarios(short=np.full((2, 5), 1.01), future=np.full((2, 5), 1.04)),
+        )
+
+
+def test_di_option_without_the_scenario_of_its_future_raises() -> None:
+    """A factor left out never becomes a zero."""
+    with pytest.raises(ValueError, match="no scenario"):
+        _risk(OptionPosition(_di_option(), 3), scenarios=_scenarios(short=np.full((2, 5), 1.01)))
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"strike": Decimal("12.5")}, "0.125 for 12.5%"),
+        ({"strike": Decimal(1)}, "0.125"),
+        ({"multiplier": Decimal(10)}, "multiplier must be 1"),
+        ({"di_terms": None}, "di_terms goes with formula 63"),
+        ({"formula_id": 61}, "di_terms goes with formula 63"),
+        (
+            {"di_terms": _di_terms(underlying_rate_business_days=(8, 7, 6, 5, 4))},
+            "mature after the option, in business days",
+        ),
+        (
+            {"di_terms": _di_terms(underlying_calendar_days=(14, 13, 12, 11, 10))},
+            "mature after the option, in calendar days",
+        ),
+        (
+            {"di_terms": _di_terms(underlying_rate_business_days=(68, 66, 65, 64, 63))},
+            "business days of the option and of the future do not count down",
+        ),
+        (
+            {"di_terms": _di_terms(underlying_calendar_days=(101, 100, 99, 98, 90))},
+            "calendar days of the option and of the future do not count down",
+        ),
+        (
+            {"di_terms": _di_terms(calendar_days=(6, 5, 4, 3, 2))},
+            "calendar days are at least the business days",
+        ),
+    ],
+)
+def test_di_option_with_wrong_terms_raises(*, kwargs: dict[str, object], match: str) -> None:
+    """Refused when it is built."""
+    with pytest.raises(ValueError, match=match):
+        _di_option(**kwargs)

@@ -29,6 +29,7 @@ from purecore_b3._internal.closeout.options import (
     OptionLeg,
     OptionTerms,
     Underlying,
+    di_option_premiums,
     minimum_margin_values,
     option_premiums,
 )
@@ -36,23 +37,25 @@ from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import MinimumMargin, Option, OptionPosition, Scenarios
+from purecore_b3.portfolio import DiTerms, MinimumMargin, Option, OptionPosition, Scenarios
 
 
 _INT_PRICE = 0
 _INT_RATE = 1
 _INT_CARRY = 2
 _INT_EXCHANGE = 3
+_INT_DI_OPTION = 63
 _INT_VOLATILITY = 4
 _DICT_QUALIFIERS = {
     60: frozenset({0, 1, 2, 4}),
     61: frozenset({0, 1, 4}),
     62: frozenset({0, 1, 4}),
+    63: frozenset({1, 4}),
     64: frozenset({0, 1, 2, 4}),
     65: frozenset({0, 1, 4}),
     69: frozenset({0, 1, 3, 4}),
 }
-_INT_FOREIGN = 69
+_SET_NO_MINIMUM = frozenset({63, 69})
 
 
 @type_checker
@@ -123,6 +126,25 @@ def _check_coverage(cls_option: Option, *, set_fixed: frozenset[str]) -> None:
 
 
 @type_checker
+def _factors(cls_option: Option) -> set[str]:
+    """Return the names of the scenarios an option reads.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+
+    Returns
+    -------
+    set[str]
+        Those of ``risk_factors`` and, in formula ``63``, that of the underlying future.
+    """
+    cls_terms = cls_option.di_terms
+    set_future = set() if cls_terms is None else {cls_terms.underlying_rate_factor}
+    return set(cls_option.risk_factors.values()) | set_future
+
+
+@type_checker
 def _check_netting(cls_option: Option, *, set_fixed: frozenset[str]) -> None:
     """Refuse an option whose factors are netted apart from the scenarios.
 
@@ -138,7 +160,7 @@ def _check_netting(cls_option: Option, *, set_fixed: frozenset[str]) -> None:
     UncoveredPositionError
         If a factor is independent or in a set.
     """
-    bool_fixed = bool(set_fixed & set(cls_option.risk_factors.values()))
+    bool_fixed = bool(set_fixed & _factors(cls_option))
     if cls_option.independent_factors or cls_option.independent_set is not None or bool_fixed:
         raise UncoveredPositionError(
             f"{cls_option.symbol}: an option with an independent factor or set is not covered"
@@ -163,7 +185,7 @@ def _check_levels(cls_option: Option, *, cls_scenarios: Scenarios) -> None:
         message=f"{str_symbol}: formula {cls_option.formula_id} needs qualifiers "
         f"{sorted(set_needed)}",
     )
-    set_missing = set(cls_option.risk_factors.values()) - set(cls_scenarios.levels)
+    set_missing = _factors(cls_option) - set(cls_scenarios.levels)
     require(not set_missing, message=f"{str_symbol}: no scenario for {sorted(set_missing)}")
     require(
         len(cls_option.rate_business_days) == cls_scenarios.horizon + 1,
@@ -223,6 +245,10 @@ def _premiums(
         int_qualifier: cls_scenarios.levels[str_factor][:, int_day]
         for int_qualifier, str_factor in cls_option.risk_factors.items()
     }
+    if cls_option.di_terms is not None:
+        return _di_premiums(
+            cls_option, cls_terms=cls_option.di_terms, cls_scenarios=cls_scenarios, int_day=int_day
+        )
     int_days = cls_option.rate_business_days[int_day]
     with _naming(cls_option.symbol):
         return option_premiums(
@@ -242,6 +268,54 @@ def _premiums(
                 trading_unit=float(cls_option.trading_unit),
                 exchange_rate=dict_levels.get(_INT_EXCHANGE),
             ),
+        )
+
+
+@type_checker
+def _di_premiums(
+    cls_option: Option, *, cls_terms: DiTerms, cls_scenarios: Scenarios, int_day: int
+) -> NDArray[np.float64]:
+    """Return the premium of one option on a DI1 future in every scenario on one day.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, of formula ``63``.
+    cls_terms : DiTerms
+        Its underlying future.
+    cls_scenarios : Scenarios
+        The scenarios.
+    int_day : int
+        Day of the closeout; ``0`` is today.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais per contract.
+    """
+    float_notional = float(cls_option.trading_unit)
+    arr_option = cls_scenarios.levels[cls_option.risk_factors[_INT_RATE]][:, int_day]
+    arr_future = cls_scenarios.levels[cls_terms.underlying_rate_factor][:, int_day]
+    require(
+        bool((arr_option > 0).all() and (arr_future > 0).all()),
+        message=f"{cls_option.symbol}: a rate or carry factor is zero or negative",
+    )
+    with _naming(cls_option.symbol):
+        return di_option_premiums(
+            long_future=float_notional / arr_future,
+            short_future=float_notional / arr_option,
+            strike_rate=float(cls_option.strike),
+            volatility=cls_scenarios.levels[cls_option.risk_factors[_INT_VOLATILITY]][:, int_day],
+            notional=float_notional,
+            calendar_days=(
+                cls_terms.calendar_days[int_day],
+                cls_terms.underlying_calendar_days[int_day],
+            ),
+            business_days=(
+                cls_option.rate_business_days[int_day],
+                cls_terms.underlying_rate_business_days[int_day],
+            ),
+            is_call=cls_option.is_call,
         )
 
 
@@ -479,7 +553,7 @@ def find_minimum_flows(
     require(len(dict_data) == len(minimum_margins), message="one MinimumMargin per underlying")
     dict_groups: dict[tuple[str, int], list[OptionPosition]] = {}
     for cls_position in positions:
-        str_underlying = cls_position.option.risk_factors[_INT_PRICE]
+        str_underlying = _find_underlying(cls_position.option)
         tuple_key = (str_underlying, cls_position.option.days_to_maturity)
         dict_groups.setdefault(tuple_key, []).append(cls_position)
     return [
@@ -488,7 +562,9 @@ def find_minimum_flows(
             _group_flows(
                 list_positions,
                 cls_scenarios=cls_scenarios,
-                cls_data=_find_data(dict_data, str_underlying=str_underlying),
+                cls_data=_find_data(
+                    dict_data, str_underlying=str_underlying, positions=list_positions
+                ),
                 int_rows=int_rows,
             ),
         )
@@ -498,7 +574,56 @@ def find_minimum_flows(
 
 
 @type_checker
-def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> MinimumMargin:
+def _find_underlying(cls_option: Option) -> str:
+    """Return the name that groups the options of one underlying.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+
+    Returns
+    -------
+    str
+        The scenario of the underlying price or, on a DI1 future, of its rate factor.
+    """
+    if cls_option.di_terms is not None:
+        return cls_option.di_terms.underlying_rate_factor
+    return cls_option.risk_factors[_INT_PRICE]
+
+
+@type_checker
+def _require_rule(positions: Sequence[OptionPosition]) -> None:
+    """Refuse a minimum margin that section 6.1 of the formulas does not say how to compute.
+
+    It compares the price of the underlying and payoffs with premiums: the strike of formula
+    ``63`` is a rate, and formula ``69`` needs an exchange rate it does not name.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        A set with at least one written option.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If one of them is of formula ``63`` or ``69``.
+    """
+    list_found = [p.option for p in positions if p.option.formula_id in _SET_NO_MINIMUM]
+    if list_found:
+        raise UncoveredPositionError(
+            f"{list_found[0].symbol}: the minimum margin of a written option of formula "
+            f"{list_found[0].formula_id} is not covered"
+        )
+
+
+@type_checker
+def _find_data(
+    dict_data: dict[str, MinimumMargin],
+    *,
+    str_underlying: str,
+    positions: Sequence[OptionPosition],
+) -> MinimumMargin:
     """Return the minimum margin data of an underlying with written options.
 
     Parameters
@@ -507,6 +632,8 @@ def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> M
         By underlying.
     str_underlying : str
         The underlying.
+    positions : Sequence[OptionPosition]
+        The options of the set.
 
     Returns
     -------
@@ -518,6 +645,7 @@ def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> M
     UncoveredPositionError
         If it was not given: the margin could be understated.
     """
+    _require_rule(positions)
     if str_underlying not in dict_data:
         raise UncoveredPositionError(
             f"{str_underlying}: written options need the MinimumMargin of their underlying"
@@ -631,30 +759,6 @@ def _find_set_delay(
 
 
 @type_checker
-def _require_home_currency(positions: Sequence[OptionPosition]) -> None:
-    """Refuse the minimum margin of options priced in a foreign currency.
-
-    Section 6.1 of the formulas compares prices and payoffs with premiums and does not say at
-    which exchange rate.
-
-    Parameters
-    ----------
-    positions : Sequence[OptionPosition]
-        A set with at least one written option.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If one of them is of formula ``69``.
-    """
-    list_found = [p.option.symbol for p in positions if p.option.formula_id == _INT_FOREIGN]
-    if list_found:
-        raise UncoveredPositionError(
-            f"{list_found[0]}: the minimum margin of a written option of formula 69 is not covered"
-        )
-
-
-@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -688,7 +792,6 @@ def _group_flows(
     UncoveredPositionError
         If the rule adds a payment and the group does not close on a single day.
     """
-    _require_home_currency(positions)
     int_horizon = cls_scenarios.horizon
     float_unit = _find_unit(positions, str_underlying=cls_data.underlying)
     arr_closed = np.array([_closed_each_day(p, int_horizon=int_horizon) != 0 for p in positions])
