@@ -314,35 +314,13 @@ def _replace_levels(
 
 
 @type_checker
-def fix_set_flows(
-    positions: Sequence[Position], *, list_flows: Sequence[NDArray[np.float64]]
-) -> list[NDArray[np.float64]]:
-    """Return the flows of a portfolio with each independent set at its own worst scenario.
-
-    A set picks the scenario with its largest aggregate loss, on the flows of its contracts alone,
-    Manual section 7.10.2.2, p. 364. Those flows then enter every scenario of the rest.
-
-    Parameters
-    ----------
-    positions : Sequence[Position]
-        The portfolio.
-    list_flows : Sequence[NDArray[np.float64]]
-        Cash flow of each position, in the same order: a row per scenario, a column per day.
-
-    Returns
-    -------
-    list[NDArray[np.float64]]
-        The flows of the contracts in no set, and one array per set, with its worst path in
-        every row.
-    """
-    return pick_set_paths([p.future.independent_set for p in positions], list_flows=list_flows)
-
-
-@type_checker
 def pick_set_paths(
     list_labels: Sequence[str | None], *, list_flows: Sequence[NDArray[np.float64]]
 ) -> list[NDArray[np.float64]]:
     """Return flows with each independent set at its own worst scenario.
+
+    A set picks the scenario with its largest aggregate loss, on the flows of its own positions
+    alone, Manual section 7.10.2.2, p. 364. Those flows then enter every scenario of the rest.
 
     Parameters
     ----------

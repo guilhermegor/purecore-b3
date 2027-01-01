@@ -49,8 +49,8 @@ todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 `CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. `positions` e `scenarios` são os
 de `calculate_risk`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
-junto com um conjunto independente. Só esta função recebe garantia e recurso: com `collateral` zero, o
-saldo é o que falta depositar depois do recurso.
+junto com um conjunto independente. Só esta função recebe garantia e recurso. O saldo negativo é
+o déficit, e `margin_call` é o mesmo valor, positivo: se faltam 70 reais, `balance` é −70 e `margin_call` é 70.
 
 ```python
 from decimal import Decimal

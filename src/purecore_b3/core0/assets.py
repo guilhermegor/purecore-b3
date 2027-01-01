@@ -145,6 +145,10 @@ class SpotTrade(metaclass=TypeChecker):
             not self.covered or self.quantity < 0,
             message=f"{self.asset.symbol}: only a sale can be covered",
         )
+        require(
+            not self.settled or self.settlement_day is None,
+            message=f"{self.asset.symbol}: a settled trade has no settlement_day",
+        )
         if not self.settled:
             _find_terms(self)
 
@@ -315,18 +319,46 @@ class Forward(metaclass=TypeChecker):
         ------
         ValueError
             If a long uncovered sale has no interest factor.
+        UncoveredPositionError
+            If a purchase settles after the last day of the scenarios.
         """
         if self.quantity > 0:
-            return _Projection(
-                movements=(
-                    Movement(
-                        day=find_forward_purchase_day(maturity=self.maturity),
-                        quantity=self.quantity,
-                        price=float(self.price),
-                    ),
-                )
-            )
+            return _project_forward_purchase(self, int_horizon=horizon)
         return _project_forward_sale(self, int_horizon=horizon)
+
+
+@type_checker
+def _project_forward_purchase(cls_forward: Forward, *, int_horizon: int) -> _Projection:
+    """Return what a bought forward brings to the closeout.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The purchase.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        The receipt of the asset against its price.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it settles after the last day of the scenarios.
+    """
+    int_day = find_forward_purchase_day(maturity=cls_forward.maturity)
+    if int_day > int_horizon:
+        raise UncoveredPositionError(
+            f"{cls_forward.asset.symbol}: the forward purchase settles on D+{int_day}, "
+            "after the last day"
+        )
+    return _Projection(
+        movements=(
+            Movement(day=int_day, quantity=cls_forward.quantity, price=float(cls_forward.price)),
+        )
+    )
 
 
 @type_checker
@@ -466,6 +498,10 @@ class Loan(metaclass=TypeChecker):
         require(
             not self.covered or self.quantity < 0,
             message=f"{self.asset.symbol}: only a borrowed asset can be covered",
+        )
+        require(
+            not self.to_collateral or self.quantity > 0,
+            message=f"{self.asset.symbol}: only a lent asset can return into collateral",
         )
 
     @property
@@ -764,9 +800,7 @@ def _fix_price(
     """Return the price of an independent factor, equation 7.45.
 
     The exposure of a spot instrument on a day is what the closeout trades that day, not what is
-    still open: "cujo valor e dado pela quantidade a ser liquidamente comprada (valor negativo de
-    exposicao) ou vendida (valor positivo de exposicao) dos instrumentos, em cada data D+t, de
-    acordo com a estrategia de encerramento do portfolio" (p. 363). A day with no trade has no
+    still open (section 7.10.2.1, p. 363, quoted in ``docs/method.md``). A day with no trade has no
     exposure, so it takes the superior envelope. That also prices the principal of a late
     borrowed asset, which is our reading: no example shows it.
 

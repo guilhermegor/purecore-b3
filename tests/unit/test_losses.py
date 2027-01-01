@@ -169,3 +169,9 @@ def test_losses_near_the_largest_float_are_still_ordered() -> None:
     """Rounding 1e301 to 8 decimals overflows, and two infinite losses would tie."""
     arr_flows = np.array([[-1e301], [-2e301]])
     assert find_worst_scenario(measure_losses([arr_flows])) == 1
+
+
+def test_large_losses_a_float_can_tell_apart_do_not_tie() -> None:
+    """Scaling 1e12 by 1e8 loses the last digits, and the smaller loss would win."""
+    arr_flows = np.array([[-1000000000000.0299], [-1000000000000.03]])
+    assert find_worst_scenario(measure_losses([arr_flows])) == 1

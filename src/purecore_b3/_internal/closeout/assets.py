@@ -250,13 +250,17 @@ def find_trades(
     Raises
     ------
     ValueError
-        If a movement settles after the last day.
+        If a movement settles after the last day, or the quantities are too large to add up.
     UncoveredPositionError
         If the asset does not close by ``T``.
     """
     require(
         all(cls_movement.day <= horizon for cls_movement in movements),
         message="a movement settles after the last day",
+    )
+    require(
+        sum(abs(cls_movement.quantity) for cls_movement in movements) <= _INT_LARGEST_QUANTITY,
+        message="the quantities of one asset are too large to add up",
     )
     arr_net = np.zeros(horizon, dtype=np.int64)
     np.add.at(
