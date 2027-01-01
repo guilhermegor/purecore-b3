@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from decimal import Context, Decimal, localcontext
 
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3._internal.validation import require, store_fields, validate_fields
 from purecore_b3.unit_margin import Holding, UnitMargin
 
 
@@ -55,6 +55,8 @@ class MarginPosition(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse a wrong type, a quantity that is not positive or a negative day."""
         validate_fields(self)
+        int_day = None if self.holding_day is None else int(self.holding_day)
+        store_fields(self, dict_values={"quantity": int(self.quantity), "holding_day": int_day})
         require(self.quantity > 0, message=f"{self.instrument_id}: quantity must be positive")
         require(
             self.holding_day is None or self.holding_day >= 0,
@@ -175,6 +177,7 @@ def calculate_theoretical_margin(
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 5.3, p. 147.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147
     """
+    holding_day = int(holding_day)
     require(holding_day >= 0, message="holding_day cannot be negative")
     dict_margins = _index_margins(unit_margins)
     tuple_found = tuple(
@@ -249,14 +252,18 @@ def _index_margins(
         The same margins, by key.
     """
     dict_margins: dict[tuple[str, str, int], UnitMargin] = {}
+    dict_sides: dict[str, bool] = {}
     for cls_margin in list_margins:
-        _add_margin(cls_margin, dict_margins=dict_margins)
+        _add_margin(cls_margin, dict_margins=dict_margins, dict_sides=dict_sides)
     return dict_margins
 
 
 @type_checker
 def _add_margin(
-    cls_margin: UnitMargin, *, dict_margins: dict[tuple[str, str, int], UnitMargin]
+    cls_margin: UnitMargin,
+    *,
+    dict_margins: dict[tuple[str, str, int], UnitMargin],
+    dict_sides: dict[str, bool],
 ) -> None:
     """Add one margin per unit, refusing the wrong measure, a second class and a repeated key.
 
@@ -266,19 +273,17 @@ def _add_margin(
         The margin per unit.
     dict_margins : dict[tuple[str, str, int], UnitMargin]
         The margins added so far.
+    dict_sides : dict[str, bool]
+        Per instrument added so far, whether its margins are of ``long`` or ``short``.
     """
     require(
         cls_margin.measure == "required_margin",
         message=f"{cls_margin.instrument_id}: only the required margin is summed, not "
         f"{cls_margin.measure}",
     )
-    set_sides = {
-        str_holding in {"long", "short"}
-        for str_id, str_holding, _ in dict_margins
-        if str_id == cls_margin.instrument_id
-    }
+    bool_side = cls_margin.holding in {"long", "short"}
     require(
-        set_sides <= {cls_margin.holding in {"long", "short"}},
+        dict_sides.setdefault(cls_margin.instrument_id, bool_side) == bool_side,
         message=f"{cls_margin.instrument_id}: margins of two classes for one instrument",
     )
     tuple_key = (cls_margin.instrument_id, cls_margin.holding, cls_margin.holding_day)

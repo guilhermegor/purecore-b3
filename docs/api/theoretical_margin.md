@@ -117,8 +117,8 @@ muda o número.
 | `is_partial` | verdadeiro quando `total` deixa posições de fora |
 
 **Leia `is_partial` junto com `total`.** Quando ele é verdadeiro, `total` cobre só as linhas listadas em
-`lines`. Uma posição que a margem por unidade recusou, e que por isso não foi passada, aparece em `missing`;
-o que fazer com um contrato que a B3 não cobre é decisão de quem chama.
+`lines`. Passe em `positions` também a posição cuja margem por unidade foi recusada, e deixe de fora só a
+margem: ela aparece em `missing`. Uma posição que não é passada não é vista, e `is_partial` fica falso. O que fazer com um contrato que a B3 não cobre é decisão de quem chama.
 
 Uma lista vazia de posições devolve `total` 0, sem nada em `missing`.
 

@@ -2,6 +2,7 @@
 
 from decimal import Decimal, localcontext
 
+import numpy as np
 import pytest
 
 from purecore_b3 import MaximumMargin, UncoveredPositionError, UnitMargin
@@ -264,6 +265,17 @@ def test_negative_holding_day_of_a_position_is_refused() -> None:
     """Refuse it on the position as on the call."""
     with pytest.raises(ValueError, match="holding_day"):
         _held(int_day=-1)
+
+
+def test_numpy_integers_are_accepted() -> None:
+    """Take quantities and days read from a table."""
+    result = calculate_theoretical_margin(
+        [_held(int_quantity=np.int64(3), int_day=np.int64(2))],
+        unit_margins=[_unit("10")],
+        holding_day=np.int64(2),
+    )
+
+    assert (result.total, type(result.lines[0].quantity)) == (Decimal(30), int)
 
 
 def test_precision_of_the_caller_does_not_change_the_total() -> None:
