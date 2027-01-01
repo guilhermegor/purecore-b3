@@ -28,7 +28,7 @@ O Manual define exatamente três, em [Manual, seção 7.2, p. 250](https://www.b
 |--------|---------------|---------------|-------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | [Manual, seção 7.7, p. 344](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344) | futuros listados |
 | `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352) | [adiado](https://github.com/guilhermegor/purecore-b3/issues/14) |
-| `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | [Manual, seção 7.9, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355) | [adiado](https://github.com/guilhermegor/purecore-b3/issues/15) |
+| `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | [Manual, seção 7.9, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355) | posições à vista |
 
 ## 1. Estratégia de encerramento
 
@@ -576,6 +576,83 @@ refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e
 As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
 [Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
 
+## 9. Posições colateralizadas pelo participante (`core2`)
+
+Código: [`core2/risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core2/risk.py).
+O Manual não traz exemplo numérico desta seção, e nenhum número foi comparado com o simulador da B3.
+
+### 9.1 O que entra
+
+Só o mercado à vista pode ser colateralizado pelo participante.
+
+> "As operações de empréstimo, as operações realizadas no mercado de derivativos e as operações realizadas no
+> mercado à vista decorrentes do exercício de opção devem ser colateralizadas pelo comitente."
+>
+> [Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)
+
+> "exceto aquelas decorrentes de exercício de opção, as posições de falha e as posições de recompra
+> registradas, como parte do processo de tratamento de falha de entrega, para o comitente devedor de ativo"
+>
+> [Manual, seção 1.2.1, p. 14-15](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=14)
+
+`Forward`, `Loan` e `Position` levantam `UncoveredPositionError`. A `SpotTrade` não diz se vem de exercício, de
+falha ou de recompra: quem chama as deixa fora.
+
+### 9.2 A soma dos N comitentes que mais perdem
+
+> "sendo consideradas, para cada comitente, apenas as posições sob a modalidade de colateralização pelo
+> participante P"
+>
+> [Manual, seção 7.9.1, p. 356](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=356)
+
+> "sendo N parâmetro estabelecido pela B3 em valor igual ou superior a 2"
+>
+> [Manual, seção 7.9.1, p. 355-356](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355)
+
+Cada comitente tem o seu encerramento e, em cada cenário, a sua perda permanente e a sua perda transitória,
+sem recurso de liquidez. O ganho de um comitente não compensa a perda de outro. `defaulting_customers` é o
+`N`, obrigatório.
+
+### 9.3 Um recurso de liquidez para os N juntos
+
+Equação 7.36: `PA = min(soma das PT + VRL, 0) + soma das PP`.
+
+> "como um único valor que mitiga simultaneamente as perdas transitórias das N carteiras de forma conjunta"
+>
+> [Manual, seção 7.9.1, p. 357](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=357)
+
+### 9.4 A regra prática
+
+Em cada cenário só dois grupos são somados, e vale o pior (equações 7.36.A, 7.36.B e 7.39). O pior cenário é o
+risco (equação 7.38).
+
+> "será sempre aquele composto (i) pelas N carteiras de piores perdas permanentes ou (ii) pelas N carteiras de
+> piores perdas agregadas sem considerar o recurso de liquidez"
+>
+> [Manual, seção 7.9.1, p. 357](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=357)
+
+Teste: `test_practical_rule_gives_the_worst_subset` compara com todos os subconjuntos (equação 7.37).
+
+### 9.5 A subcarteira sem o que liquida em D+1
+
+> "excluídas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.9.4, p. 360](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=360)
+
+O risco do participante é calculado com todas as posições e sem as de D+1, e vale o maior (equação 7.43).
+`left_out` traz os símbolos que saíram.
+
+### 9.6 Saldo de garantias
+
+`saldo = garantia − risco` (equação 7.42).
+
+> "com insuficiência de garantias dada por valores negativos"
+>
+> [Manual, seção 7.9.3, p. 359](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=359)
+
+O pacote não tem função para o saldo: com dinheiro em reais, é essa subtração. Outros ativos em garantia
+exigem o valor de crédito mínimo, que não é calculado.
+
 ## Margem por unidade e deságio
 
 Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
@@ -654,6 +731,39 @@ levanta. A leitura e a evidência estão em
 **Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
 [layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
 é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).
+
+## Margem teórica bruta de uma lista de posições
+
+Código: [`theoretical_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/theoretical_margin.py).
+O que foi comparado com o simulador da B3 está em [Validação](validation.md#margem-teorica-bruta).
+
+### T.1 A margem de uma unidade é a de uma carteira com uma unidade
+
+Por isso o total, quantidade vezes margem por unidade somada posição a posição, não compensa posições e
+não vê o tamanho delas.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.3, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151)
+
+### T.2 Em que a margem da carteira difere da soma
+
+A margem da B3 para a carteira (`core0`) compensa posições e usa o recurso de liquidez
+([Manual, seção 7.6, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337)): isso a deixa **abaixo** da soma. O limite de liquidez diária, que estica o encerramento, e o
+adicional de concentração ([Manual, seção 5.3, p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147)) a deixam **acima**. Por isso a soma não é teto nem piso.
+
+A ação tomada em empréstimo entra com o principal, como em [M.2](#m2-acao-tomada-em-emprestimo).
+
+### T.3 Várias compras não liquidadas do mesmo ativo
+
+O preço médio é um por data de liquidação:
+
+> "A atribuição de um preço médio para a soma das posições compradas e de um preço médio para a soma das
+> posições vendidas, em cada data de liquidação"
+>
+> [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306)
+
+A página não prevê um preço médio que junte compras de datas de liquidação diferentes.
 
 ## Opções: apreçamento e margem mínima
 

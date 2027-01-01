@@ -880,6 +880,42 @@ lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valo
 **Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
 segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
 
+### O total não compensa posições e usa o prazo de 2 dias
+
+**Para que serve:** uma referência para conferir uma chamada de margem, só como teste de sanidade. **Não é um
+teto nem um piso.** Posições que se compensam fazem a soma ficar acima da margem da carteira. Uma posição acima
+do limite de liquidez diária encerra em mais dias, e a B3 pede mais que a soma; o adicional de concentração
+também fica de fora. Os dois lados foram medidos no simulador, em [Validação](validation.md#margem-teorica-bruta).
+
+**Prazo padrão:** `holding_day=2`, em dias úteis, é escolha do pacote (dono, 27/12/2026), não regra da B3.
+Um prazo maior muda o número. Cada posição pode informar o seu, porque um ativo emprestado pode precisar de
+um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta `ValueError`.
+
+**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada. Assim uma opção comprada
+conta com a margem requerida, que é 0, e a perda dela, que o arquivo não traz, nunca entra como zero em uma
+soma de perdas, porque o pacote não soma perdas.
+
+**Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro; o total cobre só as
+linhas listadas. Quem usa decide o que fazer com um contrato que a B3 não cobre. Foi descartado levantar erro,
+que jogaria fora o total das outras posições. Um erro das regras continua levantando erro.
+
+**Entradas que se contradizem:** um instrumento com margem de `long` ou `short` e também de ação levanta
+`ValueError`. Duas posições iguais são dois lotes, e somam.
+
+**Limite:** uma margem negativa de futuro tirada direto do `MT` é recusada. Uma margem de ação tirada direto
+do arquivo é positiva e **não tem como ser distinguida**: use sempre `calculate_required_margin`.
+
+### Um preço médio por data de liquidação
+
+**O documento:** dá um preço médio à soma das compras em cada data de liquidação, [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306).
+
+**Escolha:** a chave continua sendo instrumento, `holding` e prazo, sem data. O chamador passa o preço médio
+de uma data, e para outra data faz outro cálculo e soma os totais. **Leitura:** a página diz "preço médio",
+e a ponderação pela quantidade é o sentido usual, não uma fórmula impressa ali.
+
+**Efeito de separar as datas:** cada data tem o seu piso em zero, então uma compra barata de uma data não
+reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta com um preço médio só.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
@@ -1441,3 +1477,24 @@ da tabela.
 `TS`, para cima e para baixo, como num arredondamento.
 
 **O que isto muda no pacote:** nada. Ele calcula com os cenários que recebe.
+
+## Posições colateralizadas pelo participante (`core2`)
+
+O Manual, seção 7.9, não tem exemplo numérico. A conferência é contra a própria equação 7.37, somando todos os
+subconjuntos. Nenhum número foi comparado com a B3.
+
+| Escolha | Por quê | Descartado | Como conferir |
+|---------|---------|------------|---------------|
+| `N` é argumento obrigatório, 2 ou mais | é parâmetro da B3, que pode mudar por participante (7.9.2) | usar 2 como padrão | perguntar o `N` à B3 |
+| com recurso de liquidez, o símbolo de toda operação a liquidar tem de estar em `eligible` | a equação 7.36 aplica o `VRL` à soma de todas as perdas transitórias, e a 7.6.5.1 só o dá a posições elegíveis; nenhuma página diz como juntar as duas | aplicar o `VRL` a posição não elegível, ou repartir o recurso | um cálculo da B3 com uma posição não elegível |
+| conjunto independente de fatores levanta erro | o conjunto tem o seu próprio pior cenário, e a equação 7.36 precisa da perda de cada comitente em cada cenário | somar o pior do conjunto em todo cenário | um cálculo da B3 com um conjunto |
+| fator independente usa a exposição de cada comitente, não a dos N somados | a estratégia é definida por carteira (7.9.1) | fixar o envelope pela exposição somada | um cálculo da B3 com um ETF independente em dois comitentes |
+| o limite de liquidez diária vale para cada comitente | a mesma razão | dividir o limite entre os N | um cálculo da B3 com volume acima do limite |
+| a subcarteira sem D+1 é a do participante inteiro | a equação 7.43 compara a perda do participante nos dois conjuntos | escolher o pior conjunto de cada comitente | comparar com a B3 uma carteira com D+1 |
+| empate entre cenários vale a primeira linha | o valor é o mesmo | nenhum | não muda o risco |
+
+Fora do cálculo: a definição do `N` (7.9.2), o valor das garantias que não são dinheiro em reais (7.9.3) e o
+saldo operacional intradiário. A equação citada como (7.33) na p. 357 é, pelo texto, a 7.37.
+
+**Desempenho:** a escolha dos N é feita cenário a cenário em Python. Com muitos comitentes, levar essa conta
+para `_internal/closeout/` em `numpy`.

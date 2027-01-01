@@ -321,7 +321,11 @@ ainda fora da `main`) aplicada ao `MT`. Valores em reais; a diferença é simula
 
 O `WDOG27` do simulador é o `MT` do **dia 3**, não do dia 2. O `DOLG27` não é nenhum dos dias do
 `MT`. O arquivo de limites de liquidez de 23/12 traz 0 para `DOLG27` e `DOLH27`, e o simulador os
-encerra por uma estratégia que não foi reproduzida. A causa do `WDOG27` não é conhecida.
+encerra por uma estratégia que não foi reproduzida.
+
+**Leitura, não é texto da B3:** a diferença dos dois vem do encerramento otimizado, que fica fora do padrão
+do pacote e está em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). No `WDOG27`, o dia 3 do `MT` (7.703,66 / 9.010,31) é igual ao simulador ao
+centavo: o contrato sai em D+3.
 
 ### Compra a liquidar
 
@@ -784,3 +788,39 @@ calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0.
 23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
 sobre `PETR4`. O que isso não prova está em
 [Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
+
+## Margem teórica bruta
+
+A função foi testada com posições sintéticas e com um exemplo construído a partir do `USIM5`. A comparação da
+soma com a carteira usou só o simulador da B3, em 29/12/2026 (01:26 UTC), sem recurso de liquidez:
+
+| Carteira | Margem pedida | Soma das margens sozinhas |
+|---|---|---|
+| comprado em 1 `DOLF27` | 34.006,58 | |
+| vendido em 5 `WDOF27` | 34.310,50 | |
+| os dois juntos | **0** | 68.317,08 |
+| comprado em 200.000 `DOLF27` | **7.361.470.430,84** | 6.801.316.099,92 |
+| vendido em 1 `DOLF27` | 34.310,50 | |
+| vendido em 200.000 `DOLF27` | **8.744.483.912,92** | 6.862.099.712,39 |
+
+O limite de liquidez diária do `DOLF27` no arquivo `LD` de 23/12/2026 é 53.000 contratos.
+
+### Um instrumento sozinho, comprado e vendido
+
+A conferência contra o simulador é a de [Um instrumento sozinho](#um-instrumento-sozinho), de 28/12/2026,
+feita com o `integrations_b3.margin_simulator`, fora do pacote. Em 31/12/2026, `calculate_theoretical_margin`
+rodou sobre o mesmo `MT` de 23/12/2026 (prazo 2), com uma posição por vez e as mesmas quantidades, e o total,
+truncado em centavos, ficou assim contra os valores do simulador:
+
+| Tipo | Instrumentos, nos dois lados | Simulador menos total |
+|------|------------------------------|-----------------------|
+| ETF | `BOVA11`, liquidado e emprestado | 0 |
+| ação | `PETR4`, liquidado e emprestado | 0 |
+| opção | `PETRA469W4` e `PETRM469W4` | 0 comprada, 0,01 vendida |
+| futuro | `DI1F29`, `INDG27`, `WING27`, `CCMH27` e `BGIG27` | 0 ou 0,01 |
+| futuro de dólar | `DOLG27` | 208,95 e 470,12 |
+| futuro de dólar | `WDOG27` | 585,28 e 1.923,94 |
+
+No dólar o simulador pediu **mais** que a soma, já com uma só posição: veja
+[Um instrumento sozinho](#um-instrumento-sozinho) e [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Os 585,28 e 1.923,94 do `WDOG27` são a
+diferença entre o dia 3 e o dia 2 do `MT`. Não foi feita uma nova chamada ao simulador em 31/12.

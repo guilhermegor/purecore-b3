@@ -28,8 +28,11 @@ nem chama sistema algum.
 
 - **`core0` para futuros listados:** fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
+- **`core2` para operações à vista colateralizadas pelo participante:** em cada cenário, soma os `N`
+  comitentes que juntos mais perdem; o `N` da B3 é informado por quem chama.
 - **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal. Em compra à vista não
   liquidada, quem chama diz se há recurso de liquidez.
+- **Margem teórica bruta** de uma lista de posições: a soma sem compensação, que não é a margem da carteira.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
