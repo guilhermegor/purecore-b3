@@ -60,7 +60,7 @@ def repeat_worst(arr_losses: NDArray[np.float64]) -> NDArray[np.float64]:
     NDArray[np.float64]
         The smallest of them, once per scenario.
     """
-    return np.full_like(arr_losses, arr_losses.min())
+    return np.full_like(arr_losses, arr_losses.min(axis=0))
 
 
 @type_checker
