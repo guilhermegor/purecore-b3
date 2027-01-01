@@ -319,18 +319,46 @@ class Forward(metaclass=TypeChecker):
         ------
         ValueError
             If a long uncovered sale has no interest factor.
+        UncoveredPositionError
+            If a purchase settles after the last day of the scenarios.
         """
         if self.quantity > 0:
-            return _Projection(
-                movements=(
-                    Movement(
-                        day=find_forward_purchase_day(maturity=self.maturity),
-                        quantity=self.quantity,
-                        price=float(self.price),
-                    ),
-                )
-            )
+            return _project_forward_purchase(self, int_horizon=horizon)
         return _project_forward_sale(self, int_horizon=horizon)
+
+
+@type_checker
+def _project_forward_purchase(cls_forward: Forward, *, int_horizon: int) -> _Projection:
+    """Return what a bought forward brings to the closeout.
+
+    Parameters
+    ----------
+    cls_forward : Forward
+        The purchase.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    _Projection
+        The receipt of the asset against its price.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it settles after the last day of the scenarios.
+    """
+    int_day = find_forward_purchase_day(maturity=cls_forward.maturity)
+    if int_day > int_horizon:
+        raise UncoveredPositionError(
+            f"{cls_forward.asset.symbol}: the forward purchase settles on D+{int_day}, "
+            "after the last day"
+        )
+    return _Projection(
+        movements=(
+            Movement(day=int_day, quantity=cls_forward.quantity, price=float(cls_forward.price)),
+        )
+    )
 
 
 @type_checker

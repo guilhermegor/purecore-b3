@@ -114,7 +114,8 @@ def settle_next_day(arr_flows: NDArray[np.float64]) -> NDArray[np.float64]:
     References
     ----------
     .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (a),
-       p. 255: the adjustment of a day is paid on the next one.
+       p. 255: the adjustment of a day is paid on the next one. Section 7.4.1, p. 253: what would
+       settle after the last day may be represented on it.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255
     """
     arr_settled = np.zeros_like(arr_flows)
