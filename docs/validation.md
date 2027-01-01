@@ -257,7 +257,11 @@ ainda fora da `main`) aplicada ao `MT`. Valores em reais; a diferença é simula
 
 O `WDOG27` do simulador é o `MT` do **dia 3**, não do dia 2. O `DOLG27` não é nenhum dos dias do
 `MT`. O arquivo de limites de liquidez de 23/12 traz 0 para `DOLG27` e `DOLH27`, e o simulador os
-encerra por uma estratégia que não foi reproduzida. A causa do `WDOG27` não é conhecida.
+encerra por uma estratégia que não foi reproduzida.
+
+**Leitura, não é texto da B3:** a diferença dos dois vem do encerramento otimizado, que fica fora do padrão
+do pacote e está em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). No `WDOG27`, o dia 3 do `MT` (7.703,66 / 9.010,31) é igual ao simulador ao
+centavo: o contrato sai em D+3.
 
 ### Compra a liquidar
 
@@ -639,5 +643,6 @@ truncado em centavos, ficou assim contra os valores do simulador:
 | futuro de dólar | `DOLG27` | 208,95 e 470,12 |
 | futuro de dólar | `WDOG27` | 585,28 e 1.923,94 |
 
-No dólar o simulador pediu **mais** que a soma, já com uma só posição: a causa está em
-[Um instrumento sozinho](#um-instrumento-sozinho). Não foi feita uma nova chamada ao simulador em 31/12.
+No dólar o simulador pediu **mais** que a soma, já com uma só posição: veja
+[Um instrumento sozinho](#um-instrumento-sozinho) e [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Os 585,28 e 1.923,94 do `WDOG27` são a
+diferença entre o dia 3 e o dia 2 do `MT`. Não foi feita uma nova chamada ao simulador em 31/12.
