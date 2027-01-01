@@ -24,6 +24,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
+from functools import partial
 
 import numpy as np
 from numpy.typing import NDArray
@@ -46,6 +47,7 @@ from purecore_b3._internal.closeout.market_risk import (
 from purecore_b3._internal.closeout.option_flows import (
     check_options,
     find_minimum_flows,
+    find_tied,
     option_cash_flows,
 )
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
@@ -94,6 +96,8 @@ class _WorstCase(metaclass=TypeChecker):
         Collateral balance, negative for a deficit.
     loss : Decimal
         Aggregate loss, not truncated.
+    tied : tuple[int, ...]
+        Rows with the same loss and balance as ``scenario``, which is one of them.
     """
 
     permanent: Decimal
@@ -102,6 +106,7 @@ class _WorstCase(metaclass=TypeChecker):
     left_out: tuple[str, ...]
     balance: Decimal
     loss: Decimal
+    tied: tuple[int, ...]
 
 
 @dataclass(frozen=True, eq=False)
@@ -324,23 +329,67 @@ def _find_worst_portfolio(
         limit=decimal_limit,
         minimum_margins=tuple(minimum_margins),
     )
-    list_cases = [
-        _find_case_with_minimum(
-            [p for p in tuple_positions if p.future.symbol not in tuple_out],
-            option_positions=[p for p in tuple_options if p.option.symbol not in tuple_out],
-            asset_positions=[
-                cls_position
-                for int_place, cls_position in enumerate(tuple_assets)
-                if int_place not in tuple_dropped
-            ],
-            tuple_left_out=tuple_out,
-            cls_shared=cls_shared,
+    list_measures = [
+        (
+            partial(
+                _find_worst_case,
+                [p for p in tuple_positions if p.future.symbol not in tuple_out],
+                option_positions=[p for p in tuple_options if p.option.symbol not in tuple_out],
+                asset_positions=[
+                    cls_position
+                    for int_place, cls_position in enumerate(tuple_assets)
+                    if int_place not in tuple_dropped
+                ],
+                tuple_left_out=tuple_out,
+                cls_shared=cls_shared,
+            ),
+            [p for p in tuple_options if p.option.symbol not in tuple_out],
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
             (*tuple_positions, *tuple_options), asset_positions=tuple_assets
         )
     ]
-    return max(list_cases, key=_rank_case)
+    return _apply_minimum(list_measures, cls_shared=cls_shared)
+
+
+@type_checker
+def _apply_minimum(
+    list_measures: list[tuple[partial[_WorstCase], list[OptionPosition]]],
+    *,
+    cls_shared: _Shared,
+) -> _WorstCase:
+    """Return the worst portfolio, with the minimum margin applied to it, equation 7.21.
+
+    The minimum margin comes after the sub-portfolios. Portfolios tied as the worst all take it,
+    so that their order decides nothing.
+
+    Parameters
+    ----------
+    list_measures : list[tuple[partial[_WorstCase], list[OptionPosition]]]
+        How to measure each portfolio, and its options.
+    cls_shared : _Shared
+        What every portfolio shares.
+
+    Returns
+    -------
+    _WorstCase
+        The losses, not truncated yet.
+    """
+    list_cases = [fn_measure() for fn_measure, _ in list_measures]
+    cls_worst = max(list_cases, key=_rank_case)
+    list_with_minimum = [
+        fn_measure(
+            list_minimum=find_minimum_flows(
+                list_options,
+                cls_scenarios=cls_shared.scenarios,
+                minimum_margins=cls_shared.minimum_margins,
+                int_rows=cls_case.tied,
+            )
+        )
+        for (fn_measure, list_options), cls_case in zip(list_measures, list_cases, strict=True)
+        if _rank_case(cls_case) == _rank_case(cls_worst)
+    ]
+    return max([cls_worst, *list_with_minimum], key=_rank_case)
 
 
 @type_checker
@@ -757,18 +806,20 @@ def _cash_flows(cls_position: Position, *, cls_scenarios: Scenarios) -> NDArray[
 
 
 @type_checker
-def _find_case_with_minimum(
+def _find_worst_case(
     positions: Sequence[Position],
     *,
     option_positions: Sequence[OptionPosition],
     asset_positions: Sequence[AssetPosition],
     tuple_left_out: tuple[str, ...],
     cls_shared: _Shared,
+    list_minimum: Sequence[NDArray[np.float64]] = (),
 ) -> _WorstCase:
-    """Return the worse of one portfolio with and without the minimum margin, equation 7.21.
+    """Return the largest loss of one portfolio among the scenarios.
 
-    The minimum margin adds a payment to the worst scenario only, so every other scenario is
-    measured as before.
+    The scenarios are ordered without the collateral: an amount equal in every row moves no
+    row ahead of another, and as a float it would round the losses. The limit of the liquidity
+    resource is a float only for that order, and is subtracted in ``Decimal``.
 
     Parameters
     ----------
@@ -782,68 +833,19 @@ def _find_case_with_minimum(
         Contracts this portfolio leaves out.
     cls_shared : _Shared
         What every portfolio shares.
+    list_minimum : Sequence[NDArray[np.float64]]
+        Payments of the minimum margin.
 
     Returns
     -------
     _WorstCase
         The losses, not truncated yet.
     """
-    list_options = [
-        option_cash_flows(p, cls_scenarios=cls_shared.scenarios) for p in option_positions
-    ]
-
-    def _measure(list_minimum: list[NDArray[np.float64]]) -> _WorstCase:
-        return _find_worst_case(
-            positions,
-            list_extra=[*list_options, *list_minimum],
-            asset_positions=asset_positions,
-            tuple_left_out=tuple_left_out,
-            cls_shared=cls_shared,
-        )
-
-    cls_case = _measure([])
-    list_minimum = find_minimum_flows(
-        option_positions,
-        cls_scenarios=cls_shared.scenarios,
-        minimum_margins=cls_shared.minimum_margins,
-        int_row=cls_case.scenario,
-    )
-    return max([cls_case, _measure(list_minimum)], key=_rank_case)
-
-
-@type_checker
-def _find_worst_case(
-    positions: Sequence[Position],
-    *,
-    list_extra: Sequence[NDArray[np.float64]],
-    asset_positions: Sequence[AssetPosition],
-    tuple_left_out: tuple[str, ...],
-    cls_shared: _Shared,
-) -> _WorstCase:
-    """Return the largest loss of one portfolio among the scenarios.
-
-    The scenarios are ordered without the collateral: an amount equal in every row moves no
-    row ahead of another, and as a float it would round the losses. The limit of the liquidity
-    resource is a float only for that order, and is subtracted in ``Decimal``.
-
-    Parameters
-    ----------
-    positions : Sequence[Position]
-        The futures of this portfolio.
-    list_extra : Sequence[NDArray[np.float64]]
-        Flows of its options and of the minimum margin.
-    asset_positions : Sequence[AssetPosition]
-        Its positions in assets.
-    tuple_left_out : tuple[str, ...]
-        Contracts this portfolio leaves out.
-    cls_shared : _Shared
-        What every portfolio shares.
-
-    Returns
-    -------
-    _WorstCase
-        The losses, not truncated yet.
-    """
+    dict_options = {
+        p.option.symbol: option_cash_flows(p, cls_scenarios=cls_shared.scenarios)
+        for p in option_positions
+    }
+    list_extra = [*dict_options.values(), *list_minimum]
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_shared.scenarios)
     dict_assets = _close_assets(asset_positions, scenarios=cls_shared.scenarios)
     dict_sets = {p.asset.symbol: p.asset.independent_set for p in asset_positions}
@@ -859,7 +861,11 @@ def _find_worst_case(
             for int_place, cls_position in enumerate(positions)
             if cls_position.future.symbol in cls_shared.eligible
         ]
-        + [arr for symbol, arr in dict_assets.items() if symbol in cls_shared.eligible],
+        + [
+            arr_flows
+            for symbol, arr_flows in (*dict_assets.items(), *dict_options.items())
+            if symbol in cls_shared.eligible
+        ],
         limit=float(cls_shared.limit),
     )
     int_worst = find_worst_scenario(cls_losses)
@@ -880,6 +886,7 @@ def _find_worst_case(
         left_out=tuple_left_out,
         balance=_read_amount(decimal_balance),
         loss=_to_decimal(float_permanent + float_dip, cover=decimal_cover),
+        tied=find_tied(cls_losses, int_worst=int_worst),
     )
 
 

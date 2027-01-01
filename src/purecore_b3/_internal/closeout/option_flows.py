@@ -1,7 +1,8 @@
 """Cash flows of listed options in the closeout, and their minimum margin.
 
 Closing an option is one trade: a bought option is sold and a written one is bought back, and the
-premium of the day of the trade settles on the next day.
+premium of the day of the trade settles on the next day. An option that matures before the closeout
+can trade pays or receives its intrinsic value of the maturity day instead.
 
 References
 ----------
@@ -20,7 +21,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import settle_next_day
+from purecore_b3._internal.closeout.losses import Losses, _drop_noise, settle_next_day
 from purecore_b3._internal.closeout.options import (
     OptionLeg,
     OptionTerms,
@@ -211,7 +212,7 @@ def _annual_rate(arr_factor: NDArray[np.float64], *, int_days: int) -> NDArray[n
 
 @type_checker
 def _closed_each_day(cls_position: OptionPosition, *, int_horizon: int) -> NDArray[np.float64]:
-    """Return the contracts closed on each day, with the sign of the position.
+    """Return the contracts closed or matured on each day, with the sign of the position.
 
     Parameters
     ----------
@@ -224,9 +225,46 @@ def _closed_each_day(cls_position: OptionPosition, *, int_horizon: int) -> NDArr
     -------
     NDArray[np.float64]
         Contracts, for D+1 to D+T.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (b),
+       p. 258: an option that matures before it can be traded counts its intrinsic value.
+       https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258
     """
+    cls_option = cls_position.option
+    int_end = min(cls_option.minimum_closeout_day, int_horizon + 1)
+    if 0 < cls_option.days_to_maturity < int_end:
+        return _matured(cls_position, int_horizon=int_horizon)
     arr_open = open_quantities(cls_position, int_horizon=int_horizon)
     return arr_open - np.append(arr_open[1:], 0.0)
+
+
+@type_checker
+def _matured(cls_position: OptionPosition, *, int_horizon: int) -> NDArray[np.float64]:
+    """Return every contract on the maturity day, whatever the daily limit.
+
+    Parameters
+    ----------
+    cls_position : OptionPosition
+        The position of an option that matures before it can be traded.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Contracts, for D+1 to D+T.
+    """
+    cls_option = cls_position.option
+    int_maturity = cls_option.days_to_maturity
+    require(
+        cls_option.rate_business_days[int_maturity] == 0,
+        message=f"{cls_option.symbol}: rate_business_days must be zero on the maturity day",
+    )
+    arr_closed = np.zeros(int_horizon)
+    arr_closed[int_maturity - 1] = cls_position.quantity
+    return arr_closed
 
 
 @type_checker
@@ -262,7 +300,7 @@ def find_minimum_flows(
     *,
     cls_scenarios: Scenarios,
     minimum_margins: Sequence[MinimumMargin],
-    int_row: int,
+    int_rows: Sequence[int],
 ) -> list[NDArray[np.float64]]:
     """Return the payments the minimum margin adds to the worst scenario.
 
@@ -276,8 +314,8 @@ def find_minimum_flows(
         The scenarios.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
-    int_row : int
-        The worst scenario.
+    int_rows : Sequence[int]
+        The worst scenario, and every one tied with it: each row gets its own payment.
 
     Returns
     -------
@@ -296,7 +334,7 @@ def find_minimum_flows(
             list_positions,
             cls_scenarios=cls_scenarios,
             cls_data=_find_data(dict_data, str_underlying=str_underlying),
-            int_row=int_row,
+            int_rows=int_rows,
         )
         for (str_underlying, _), list_positions in dict_groups.items()
         if any(p.quantity < 0 for p in list_positions)
@@ -332,12 +370,42 @@ def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> M
 
 
 @type_checker
+def _find_unit(positions: Sequence[OptionPosition], *, str_underlying: str) -> float:
+    """Return the trading unit of the options of one group.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        The options of the group.
+    str_underlying : str
+        Their underlying.
+
+    Returns
+    -------
+    float
+        The unit.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If they differ: the strikes are then on different scales.
+    """
+    set_units = {p.option.trading_unit for p in positions}
+    if len(set_units) > 1:
+        raise UncoveredPositionError(
+            f"{str_underlying}: minimum margin of options with more than one trading unit is not "
+            "covered"
+        )
+    return float(next(iter(set_units)))
+
+
+@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
     cls_scenarios: Scenarios,
     cls_data: MinimumMargin,
-    int_row: int,
+    int_rows: Sequence[int],
 ) -> NDArray[np.float64]:
     """Return what the minimum margin adds for one underlying and maturity.
 
@@ -352,8 +420,8 @@ def _group_flows(
         The scenarios.
     cls_data : MinimumMargin
         The underlying's data.
-    int_row : int
-        The worst scenario.
+    int_rows : Sequence[int]
+        The scenarios to add to.
 
     Returns
     -------
@@ -363,47 +431,47 @@ def _group_flows(
     Raises
     ------
     UncoveredPositionError
-        If the rule adds a payment and the group does not close on a single day, or its options
-        have different trading units.
+        If the rule adds a payment and the group does not close on a single day.
     """
     int_horizon = cls_scenarios.horizon
+    float_unit = _find_unit(positions, str_underlying=cls_data.underlying)
     arr_closed = np.array([_closed_each_day(p, int_horizon=int_horizon) != 0 for p in positions])
     list_columns = np.flatnonzero(arr_closed.any(axis=0))
-    set_units = {p.option.trading_unit for p in positions}
-    list_added = [
-        _added_payment(
-            positions,
-            cls_scenarios=cls_scenarios,
-            cls_data=cls_data,
-            float_unit=float(max(set_units)),
-            int_day=int(int_column) + 1,
-            int_row=int_row,
-        )
-        for int_column in list_columns
-    ]
-    if max(list_added) > 0 and (list_columns.size > 1 or len(set_units) > 1):
+    arr_added = np.max(
+        [
+            _added_on_day(
+                positions,
+                cls_scenarios=cls_scenarios,
+                cls_data=cls_data,
+                float_unit=float_unit,
+                int_day=int(int_column) + 1,
+                int_rows=int_rows,
+            )
+            for int_column in list_columns
+        ],
+        axis=0,
+    )
+    if arr_added.max() > 0 and list_columns.size > 1:
         raise UncoveredPositionError(
             f"{cls_data.underlying}: minimum margin of options that do not all close on one day "
-            "with one trading unit is not covered"
+            "is not covered"
         )
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
-    arr_flows[int_row, int(list_columns[0])] = -max(list_added)
+    arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
     return settle_next_day(arr_flows)
 
 
 @type_checker
-def _added_payment(
+def _added_on_day(
     positions: Sequence[OptionPosition],
     *,
     cls_scenarios: Scenarios,
     cls_data: MinimumMargin,
     float_unit: float,
     int_day: int,
-    int_row: int,
-) -> float:
-    """Return what B3's ``M*`` adds to the premiums of the written options, on one day.
-
-    ``M*`` takes the place of the value of the written options of a set in the worst scenario.
+    int_rows: Sequence[int],
+) -> NDArray[np.float64]:
+    """Return what the rule adds in each scenario asked for, with the premiums of one day.
 
     Parameters
     ----------
@@ -417,8 +485,60 @@ def _added_payment(
         Trading unit of the underlying.
     int_day : int
         Day whose premium is taken as the scenario premium.
-    int_row : int
-        The worst scenario.
+    int_rows : Sequence[int]
+        The scenarios.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais, zero or positive, one per scenario asked for.
+    """
+    list_day = [
+        _premiums(p.option, cls_scenarios=cls_scenarios, int_day=int_day) for p in positions
+    ]
+    list_today = [_premiums(p.option, cls_scenarios=cls_scenarios, int_day=0) for p in positions]
+    arr_prices = cls_scenarios.levels[cls_data.underlying][:, 0]
+    return np.array(
+        [
+            _added_payment(
+                positions,
+                cls_underlying=Underlying(
+                    price=float(arr_prices[int_row]) * float_unit,
+                    neutral_price=float(cls_data.neutral_price),
+                    envelope_down=float(cls_data.envelope_down),
+                    envelope_up=float(cls_data.envelope_up),
+                    minimum_delta=float(cls_data.minimum_delta),
+                ),
+                list_day=[float(arr_premium[int_row]) for arr_premium in list_day],
+                list_today=[float(arr_premium[int_row]) for arr_premium in list_today],
+            )
+            for int_row in int_rows
+        ]
+    )
+
+
+@type_checker
+def _added_payment(
+    positions: Sequence[OptionPosition],
+    *,
+    cls_underlying: Underlying,
+    list_day: list[float],
+    list_today: list[float],
+) -> float:
+    """Return what B3's ``M*`` adds to the premiums of the written options, in one scenario.
+
+    ``M*`` takes the place of the value of the written options of a set in the worst scenario.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        The options of the group.
+    cls_underlying : Underlying
+        The underlying in this scenario.
+    list_day : list[float]
+        Premium of each option on the day it closes.
+    list_today : list[float]
+        Premium of each option today.
 
     Returns
     -------
@@ -427,30 +547,14 @@ def _added_payment(
     """
     dict_values = minimum_margin_values(
         [
-            _make_leg(p, cls_scenarios=cls_scenarios, int_day=int_day, int_row=int_row)
-            for p in positions
+            _make_leg(p, float_premium=float_day, float_today=float_today)
+            for p, float_day, float_today in zip(positions, list_day, list_today, strict=True)
         ],
-        cls_underlying=Underlying(
-            price=float(cls_scenarios.levels[cls_data.underlying][int_row, 0]) * float_unit,
-            neutral_price=float(cls_data.neutral_price),
-            envelope_down=float(cls_data.envelope_down),
-            envelope_up=float(cls_data.envelope_up),
-            minimum_delta=float(cls_data.minimum_delta),
-        ),
+        cls_underlying=cls_underlying,
     )
     return float(
         sum(
-            max(
-                _value_written(
-                    positions,
-                    is_call=is_call,
-                    cls_scenarios=cls_scenarios,
-                    int_day=int_day,
-                    int_row=int_row,
-                )
-                - float_value,
-                0.0,
-            )
+            max(_value_written(positions, is_call=is_call, list_day=list_day) - float_value, 0.0)
             for is_call, float_value in dict_values.items()
         )
     )
@@ -458,7 +562,7 @@ def _added_payment(
 
 @type_checker
 def _make_leg(
-    cls_position: OptionPosition, *, cls_scenarios: Scenarios, int_day: int, int_row: int
+    cls_position: OptionPosition, *, float_premium: float, float_today: float
 ) -> OptionLeg:
     """Return one position as the minimum margin reads it.
 
@@ -466,17 +570,15 @@ def _make_leg(
     ----------
     cls_position : OptionPosition
         The position.
-    cls_scenarios : Scenarios
-        The scenarios.
-    int_day : int
-        Day on which the group closes.
-    int_row : int
-        The worst scenario.
+    float_premium : float
+        Its premium in the scenario.
+    float_today : float
+        Its premium today.
 
     Returns
     -------
     OptionLeg
-        Its premiums in the worst scenario and today.
+        The position.
     """
     cls_option = cls_position.option
     return OptionLeg(
@@ -484,25 +586,16 @@ def _make_leg(
         is_call=cls_option.is_call,
         quantity=cls_position.quantity,
         multiplier=float(cls_option.multiplier),
-        scenario_premium=float(
-            _premiums(cls_option, cls_scenarios=cls_scenarios, int_day=int_day)[int_row]
-        ),
-        market_premium=float(
-            _premiums(cls_option, cls_scenarios=cls_scenarios, int_day=0)[int_row]
-        ),
+        scenario_premium=float_premium,
+        market_premium=float_today,
     )
 
 
 @type_checker
 def _value_written(
-    positions: Sequence[OptionPosition],
-    *,
-    is_call: bool,
-    cls_scenarios: Scenarios,
-    int_day: int,
-    int_row: int,
+    positions: Sequence[OptionPosition], *, is_call: bool, list_day: list[float]
 ) -> float:
-    """Return what the written calls, or puts, of a group are worth in the worst scenario.
+    """Return what the written calls, or puts, of a group are worth in one scenario.
 
     Parameters
     ----------
@@ -510,12 +603,8 @@ def _value_written(
         The group.
     is_call : bool
         Calls or puts.
-    cls_scenarios : Scenarios
-        The scenarios.
-    int_day : int
-        Day on which the group closes.
-    int_row : int
-        The worst scenario.
+    list_day : list[float]
+        Premium of each option.
 
     Returns
     -------
@@ -524,8 +613,32 @@ def _value_written(
     """
     return float(
         sum(
-            p.quantity * _premiums(p.option, cls_scenarios=cls_scenarios, int_day=int_day)[int_row]
-            for p in positions
+            p.quantity * float_premium
+            for p, float_premium in zip(positions, list_day, strict=True)
             if p.quantity < 0 and p.option.is_call == is_call
         )
     )
+
+
+@type_checker
+def find_tied(cls_losses: Losses, *, int_worst: int) -> tuple[int, ...]:
+    """Return the scenarios that :func:`find_worst_scenario` cannot tell from the worst one.
+
+    Parameters
+    ----------
+    cls_losses : Losses
+        The losses per scenario.
+    int_worst : int
+        The worst scenario.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Rows with its loss to 8 decimals and its balance to 10.
+    """
+    arr_aggregate = _drop_noise(cls_losses.permanent + cls_losses.transitory, int_decimals=8)
+    arr_balance = _drop_noise(cls_losses.balance, int_decimals=10)
+    arr_same = (arr_aggregate == arr_aggregate[int_worst]) & (
+        arr_balance == arr_balance[int_worst]
+    )
+    return tuple(int(int_row) for int_row in np.flatnonzero(arr_same))

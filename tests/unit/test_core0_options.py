@@ -15,6 +15,7 @@ import pytest
 
 from purecore_b3 import (
     Future,
+    LiquidityResource,
     MinimumMargin,
     Option,
     OptionPosition,
@@ -217,7 +218,7 @@ def test_two_data_for_one_underlying_raise() -> None:
         ({"formula_id": 67}, "formula 67"),
         ({"independent_factors": frozenset({0})}, "independent"),
         ({"independent_set": "set"}, "independent"),
-        ({"days_to_maturity": 1}, "matures"),
+        ({"days_to_maturity": 2, "daily_liquidity_limit": Decimal(1)}, "matures"),
         ({"optimized_closeout": True, "daily_liquidity_limit": Decimal(1)}, "optimised"),
     ],
 )
@@ -277,3 +278,106 @@ def test_a_symbol_held_twice_raises() -> None:
     """Quantities are added first."""
     with pytest.raises(ValueError, match="twice"):
         _risk(OptionPosition(_option(), -3), OptionPosition(replace(_option()), 1))
+
+
+def _future(**kwargs: object) -> Future:
+    dict_future = {
+        "symbol": "FUT",
+        "formula_id": 10,
+        "risk_factors": {7: "idx"},
+        "multiplier": Decimal(10),
+        "trading_unit": Decimal(1),
+        "daily_liquidity_limit": Decimal(1000),
+        "minimum_closeout_day": 2,
+        "days_to_maturity": 25,
+        "near_maturity_days": 1,
+        "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
+    }
+    return Future(**{**dict_future, **kwargs})
+
+
+def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> None:
+    """Section 7.4.2.1 (b), p. 258: three calls struck at 100, exercised at 110 on D+1."""
+    cls_option = _option(
+        strike=Decimal(100), days_to_maturity=1, rate_business_days=(1, 0, 0, 0, 0)
+    )
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
+
+
+def test_expiring_option_with_days_of_term_left_at_maturity_raises() -> None:
+    """The premium of that day would not be the intrinsic value."""
+    cls_option = _option(days_to_maturity=1, rate_business_days=(3, 2, 1, 0, 0))
+    with pytest.raises(ValueError, match="rate_business_days"):
+        _risk(OptionPosition(cls_option, -3))
+
+
+def test_mixed_trading_units_on_one_underlying_raise() -> None:
+    """Their strikes are on different scales, and the rule could switch off with no error."""
+    cls_other = _option(
+        symbol="UNIT",
+        formula_id=60,
+        risk_factors={0: "spot", 1: "rate", 2: "rate", 4: "vol"},
+        trading_unit=Decimal(2),
+        strike=Decimal(260),
+    )
+    with pytest.raises(UncoveredPositionError, match="trading unit"):
+        _risk(OptionPosition(_option(), -3), OptionPosition(cls_other, -3))
+
+
+@pytest.mark.parametrize("order", [[0, 1], [1, 0]])
+def test_minimum_margin_of_tied_scenarios_ignores_their_order(order: list[int]) -> None:
+    """Neither row loses before the rule, and only the one where the call is cheap does after."""
+    cls_result = calculate_risk(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(
+            spot=_paths([100] * 5, [100] + [200] * 4)[order],
+            idx=_paths([100] + [101] * 4, [100] + [200] * 4)[order],
+        ),
+        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
+    )
+    float_minimum = 100 * 0.2 * 10 + _premium(spot=100, day=0)
+    assert float(cls_result.risk) == pytest.approx(3 * float_minimum - 30, abs=0.01)
+
+
+def test_minimum_margin_is_applied_after_the_sub_portfolios() -> None:
+    """Equation 7.21, p. 349: the portfolio without the future would add more, and is not worst."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    cls_result = calculate_risk(
+        [Position(_future(days_to_maturity=3, near_maturity_days=3), 1)],
+        option_positions=[OptionPosition(_option(), -1), OptionPosition(cls_other, -1)],
+        scenarios=_scenarios(
+            spot=_paths([100] + [160] * 4, [100] + [200] * 4),
+            spot_b=_paths([100] + [160] * 4, [100] * 5),
+            idx=_paths([100] + [80] * 4, [100] * 5),
+        ),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    )
+    float_want = 200 + 2 * _premium(spot=160, day=2)
+    assert float(cls_result.risk) == pytest.approx(float_want, abs=0.01)
+
+
+def test_eligible_option_takes_part_in_the_liquidity_resource() -> None:
+    """The premium paid on D+3 is covered by what the eligible future receives on D+4."""
+    cls_balance = calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 3)],
+        option_positions=[OptionPosition(_option(), -3)],
+        scenarios=_scenarios(
+            spot=_paths([100] + [130] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 200, 200]),
+        ),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(
+            limit=Decimal(1_000_000), eligible=frozenset({"FUT", "CALL130"})
+        ),
+        minimum_margins=[_margin_data()],
+    )
+    assert cls_balance.balance == 0
