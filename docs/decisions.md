@@ -483,8 +483,9 @@ Foram lidos o Manual de 06/07/2026 e esses dois documentos.
 A equação 7.14 é escrita para um grupo `GN`, e nenhuma página procurada diz como repartir o `VRL` entre
 vários, ou se os recursos se somam.
 
-**Escolha:** `LiquidityResource` descreve um grupo, e não há como informar outro. Sem ela, nenhum recurso é usado, que é a leitura que
-pode aumentar a margem.
+**Escolha:** `LiquidityResource` descreve um grupo, e não há como informar outro. Com `liquidity=None`, nenhum recurso é usado,
+que é a leitura que pode aumentar a margem. Não ter posição elegível é outra coisa: um `LiquidityLimit` informa
+o `VRL` sem grupo, a garantia ilíquida conta até ele, e as posições não usam nada.
 
 **Cuidado:** o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
 margem sem aviso. Para futuros de moeda, a B3 escreve que "Posições em futuros de moedas e dinheiro não
@@ -1002,13 +1003,13 @@ reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta co
 ### Balcão: o que as fórmulas e o Manual definem por inteiro
 
 **Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, com as barreiras
-da seção 3.5, como funções que ainda não entram em `calculate_risk`.
+da seção 3.5, em `calculate_risk` e `calculate_balance`, por `otc_positions`.
 
 **Leituras que nenhum documento diz:**
 
 - o valor de um termo é o de quem ganha quando o ativo-objeto sobe;
-- a data de referência do valor base de um swap é D+0, então o prazo decorrido no dia `t` é `t`, e o índice
-  de referência é o nível de hoje;
+- a data de referência do valor base de um swap é D+0: o índice de referência é o nível de hoje, e o prazo
+  decorrido no dia `t` é contado nos dias da ponta, e não em `t` (veja a última leitura desta lista);
 - numa opção flexível, a knock-out vista no cenário vale até o dia em que o contrato seria apreçado, inclusive
   o da transferência: ela vence a transferência, e o rebate é pago no dia seguinte. Depois desse dia não muda
   nada ([Manual, seção 7.4.2.1 (c), p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260));
@@ -1021,7 +1022,41 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
   informa `rate_business_days`, os dias de saque que restam em cada coluna (o mesmo de
   `CloseoutTerms`); `days_to_maturity`, em pregões, só coloca o vencimento de uma opção na coluna. O
   fator vale 1 quando não resta dia de saque. **Descartado:** um padrão igual à contagem de pregões, que apreça
-  com um prazo menor perto de um feriado só da bolsa.
+  com um prazo menor perto de um feriado só da bolsa;
+- o prazo decorrido das pontas 123 a 126 é derivado de `rate_business_days` (base 252) ou de `calendar_days`
+  (base 360), para as duas contagens não poderem divergir.
+
+**Compensação com o resto da carteira.** O texto mais próximo:
+
+> "Incorporar ao cálculo de risco, de forma robusta, os hedges naturais existentes entre os diversos
+> instrumentos e ativos, incluindo aqueles que constituem garantias"
+>
+> [Manual, seção 7.1, p. 249](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=249)
+
+A CORE também se aplica ao balcão "com garantia" ([p. 8](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=8)), e a perda permanente soma os fluxos
+de todas as posições (equação 7.8, [p. 338](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338)). **Nenhuma página diz com essas palavras** que um
+contrato de balcão compensa um listado: o pacote compensa, e a leitura é dele. Se a B3 não compensasse, o erro
+seria para **menos** margem que a dela.
+
+Um contrato **sem garantia total** é recusado (`full_guarantee=False`). A B3 não responde pela liquidação do que
+é "sem garantia", nem de um lado do "com garantia parcial" ([p. 39](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=39)), e compensar um ganho que
+ela não garante daria uma margem menor que a real.
+
+**Sub-carteira de vencimento próximo.** O contrato de balcão nunca é retirado:
+
+> "As garantias e as posições originais, excluídas as posições em derivativos listados financeiros e de
+> commodities a X dias dos respectivos vencimentos."
+>
+> [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)
+
+O documento cita só os listados e não fala do balcão. Se a B3 também retirasse o balcão, o erro poderia ser para
+qualquer lado, porque a margem é o pior conjunto que se calcula; com o texto, o pacote calcula os dois conjuntos
+que ele descreve.
+
+**Sub-carteira 1.** São "desconsideradas as posições a liquidar em D+1"
+([Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)). O pacote lê assim o contrato de balcão que se liquida em D+1
+pelos próprios termos: o swap ou termo que vence em D+1, e a opção cuja knock-out é atingida pelo preço de hoje,
+que paga o rebate no dia seguinte. A transferência do encerramento não conta.
 
 **Fica fora, levantando erro ou sem função:**
 
@@ -1038,6 +1073,11 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
 | rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
 | knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
 | rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
+| opção flexível lançada | a margem mínima vale também para as opções de balcão ([Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)), e o pacote não a calcula para elas. A comprada não entra na contagem das titulares de um conjunto listado, o que só pode aumentar a margem |
+| contrato de balcão sem garantia total | veja a leitura da compensação, acima |
+| contrato de balcão elegível ao recurso de liquidez | nenhuma página lida diz que um contrato de balcão usa o recurso |
+| fator de balcão que outro contrato declara independente ou em um conjunto | o encerramento desses fatores é calculado à parte, e nenhum documento diz como o balcão entra |
+| contrato de balcão em `core1`, `core2` e `estimate_risk` | não foi definido como entram |
 
 **Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
 (dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a

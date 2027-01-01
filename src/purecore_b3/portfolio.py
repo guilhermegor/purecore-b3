@@ -702,3 +702,494 @@ class CollateralBalance(metaclass=TypeChecker):
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type."""
         validate_fields(self)
+
+
+@dataclass(frozen=True, kw_only=True)
+class KnockBarrier(metaclass=TypeChecker):
+    """A knock-in or knock-out barrier of a flexible option.
+
+    Attributes
+    ----------
+    level : Decimal
+        The barrier ``H``, as in the contract.
+    is_down : bool
+        Breached by a price at or below it, otherwise at or above.
+    was_breached : bool
+        Whether it was breached before today. There is no default.
+    """
+
+    level: Decimal
+    is_down: bool
+    was_breached: bool
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a level that is not positive."""
+        validate_fields(self)
+        _require_positive(self.level, name="barrier level")
+
+
+@dataclass(frozen=True, kw_only=True)
+class FixedLeg(metaclass=TypeChecker):
+    """A swap leg on a fixed rate, formula ``121``.
+
+    Attributes
+    ----------
+    value : Decimal
+        Updated base value of the leg today, in reais.
+    contract_rate : Decimal
+        Annual rate agreed, such as ``0.12``.
+    rate_factor : str
+        Interest factor for the term left.
+    days_to_base : int
+        Days of saque to a base date still ahead; ``0`` or less once it has passed.
+    """
+
+    value: Decimal
+    contract_rate: Decimal
+    rate_factor: str
+    days_to_base: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a value that is not positive."""
+        validate_fields(self)
+        store_fields(self, dict_values={"days_to_base": int(self.days_to_base)})
+        _require_positive(self.value, name="leg value")
+
+
+@dataclass(frozen=True, kw_only=True)
+class FloatingLeg(metaclass=TypeChecker):
+    """A swap leg on an interest rate, formula ``122``.
+
+    Attributes
+    ----------
+    value : Decimal
+        Updated base value of the leg today, in reais.
+    contract_rate : Decimal
+        Annual rate agreed on top of the floating one.
+    percentage : Decimal
+        Share of the floating rate, ``1`` for 100%.
+    rate_factor : str
+        Interest factor for the term left.
+    index_factor : str
+        Index that accumulates the rate.
+    days_to_base : int
+        Days of saque to a base date still ahead; ``0`` or less once it has passed.
+    base_rate_factor : str | None
+        Interest factor to a base date still ahead, and only then.
+    """
+
+    value: Decimal
+    contract_rate: Decimal
+    percentage: Decimal
+    rate_factor: str
+    index_factor: str
+    days_to_base: int
+    base_rate_factor: str | None
+
+    def __post_init__(self) -> None:
+        """Refuse a wrong field, or a base date factor that does not match the base date."""
+        validate_fields(self)
+        store_fields(self, dict_values={"days_to_base": int(self.days_to_base)})
+        _require_positive(self.value, name="leg value")
+        require(
+            (self.base_rate_factor is not None) == (self.days_to_base > 0),
+            message="floating leg: base_rate_factor goes with a base date ahead, and only then",
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class IndexLeg(metaclass=TypeChecker):
+    """A swap leg on an index, formula ``123``, or ``124`` with an accrual factor.
+
+    Attributes
+    ----------
+    value : Decimal
+        Updated base value of the leg today, in reais.
+    contract_rate : Decimal
+        Annual rate agreed.
+    start_level : Decimal
+        Level agreed by the parties, ``S_start``; ``0`` when there is none.
+    index_factor : str
+        The index.
+    carry_factor : str
+        Carry factor for the term left.
+    base_carry_factor : str
+        Carry factor to the base date.
+    base_rate_factor : str
+        Interest factor to the base date.
+    accrual_factor : str | None
+        Pro-rata index ``I`` of formula ``124``.
+    day_base : int
+        Base of the carry curve, ``252`` or ``360``.
+    is_linear : bool
+        Simple capitalisation, otherwise compound.
+    days_to_base : int
+        Days to the base date, in days of ``day_base``; negative once it has passed.
+    calendar_days_since_base : int
+        Calendar days from the base date to today; ``0`` while it has not passed.
+    """
+
+    value: Decimal
+    contract_rate: Decimal
+    start_level: Decimal
+    index_factor: str
+    carry_factor: str
+    base_carry_factor: str
+    base_rate_factor: str
+    accrual_factor: str | None
+    day_base: int
+    is_linear: bool
+    days_to_base: int
+    calendar_days_since_base: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a value that is not positive."""
+        validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "day_base": int(self.day_base),
+                "days_to_base": int(self.days_to_base),
+                "calendar_days_since_base": int(self.calendar_days_since_base),
+            },
+        )
+        _require_positive(self.value, name="leg value")
+        require_amount(self.start_level, name="start_level")
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExchangeLeg(metaclass=TypeChecker):
+    """A swap leg on a composed exchange rate, formula ``125``, or ``126`` inverted.
+
+    Attributes
+    ----------
+    value : Decimal
+        Updated base value of the leg today, in reais.
+    contract_rate : Decimal
+        Annual rate agreed, linear on 360 calendar days.
+    start_level : Decimal
+        Level agreed by the parties; ``0`` when there is none.
+    spot_factor : str
+        Exchange rate ``S``.
+    helper_factor : str
+        Helper exchange rate ``M``.
+    carry_factor : str
+        Carry factor for the term left.
+    base_carry_factor : str
+        Carry factor to the base date.
+    base_rate_factor : str
+        Interest factor to the base date.
+    spread_factor : str
+        Spread factor for the term left.
+    base_spread_factor : str
+        Spread factor to the base date.
+    is_inverse : bool
+        Formula ``126``, on ``M / S``.
+    days_to_base : int
+        Calendar days to the base date; negative once it has passed.
+    calendar_days_since_base : int
+        Calendar days from the base date to today; ``0`` while it has not passed.
+    """
+
+    value: Decimal
+    contract_rate: Decimal
+    start_level: Decimal
+    spot_factor: str
+    helper_factor: str
+    carry_factor: str
+    base_carry_factor: str
+    base_rate_factor: str
+    spread_factor: str
+    base_spread_factor: str
+    is_inverse: bool
+    days_to_base: int
+    calendar_days_since_base: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a value that is not positive."""
+        validate_fields(self)
+        store_fields(
+            self,
+            dict_values={
+                "days_to_base": int(self.days_to_base),
+                "calendar_days_since_base": int(self.calendar_days_since_base),
+            },
+        )
+        _require_positive(self.value, name="leg value")
+        require_amount(self.start_level, name="start_level")
+
+
+@dataclass(frozen=True, kw_only=True)
+class OtcForward(metaclass=TypeChecker):
+    """A forward with financial settlement: on metals, ``151``, or on an exchange rate, ``152``.
+
+    Values are to the side that gains with the underlying.
+
+    Attributes
+    ----------
+    symbol : str
+        The caller's label of the contract.
+    formula_id : int
+        B3's risk formula.
+    spot_factor : str
+        Price of the underlying, or the exchange rate.
+    rate_factor : str
+        Interest factor for the term left.
+    helper_factor : str | None
+        Exchange rate into reais, of formula ``151`` only.
+    carry_factor : str | None
+        Carry factor for the term left, of formula ``152`` only.
+    notional : Decimal
+        Notional.
+    start_price : Decimal
+        Price agreed by the parties.
+    days_to_maturity : int
+        Trading sessions of B3 from today to maturity.
+    rate_business_days : tuple[int, ...]
+        Days of saque left on today and on each day D+1 to D+T: the field of the same name of
+        :func:`~purecore_b3.calendar.count_closeout_terms`.
+    full_guarantee : bool
+        Registered at B3 ``com garantia``, both sides guaranteed. There is no default, and
+        any other contract is not covered.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    settlement_days : int
+        Days from the transfer to its payment, B3's ``PRAZO_DE_LIQUIDACAO``.
+    """
+
+    symbol: str
+    formula_id: int
+    spot_factor: str
+    rate_factor: str
+    helper_factor: str | None
+    carry_factor: str | None
+    notional: Decimal
+    start_price: Decimal
+    days_to_maturity: int
+    rate_business_days: tuple[int, ...]
+    full_guarantee: bool
+    minimum_closeout_day: int
+    settlement_days: int
+
+    def __post_init__(self) -> None:
+        """Refuse a wrong field, or a factor the formula does not take."""
+        validate_fields(self)
+        _store_terms(self)
+        _require_positive(self.notional, name=f"{self.symbol}: notional")
+        require_amount(self.start_price, name=f"{self.symbol}: start_price")
+        tuple_given = (self.helper_factor is not None, self.carry_factor is not None)
+        dict_wanted = {151: (True, False), 152: (False, True)}
+        require(
+            dict_wanted.get(self.formula_id, tuple_given) == tuple_given,
+            message=f"{self.symbol}: 151 takes helper_factor, and 152 takes carry_factor",
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class FlexibleOption(metaclass=TypeChecker):
+    """A flexible option, formulas ``181`` to ``185``.
+
+    Attributes
+    ----------
+    symbol : str
+        The caller's label of the contract.
+    formula_id : int
+        B3's risk formula.
+    strike : Decimal
+        Exercise price.
+    is_call : bool
+        A call or a put.
+    notional : Decimal
+        The ``N`` of the formulas.
+    spot_factor : str
+        Price of the underlying.
+    rate_factor : str
+        Interest rate, annual and continuously compounded.
+    carry_factor : str | None
+        Cost of carry, annual and continuously compounded, of ``181`` and ``185`` only.
+    volatility_factor : str
+        Annual volatility of this option on each scenario and day.
+    exchange_factor : str | None
+        Exchange rate of ``184`` and ``185``.
+    spread_factor : str | None
+        Spread between the two carry rates of ``185``.
+    limit_barrier : Decimal | None
+        The limit barrier: above the strike for a call, below it for a put.
+    knock_in : KnockBarrier | None
+        The barrier that brings the option into being.
+    knock_out : KnockBarrier | None
+        The barrier that ends it.
+    rebate : Decimal
+        B3's ``R``; only accepted with a notional of ``1``.
+    days_to_maturity : int
+        Trading sessions of B3 from today to maturity.
+    rate_business_days : tuple[int, ...]
+        As in :attr:`OtcForward.rate_business_days`.
+    full_guarantee : bool
+        As in :attr:`OtcForward.full_guarantee`.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    settlement_days : int
+        Days from the transfer to its payment.
+    """
+
+    symbol: str
+    formula_id: int
+    strike: Decimal
+    is_call: bool
+    notional: Decimal
+    spot_factor: str
+    rate_factor: str
+    carry_factor: str | None
+    volatility_factor: str
+    exchange_factor: str | None
+    spread_factor: str | None
+    limit_barrier: Decimal | None
+    knock_in: KnockBarrier | None
+    knock_out: KnockBarrier | None
+    rebate: Decimal
+    days_to_maturity: int
+    rate_business_days: tuple[int, ...]
+    full_guarantee: bool
+    minimum_closeout_day: int
+    settlement_days: int
+
+    def __post_init__(self) -> None:
+        """Refuse a wrong field, or a carry factor the formula does not take."""
+        validate_fields(self)
+        _store_terms(self)
+        _require_positive(self.notional, name=f"{self.symbol}: notional")
+        require_amount(self.strike, name=f"{self.symbol}: strike")
+        require_amount(self.rebate, name=f"{self.symbol}: rebate")
+        bool_carry = self.carry_factor is not None
+        require(
+            bool_carry
+            == {181: True, 182: False, 183: False, 184: False, 185: True}.get(
+                self.formula_id, bool_carry
+            ),
+            message=f"{self.symbol}: carry_factor goes with 181 and 185, and only with them",
+        )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Swap(metaclass=TypeChecker):
+    """A swap: what the active leg is worth less what the passive one is.
+
+    Attributes
+    ----------
+    symbol : str
+        The caller's label of the contract.
+    active : FixedLeg | FloatingLeg | IndexLeg | ExchangeLeg
+        The leg received.
+    passive : FixedLeg | FloatingLeg | IndexLeg | ExchangeLeg
+        The leg paid.
+    days_to_maturity : int
+        Trading sessions of B3 from today to maturity.
+    rate_business_days : tuple[int, ...]
+        As in :attr:`OtcForward.rate_business_days`.
+    calendar_days : tuple[int, ...] | None
+        Calendar days left on the same days, for a leg on 360 days; ``None`` otherwise.
+    full_guarantee : bool
+        As in :attr:`OtcForward.full_guarantee`.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    settlement_days : int
+        Days from the transfer to its payment.
+    """
+
+    symbol: str
+    active: FixedLeg | FloatingLeg | IndexLeg | ExchangeLeg
+    passive: FixedLeg | FloatingLeg | IndexLeg | ExchangeLeg
+    days_to_maturity: int
+    rate_business_days: tuple[int, ...]
+    calendar_days: tuple[int, ...] | None
+    full_guarantee: bool
+    minimum_closeout_day: int
+    settlement_days: int
+
+    def __post_init__(self) -> None:
+        """Refuse a wrong field, or day counts of different lengths."""
+        validate_fields(self)
+        _store_terms(self)
+        tuple_calendar = self.calendar_days
+        if tuple_calendar is not None:
+            store_fields(
+                self, dict_values={"calendar_days": tuple(map(_copy_int, tuple_calendar))}
+            )
+        require(
+            tuple_calendar is None or len(tuple_calendar) == len(self.rate_business_days),
+            message=f"{self.symbol}: calendar_days needs one number per day of the closeout",
+        )
+        require(
+            all(int_day >= 0 for int_day in self.calendar_days or ()),
+            message=f"{self.symbol}: calendar_days cannot be negative",
+        )
+
+
+@dataclass(frozen=True)
+class OtcPosition(metaclass=TypeChecker):
+    """Contracts held over the counter.
+
+    Attributes
+    ----------
+    contract : OtcForward | FlexibleOption | Swap
+        The contract.
+    quantity : int
+        Contracts. Positive holds the contract as described; negative holds the other side.
+    """
+
+    contract: OtcForward | FlexibleOption | Swap
+    quantity: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a position with no contracts."""
+        validate_fields(self)
+        store_fields(self, dict_values={"quantity": int(self.quantity)})
+        require(self.quantity != 0, message=f"{self.contract.symbol}: quantity cannot be zero")
+
+
+@type_checker
+def _require_positive(decimal_amount: Decimal, *, name: str) -> None:
+    """Refuse an amount that would make a contract count as nothing.
+
+    Parameters
+    ----------
+    decimal_amount : Decimal
+        The amount.
+    name : str
+        The field, for the message.
+    """
+    require(
+        decimal_amount.is_finite() and 0 < float(decimal_amount) < inf,
+        message=f"{name} must be positive and finite",
+    )
+
+
+@type_checker
+def _store_terms(cls_contract: OtcForward | FlexibleOption | Swap) -> None:
+    """Store the day counts of a contract as plain integers and refuse impossible ones.
+
+    Parameters
+    ----------
+    cls_contract : OtcForward | FlexibleOption | Swap
+        The contract.
+    """
+    tuple_names = (
+        "days_to_maturity",
+        "minimum_closeout_day",
+        "settlement_days",
+    )
+    store_fields(
+        cls_contract,
+        dict_values={
+            **{name: int(getattr(cls_contract, name)) for name in tuple_names},
+            "rate_business_days": tuple(map(_copy_int, cls_contract.rate_business_days)),
+        },
+    )
+    require(
+        len(cls_contract.rate_business_days) > 0
+        and cls_contract.days_to_maturity > 0
+        and cls_contract.minimum_closeout_day > 0
+        and cls_contract.settlement_days >= 0,
+        message=f"{cls_contract.symbol}: the days of saque and of closeout must be given",
+    )

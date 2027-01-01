@@ -403,8 +403,10 @@ Código: [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src
 
 ### 7.1 Garantia em dinheiro entra no primeiro dia
 
-`calculate_balance` recebe em `collateral` o dinheiro em reais depositado, e o soma como fluxo positivo no
-primeiro dia do encerramento. Outros ativos em garantia não são cobertos.
+`calculate_balance` recebe em `collateral` o dinheiro em reais depositado, ou um `Collateral` com o dinheiro
+e os ativos. O dinheiro é um fluxo positivo no primeiro dia do encerramento. Ações e cotas de ETF de renda
+fixa são vendidas ao longo dele ([seção 11](#11-garantias-em-ativos)); os demais ativos em garantia não são
+cobertos.
 
 > "seus fluxos de caixa positivos são lançados no primeiro dia do período de encerramento"
 >
@@ -421,7 +423,8 @@ Equação 7.10: `PT* = min(PT + RL, 0)`.
 ### 7.3 Quanto do recurso é usado
 
 Equação 7.14: o menor entre a perda transitória das posições elegíveis, a perda transitória de todas as
-posições sem as garantias, e o `VRL` do comitente (`LiquidityResource.limit`). Só se antecipa o que o
+posições sem as garantias, e o que resta do `VRL` do comitente (`LiquidityResource.limit`) depois que a
+garantia ilíquida o usou, `VRL − RLGarIliq`. Só se antecipa o que o
 encerramento recupera:
 
 > "a utilização do recurso de liquidez deve estar limitada a esse valor recuperável"
@@ -986,7 +989,7 @@ A mesma página limita o valor interpolado ao menor e ao maior valor dos vértic
 ## Balcão: valor de mercado e encerramento
 
 Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
-Ainda não é usado por `calculate_risk`.
+`calculate_risk` e `calculate_balance` recebem esses contratos em `otc_positions`.
 
 | Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
 |------------------|----------|------------------------|

@@ -46,6 +46,52 @@ Um contrato com `optimized_closeout=True` só é calculado se sai no primeiro di
 todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
 [Método, 1.4](../method.md#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia).
 
+## Contratos de balcão
+
+`calculate_risk` e `calculate_balance` recebem swaps, termos e opções flexíveis em `otc_positions`. Os tipos
+estão em [Tipos](portfolio.md#otcposition).
+
+```python
+from decimal import Decimal
+
+import numpy as np
+
+from purecore_b3 import OtcForward, OtcPosition, Scenarios
+from purecore_b3.core0 import calculate_risk
+
+# dois cenários, de D+0 a D+3
+scenarios = Scenarios(
+    {
+        "ptax": np.array([[5.0, 5.0, 4.0, 5.0], [5.0, 5.0, 6.0, 5.0]]),
+        "one": np.ones((2, 4)),  # fator de juro e de carrego
+    }
+)
+forward = OtcForward(
+    symbol="NDF1",
+    formula_id=152,
+    spot_factor="ptax",
+    rate_factor="one",
+    helper_factor=None,
+    carry_factor="one",
+    notional=Decimal(1000),
+    start_price=Decimal(5),
+    days_to_maturity=100,
+    rate_business_days=(100, 99, 98, 97),
+    full_guarantee=True,
+    minimum_closeout_day=2,
+    settlement_days=1,
+)
+result = calculate_risk([], scenarios=scenarios, otc_positions=[OtcPosition(forward, 1)])
+result.risk  # Decimal("1000.00")
+```
+
+Levantam `UncoveredPositionError`: os termos `153` a `156`; o swap ou termo que vence depois do dia da
+transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
+encerramento; os casos de rebate listados em [Decisões](../decisions.md#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro);
+a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um
+conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (`quantity` negativo); e qualquer contrato de balcão em
+`core1`, `core2` e `estimate_risk`.
+
 ## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=(), ...)`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
@@ -183,12 +229,14 @@ Os dois campos são obrigatórios. Só com dinheiro, passe o `Decimal` direto em
 | `liquid` | `bool` | se a B3 a lista como garantia líquida; sem valor padrão |
 
 Garantia ilíquida só vale até o `VRL`, informado em `liquidity`: um `LiquidityResource`, ou um
-`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, não dá benefício.
+`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, o valor contado da garantia ilíquida é zero,
+mas a venda dela ainda entra na exposição de um fator independente, e pode reduzir a chamada de margem
+([Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)).
 
 Informe só a quantidade que a B3 aceitou. A lista de instrumentos elegíveis ao recurso de liquidez não está nos
 documentos públicos lidos, e não há como informar mais de um grupo: veja [Decisões](../decisions.md).
 
-## `estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())`
+## `estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=(), otc_positions=())`
 
 **É uma estimativa, e não a margem da B3.** Calcula a perda de futuros cujo encerramento precisa da
 [estratégia otimizada](../method.md#16-a-estrategia-otimizada-como-estimativa). Nunca é usada sem
@@ -204,7 +252,7 @@ traz todas as carteiras, e o [#46](https://github.com/guilhermegor/purecore-b3/i
 | `positions` | sequência de `Position` | futuros, cada contrato no máximo uma vez |
 | `scenarios` | `Scenarios` | os fatores de risco das posições e dos hedges |
 | `closeout` | `OptimisedCloseout` | os parâmetros da estratégia de um principal fator de risco |
-| `asset_positions`, `option_positions` | sequências | precisam estar vazias: fora da estimativa |
+| `asset_positions`, `option_positions`, `otc_positions` | sequências | precisam estar vazias: fora da estimativa |
 
 `OptimisedCloseout` traz `unit_exposures` (por símbolo, das posições encerradas pela estratégia e dos
 hedges), `immunisation` (o instrumento de cada dia, ou `None`), `hedges` (instrumentos que a carteira não

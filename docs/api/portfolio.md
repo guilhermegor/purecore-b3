@@ -181,6 +181,52 @@ lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 | `neutral_price` | preço no cenário neutro do CORE, na escala dos exercícios |
 | `minimum_delta` | o delta mínimo da B3, de 0 a 1 |
 
+## `OtcPosition`
+
+`contract` e `quantity`. O `quantity` positivo tem o contrato como descrito; o negativo, o outro lado:
+
+| Contrato | `quantity` positivo |
+|----------|---------------------|
+| termo | ganha com a alta do ativo-objeto |
+| opção de compra (`is_call=True`) | é o titular, e ganha com a alta do ativo-objeto |
+| opção de venda (`is_call=False`) | é o titular, e ganha com a queda do ativo-objeto |
+| swap | recebe a ponta `active` e paga a `passive` |
+
+## `OtcForward`, `FlexibleOption` e `Swap`
+
+Os contratos de balcão com liquidação financeira. Os campos terminados em `_factor` são nomes em
+`Scenarios.levels`, com o valor que a fórmula da B3 usa, sem conversão.
+
+| Campo dos três | Descrição |
+|----------------|-----------|
+| `symbol` | rótulo do contrato, de quem chama |
+| `days_to_maturity` | pregões de hoje até o vencimento |
+| `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T; vem de [`count_closeout_terms`](calendar.md) |
+| `full_guarantee` | registrado com garantia dos dois lados; `False` levanta `UncoveredPositionError` |
+| `minimum_closeout_day` | primeiro dia do encerramento em que o contrato pode ser transferido |
+| `settlement_days` | dias entre a transferência e o pagamento (`PRAZO_DE_LIQUIDACAO` do arquivo `PG`) |
+
+| Contrato | Campos próprios |
+|----------|-----------------|
+| `OtcForward` | `formula_id` (`151` metais, `152` câmbio), `spot_factor`, `rate_factor` (fator ao período), `helper_factor` (só `151`), `carry_factor` (só `152`), `notional`, `start_price` |
+| `FlexibleOption` | `formula_id` (`181` a `185`), `strike`, `is_call`, `notional`, `spot_factor`, `rate_factor` e `carry_factor` (taxas ao ano, capitalização contínua; carrego só em `181` e `185`), `volatility_factor` (anual, como fração), `exchange_factor` (`184` e `185`), `spread_factor` (`185`), `limit_barrier`, `knock_in`, `knock_out`, `rebate` |
+| `Swap` | `active` e `passive`, cada uma uma ponta, e `calendar_days`: dias corridos que restam em cada coluna, para pontas na base 360, ou `None` |
+
+Os campos sem valor (`None`) precisam ser informados: não há padrão.
+
+## `FixedLeg`, `FloatingLeg`, `IndexLeg` e `ExchangeLeg`
+
+| Ponta | Fórmula | Campos |
+|-------|---------|--------|
+| `FixedLeg` | `121`, prefixada | `value`, `contract_rate`, `rate_factor`, `days_to_base` |
+| `FloatingLeg` | `122`, taxa de juros | os de cima, mais `percentage`, `index_factor` e `base_rate_factor` |
+| `IndexLeg` | `123`, e `124` com `accrual_factor` | `value`, `contract_rate`, `start_level`, `index_factor`, `carry_factor`, `base_carry_factor`, `base_rate_factor`, `accrual_factor`, `day_base`, `is_linear`, `days_to_base`, `calendar_days_since_base` |
+| `ExchangeLeg` | `125`, e `126` com `is_inverse` | `value`, `contract_rate`, `start_level`, `spot_factor`, `helper_factor`, os três fatores de carrego e juro, `spread_factor`, `base_spread_factor`, `days_to_base`, `calendar_days_since_base` |
+
+## `KnockBarrier`
+
+`level`, `is_down` (atingida por preço igual ou abaixo) e `was_breached` (atingida antes de hoje).
+
 ## `RiskResult`
 
 Valores em reais, positivos ou zero, truncados em centavos.

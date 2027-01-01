@@ -148,6 +148,7 @@ def estimate_risk(
     closeout: OptimisedCloseout,
     asset_positions: Sequence[AssetPosition] = (),
     option_positions: Sequence[object] = (),
+    otc_positions: Sequence[object] = (),
 ) -> RiskEstimate:
     """**Estimate** the margin of futures closed with the optimised strategy.
 
@@ -179,6 +180,8 @@ def estimate_risk(
         Must be empty: stocks and loans are not covered together with an estimate.
     option_positions : Sequence[object]
         Must be empty: options are not covered together with an estimate.
+    otc_positions : Sequence[object]
+        Must be empty: contracts over the counter are not covered with an estimate.
 
     Returns
     -------
@@ -197,7 +200,7 @@ def estimate_risk(
     _check_scope(
         tuple_positions,
         cls_closeout=closeout,
-        int_others=len(asset_positions) + len(option_positions),
+        int_others=len(asset_positions) + len(option_positions) + len(otc_positions),
     )
     _check_plan(tuple_positions, cls_closeout=closeout, cls_scenarios=scenarios)
     tuple_near = tuple(
@@ -243,7 +246,8 @@ def _check_scope(
     """
     list_futures = [p.future for p in positions] + list(cls_closeout.hedges)
     dict_problems = {
-        "stocks, loans and options together with an estimate are not covered": int_others > 0,
+        "stocks, loans, options and OTC contracts with an estimate are not covered": int_others
+        > 0,
         "independent factors and sets are not covered by the estimate": any(
             cls_future.independent_factors or cls_future.independent_set
             for cls_future in list_futures

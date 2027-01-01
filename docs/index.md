@@ -58,7 +58,7 @@ se o investidor é pessoa física ou instituição.
 | Renda fixa e compromissadas | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto; não é a margem da carteira |
-| Balcão: swap, termo e opção flexível | preços e fluxo de encerramento prontos; [falta](https://github.com/guilhermegor/purecore-b3/issues/10) ligar ao `calculate_risk` |
+| Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` e `152` e opção flexível; [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
 | `core2`: operações à vista colateralizadas pelo participante | coberto; [o que falta](api/core2.md) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
