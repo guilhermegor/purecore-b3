@@ -56,7 +56,7 @@ from purecore_b3._internal.closeout.option_flows import (
 )
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
-from purecore_b3._internal.validation import require, require_amount
+from purecore_b3._internal.validation import require
 from purecore_b3.core0.assets import (
     Asset,
     AssetPosition,
@@ -65,7 +65,7 @@ from purecore_b3.core0.assets import (
     _close_assets,
     _require_usable_loans,
 )
-from purecore_b3.core0.collateral import CollateralAsset
+from purecore_b3.core0.collateral import Collateral, CollateralAsset
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import (
     CollateralBalance,
@@ -213,12 +213,11 @@ def calculate_balance(
     positions: Sequence[Position],
     *,
     scenarios: Scenarios,
-    collateral: Decimal,
+    collateral: Decimal | Collateral,
     liquidity: LiquidityLimit | None = None,
     asset_positions: Sequence[AssetPosition] = (),
     option_positions: Sequence[OptionPosition] = (),
     minimum_margins: Sequence[MinimumMargin] = (),
-    collateral_assets: Sequence[CollateralAsset] = (),
 ) -> CollateralBalance:
     """Calculate the collateral balance of a customer's portfolio, and the margin call.
 
@@ -231,8 +230,8 @@ def calculate_balance(
         The futures, with each contract at most once.
     scenarios : Scenarios
         The path of every risk factor the positions use.
-    collateral : Decimal
-        Cash in reais the customer has deposited.
+    collateral : Decimal | Collateral
+        Cash in reais the customer has deposited, or a ``Collateral`` with cash and assets.
     liquidity : LiquidityLimit | None
         The liquidity resource: a ``LiquidityResource`` when some position is eligible for it.
         Without one the resource is zero, and illiquid collateral is worth nothing.
@@ -242,8 +241,6 @@ def calculate_balance(
         Listed options whose premium is paid on the trade.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
-    collateral_assets : Sequence[CollateralAsset]
-        Assets deposited. Their value comes from the scenarios, never from the caller.
 
     Returns
     -------
@@ -260,14 +257,15 @@ def calculate_balance(
     UncoveredPositionError
         If some position needs a rule this version does not have.
     """
-    require_amount(collateral, name="collateral")
+    if isinstance(collateral, Decimal):
+        collateral = Collateral(cash=collateral, assets=())
     cls_worst = _find_worst_portfolio(
         positions,
         cls_scenarios=scenarios,
-        decimal_collateral=collateral,
+        decimal_collateral=collateral.cash,
         cls_liquidity=liquidity,
         asset_positions=asset_positions,
-        collateral_assets=collateral_assets,
+        collateral_assets=collateral.assets,
         option_positions=option_positions,
         minimum_margins=minimum_margins,
     )

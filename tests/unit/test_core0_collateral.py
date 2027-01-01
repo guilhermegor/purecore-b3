@@ -9,6 +9,7 @@ import pytest
 from purecore_b3 import Scenarios, UncoveredPositionError
 from purecore_b3.core0 import (
     Asset,
+    Collateral,
     CollateralAsset,
     CollateralBalance,
     Forward,
@@ -79,9 +80,8 @@ def _balance(
     return calculate_balance(
         [],
         scenarios=PRICES,
-        collateral=Decimal(int_cash),
+        collateral=Collateral(cash=Decimal(int_cash), assets=deposits),
         asset_positions=[_short(int_quantity)],
-        collateral_assets=deposits,
         **dict_more,  # type: ignore[arg-type]
     )
 
@@ -143,9 +143,10 @@ def test_illiquid_collateral_leaves_less_resource_for_the_positions() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=PRICES,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=False)]
+        ),
         asset_positions=[cls_purchase],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=False)],
         liquidity=LiquidityResource(limit=Decimal(400), eligible=frozenset({"VALE3"})),
     )
     assert cls_result.balance == Decimal("-100.00")
@@ -159,9 +160,10 @@ def test_collateral_takes_the_daily_limit_before_the_position() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=PRICES,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=80, liquid=True)]
+        ),
         asset_positions=[cls_purchase],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=80, liquid=True)],
     )
     assert (cls_result.margin_call, cls_result.permanent_loss) == (1040, 410)
 
@@ -193,9 +195,10 @@ def test_delivery_of_a_deposited_asset_raises(cls_position: SpotTrade) -> None:
         calculate_balance(
             [],
             scenarios=PRICES,
-            collateral=Decimal(0),
+            collateral=Collateral(
+                cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=True)]
+            ),
             asset_positions=[cls_position],
-            collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=True)],
         )
 
 
@@ -235,9 +238,10 @@ def test_collateral_takes_the_whole_resource_before_the_positions() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=PRICES,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)]
+        ),
         asset_positions=[cls_purchase],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)],
         liquidity=LiquidityResource(limit=Decimal(400), eligible=frozenset({"VALE3"})),
     )
     assert (cls_result.margin_call, cls_result.transitory_loss) == (100, 100)
@@ -264,9 +268,10 @@ def test_delivery_raises_whatever_the_sub_portfolio(int_day: int) -> None:
         calculate_balance(
             [],
             scenarios=PRICES,
-            collateral=Decimal(0),
+            collateral=Collateral(
+                cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=True)]
+            ),
             asset_positions=list_positions,
-            collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=True)],
         )
 
 
@@ -348,11 +353,12 @@ def test_assets_and_positions_are_added_before_they_are_read() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=cls_scenarios,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)]
+        ),
         asset_positions=[
             SpotTrade(asset=OTHER, quantity=-1, settled=False, settlement_day=2, price=Decimal(0))
         ],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)],
     )
     assert cls_result.margin_call == Decimal("1.00")
 
@@ -369,9 +375,10 @@ def test_independent_collateral_is_sold_at_the_inferior_envelope() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=FIXED,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)]
+        ),
         asset_positions=[_short()],
-        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
     )
     assert cls_result.balance == Decimal("760.00")
 
@@ -385,9 +392,10 @@ def test_collateral_and_a_position_net_their_trades_on_one_independent_factor() 
     cls_result = calculate_balance(
         [],
         scenarios=FIXED,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)]
+        ),
         asset_positions=[cls_short],
-        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
     )
     assert cls_result.balance == Decimal("-1000.00")
 
@@ -407,9 +415,10 @@ def test_position_waits_for_the_limit_the_collateral_takes_on_an_independent_fac
     cls_result = calculate_balance(
         [],
         scenarios=FIXED,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)]
+        ),
         asset_positions=[cls_purchase],
-        collateral_assets=[CollateralAsset(asset=ALONE, quantity=100, liquid=True)],
     )
     assert cls_result.permanent_loss == Decimal("400.00")
 
@@ -422,10 +431,11 @@ def test_limit_on_illiquid_collateral_is_subtracted_before_the_loss_is_read() ->
     cls_result = calculate_balance(
         [],
         scenarios=_DEAR,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)]
+        ),
         liquidity=LiquidityLimit(limit=Decimal("999999899.99")),
         asset_positions=[_short(100)],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=100, liquid=False)],
     )
     assert (cls_result.balance, cls_result.permanent_loss) == (Decimal("-0.01"), Decimal("0.01"))
 
@@ -438,10 +448,11 @@ def test_resource_left_by_illiquid_collateral_is_exact() -> None:
     cls_result = calculate_balance(
         [],
         scenarios=_DEAR,
-        collateral=Decimal(0),
+        collateral=Collateral(
+            cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=False)]
+        ),
         liquidity=LiquidityResource(limit=Decimal("999999999.99"), eligible=frozenset({"VALE3"})),
         asset_positions=[cls_purchase],
-        collateral_assets=[CollateralAsset(asset=STOCK, quantity=10, liquid=False)],
     )
     assert (cls_result.balance, cls_result.transitory_loss) == (Decimal("-0.01"), Decimal("0.01"))
 
@@ -458,8 +469,44 @@ def test_collateral_alone_does_not_make_a_symbol_eligible() -> None:
         calculate_balance(
             [],
             scenarios=PRICES,
-            collateral=Decimal(0),
+            collateral=Collateral(
+                cash=Decimal(0), assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)]
+            ),
             liquidity=LiquidityResource(limit=Decimal(1), eligible=frozenset({"PETR4"})),
             asset_positions=[_short()],
-            collateral_assets=[CollateralAsset(asset=STOCK, quantity=1, liquid=True)],
         )
+
+
+@pytest.mark.parametrize("obj_asset", [Decimal(1), STOCK, None], ids=["amount", "asset", "none"])
+def test_collateral_refuses_an_element_that_is_not_a_deposit(obj_asset: object) -> None:
+    """Every element is checked, not one sampled.
+
+    Parameters
+    ----------
+    obj_asset : object
+        What is not a deposit.
+    """
+    cls_deposit = CollateralAsset(asset=STOCK, quantity=1, liquid=True)
+    with pytest.raises(TypeError, match="Assets value"):
+        Collateral(cash=Decimal(0), assets=[cls_deposit, obj_asset])  # type: ignore[list-item]
+
+
+def test_collateral_keeps_its_own_copy_of_the_assets() -> None:
+    """A later change to the caller's list changes nothing."""
+    list_assets = [CollateralAsset(asset=STOCK, quantity=1, liquid=True)]
+    cls_collateral = Collateral(cash=Decimal(0), assets=list_assets)
+    list_assets.clear()
+    assert len(cls_collateral.assets) == 1
+
+
+@pytest.mark.parametrize("str_cash", ["-1", "NaN", "Infinity"])
+def test_collateral_refuses_a_bad_amount_of_cash(str_cash: str) -> None:
+    """The cash is checked as a ``Decimal`` collateral is.
+
+    Parameters
+    ----------
+    str_cash : str
+        The bad amount.
+    """
+    with pytest.raises(ValueError, match="collateral"):
+        Collateral(cash=Decimal(str_cash), assets=[])

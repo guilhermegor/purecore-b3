@@ -29,6 +29,7 @@ from purecore_b3 import (
 from purecore_b3._internal.closeout import options
 from purecore_b3.core0 import (
     Asset,
+    Collateral,
     CollateralAsset,
     SpotTrade,
     calculate_balance,
@@ -627,7 +628,10 @@ def test_collateral_pays_the_premium_of_a_written_option() -> None:
         "minimum_margins": [_margin_data()],
     }
     decimal_alone = calculate_balance([], **dict_kwargs).balance
-    decimal_covered = calculate_balance([], collateral_assets=[_deposit()], **dict_kwargs).balance
+    decimal_covered = calculate_balance(
+        [],
+        **{**dict_kwargs, "collateral": Collateral(cash=Decimal(0), assets=[_deposit()])},
+    ).balance
     assert decimal_covered > decimal_alone
 
 
@@ -637,10 +641,9 @@ def test_option_on_the_independent_factor_of_a_collateral_raises() -> None:
         calculate_balance(
             [],
             scenarios=_scenarios(),
-            collateral=Decimal(0),
+            collateral=Collateral(cash=Decimal(0), assets=[_deposit(independent=True)]),
             option_positions=[OptionPosition(_option(), -3)],
             minimum_margins=[_margin_data()],
-            collateral_assets=[_deposit(independent=True)],
         )
 
 
@@ -650,7 +653,6 @@ def test_collateral_with_the_symbol_of_an_option_raises() -> None:
         calculate_balance(
             [],
             scenarios=_scenarios(),
-            collateral=Decimal(0),
+            collateral=Collateral(cash=Decimal(0), assets=[_deposit(symbol=_option().symbol)]),
             option_positions=[OptionPosition(_option(), 3)],
-            collateral_assets=[_deposit(symbol=_option().symbol)],
         )

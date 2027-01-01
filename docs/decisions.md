@@ -425,16 +425,16 @@ e a coluna da fórmula do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/do
 
 ### Garantia em dinheiro, ações ou cotas de ETF de renda fixa
 
-**Por quê:** um valor de mercado não pode passar como dinheiro. `collateral` é só dinheiro em reais, e um
-ativo entra pela quantidade em `collateral_assets`, com o preço dos cenários. Não há argumento para o valor de
-um ativo.
+**Por quê:** um valor de mercado não pode passar como dinheiro. Um `Decimal` em `collateral` é só dinheiro em
+reais, e um ativo entra pela quantidade em `Collateral.assets`, com o preço dos cenários. Não há campo para o
+valor de um ativo.
 
 **Ilíquida sem `liquidity`:** o `VRL` é zero, então o valor todo é excesso e a garantia não dá benefício. É o
 mesmo que o pacote faz para as posições sem recurso, e nunca reduz a margem. `LiquidityLimit` informa o `VRL`
 quando nenhuma posição é elegível.
 
 **Venda coberta e empréstimo coberto:** o ativo separado como cobertura não é garantia. Não o conte de novo em
-`collateral_assets`, ou ele reduz a margem duas vezes, sem aviso.
+`Collateral.assets`, ou ele reduz a margem duas vezes, sem aviso.
 
 **Qual ativo é ilíquido:** `liquid` não tem valor padrão. A B3 divulga a lista das garantias líquidas e
 ilíquidas, [Manual, seção 6.3.5, p. 200](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200).

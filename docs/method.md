@@ -1007,7 +1007,7 @@ A opção que vence sem a knock-in atingida paga o rebate:
 
 Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py) e
 [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py). Ações e cotas de ETF de renda
-fixa, em `collateral_assets`, só em `core0.calculate_balance`. `calculate_risk`, `estimate_risk`, `core1` e
+fixa, em `Collateral.assets`, só em `core0.calculate_balance`. `calculate_risk`, `estimate_risk`, `core1` e
 `core2` não recebem garantia. Nenhum número foi comparado com o simulador da B3.
 
 ### 11.1 A venda da garantia e o dia em que o dinheiro entra
