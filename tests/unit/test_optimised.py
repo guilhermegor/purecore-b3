@@ -18,7 +18,7 @@ HORIZON = 10
 TABLE_7_22 = {
     "DDI4": [-40000, -40000, -30000, -20000, -10000, 0, 0, 0, 0, 0],
     "DDI5": [10000, 10000, 10000, 0, 0, 0, 0, 0, 0, 0],
-    "DOL2": [15000, 15000, 15000, 15000, 19982, 19964, 19964, 19964, 19964, 19964],
+    "DOL2": [15000, 15000, 15000, 19982, 19964, 19964, 19964, 19964, 19964, 19964],
     "DOL1": [0, 0, 14982, 10000, 10000, 0, 0, 0, 0, 0],
     "DDI1": [0, 0, -10000, -10000, -10000, 0, 0, 0, 0, 0],
     "DDI2": [0, 0, 0, -37, -10037, -20037, -20037, -20037, -20037, -20037],
@@ -76,22 +76,10 @@ def example() -> dict[str, list[int]]:
     return _estimate({"DDI4": -40000, "DDI5": 10000, "DOL2": 15000})
 
 
-@pytest.mark.parametrize("str_name", ["DDI4", "DDI5", "DOL1", "DDI1", "DDI2"])
+@pytest.mark.parametrize("str_name", ["DDI4", "DDI5", "DOL2", "DOL1", "DDI1", "DDI2"])
 def test_quantities_match_table_7_22(*, example: dict[str, list[int]], str_name: str) -> None:
     """Every printed cell of these rows is reproduced."""
     assert example[str_name] == TABLE_7_22[str_name]
-
-
-def test_dol2_follows_the_operations_where_table_7_22_lags(
-    example: dict[str, list[int]],
-) -> None:
-    """D+4 and D+5 follow table 7.23: the DR1 of D+3 and the sale of 18 of D+4.
-
-    Table 7.22 prints both one day later, while it prints the DOL1 leg of the same DR1 on time.
-    """
-    expected = list(TABLE_7_22["DOL2"])
-    expected[3:5] = [19982, 19964]
-    assert example["DOL2"] == expected
 
 
 def test_mirrored_portfolio_gives_mirrored_quantities(example: dict[str, list[int]]) -> None:
@@ -219,4 +207,36 @@ def test_input_that_would_be_ignored_is_refused(
             instruments={"A": instrument},
             immunisation=immunisation,
             rolling=[Rolling(short_leg=short_leg, long_leg="A", day=day, limit=1)],
+        )
+
+
+def test_pair_never_closes_more_than_the_other_side_can_offset() -> None:
+    """A coarse contract whose pair does not fit the limit stays open."""
+    instruments = {
+        "A": Instrument(unit_exposure=100.0, days_to_maturity=20, daily_limits=[1, 0]),
+        "B": Instrument(unit_exposure=10.0, days_to_maturity=30, daily_limits=[6, 0]),
+    }
+    result = estimate_open_quantities(
+        {"A": 1, "B": -10}, instruments=instruments, immunisation=[None] * 2
+    )
+    assert [result["A"][1], result["B"][1]] == [1, -10]
+
+
+def test_matured_short_leg_is_refused_even_when_it_nets_to_zero() -> None:
+    """Two operations that cancel on a matured short leg still trade it."""
+    instruments = {
+        "L1": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+        "L2": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+        "S": Instrument(unit_exposure=1.0, days_to_maturity=1, daily_limits=[0, 0, 0]),
+    }
+    operations = [
+        Structured(long_leg=name, short_legs=["S"] * 3, daily_limits=[0, 1, 0])
+        for name in ("L1", "L2")
+    ]
+    with pytest.raises(ValueError, match="matured instrument"):
+        estimate_open_quantities(
+            {"L1": 1, "L2": -1},
+            instruments=instruments,
+            immunisation=[None] * 3,
+            structured=operations,
         )

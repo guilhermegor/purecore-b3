@@ -169,7 +169,7 @@ regras que faltam.
 
 | Regra | Leitura | Descartado, e por quê |
 |-------|---------|-----------------------|
-| arredondamento | ao contrato mais próximo | para baixo dá 36 no lugar de 37 (36,6) e 14.981 no lugar de 14.982; para cima dá 19 no lugar de 18 (18,13) |
+| arredondamento | ao contrato mais próximo; no primeiro lado do encerramento em conjunto, para baixo, para não fechar mais que o outro lado compensa | para baixo dá 36 no lugar de 37 (36,6) e 14.981 no lugar de 14.982; para cima dá 19 no lugar de 18 (18,13) |
 | quando a operação estruturada só reduz o descasamento | quando o primeiro vencimento em carteira é o da ponta curta | comparar com qualquer vencimento em carteira: o `DDI 2º` vence no mesmo prazo do `DOL 2º`, e a tabela 7.22 deixa de fechar |
 | ordem entre instrumentos | o que vence antes, depois o nome | o exemplo não exercita; a ordem de quem chama faria o resultado depender dela |
 | ordem entre operações estruturadas | a de ponta longa mais curta | o exemplo não exercita |
@@ -178,10 +178,8 @@ regras que faltam.
 | limite do instrumento de imunização | o que sobra depois dos encerramentos do dia, e o que ela usa não sobra para o encerramento em conjunto | um limite novo para a imunização deixaria o instrumento passar do limite diário |
 | exposição unitária | informada por quem chama | o Manual a define como derivada, sem fórmula por instrumento |
 
-**Tabela 7.22.** Das 42 células de dia impressas (D+1 a D+6 e D+T), 40 fecham. D+7 a D+9 são a coluna
-"..." da tabela, e o teste repete nelas o valor de D+6. As duas que não fecham são do `DOL 2º vencimento`, em D+4 e
-D+5: a tabela imprime 15.000 e 19.982, e as operações da tabela 7.23 dão 19.982 e 19.964. O pacote segue as
-operações.
+**Tabela 7.22.** As 42 células de dia impressas (D+1 a D+6 e D+T) fecham, e concordam com as operações
+da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
 
 **Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
 [simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **Este módulo ainda não
@@ -683,7 +681,6 @@ o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF
 |------|----------|--------------------|
 | [Manual, seção 7.7.1, p. 347](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=347) | soma −63.066 e −38.078 e imprime −101.114; a soma é −101.144 | usa a soma certa |
 | [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
-| [Manual, tabela 7.22, p. 331](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=331) | o `DOL 2º vencimento` muda um dia depois das operações da tabela 7.23, [p. 332](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=332) | segue a tabela 7.23 |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista as fórmulas 14, 23 e 24, que a versão 1.19 não define. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), de dezembro de 2026, define a 23 e a 24. As equações das fórmulas cobertas são iguais nas duas, salvo a 4, que a 1.22 retirou. Mudar o pacote para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` |
 

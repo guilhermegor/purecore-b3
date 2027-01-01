@@ -17,7 +17,7 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from math import copysign, floor, inf
 
@@ -382,6 +382,7 @@ def _close(
     dict_left: dict[str, int],
     instruments: Mapping[str, Instrument],
     float_exposure: float,
+    fn_round: Callable[[float], int] | None = None,
 ) -> None:
     """Close contracts whose exposure has the sign of an amount, up to that amount.
 
@@ -395,7 +396,10 @@ def _close(
         The instruments.
     float_exposure : float
         Signed exposure to take out.
+    fn_round : Callable[[float], int] | None
+        How to turn the exposure into contracts; ``None`` rounds to the nearest.
     """
+    fn_contracts = fn_round or _round
     float_remaining = float_exposure
     for str_name in _closing_order(dict_held, instruments=instruments):
         float_unit = instruments[str_name].unit_exposure
@@ -403,7 +407,7 @@ def _close(
         int_closed = min(
             abs(dict_held[str_name]),
             dict_left[str_name],
-            _round(max(float_remaining / float_signed_unit, 0.0)),
+            fn_contracts(max(float_remaining / float_signed_unit, 0.0)),
         )
         int_signed = int(copysign(int_closed, dict_held[str_name]))
         dict_held[str_name] -= int_signed
@@ -488,7 +492,13 @@ def _close_pairs(
         reverse=True,
     )
     float_before = _exposure(dict_held, instruments=instruments)
-    _close(dict_held, dict_left=dict_left, instruments=instruments, float_exposure=float_first)
+    _close(
+        dict_held,
+        dict_left=dict_left,
+        instruments=instruments,
+        float_exposure=float_first,
+        fn_round=floor,
+    )
     _close(
         dict_held,
         dict_left=dict_left,
@@ -535,6 +545,10 @@ def _trade_structured(
             int_maturity=instruments[str_short].days_to_maturity,
             dict_after_maturity=dict_after_maturity,
             instruments=instruments,
+        )
+        require(
+            not int_signed or int_day <= instruments[str_short].days_to_maturity,
+            message=f"D+{int_day}: an operation trades a matured instrument",
         )
         dict_held[str_long] += int_signed
         float_introduced = int_signed * instruments[str_long].unit_exposure
