@@ -668,7 +668,7 @@ def _find_worst_case(
             for int_place, cls_position in enumerate(positions)
             if cls_position.future.symbol in set_eligible
         ]
-        + [dict_assets[str_symbol] for str_symbol in set_eligible & dict_assets.keys()],
+        + [arr_flows for symbol, arr_flows in dict_assets.items() if symbol in set_eligible],
         limit=float(decimal_limit),
     )
     int_worst = find_worst_scenario(cls_losses)

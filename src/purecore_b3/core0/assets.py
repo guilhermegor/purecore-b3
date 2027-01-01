@@ -145,6 +145,10 @@ class SpotTrade(metaclass=TypeChecker):
             not self.covered or self.quantity < 0,
             message=f"{self.asset.symbol}: only a sale can be covered",
         )
+        require(
+            not self.settled or self.settlement_day is None,
+            message=f"{self.asset.symbol}: a settled trade has no settlement_day",
+        )
         if not self.settled:
             _find_terms(self)
 
@@ -467,6 +471,10 @@ class Loan(metaclass=TypeChecker):
             not self.covered or self.quantity < 0,
             message=f"{self.asset.symbol}: only a borrowed asset can be covered",
         )
+        require(
+            not self.to_collateral or self.quantity > 0,
+            message=f"{self.asset.symbol}: only a lent asset can return into collateral",
+        )
 
     @property
     def settles_first_day(self) -> bool:
@@ -764,9 +772,7 @@ def _fix_price(
     """Return the price of an independent factor, equation 7.45.
 
     The exposure of a spot instrument on a day is what the closeout trades that day, not what is
-    still open: "cujo valor e dado pela quantidade a ser liquidamente comprada (valor negativo de
-    exposicao) ou vendida (valor positivo de exposicao) dos instrumentos, em cada data D+t, de
-    acordo com a estrategia de encerramento do portfolio" (p. 363). A day with no trade has no
+    still open (section 7.10.2.1, p. 363, quoted in ``docs/method.md``). A day with no trade has no
     exposure, so it takes the superior envelope. That also prices the principal of a late
     borrowed asset, which is our reading: no example shows it.
 

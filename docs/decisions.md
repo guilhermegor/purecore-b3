@@ -444,7 +444,8 @@ para isso a venda tem que ser marcada como coberta. **Descartado:** usar a açã
 vendas em silêncio, o que reduziria a margem sem que ninguém tivesse separado o ativo.
 
 A operação liquidada também não declara fator nem conjunto ao resto da carteira. O cenário do preço do ativo
-continua exigido.
+continua exigido, e o envelope, se o fator for independente. Uma operação liquidada com `settlement_day` levanta
+`ValueError`: uma marca errada tiraria a margem inteira.
 
 `settled` não tem valor padrão, e uma operação não liquidada sem preço ou sem dia levanta `ValueError`, para
 que nenhuma margem zero apareça por omissão.
@@ -552,7 +553,7 @@ os documentos não dizem levanta `UncoveredPositionError`:
 | Recusado | Por quê |
 |----------|---------|
 | um futuro e um ativo no mesmo fator independente | contratos e unidades de um ativo não são uma quantidade que se some |
-| compra a termo de um ativo de fator independente | nenhuma página diz o que ela faz com a exposição |
+| compra a termo do encerramento, para um termo vendido longo, em ativo de fator independente | nenhuma página diz o que ela faz com a exposição |
 | recurso de liquidez com um ativo em conjunto | o mesmo caso dos contratos, acima |
 
 No simulador da B3, dois ETFs de fator independente não se compensam: veja

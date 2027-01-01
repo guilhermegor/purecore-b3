@@ -308,6 +308,7 @@ def test_impossible_forward_raises(*, dict_change: dict[str, object], str_messag
         ({"maturity": 0}, "maturity must be positive"),
         ({"grace": -1}, "grace cannot be negative"),
         ({"covered": True}, "only a borrowed asset can be covered"),
+        ({"quantity": -10, "to_collateral": True}, "only a lent asset"),
     ],
 )
 def test_impossible_loan_raises(*, dict_change: dict[str, object], str_message: str) -> None:
@@ -738,7 +739,8 @@ def test_interest_factor_that_a_future_declares_raises(*, dict_said: dict[str, o
 
 def test_settled_trade_declares_nothing_to_the_calculation() -> None:
     """Its set does not stop the resource of another position."""
-    cls_settled = _purchase(asset=replace(STOCK, independent_set="S"), settled=True)
+    cls_asset = replace(STOCK, independent_set="S")
+    cls_settled = SpotTrade(asset=cls_asset, quantity=10, settled=True)
     cls_result = calculate_balance(
         [Position(CORN, 1)],
         scenarios=_scenarios(10, corn=[70.0, 69.0]),
@@ -765,3 +767,9 @@ def test_long_forward_sales_are_provisioned_one_by_one() -> None:
         [], scenarios=_scenarios(10, 15, rate=[1.0]), asset_positions=list_forwards
     )
     assert cls_result.risk == 50
+
+
+def test_settled_trade_with_a_day_to_settle_raises() -> None:
+    """A wrong flag would take the whole margin away."""
+    with pytest.raises(ValueError, match="has no settlement_day"):
+        _purchase(settled=True)
