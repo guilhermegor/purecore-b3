@@ -96,6 +96,49 @@ def test_master_accounts_without_a_count_raise() -> None:
         )
 
 
+def test_a_contract_near_maturity_stays_in() -> None:
+    """Both contracts lose in row 0, and neither is left out."""
+    near = replace(CATTLE, days_to_maturity=3)
+    result = calculate_risk(
+        [Position(CORN, 1), Position(near, -1)], scenarios=SCENARIOS, master_count=2
+    )
+    assert result.risk == Decimal("1800.00")
+
+
+def test_a_master_account_does_not_offset_the_other_trades() -> None:
+    """The same contract bought outside and sold inside a master account: row 0 or row 1."""
+    result = calculate_risk(
+        [Position(CORN, 2000)],
+        scenarios=SCENARIOS,
+        masters={"a": [Position(CORN, -2000)]},
+        master_count=2,
+    )
+    assert result.risk == Decimal("1800000.00")
+
+
+def test_a_purchase_does_not_offset_a_sale_inside_a_master_account() -> None:
+    """Row 0 loses on the 3 bought, and the 2 sold do not pay for it."""
+    result = calculate_risk(
+        [],
+        scenarios=SCENARIOS,
+        masters={"a": [Position(CORN, 3), Position(CORN, -2)]},
+        master_count=2,
+    )
+    assert result.risk == Decimal("2700.00")
+
+
+def test_two_descriptions_across_master_accounts_raise() -> None:
+    """The check covers every trade of the participant."""
+    other = replace(CORN, multiplier=Decimal(1))
+    with pytest.raises(ValueError, match="described differently"):
+        calculate_risk(
+            [Position(CORN, 1)],
+            scenarios=SCENARIOS,
+            masters={"a": [Position(other, 1)]},
+            master_count=2,
+        )
+
+
 def test_only_the_largest_master_accounts_count() -> None:
     """Of three, the two that lose most in the scenario are added to the other trades."""
     result = calculate_risk(

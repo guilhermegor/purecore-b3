@@ -443,6 +443,13 @@ pode dar uma soma que não é a maior.
 As subcarteiras retiram posições da carteira. Como cada posição do `core1` perde zero ou mais, sozinha,
 retirar uma nunca aumenta o risco: a carteira inteira é sempre a pior, e só ela é calculada.
 
+**O documento:** o procedimento de subcarteira 2 calcula a medida com e sem as posições perto do vencimento e
+toma a pior, [Manual, seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
+
+**O que foi rejeitado:** calcular as duas carteiras. A menor nunca é a pior, então o número seria o mesmo.
+
+**Como conferir:** `test_a_contract_near_maturity_stays_in`.
+
 ### O que o `core1` não recebe
 
 - **Operações estruturadas,** avaliadas por estrutura, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353): não há tipo para elas. Passar as

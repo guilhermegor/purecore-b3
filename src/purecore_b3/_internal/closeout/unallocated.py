@@ -69,29 +69,29 @@ def find_worst_sum(
     WorstSum
         The losses of that scenario.
     """
-    arr_unlinked = _add_up(list_unlinked, int_scenarios=int_scenarios)
-    arr_masters = _add_up(
-        [_add_up(list_own, int_scenarios=int_scenarios) for list_own in list_masters],
+    arr_unlinked = _stack(list_unlinked, int_scenarios=int_scenarios).sum(axis=0)
+    arr_masters = _stack(
+        [_stack(list_own, int_scenarios=int_scenarios).sum(axis=0) for list_own in list_masters],
         int_scenarios=int_scenarios,
-        bool_total=False,
     )
     arr_order = np.argsort(arr_masters, axis=0, kind="stable")[:int_count]
     arr_added = np.take_along_axis(arr_masters, arr_order, axis=0).sum(axis=0)
     arr_total = arr_unlinked + arr_added
     int_worst = int(np.lexsort((arr_total, _drop_noise(arr_total, int_decimals=8)))[0])
+    arr_counted = _drop_noise(arr_masters, int_decimals=8)
     return WorstSum(
         scenario=int_worst,
         unlinked=float(arr_unlinked[int_worst]),
         added=float(arr_added[int_worst]),
-        rows=tuple(int(row) for row in arr_order[:, int_worst] if arr_masters[row, int_worst] < 0),
+        rows=tuple(int(row) for row in arr_order[:, int_worst] if arr_counted[row, int_worst] < 0),
     )
 
 
 @type_checker
-def _add_up(
-    list_losses: Sequence[NDArray[np.float64]], *, int_scenarios: int, bool_total: bool = True
+def _stack(
+    list_losses: Sequence[NDArray[np.float64]], *, int_scenarios: int
 ) -> NDArray[np.float64]:
-    """Return some losses as a matrix, or their sum per scenario.
+    """Return some losses as a matrix.
 
     Parameters
     ----------
@@ -99,13 +99,10 @@ def _add_up(
         A value per scenario each; there may be none.
     int_scenarios : int
         Number of scenarios.
-    bool_total : bool
-        Whether to add the rows.
 
     Returns
     -------
     NDArray[np.float64]
-        A value per scenario, or a row per entry.
+        A row per entry, and a column per scenario.
     """
-    arr_rows = np.array(list_losses, dtype=np.float64).reshape(len(list_losses), int_scenarios)
-    return arr_rows.sum(axis=0) if bool_total else arr_rows
+    return np.array(list_losses, dtype=np.float64).reshape(len(list_losses), int_scenarios)

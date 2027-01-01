@@ -34,3 +34,11 @@ def test_rounded_tie_takes_the_larger_loss_in_any_order(losses: tuple[float, flo
     """Both round to -0.02, and only one is a full two cents."""
     result = find_worst_sum([np.array(losses)], list_masters=[], int_count=2, int_scenarios=2)
     assert result.unlinked == -0.02
+
+
+def test_master_account_with_only_float_noise_is_not_listed() -> None:
+    """A loss below 8 decimals is no loss."""
+    result = find_worst_sum(
+        [np.array([-1.0])], list_masters=[[np.array([-1e-12])]], int_count=2, int_scenarios=1
+    )
+    assert result.rows == ()

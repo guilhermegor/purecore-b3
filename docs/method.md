@@ -408,6 +408,12 @@ Código: [`core1`](https://github.com/guilhermegor/purecore-b3/blob/main/src/pur
 >
 > [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353)
 
+> "Para cada instrumento j , uma posição comprada de tamanho Qj Compras , com Qj Compras ≥ 0 dada pela
+> soma das quantidades do instrumento nas operações de compra não alocadas e não pertencentes
+> ao subconjunto B"
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353), e o mesmo para as vendas
+
 As posições são, para cada instrumento, uma comprada com a soma das compras e uma vendida com a soma das
 vendas. A perda de cada uma é o pior fluxo acumulado, nunca positivo, equações 7.28 e 7.29, e a do
 conjunto é a soma das perdas no mesmo cenário, equação 7.34, [Manual, seção 7.8, p. 354](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=354).

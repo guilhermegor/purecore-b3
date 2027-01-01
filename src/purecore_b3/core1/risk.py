@@ -1,7 +1,8 @@
 """Risk of a participant's trades not allocated yet, by CORE1.
 
-Covers the listed futures CORE0 covers. Every other position raises
-:class:`~purecore_b3.errors.UncoveredPositionError`.
+Covers the listed futures CORE0 covers. Any other instrument raises
+:class:`~purecore_b3.errors.UncoveredPositionError`. A structured operation is not modelled: its
+legs passed as futures are accepted, and the risk can then be lower than B3's.
 
 Every position is closed on its own, so a gain never pays for a loss. No collateral enters, and
 no liquidity resource: a future is never among the positions eligible for it.
@@ -95,6 +96,9 @@ def calculate_risk(
     whether they share it. When their quantities together exceed the limit, a shared one closes
     later: in an example with 2,000 bought, 2,000 sold and a limit of 2,000, the risk is 1.25 to
     1.5 times this one.
+
+    It can also be lower for a structured operation: B3 closes it as a structure, and its legs
+    passed as separate futures are closed one by one.
 
     Parameters
     ----------
