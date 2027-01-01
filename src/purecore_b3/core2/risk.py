@@ -291,7 +291,7 @@ def _find_worst_case(
         The losses, not truncated yet.
     """
     list_losses = [
-        measure_losses(list(_close_assets(positions, scenarios=cls_scenarios).values()))
+        measure_losses(list(_close_assets(positions, scenarios=cls_scenarios)[0].values()))
         for positions in list_portfolios
     ]
     list_rows = [

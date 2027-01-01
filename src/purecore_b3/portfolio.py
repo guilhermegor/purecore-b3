@@ -623,7 +623,27 @@ class RiskResult(metaclass=TypeChecker):
 
 
 @dataclass(frozen=True, kw_only=True)
-class LiquidityResource(metaclass=TypeChecker):
+class LiquidityLimit(metaclass=TypeChecker):
+    """Liquidity resource of the customer, when no position is eligible for it.
+
+    Illiquid collateral counts only up to this amount.
+
+    Attributes
+    ----------
+    limit : Decimal
+        The customer's ``VRL`` of CORE0, in reais, set by the participant up to B3's maximum.
+    """
+
+    limit: Decimal
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or a bad limit."""
+        validate_fields(self)
+        require_amount(self.limit, name="limit")
+
+
+@dataclass(frozen=True, kw_only=True)
+class LiquidityResource(LiquidityLimit):
     """Liquidity resource (RL) available for one group of eligible positions.
 
     B3's risk model parameter table says which instruments are eligible, and in which group.
@@ -637,15 +657,13 @@ class LiquidityResource(metaclass=TypeChecker):
         Symbols of the positions in the eligible group.
     """
 
-    limit: Decimal
     eligible: frozenset[str]
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type, a bad limit or an empty group."""
-        validate_fields(self)
+        super().__post_init__()
         for str_symbol in self.eligible:
             validate_type(str_symbol, expected_type=str, param_name="eligible")
-        require_amount(self.limit, name="limit")
         require(len(self.eligible) > 0, message="eligible cannot be empty")
 
 

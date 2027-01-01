@@ -423,17 +423,40 @@ pacote tinha sido publicada, então ninguém depende dela. A conferência, com o
 [`test_market_risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py),
 e a coluna da fórmula do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip).
 
-### Só dinheiro em reais conta como garantia
+### Garantia em dinheiro, ações ou cotas de ETF de renda fixa
 
-**Por quê:** um título ou uma ação em garantia precisa de encerramento próprio, com preço nos cenários,
-limite de liquidez e teto para ativos ilíquidos, [Manual, equações 7.5 a 7.7, p. 337](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337). Nada disso está
-implementado, então a função só aceita um valor em reais. Com dinheiro, o excesso de garantias ilíquidas e
-o recurso gasto com elas (`ExGarIliq` e `RLGarIliq`) são zero.
+**Por quê:** um valor de mercado não pode passar como dinheiro. Um `Decimal` em `collateral` é só dinheiro em
+reais, e um ativo entra pela quantidade em `Collateral.assets`, com o preço dos cenários. Não há campo para o
+valor de um ativo.
 
-**Descartado:** aceitar o valor de mercado de um título como se fosse dinheiro. Ele não muda com o cenário, e
-a margem sairia menor que a devida.
+**Ilíquida sem `liquidity`:** o `VRL` é zero, então o valor todo é excesso e o valor contado da garantia é
+zero. `LiquidityLimit` informa o `VRL` quando nenhuma posição é elegível.
 
-**Como conferir:** `test_balance_is_the_collateral_less_the_loss`.
+**Fator independente:** mesmo com valor contado zero, a venda da garantia entra na exposição do fator, e por
+isso pode mudar o preço das posições e reduzir a margem. O Manual conta a "exposição do conjunto de garantias e
+posições nos demais instrumentos", pela quantidade que a estratégia compra ou vende,
+[Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363). Medido: 100 ações ilíquidas depositadas e 50 vendidas de outro ativo do mesmo fator, com
+envelope de 8 a 12 e venda a 1, dão chamada de 350, contra 550 sem o depósito. Com as mesmas 100 ações líquidas, o saldo passa de −550 a 450: 800
+da venda da garantia e mais 200 porque as 50 passam a ser compradas a 8, e não a 12. Teste:
+`test_liquid_collateral_can_move_the_balance_by_more_than_its_sale`.
+
+**Venda coberta e empréstimo coberto:** o ativo separado como cobertura não é garantia. Não o conte de novo em
+`Collateral.assets`, ou ele reduz a margem duas vezes, sem aviso.
+
+**Qual ativo é ilíquido:** `liquid` não tem valor padrão. A B3 divulga a lista das garantias líquidas e
+ilíquidas, [Manual, seção 6.3.5, p. 200](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200).
+
+**Mesmo ativo com entrega:** se alguma posição no ativo depositado tem que entregá-lo (venda, empréstimo
+tomado, termo vendido), o pacote levanta `UncoveredPositionError`. O trecho sobre o limite comum só fala de
+vendas, [Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299), e nenhuma página diz se a garantia entrega o ativo ou se é vendida e o
+ativo recomprado.
+
+**Limites de depósito:** a B3 dá valor nulo ao que excede os limites da seção 6.3, que não estão nos arquivos
+públicos. Informe só a quantidade aceita: informar mais reduz a margem sem aviso.
+
+**Não coberto:** títulos, moedas e os demais ativos aceitos em garantia.
+
+**Como conferir:** [`test_core0_collateral.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_collateral.py).
 
 ### `PT_SemGar` é a perda transitória das posições sozinhas
 
@@ -453,9 +476,14 @@ menor por causa dessa dúvida. No exemplo as duas dão RL de 30.000.
 grupo por conjunto de posições, sem compensação entre grupos, [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339). A equação 7.14
 mostra um grupo, e não diz como somar o recurso de vários. A
 [tabela publicada](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf),
-conferida em 27/12/2026, não traz a lista de grupos.
+criada em 25/04/2025 e conferida em 27 e 28/12/2026, não traz a lista de grupos. O Manual diz que ela está nessa tabela
+([Manual, seção 7.4.2.7, p. 318](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318) e [Manual, seção 7.6.5.1, p. 339](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339)). O documento de fórmulas 1.22, de dezembro de 2026, também não a traz.
+Foram lidos o Manual de 06/07/2026 e esses dois documentos.
 
-**Escolha:** `LiquidityResource` descreve um grupo. Sem ela, nenhum recurso é usado, que é a leitura que
+A equação 7.14 é escrita para um grupo `GN`, e nenhuma página procurada diz como repartir o `VRL` entre
+vários, ou se os recursos se somam.
+
+**Escolha:** `LiquidityResource` descreve um grupo, e não há como informar outro. Sem ela, nenhum recurso é usado, que é a leitura que
 pode aumentar a margem.
 
 **Cuidado:** o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
@@ -606,7 +634,7 @@ inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
 | eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
 | posição de recompra do devedor | não há como informar |
-| garantia no próprio ativo, que tem prioridade no limite diário | só dinheiro é aceito como garantia |
+| entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |
 | ativo que não fecha até D+T pelo limite diário ou pelo horizonte | levanta `UncoveredPositionError` |
@@ -1200,6 +1228,10 @@ os documentos não dizem levanta `UncoveredPositionError`:
 | um futuro e um ativo no mesmo fator independente | contratos e unidades de um ativo não são uma quantidade que se some |
 | compra a termo do encerramento, para um termo vendido longo, em ativo de fator independente | nenhuma página diz o que ela faz com a exposição |
 | recurso de liquidez com um ativo em conjunto | o mesmo caso dos contratos, acima |
+| garantia em um ativo de um conjunto | nenhuma página diz em qual medida do conjunto a venda da garantia entra |
+
+A venda de um ativo depositado em garantia entra na exposição do fator, junto com o que as
+posições negociam, e a garantia é avaliada em cada subcarteira.
 
 No simulador da B3, dois ETFs de fator independente não se compensam: veja
 [Validação](validation.md#etfs-com-fator-independente).

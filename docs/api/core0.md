@@ -46,10 +46,11 @@ Um contrato com `optimized_closeout=True` só é calculado se sai no primeiro di
 todos os do mesmo `closeout_group` têm o mesmo primeiro dia. Veja
 [Método, 1.4](../method.md#14-o-encerramento-otimizado-so-importa-quando-a-posicao-nao-sai-em-um-dia).
 
-## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, ...)`
+## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=(), ...)`
 
 Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
-`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais. `positions` e `scenarios` são os
+`CollateralBalance`. `collateral` é um `Decimal` em reais, zero ou mais, ou um `Collateral` com dinheiro e
+ativos. `positions` e `scenarios` são os
 de `calculate_risk`, como `asset_positions`, `option_positions` e `minimum_margins`. `liquidity` é um `LiquidityResource`, se alguma posição é elegível, e não é coberto
 junto com um conjunto independente. Só esta função recebe garantia e recurso. O saldo negativo é
 o déficit, e `margin_call` é o mesmo valor, positivo: se faltam 70 reais, `balance` é −70 e `margin_call` é 70.
@@ -155,12 +156,35 @@ ETFs de fator independente foram
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
 | eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
 | posição de recompra do devedor | não há como informar |
-| garantia no próprio ativo, que tem prioridade no limite diário | só dinheiro é aceito como garantia |
+| entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |
 | ativo que não fecha até D+T pelo limite diário ou pelo horizonte | levanta `UncoveredPositionError` |
 | venda e devolução de empréstimo no mesmo dia, entregues só em parte | levanta `UncoveredPositionError` |
 | termo vendido sem cobertura, depois de D+T, acima do limite diário | levanta `UncoveredPositionError` |
+
+## `Collateral(*, cash, assets)`
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `cash` | `Decimal` | o dinheiro depositado, em reais, zero ou mais |
+| `assets` | sequência de `CollateralAsset` | os ativos depositados; vira uma tupla |
+
+Os dois campos são obrigatórios. Só com dinheiro, passe o `Decimal` direto em `collateral`.
+
+## `CollateralAsset(*, asset, quantity, liquid)` e `LiquidityLimit(*, limit)`
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `asset` | `Asset` | a ação ou cota depositada; o preço vem dos cenários |
+| `quantity` | `int` | a quantidade aceita pela B3 |
+| `liquid` | `bool` | se a B3 a lista como garantia líquida; sem valor padrão |
+
+Garantia ilíquida só vale até o `VRL`, informado em `liquidity`: um `LiquidityResource`, ou um
+`LiquidityLimit` quando nenhuma posição é elegível. Sem ele, não dá benefício.
+
+Informe só a quantidade que a B3 aceitou. A lista de instrumentos elegíveis ao recurso de liquidez não está nos
+documentos públicos lidos, e não há como informar mais de um grupo: veja [Decisões](../decisions.md).
 
 ## `estimate_risk(positions, *, scenarios, closeout, asset_positions=(), option_positions=())`
 

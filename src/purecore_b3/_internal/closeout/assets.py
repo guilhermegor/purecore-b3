@@ -144,7 +144,7 @@ def find_lent_return_day(
 
 @type_checker
 def plan_trades(
-    arr_balance: NDArray[np.int64], *, lag: int, daily_limit: int
+    arr_balance: NDArray[np.int64], *, lag: int, daily_limit: int | NDArray[np.int64]
 ) -> NDArray[np.int64]:
     """Return the spot trades that leave no asset over and no delivery without it.
 
@@ -157,8 +157,8 @@ def plan_trades(
         Accumulated balance of the asset on each day from D+1, before any trade.
     lag : int
         Settlement days of the asset.
-    daily_limit : int
-        Units that can be traded on one day.
+    daily_limit : int | NDArray[np.int64]
+        Units that can be traded on one day, the same every day or one number for each.
 
     Returns
     -------
@@ -172,9 +172,10 @@ def plan_trades(
     """
     arr_left = arr_balance.copy()
     arr_trades = np.zeros_like(arr_left)
+    arr_limit = np.broadcast_to(daily_limit, arr_left.shape)
     for int_day in range(_INT_FIRST_DAY, len(arr_left) - lag + 1):
         arr_trades[int_day - 1] = _trade_one_day(
-            arr_left[int_day + lag - 1 :], daily_limit=daily_limit
+            arr_left[int_day + lag - 1 :], daily_limit=int(arr_limit[int_day - 1])
         )
     _require_closed(int(arr_left[-1]))
     return arr_trades
@@ -222,12 +223,87 @@ def _trade_one_day(arr_settled: NDArray[np.int64], *, daily_limit: int) -> int:
 
 
 @type_checker
+def _require_prices(prices: NDArray[np.float64]) -> None:
+    """Refuse a price that is not positive and finite, or masked.
+
+    Parameters
+    ----------
+    prices : NDArray[np.float64]
+        Price path of each scenario.
+    """
+    require(
+        not np.ma.is_masked(prices) and bool(((prices > 0) & (prices < inf)).all()),
+        message="every price must be positive and finite",
+    )
+
+
+@type_checker
+def plan_sales(*, horizon: int, quantity: int, lag: int, daily_limit: int) -> NDArray[np.int64]:
+    """Return the sales of an asset deposited as collateral. They do not depend on its price.
+
+    Parameters
+    ----------
+    horizon : int
+        Last day of the closeout, ``T``.
+    quantity : int
+        Units deposited.
+    lag : int
+        Settlement days of a spot trade.
+    daily_limit : int
+        Units that can be sold on one day.
+
+    Returns
+    -------
+    NDArray[np.int64]
+        Units sold on each day from D+1.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the sales do not settle by the last day.
+    """
+    arr_sold = np.zeros(horizon, dtype=np.int64)
+    int_days = max(horizon - lag - _INT_FIRST_DAY + 1, 0)
+    int_daily = min(daily_limit, quantity)
+    arr_sold[_INT_FIRST_DAY - 1 : _INT_FIRST_DAY - 1 + int_days] = np.clip(
+        quantity - int_daily * np.arange(int_days), 0, int_daily
+    )
+    _require_closed(quantity - int(arr_sold.sum()))
+    return arr_sold
+
+
+@type_checker
+def value_sales(prices: NDArray[np.float64], *, sold: NDArray[np.int64]) -> NDArray[np.float64]:
+    """Return what the sales of an asset bring in each scenario.
+
+    Parameters
+    ----------
+    prices : NDArray[np.float64]
+        Price of the asset: a row per scenario, and a column per day from today to ``T``.
+    sold : NDArray[np.int64]
+        Units sold on each day from D+1.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais of each scenario.
+
+    Raises
+    ------
+    ValueError
+        If a price is not positive and finite.
+    """
+    _require_prices(prices)
+    return prices[:, 1:] @ sold
+
+
+@type_checker
 def find_trades(
     movements: Sequence[Movement],
     *,
     horizon: int,
     lag: int,
-    daily_limit: int,
+    daily_limit: int | NDArray[np.int64],
 ) -> NDArray[np.int64]:
     """Return the spot trades that close one asset. They do not depend on its price.
 
@@ -239,7 +315,7 @@ def find_trades(
         Last day of the closeout, ``T``.
     lag : int
         Settlement days of a spot trade.
-    daily_limit : int
+    daily_limit : int | NDArray[np.int64]
         Units that can be traded on one day.
 
     Returns
@@ -277,7 +353,7 @@ def close_asset(
     *,
     prices: NDArray[np.float64],
     lag: int,
-    daily_limit: int,
+    daily_limit: int | NDArray[np.int64],
     cash: Sequence[tuple[int, float]] = (),
 ) -> NDArray[np.float64]:
     """Return the cash of closing every position that settles one asset.
@@ -293,8 +369,8 @@ def close_asset(
         Price of the asset: a row per scenario, and a column per day from today to ``T``.
     lag : int
         Settlement days of a spot trade: ``2`` for stocks and ``1`` for fixed income funds.
-    daily_limit : int
-        Units that can be traded on one day.
+    daily_limit : int | NDArray[np.int64]
+        Units that can be traded on one day, the same every day or one number for each.
     cash : Sequence[tuple[int, float]]
         Day and amount of what settles in money only, such as a covered sale.
 
@@ -311,11 +387,11 @@ def close_asset(
         If the asset does not close by ``T``, or a partial delivery could go to a sale or to a
         loan.
     """
+    _require_prices(prices)
     require(
-        not np.ma.is_masked(prices) and bool(((prices > 0) & (prices < inf)).all()),
-        message="every price must be positive and finite",
+        lag > 0 and bool(np.all(np.asarray(daily_limit) >= 0)),
+        message="lag must be positive, and daily_limit zero or more",
     )
-    require(lag > 0 <= daily_limit, message="lag must be positive, and daily_limit zero or more")
     int_horizon = prices.shape[1] - 1
     list_days = [int_day for int_day, _ in cash]
     require(
