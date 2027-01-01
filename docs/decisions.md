@@ -467,6 +467,274 @@ inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
 | venda e devolução de empréstimo no mesmo dia, entregues só em parte | levanta `UncoveredPositionError` |
 | termo vendido sem cobertura, depois de D+T, acima do limite diário | levanta `UncoveredPositionError` |
 
+### Duas convenções de sinal no arquivo `MT`
+
+**O que nenhum documento diz:** o layout não explica o sinal das colunas.
+
+**Leitura:** em futuros e opções o número é uma perda, zero ou negativa, e a coluna comprada de uma opção é sempre 0; em ações, units, ETFs e BDRs é o
+valor de liquidação no pior cenário, zero ou positivo, com a coluna comprada nunca acima da vendida. Sinais
+fora disso levantam `UncoveredPositionError`. A classe vem de quem chama, e nunca do sinal ou do código.
+
+**Evidência:** no [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, não há linha com um lado positivo e o outro negativo, nem
+linha com os dois lados positivos e o comprado acima do vendido. Exemplos: `DI1F29` −3334,305 / −2739,6157;
+`PETRA469W4` 0 / −6,5292; `BOVA11` 135,0458 / 194,3342.
+
+**Como conferir:** `test_signs_of_another_convention_raise`, em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
+
+### Zero nos dois lados não é margem zero
+
+**Escolha:** um registro com 0 nas colunas comprada e vendida levanta `UncoveredPositionError`. A exceção é a
+margem requerida que não lê o arquivo: opção comprada (0), ação liquidada (0) e compra não liquidada sem
+recurso de liquidez (o preço de compra).
+
+**Contagem**, no `MT261223`, prazo 2, com a classe tirada do cadastro de instrumentos da B3 pelo código:
+
+| Classe | Linhas com 0 e 0 |
+|---|---|
+| Ação, unit, ETF, BDR | nenhuma |
+| Futuro | 5, como `BITZ26`, `BTCZ26`, `GLDZ26` e `ETRZ26` |
+| Opção (e códigos de opção sem cadastro) | 7.976 |
+
+Somando todos os prazos, são 124.922 linhas no dia 23/12; em 18, 21 e 22/12 são 130.088, 136.432 e 144.365.
+
+**Por que o zero não é um valor calculado:** nas opções sobre futuro de dólar são 4.648 de 4.664 linhas, e há
+opções com preço de referência alto, como uma venda de `IBOV` a 5.921, com 0 dos dois lados. Vender uma opção
+assim tem risco. Em ações, onde o zero nunca aparece, ele só pode ser um registro sem valor.
+
+**Limite:** a leitura de que o zero significa "não calculado" não está em documento da B3.
+
+### Valor no pior cenário além do preço de referência
+
+**Escolha:** na perda, levanta `UncoveredPositionError` a ação comprada com `long_value` acima do preço de
+referência, e a tomada em empréstimo com `short_value` abaixo dele. Antes o resultado era 0, sem aviso.
+
+**Contagem**, ações e ETFs, prazo 2, classe do cadastro da B3:
+
+| Sessão | Comprada acima da referência | Vendida abaixo da referência |
+|---|---|---|
+| 18/12/2026 | 126 | 380 |
+| 21/12/2026 | 127 | 363 |
+| 22/12/2026 | 125 | 370 |
+| 23/12/2026 | 126 | 354 |
+
+**A causa**, vista no [`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip): os códigos do mercado fracionário (sufixo `F`) e do mercado
+21 do cadastro (sufixos `M` e `Q`) trazem as margens do código principal (425 de 425 e 2.532 de 2.532), mas um
+preço de referência próprio, que não anda entre as sessões. Exemplo: `TECK11` tem referência 131,20 e
+`TECK11Q`, com as mesmas margens, tem 50,00. Das linhas além da referência, 471 são desses códigos; as outras
+9, do mercado principal, são papéis de centavos (`FNAM11`, `RAIZ44`) e índices (`IBOV11`, `IGCT11`), quase
+todos com fator de cotação diferente de 1: veja a seção seguinte.
+
+**O mercado é informado (dono do pacote, 28/12/2026):** a mesma referência velha pode ficar **dentro** da faixa,
+e aí nada a denuncia: só 21 das 2.532 linhas dos sufixos `M` e `Q` têm a mesma referência do código principal. Por
+isso o registro de ação exige `market`, sem padrão, e a perda de `odd_lot` e `block_lot` levanta erro. A margem
+requerida não usa o preço de referência. Os nomes seguem a B3: lote padrão, fracionário e, para o código 21,
+`BLOCK LOT`, com sufixo `M` no Midpoint e `Q` no BBT ([FAQ de grandes lotes](https://www.b3.com.br/data/files/0C/B7/4A/15/CA27D910973186D9AC094EA8/FAQ%20-%20Negociacao%20Grandes%20Lotes%20_PT_%20-%20V2.pdf), perguntas 20 e 41,
+atualizado em 02/04/2026). No cadastro de 23/12/2026 o mercado 21 tem 2.821 códigos: 1.371 com `M`, 1.371 com
+`Q` e **79 com `R`, que o FAQ não explica**. Eles entram em `block_lot` pelo código de mercado, não pelo sufixo.
+Foi descartado deduzir o mercado do código de negociação, que o pacote não recebe.
+
+### Prêmio de opção comprada e ainda não liquidada
+
+**Escolha:** a margem requerida de uma opção comprada é 0, com o prêmio pago ou não, e a função não pergunta.
+
+**O documento:** o Manual descreve o encerramento da posição titular como uma venda da mesma opção, com o
+prêmio dessa venda como saldo positivo ([Manual, seção 7.4.2.1 (b), p. 257](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257)). Ele não fala do
+prêmio da compra original ainda a pagar.
+
+**Evidência:** simulador da B3 em 28/12/2026, 100 opções compradas: `PETRA6` a 6,49, a 20,00 e sem preço, sem
+recurso de liquidez e com 1.000.000, e `PETRE485` a 7,05 sem recurso: déficit 0 em todas. A venda de 100
+`PETRA6`, no mesmo envio, pede 1.800,20 (`PETRA6` é uma opção sobre `PETR3`). Nas ações, o preço informado muda o resultado; nas opções, não muda.
+
+**Limite:** o simulador não tem um campo que diga "não liquidada". Se ele apenas ignora o preço de opções, o
+resultado não prova que a câmara não chama o prêmio. Foi descartado, por ora, exigir do chamador um estado que
+levantaria erro.
+
+### Opção comprada que pode ser exercida dentro do encerramento
+
+**Os dois casos:** a opção americana, exercível em qualquer dia, e a europeia que vence em 10 pregões ou menos.
+Depois do exercício, a posição passa a ser uma compra (call) ou uma venda (put) de ações a liquidar.
+
+**Escolha:** a margem requerida da opção comprada continua 0, enquanto ela for opção.
+
+**Depois de exercida, ela não é mais uma opção.** Uma call exercida deve ser informada como **compra da ação
+não liquidada, ao preço de exercício** (`holding="unsettled"`), e essa posição é chamada em margem. Uma put
+exercida é uma **venda** não liquidada, que o pacote **não cobre**.
+
+**O documento:** a posição titular é encerrada vendendo a mesma opção, e o exercício até o prazo mínimo de
+encerramento gera só o crédito do valor intrínseco ([Manual, seção 7.4.2.4 (a), p. 282-283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282)):
+
+> "o exercício gera somente uma liquidação financeira para dois dias referente ao valor"
+>
+> [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283)
+
+A operação à vista que vem do exercício é garantida pelo comitente ([Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)).
+As páginas 281 a 283 **não dizem nada sobre o exercício antecipado de opções americanas**.
+
+**Evidência:** simulador da B3 em 28/12/2026, sem recurso de liquidez, 100 unidades. Todas as compradas deram 0:
+
+| Caso | Opções testadas | Vendida (controle) |
+|---|---|---|
+| Call americana, dentro, no e fora do dinheiro, 08/01 e 30/12 | `PETRA369W1`, `PETRA434W1`, `PETRA494W1`, `PETRL374W5`, `PETRL434W5` | 484,08 a 1.676,79 |
+| Call europeia, dentro e fora, 30/12 e 08/01 | `BOVAL150W5`, `BOVAL194W5`, `BOVAA160W1`, `BOVAA194W1` | 164,07 a 4.441,34 |
+| Put europeia, dentro e fora, 30/12 e 08/01 | `PETRX494W5`, `PETRX374W5`, `PETRM494W1`, `PETRM369W1` | 586,57 a 1.840,89 |
+
+Já a ação que sobra do exercício é chamada: 100 `PETR4` compradas a 34,66 pedem 3.466,00, e vendidas a 47,16
+pedem 414,00.
+
+Entre as compradas, cinco são americanas, e o simulador respondeu 0 para as cinco.
+
+**Limites:** o simulador não tem como receber "exercida"; **o exercício no mesmo dia não foi testado**, e o
+vencimento mais próximo foi 30/12; e a **venda** à vista a liquidar, que a put exercida gera, não é coberta por este módulo.
+
+### O preço de referência é de `PRIC_FCTR` unidades
+
+**Escolha:** o registro exige `price_factor`, sem padrão, e a perda usa `reference_price / price_factor`.
+
+**Fonte:** campo `PRIC_FCTR` (`PricFctr`) do [cadastro de instrumentos de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip). Não encontramos um
+documento que liste os valores possíveis, então qualquer inteiro positivo é aceito. No arquivo aparecem 1, 10,
+100 e 1000.
+
+**Evidência**, [`MT`](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), prazo 2: 7 ações do mercado principal têm fator diferente de 1, e sem a divisão a
+perda saía errada sem aviso. `IBOV11`, fator 100: referência 166.987,43, ou 1.669,87 por unidade, com o pior
+cenário em 1.369,30 e 1.970,45. `SMLL11`, fator 10: 200,91 por unidade, entre 164,75 e 237,08.
+
+**Conta:** o quociente é truncado em 400 dígitos quando não termina.
+
+### Em futuro, a margem e a perda são iguais
+
+**Escolha:** para futuros as duas medidas devolvem o mesmo número.
+
+**É uma leitura do pacote.** A Nota técnica define o risco de capital como o pior cenário menos o cenário neutro, e
+no exemplo dela o cenário neutro de uma carteira de futuros **não é zero**: entra o juro sobre o ajuste, −98.525
+([Nota técnica, seção 4.1, p. 13](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=13)). O arquivo `MT` não traz o fluxo neutro, então a igualdade
+deixa de fora esse carrego, e o número pode diferir do RCF nesse valor.
+
+**Descartado:** levantar `UncoveredPositionError`, que tiraria a perda de todo futuro por um carrego que o
+arquivo não informa; e estimar o fluxo neutro, que pede a curva de juros e a estratégia de encerramento, dados que
+este módulo não recebe.
+
+**Como conferir:** calcular o cenário neutro de um futuro com o `core0`, na mesma sessão e no mesmo prazo, e
+comparar o pior cenário menos o neutro com a coluna do `MT`. Ainda não foi feito.
+
+### Perda de opção vendida: o custo de recomprar menos o prêmio
+
+**Escolha:** `|short_value| − reference_price / price_factor`. Com o prêmio igual ao custo, 0. Com prêmio 0 ou acima
+do custo, levanta `UncoveredPositionError`.
+
+**Fonte:** o risco de capital desconta o valor a mercado do fluxo do pior cenário
+([Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)). Para quem vendeu a opção, o valor a mercado é o prêmio, a receber
+com sinal negativo. **A Nota não traz exemplo de opção vendida**; o único exemplo de opção é o de uma comprada
+([seção 4.8, p. 25-27](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=25)).
+
+**O preço de referência é o prêmio do dia**, no `MT` de 23/12/2026: ele muda a cada sessão (`PETRA6`, opção sobre
+`PETR3`: 5,08, 5,95, 6,42 e 6,49), nenhuma call americana de `PETR4` fica abaixo do valor intrínseco, e, por ativo e
+vencimento, o prêmio nunca sobe com o preço de exercício.
+
+**O fator importa:** as opções de `IBOV` têm `PRIC_FCTR` 100. `IBOVA141` tem referência 25.908, prêmio de 259,08 por
+unidade e recompra de 557,0575: perda de 297,9775.
+
+**Quando levanta:** no prazo 2 são 161 linhas de opção com o prêmio acima do custo, quase todas com o prêmio no
+piso de 0,01, como `GFSAA200` (0,01 contra 0,0038). Nenhuma com fator diferente de 1.
+
+### Zero em um lado só
+
+**Escolha:** num futuro, o lado que o arquivo traz como 0 levanta `UncoveredPositionError`, nas duas medidas. O
+outro lado é respondido.
+
+**Contagem:** no `MT261223` são 6 linhas, `DI1F27` e `OC1F27` nos prazos 2 a 4, com o comprado 0; nas sessões de
+18, 21 e 22/12 não há nenhuma. São contratos a poucos dias do vencimento. O 0 pode ser um valor calculado, mas
+não encontramos documento da B3 que diga isso, e não conferimos no simulador. Pela regra do pacote, o que não
+se confirma não vira zero.
+
+**Como conferir:** `test_future_side_with_zero_raises` (o lado 0 levanta nas duas medidas) e
+`test_future_side_with_a_value_is_answered` (o outro lado é respondido), em [`test_unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_unit_margin.py).
+
+**Em ação, o zero de um lado é respondido.** A comprada em 0 com a vendida positiva diz que a venda no
+pior cenário não recupera nada: a ação comprada perde o preço de referência inteiro, e a compra não
+liquidada exige o preço de compra. No `MT261223` são 10.283 linhas assim, 1.135 no prazo 2, como `BDLL3`
+(referência 4,5, comprada 0, vendida 13,5) e `FNAM11` (vendida 0,0016). Levantar erro tiraria a resposta de
+todas elas, e o resultado é o maior possível para quem comprou, nunca uma margem menor. Que esse 0 é um valor
+calculado é uma leitura, sem documento da B3 que a diga. **Como conferir:**
+`test_bought_stock_worth_nothing_in_the_worst_scenario`.
+
+### Duas medidas, sem padrão
+
+**Escolha (dono do pacote, 27/12/2026):** `calculate_required_margin` se compara com o IMBARQ014, e
+`calculate_worst_scenario_loss` com o RCF. Em futuro as duas são iguais; na opção vendida, não. Ação liquidada exige 0, porque quem pagou não
+deve nada à câmara; essa é uma leitura, e não uma frase dos documentos. Foi descartado um parâmetro com
+valor padrão, que escolheria a medida sem o chamador ver.
+
+**Leitura na perda:** a compra não liquidada perde o mesmo que a liquidada, `referência − valor comprado`,
+porque o preço pago não muda o quanto o ativo cai.
+
+**Opção comprada (27/12/2026):** a margem requerida é 0, e a perda levanta `UncoveredPositionError`. O 0 do
+arquivo diz que não se exige margem, e não que nada se perde: o titular pode perder o prêmio. Pela mesma
+regra da ação comprada, a perda seria o preço de referência menos o valor no pior cenário, que o arquivo não
+traz. Foi descartado devolver 0 e devolver o prêmio inteiro, que não é o resultado do pior cenário.
+Conferido em 27/12/2026 no `MT261223`: nas 588.960 linhas com código de opção, de todos os prazos, a coluna
+comprada é sempre 0. O arquivo não tem coluna de classe, então essa conferência reconhece a opção pelo
+formato do código.
+
+**Sem preço de referência:** há instrumentos com preço 0 no arquivo. A perda de uma ação não tem como ser
+calculada, e levanta `UncoveredPositionError`.
+
+**Limite:** venda à vista ainda não liquidada não é coberta.
+
+### O chamador diz se há recurso de liquidez
+
+**Escolha (dono do pacote, 28/12/2026):** a compra não liquidada exige `sale_covered_by_liquidity`, sem
+padrão. Com `True`, `max(preço de compra − venda no pior cenário, 0)`; com `False`, o preço de compra.
+
+**O documento:** [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265) e [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304).
+
+**Evidência:** simulador da B3 em 28/12/2026, 100 `BOVA11`, déficit em reais:
+
+| Preço de compra | Com o recurso | Sem o recurso |
+|---|---|---|
+| 130,00 | 0 | 13.000,00 |
+| 164,69 | 2.964,42 | 16.469,00 |
+| 170,00 | 3.495,42 | 17.000,00 |
+
+**Descartado:** continuar supondo o recurso e só avisar, o que daria margem menor que a da B3 sem o
+chamador ver. Um recurso que cobre só uma parte também fica de fora.
+
+### Deságio: `1 − valor mínimo / preço de referência`
+
+**Escolha do pacote.** Não é o `PercDeságio` do Manual, que é um percentual fixado pela câmara. A diferença
+`preço − valor mínimo` é exata, porque um valor com mais de 20 dígitos inteiros ou 40 casas é recusado
+(o layout do arquivo tem no máximo 14 e 7), e só a divisão arredonda: 28 dígitos significativos, **para cima**
+(`ROUND_UP`). Uma dízima, como preço 3 e valor 2,99, sai arredondada.
+
+**Por que não truncar:** a regra de truncar vale para valores em reais, para não inflar um número. O deságio
+é uma razão, e quem corre o risco é quem recebe a garantia: para essa parte o prudente é nunca mostrar um
+deságio menor que o real, que é o que truncar faria.
+
+**`phi1` e `phi2`:** não encontramos, no Manual, nas Fórmulas 1.22, nos parâmetros, na Nota técnica nem no
+layout, o que separa os dois valores mínimos. Por isso a função recebe o valor e quem chama escolhe. No
+[`MT` de 23/12/2026](https://www.b3.com.br/pesquisapregao/download?filelist=MT261223.zip), dia 2, os dois são iguais nos 1.919 instrumentos que os trazem.
+
+**O valor mínimo já é de uma unidade, em reais:** no `MT` de 23/12/2026, dia 2, ele é igual ao `long_value` nos
+1.192 instrumentos que trazem os dois, e as colunas de margem são por unidade mesmo com fator diferente de 1
+(`IBOV11`: referência 166.987,43 e pior cenário entre 1.369,30 e 1.970,45). Por isso só a referência é dividida
+pelo `PRIC_FCTR`. É uma leitura: no [cadastro do mesmo dia](https://www.b3.com.br/pesquisapregao/download?filelist=IN261223.zip), nenhum
+instrumento com valor mínimo tem fator diferente de 1.
+
+**Título público internacional:** a referência está na moeda do título, para 100 de valor de face, e o valor
+mínimo em reais, para 1. O `Note 20271031` traz 100,191273 e 4,9794: sem converter, o deságio sairia 0,95. O
+cadastro dá a moeda (`USD`) e não dá `PRIC_FCTR`. A função recebe dois números e não tem como perceber: quem
+chama converte.
+
+**Referência antiga não afeta o deságio:** nas quatro sessões (18, 21, 22 e 23/12), nenhuma linha dos
+mercados 20 e 21 do cadastro (sufixos `F`, `M` e `Q`) traz valor mínimo de colateral; no dia 23/12 são
+30.450 linhas com margem e nenhuma com colateral.
+
+**Valor mínimo 0:** dá deságio 1, o ativo não vale nada como garantia. No `MT261223` são 1.980 das 19.190
+linhas com valor mínimo, nenhuma no prazo 2. Ler como "não publicado" foi descartado: um deságio inteiro é o
+lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valor.
+
+**Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
+segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

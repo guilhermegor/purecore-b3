@@ -602,3 +602,41 @@ Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.
+
+## Margem por unidade
+
+`unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
+com um exemplo **construído** a partir do `USIM5` da Nota técnica, que só confere a coluna escolhida (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
+de nocional como unidade).
+
+### Compra não liquidada
+
+Comparada com o simulador da B3 em 28/12/2026, com 1.000.000 de recurso de liquidez e 100 unidades. O valor é
+o `totalDeficitSurplus` da resposta, com o sinal trocado.
+
+| Posição | Simulador | `100 × max(preço − venda no pior cenário, 0)` |
+|---------|-----------|-----------------------------------------------|
+| `BOVA11` comprado a 130,00 | 0 | 0 |
+| `BOVA11` comprado a 164,69 | 2.964,42 | 2.964,42 |
+| `BOVA11` comprado a 170,00 | 3.495,42 | 3.495,42 |
+| `BOVA11` liquidado | 0 | 0 |
+| `PETR4` comprado a 50,00 | 2.127,20 | 2.127,20 |
+
+A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 135,0458 no `BOVA11` e 28,728 no
+`PETR4`.
+
+**Sem recurso de liquidez** o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
+`BOVA11`, o mesmo que a função com `sale_covered_by_liquidity=False`.
+
+**Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
+As opções estão na seção seguinte. Futuros, ação emprestada, a perda no pior cenário e o deságio não foram
+comparados.
+
+### Opção comprada
+
+Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de `PETRA6` e de `PETRE485`, com preço de compra
+informado e sem recurso de liquidez. A função responde o mesmo. No mesmo dia, outras 13 compradas, com
+calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. As 16 vendidas de controle (100 unidades) pediram `−100 × short_value` do `MT` de
+23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
+sobre `PETR4`. O que isso não prova está em
+[Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
