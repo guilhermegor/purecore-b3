@@ -345,15 +345,15 @@ def _option_flows(
     cls_terms = otc.FlexOption(
         spot=arr_spot,
         rate=levels[cls_option.rate_factor],
-        carry=levels.get(cls_option.carry_factor or "", np.zeros_like(arr_spot)),
+        carry=_read_carry(cls_option.carry_factor, levels=levels, arr_spot=arr_spot),
         volatility=levels[cls_option.volatility_factor],
         strike=float(cls_option.strike),
         notional=float(cls_option.notional),
         days_to_maturity=cls_option.days_to_maturity,
         rate_business_days=cls_option.rate_business_days,
         is_call=cls_option.is_call,
-        exchange_rate=levels.get(cls_option.exchange_factor or ""),
-        spread=levels.get(cls_option.spread_factor or ""),
+        exchange_rate=_find_optional(cls_option.exchange_factor, levels=levels),
+        spread=_find_optional(cls_option.spread_factor, levels=levels),
         limit_barrier=_read_level(cls_option.limit_barrier),
         knock_in=_read_barrier(cls_option.knock_in),
         knock_out=_read_barrier(cls_option.knock_out),
@@ -365,6 +365,57 @@ def _option_flows(
         minimum_closeout_day=cls_option.minimum_closeout_day,
         settlement_days=cls_option.settlement_days,
     )
+
+
+@type_checker
+def _find_optional(
+    str_factor: str | None, *, levels: Mapping[str, NDArray[np.float64]]
+) -> NDArray[np.float64] | None:
+    """Return the scenarios of an input a contract may not have.
+
+    Parameters
+    ----------
+    str_factor : str | None
+        Name of the factor, ``None`` when the contract has none.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios.
+
+    Returns
+    -------
+    NDArray[np.float64] | None
+        The matrix of that name, never the one of an empty name for an absent input.
+    """
+    if str_factor is None:
+        return None
+    return levels[str_factor]
+
+
+@type_checker
+def _read_carry(
+    str_factor: str | None,
+    *,
+    levels: Mapping[str, NDArray[np.float64]],
+    arr_spot: NDArray[np.float64],
+) -> NDArray[np.float64]:
+    """Return the cost of carry of an option, zero when its formula has none.
+
+    Parameters
+    ----------
+    str_factor : str | None
+        Name of the factor.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios.
+    arr_spot : NDArray[np.float64]
+        Matrix of the wanted shape.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario and a column per day.
+    """
+    if str_factor is None:
+        return np.zeros_like(arr_spot)
+    return levels[str_factor]
 
 
 @type_checker
@@ -627,7 +678,7 @@ def _index_values(
         index=levels[cls_leg.index_factor],
         day_base=cls_leg.day_base,
         is_linear=cls_leg.is_linear,
-        accrual=levels.get(cls_leg.accrual_factor or ""),
+        accrual=_find_optional(cls_leg.accrual_factor, levels=levels),
     )
 
 

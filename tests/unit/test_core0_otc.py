@@ -414,3 +414,43 @@ def test_calendar_day_that_is_not_an_integer_raises(obj_day: object) -> None:
     """
     with pytest.raises(TypeError):
         replace(_SWAP, calendar_days=(150, obj_day, 148, 147))
+
+
+_INDEX_LEG = IndexLeg(
+    value=Decimal(1000),
+    contract_rate=Decimal(0),
+    start_level=Decimal(0),
+    index_factor="one",
+    carry_factor="one",
+    base_carry_factor="one",
+    base_rate_factor="one",
+    accrual_factor=None,
+    day_base=252,
+    is_linear=False,
+    days_to_base=0,
+    calendar_days_since_base=0,
+)
+
+
+@pytest.mark.parametrize(
+    ("cls_position", "str_risk"),
+    [
+        (OtcPosition(replace(_SWAP, active=_INDEX_LEG), -1), "100.00"),
+        (OtcPosition(_OPTION, -1), "500.00"),
+    ],
+)
+def test_factor_with_an_empty_name_is_not_read_for_an_absent_one(
+    *, cls_position: OtcPosition, str_risk: str
+) -> None:
+    """An absent input is absent, whatever other scenarios there are.
+
+    Parameters
+    ----------
+    cls_position : OtcPosition
+        A contract with inputs it does not have.
+    str_risk : str
+        The margin without the extra scenario.
+    """
+    cls_scenarios = Scenarios({**_SCENARIOS.levels, "": np.full((2, 4), 0.5)})
+    cls_result = calculate_risk([], scenarios=cls_scenarios, otc_positions=[cls_position])
+    assert cls_result.risk == Decimal(str_risk)
