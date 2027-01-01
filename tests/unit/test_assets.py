@@ -459,3 +459,10 @@ def test_long_forward_sale_above_the_limit_raises() -> None:
         measure_forward_shortfall(
             prices=PRICES, quantity=11, price=1.0, factor=np.array([1.0]), daily_limit=10
         )
+
+
+def test_quantities_that_add_up_past_the_limit_raise() -> None:
+    """9,224 receipts of 10**15 would wrap an int64 total into a debt."""
+    cls_movement = Movement(day=2, quantity=10**15, price=1.0)
+    with pytest.raises(ValueError, match="too large to add up"):
+        _accumulate(*[cls_movement] * 9224, limit=10**20)

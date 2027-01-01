@@ -773,3 +773,11 @@ def test_settled_trade_with_a_day_to_settle_raises() -> None:
     """A wrong flag would take the whole margin away."""
     with pytest.raises(ValueError, match="has no settlement_day"):
         _purchase(settled=True)
+
+
+def test_bought_forward_that_settles_past_the_horizon_raises() -> None:
+    """Its purchase is brought to D+4, and these scenarios stop on D+3."""
+    cls_forward = Forward(asset=STOCK, quantity=10, price=Decimal(10), maturity=20)
+    cls_scenarios = Scenarios({"petr4": np.full((1, 4), 10.0)})
+    with pytest.raises(UncoveredPositionError, match="after the last day"):
+        calculate_risk([], scenarios=cls_scenarios, asset_positions=[cls_forward])
