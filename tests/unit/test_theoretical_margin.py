@@ -148,7 +148,7 @@ def test_one_instrument_of_two_classes_is_refused() -> None:
     )
 
     with pytest.raises(ValueError, match="two classes"):
-        calculate_theoretical_margin([], unit_margins=[_unit("10"), cls_stock])
+        calculate_theoretical_margin([_held()], unit_margins=[_unit("10"), cls_stock])
 
 
 def test_refusal_of_a_unit_margin_names_the_instrument() -> None:

@@ -179,7 +179,10 @@ def calculate_theoretical_margin(
     """
     holding_day = int(holding_day)
     require(holding_day >= 0, message="holding_day cannot be negative")
-    dict_margins = _index_margins(unit_margins)
+    set_held = {cls_position.instrument_id for cls_position in positions}
+    dict_margins = _index_margins(
+        [cls_margin for cls_margin in unit_margins if cls_margin.instrument_id in set_held]
+    )
     tuple_found = tuple(
         (
             cls_position,
