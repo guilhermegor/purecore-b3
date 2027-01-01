@@ -51,6 +51,7 @@ se o investidor é pessoa física ou instituição.
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
 | Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
+| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 | `core2`: operações à vista colateralizadas pelo participante | coberto; [o que falta](api/core2.md) |
 

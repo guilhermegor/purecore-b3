@@ -119,7 +119,11 @@ def calculate_risk(
     ]
     tuple_all = tuple(cls_item for list_own in list_trades for cls_item in list_own)
     _find_symbols(tuple_all, set_futures=frozenset())
-    _require_same_factors((), asset_positions=tuple_all)
+    _require_same_factors(
+        (),
+        asset_positions=tuple(p for p in tuple_all if not p.settled),
+        set_interest=frozenset(),
+    )
     decimal_limit = Decimal(0) if liquidity is None else liquidity.limit
     list_cases = [
         _find_worst_case(
@@ -158,6 +162,9 @@ def _read_trade(
 ) -> SpotTrade:
     """Return a spot trade, refusing what section 7.9 does not cover.
 
+    A settled trade takes part in nothing, so its set and eligibility are not asked, as in
+    ``core0``.
+
     Parameters
     ----------
     cls_position : AssetPosition | Position
@@ -171,8 +178,9 @@ def _read_trade(
         The same position.
     """
     cls_trade = _require_spot(cls_position)
-    _require_no_set(cls_trade)
-    _require_eligible(cls_trade, cls_liquidity=cls_liquidity)
+    if not cls_trade.settled:
+        _require_no_set(cls_trade)
+        _require_eligible(cls_trade, cls_liquidity=cls_liquidity)
     return cls_trade
 
 

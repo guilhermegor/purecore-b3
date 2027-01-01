@@ -98,6 +98,28 @@ def _purchase(int_quantity: int = 10, **dict_change: object) -> SpotTrade:
     return SpotTrade(**dict_fields)  # type: ignore[arg-type]
 
 
+def _fund(*floats_path: float, **dict_others: list[float]) -> Scenarios:
+    """Return one scenario of the stock with an envelope from 8 to 12.
+
+    Parameters
+    ----------
+    *floats_path : float
+        Price from today on.
+    **dict_others : list[float]
+        Other factors.
+
+    Returns
+    -------
+    Scenarios
+        The scenario, with the envelope of ``petr4`` and of ``other``.
+    """
+    cls_plain = _scenarios(*floats_path, **dict_others)
+    tuple_envelope = (np.full(10, 8.0), np.full(10, 12.0))
+    return Scenarios(
+        cls_plain.levels, envelopes={"petr4": tuple_envelope, "other": tuple_envelope}
+    )
+
+
 MANUAL = [
     Loan(asset=STOCK, quantity=31000, maturity=1, grace=None),
     _purchase(-18200, settlement_day=1, price=Decimal("12.80")),
@@ -286,6 +308,7 @@ def test_impossible_forward_raises(*, dict_change: dict[str, object], str_messag
         ({"maturity": 0}, "maturity must be positive"),
         ({"grace": -1}, "grace cannot be negative"),
         ({"covered": True}, "only a borrowed asset can be covered"),
+        ({"quantity": -10, "to_collateral": True}, "only a lent asset"),
     ],
 )
 def test_impossible_loan_raises(*, dict_change: dict[str, object], str_message: str) -> None:
@@ -516,28 +539,6 @@ def test_futures_loss_is_paid_the_day_after_its_adjustment() -> None:
 ALONE = replace(STOCK, independent=True)
 
 
-def _fund(*floats_path: float, **dict_others: list[float]) -> Scenarios:
-    """Return one scenario of the stock with an envelope from 8 to 12.
-
-    Parameters
-    ----------
-    *floats_path : float
-        Price from today on.
-    **dict_others : list[float]
-        Other factors.
-
-    Returns
-    -------
-    Scenarios
-        The scenario, with the envelope of ``petr4`` and of ``other``.
-    """
-    cls_plain = _scenarios(*floats_path, **dict_others)
-    tuple_envelope = (np.full(10, 8.0), np.full(10, 12.0))
-    return Scenarios(
-        cls_plain.levels, envelopes={"petr4": tuple_envelope, "other": tuple_envelope}
-    )
-
-
 @pytest.mark.parametrize(
     ("int_quantity", "str_balance"), [(10, "-20.00"), (-10, "-20.00")], ids=["bought", "sold"]
 )
@@ -707,3 +708,68 @@ def test_asset_that_does_not_say_whether_it_is_independent_raises(str_field: str
     del dict_fields[str_field]
     with pytest.raises(TypeError):
         Asset(**dict_fields)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "dict_said",
+    [{"independent_set": "S"}, {"independent_factors": frozenset({7})}],
+    ids=["set", "independent"],
+)
+def test_interest_factor_that_a_future_declares_raises(*, dict_said: dict[str, object]) -> None:
+    """A forward cannot say how its interest factor is measured, so it cannot disagree.
+
+    Parameters
+    ----------
+    dict_said : dict[str, object]
+        What the future states about the factor.
+    """
+    cls_forward = Forward(
+        asset=STOCK, quantity=-10, price=Decimal(10), maturity=30, interest_factor="rate"
+    )
+    with pytest.raises(UncoveredPositionError, match="rate"):
+        calculate_risk(
+            [Position(replace(CORN, risk_factors={7: "rate"}, **dict_said), 1)],
+            scenarios=Scenarios(
+                _scenarios(10, rate=[1.0]).levels,
+                envelopes={"rate": (np.full(10, 1.0), np.full(10, 1.0))},
+            ),
+            asset_positions=[cls_forward],
+        )
+
+
+def test_settled_trade_declares_nothing_to_the_calculation() -> None:
+    """Its set does not stop the resource of another position."""
+    cls_asset = replace(STOCK, independent_set="S")
+    cls_settled = SpotTrade(asset=cls_asset, quantity=10, settled=True)
+    cls_result = calculate_balance(
+        [Position(CORN, 1)],
+        scenarios=_scenarios(10, corn=[70.0, 69.0]),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(0), eligible=frozenset({"CCMH27"})),
+        asset_positions=[cls_settled],
+    )
+    assert cls_result.margin_call == 450
+
+
+def test_long_forward_sales_are_provisioned_one_by_one() -> None:
+    """The gain of the sale at 20 does not pay the deficit of the sale at 10."""
+    list_forwards = [
+        Forward(
+            asset=STOCK,
+            quantity=-10,
+            price=Decimal(int_price),
+            maturity=30,
+            interest_factor="rate",
+        )
+        for int_price in (10, 20)
+    ]
+    cls_result = calculate_risk(
+        [], scenarios=_scenarios(10, 15, rate=[1.0]), asset_positions=list_forwards
+    )
+    assert cls_result.risk == 50
+
+
+def test_settled_trade_with_a_day_to_settle_raises() -> None:
+    """A wrong flag would take the whole margin away."""
+    with pytest.raises(ValueError, match="has no settlement_day"):
+        _purchase(settled=True)

@@ -48,6 +48,12 @@ Para futuros esse prazo é 2:
 >
 > [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
 
+O ajuste de cada dia é pago no dia seguinte (`settle_next_day`):
+
+> "é liquidado em D+2"
+>
+> [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
+
 ### 1.2 O limite de liquidez diária divide o encerramento em dias
 
 A cada dia saem no máximo `daily_liquidity_limit` contratos, o quanto antes.
@@ -370,8 +376,8 @@ Os instrumentos elegíveis também. A B3 os define na tabela de parâmetros do m
 ### 7.4 Saldo de garantias e chamada de margem
 
 Equação 7.15. Com garantia só em dinheiro, ela se reduz a
-`S = garantia + pior fluxo acumulado das posições + RL`, no pior cenário. A chamada de margem é o déficit,
-equação 1.5.
+`S = garantia + min(0, pior fluxo acumulado das posições) + RL`, no pior cenário. A chamada de margem é o
+déficit, equação 1.5.
 
 > "corresponde ao valor de chamada de margem do comitente, quando negativo"
 >
@@ -392,20 +398,12 @@ O dinheiro não tem fator de risco, então a garantia não muda com eles e paga 
 qualquer outra.
 
 Com **fator** independente, o nível de cada dia é fixado pela exposição da carteira antes de haver fluxo, e o
-recurso de liquidez é aplicado depois, sobre os fluxos já fixados:
+recurso de liquidez é aplicado depois, sobre os fluxos já fixados (seção 6, com a citação da p. 363).
 
-> "é definido, para cada portfólio, com base na exposição comprada ou vendida"
->
-> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+Com **conjunto** independente, as medidas do conjunto são calculadas à parte, como descreve a seção 7.6 do
+Manual (seção 6, com a citação da p. 364).
 
-Com **conjunto** independente, as medidas do conjunto são calculadas à parte:
-
-> "As medidas de risco do subconjunto de posições J são calculadas conforme descrito na seção 7.6, implicado em
-> medidas independentes daquelas calculadas para outros FPRs do portfólio."
->
-> [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364)
-
-A seção 7.6 inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
+A seção 7.6 do Manual inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
 resto. Por isso `liquidity` com um contrato em conjunto levanta `UncoveredPositionError`. **Leitura nossa:** o
 grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
 
@@ -413,7 +411,9 @@ grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
 
 Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). Os tipos públicos estão em
 [`core0/assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/assets.py).
-Nenhum número foi comparado com o simulador da B3 ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+Só posições à vista em ETFs foram comparadas com o simulador da B3, em sete carteiras
+([Validação](validation.md#etfs-com-fator-independente)). Termo, empréstimo, dois ativos no mesmo fator e
+conjuntos não foram ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
 
 ### 8.1 A projeção do que cada posição entrega e recebe
 
@@ -480,7 +480,8 @@ e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q �
 >
 > [Manual, seção 7.4.2.2, p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264)
 
-A ação já liquidada só traz dinheiro, e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
+A operação já liquidada (`settled=True`) não entra no encerramento: não traz ativo nem dinheiro, não cobre
+outra entrega e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
 a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
 `test_settled_stock_requires_no_margin`. Conferido com o simulador da B3 em dois
 ETFs: [Validação](validation.md#etfs-com-fator-independente).
@@ -576,3 +577,82 @@ O risco do participante é calculado com todas as posições e sem as de D+1, e 
 
 O pacote não tem função para o saldo: com dinheiro em reais, é essa subtração. Outros ativos em garantia
 exigem o valor de crédito mínimo, que não é calculado.
+
+## Margem por unidade e deságio
+
+Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
+Foram comparadas com o simulador da B3 a margem da compra de ação, liquidada e não liquidada
+([Validação](validation.md#compra-nao-liquidada)), e a das opções, comprada e vendida
+([Validação](validation.md#opcao-comprada)), com os limites descritos lá. Futuros, ação emprestada, a perda no
+pior cenário e o deságio ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### M.1 O que é a margem teórica máxima
+
+O resultado do `core0` para uma carteira com uma unidade do instrumento. Os valores vêm do arquivo `MT`,
+com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), aba `MARGEM TEÓRICA MÁXIMA`.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.4, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+
+### M.2 Ação tomada em empréstimo
+
+A margem requerida é o valor de liquidação inteiro no pior cenário, com o principal.
+
+> "risco de mercado acrescido do principal, utilizando os preços estressados do pior cenário"
+>
+> [Nota técnica, seção 4.2, p. 16](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=16)
+
+### M.3 Compra à vista ainda não liquidada
+
+Com recurso de liquidez, `max(preço de compra − venda no pior cenário, 0)`; sem ele, o preço de compra.
+O comprador ainda deve o preço, e a venda do encerramento recupera parte dele:
+
+> "a ser coberto pela garantia requerida"
+>
+> [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), onde o risco que sobra é `Q × (P − P2)`
+
+**Sem recurso de liquidez, a B3 pede o preço inteiro pago.** Quem chama diz qual é o caso em
+`sale_covered_by_liquidity`. No exemplo da B3:
+
+> "Na indisponibilidade de recursos de liquidez, esse deveria ser o valor a garantia"
+>
+> [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304); o papel do recurso está em [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264) e [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)
+
+### M.4 Operações à vista colateralizadas pela corretora
+
+O participante pode depositar a garantia das operações à vista no lugar do comitente. Essas operações
+saem da margem do comitente, e a função não sabe disso: quem chama decide se a posição entra.
+
+> "podem ser colateralizadas (i) pelo"
+>
+> [Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)
+
+> "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
+>
+> [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)
+
+### M.5 Perda no pior cenário e deságio
+
+**Perda de uma ação**, por unidade: `max(referência − long_value, 0)` na comprada e
+`max(short_value − referência, 0)` na tomada em empréstimo, com
+`referência = preço de referência / PRIC_FCTR`, o preço de uma unidade. A base é a definição de risco de
+mercado da Nota técnica:
+
+> "A métrica RCF é calculada descontando-se o valor a mercado das posições do resultado do somatório de fluxo
+> de caixa obtido a partir da aplicação da estratégia de encerramento da carteira no pior cenário de risco"
+>
+> [Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)
+
+**Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
+`short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
+
+**Perda de uma opção vendida**, por unidade: `|short_value| − preço de referência / PRIC_FCTR`, em que o
+preço de referência é o prêmio, o valor a mercado da definição acima. Com o prêmio igual ao custo de
+recomprar, 0; com prêmio 0 ou acima desse custo, levanta `UncoveredPositionError`. A opção comprada também
+levanta. A leitura e a evidência estão em
+[Decisões](decisions.md#perda-de-opcao-vendida-o-custo-de-recomprar-menos-o-premio).
+
+**Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
+[layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
+é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).

@@ -17,7 +17,7 @@ pior cenário. É o risco antes de qualquer garantia: com dinheiro em reais, o s
 | `customers` | mapa de comitente para sequência de `SpotTrade` | só o que este participante colateraliza |
 | `scenarios` | `Scenarios` | o preço de cada ativo, de hoje a D+T |
 | `defaulting_customers` | `int` | o `N` da B3 para o participante, 2 ou mais, sem valor padrão |
-| `liquidity` | `LiquidityResource` | `limit` é o `VRL` do participante no CORE2, e `eligible` tem de conter todos os símbolos |
+| `liquidity` | `LiquidityResource` | `limit` é o `VRL` do participante no CORE2, e `eligible` tem de conter os símbolos a liquidar |
 
 ```python
 from decimal import Decimal

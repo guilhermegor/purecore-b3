@@ -22,6 +22,23 @@ PATH_ROOT = Path(__file__).resolve().parents[2]
 DATE_SESSION = date(2026, 12, 23)
 
 
+@pytest.fixture
+def cls_gate() -> ModuleType:
+    """Load ``bin/check_layer_imports.py`` as a module.
+
+    Returns
+    -------
+    ModuleType
+        The gate.
+    """
+    cls_spec = importlib.util.spec_from_file_location(
+        "_layer_gate", PATH_ROOT / "bin" / "check_layer_imports.py"
+    )
+    cls_module = importlib.util.module_from_spec(cls_spec)  # type: ignore[arg-type]
+    cls_spec.loader.exec_module(cls_module)  # type: ignore[union-attr]
+    return cls_module
+
+
 @pytest.mark.parametrize(
     ("date_maturity", "int_rate_days", "int_sessions"),
     [
@@ -164,23 +181,6 @@ def test_importing_does_not_load_pandas() -> None:
         check=True,
     )
     assert cls_run.stdout.strip() == "False"
-
-
-@pytest.fixture
-def cls_gate() -> ModuleType:
-    """Load ``bin/check_layer_imports.py`` as a module.
-
-    Returns
-    -------
-    ModuleType
-        The gate.
-    """
-    cls_spec = importlib.util.spec_from_file_location(
-        "_layer_gate", PATH_ROOT / "bin" / "check_layer_imports.py"
-    )
-    cls_module = importlib.util.module_from_spec(cls_spec)  # type: ignore[arg-type]
-    cls_spec.loader.exec_module(cls_module)  # type: ignore[union-attr]
-    return cls_module
 
 
 @pytest.mark.parametrize(

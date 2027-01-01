@@ -20,6 +20,12 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `Position` | contratos mantidos em um futuro | [Tipos](portfolio.md) |
 | `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
 | `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
+| `unit_margin.calculate_required_margin` | margem requerida por unidade | [Margem por unidade](unit_margin.md) |
+| `unit_margin.calculate_worst_scenario_loss` | perda por unidade no pior cenário | [Margem por unidade](unit_margin.md) |
+| `unit_margin.calculate_haircut` | deságio de um ativo em garantia | [Margem por unidade](unit_margin.md) |
+| `Holding`, `InstrumentClass`, `Market`, `Measure` | valores aceitos de posição, classe e medida | [Margem por unidade](unit_margin.md) |
+| `MaximumMargin` | um registro do arquivo `MT` | [Margem por unidade](unit_margin.md) |
+| `UnitMargin` | margem por unidade | [Margem por unidade](unit_margin.md) |
 | `LiquidityResource` | recurso de liquidez e posições elegíveis | [`core0`](core0.md) |
 | `CollateralBalance` | saldo de garantias e chamada de margem | [`core0`](core0.md) |
 | `PurecoreB3Error` | base dos erros | [Erros](errors.md) |

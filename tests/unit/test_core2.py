@@ -251,6 +251,18 @@ def test_an_independent_set_raises() -> None:
         calculate_risk({"a": [cls_trade]}, scenarios=FLAT, defaulting_customers=2)
 
 
+def test_a_settled_trade_takes_part_in_nothing() -> None:
+    """Neither its set nor its eligibility is asked, and it adds no risk."""
+    cls_settled = SpotTrade(asset=replace(OTHER, independent_set="1"), quantity=5, settled=True)
+    cls_result = calculate_risk(
+        {"a": [_trade(10), cls_settled], "b": [cls_settled]},
+        scenarios=FLAT,
+        defaulting_customers=2,
+        liquidity=LiquidityResource(limit=Decimal(0), eligible=frozenset({"PETR4"})),
+    )
+    assert cls_result.risk == Decimal(100)
+
+
 def test_n_has_no_default() -> None:
     """N is B3's parameter and is never guessed."""
     with pytest.raises(TypeError):

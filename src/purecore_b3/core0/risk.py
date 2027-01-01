@@ -46,7 +46,13 @@ from purecore_b3._internal.closeout.market_risk import (
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, require_amount
-from purecore_b3.core0.assets import AssetPosition, _close_assets, _require_usable_loans
+from purecore_b3.core0.assets import (
+    AssetPosition,
+    Forward,
+    SpotTrade,
+    _close_assets,
+    _require_usable_loans,
+)
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import (
     CollateralBalance,
@@ -251,12 +257,17 @@ def _find_worst_portfolio(
         message="a contract appears twice: add its quantities first",
     )
     set_assets = _find_symbols(tuple_assets, set_futures=frozenset(set_symbols))
-    _require_same_factors(tuple_positions, asset_positions=tuple_assets)
+    tuple_live = tuple(p for p in tuple_assets if not (isinstance(p, SpotTrade) and p.settled))
+    _require_same_factors(
+        tuple_positions,
+        asset_positions=tuple_live,
+        set_interest=_find_interest_factors(tuple_live, horizon=cls_scenarios.horizon),
+    )
     _require_usable_loans(tuple_assets, horizon=cls_scenarios.horizon)
     set_eligible, decimal_limit = _read_liquidity(
         cls_liquidity,
         list_sets=[p.future.independent_set for p in tuple_positions]
-        + [p.asset.independent_set for p in tuple_assets],
+        + [p.asset.independent_set for p in tuple_live],
     )
     set_all = set_assets | set_symbols
     require(
@@ -313,7 +324,10 @@ def _find_symbols(
 
 @type_checker
 def _require_same_factors(
-    positions: Sequence[Position], *, asset_positions: Sequence[AssetPosition]
+    positions: Sequence[Position],
+    *,
+    asset_positions: Sequence[AssetPosition],
+    set_interest: frozenset[str],
 ) -> None:
     """Refuse a factor that futures and assets state differently, or net as one independent.
 
@@ -323,6 +337,8 @@ def _require_same_factors(
         The futures.
     asset_positions : Sequence[AssetPosition]
         The positions in assets.
+    set_interest : frozenset[str]
+        Interest factors the forward sales use.
 
     Raises
     ------
@@ -341,6 +357,7 @@ def _require_same_factors(
     set_statements |= {
         (str_factor, *tuple_said) for str_factor, tuple_said in dict_futures.items()
     }
+    set_statements |= {(str_factor, False, None) for str_factor in set_interest}
     dict_count = Counter(str_factor for str_factor, _, _ in set_statements)
     list_found = sorted(str_factor for str_factor, count in dict_count.items() if count > 1)
     if list_found:
@@ -352,6 +369,35 @@ def _require_same_factors(
         {str_factor for str_factor, independent, _ in set_statements if independent},
         set_futures=frozenset(dict_futures),
         set_assets=frozenset(p.asset.risk_factor for p in asset_positions),
+    )
+
+
+@type_checker
+def _find_interest_factors(
+    asset_positions: Sequence[AssetPosition], *, horizon: int
+) -> frozenset[str]:
+    """Return the interest factors of the forward sales that a forward purchase closes.
+
+    Parameters
+    ----------
+    asset_positions : Sequence[AssetPosition]
+        The positions in assets.
+    horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    frozenset[str]
+        Names of the factors. A forward cannot declare them independent or in a set.
+    """
+    return frozenset(
+        p.interest_factor
+        for p in asset_positions
+        if isinstance(p, Forward)
+        and p.quantity < 0
+        and not p.covered
+        and p.maturity > horizon
+        and p.interest_factor is not None
     )
 
 
@@ -622,7 +668,7 @@ def _find_worst_case(
             for int_place, cls_position in enumerate(positions)
             if cls_position.future.symbol in set_eligible
         ]
-        + [dict_assets[str_symbol] for str_symbol in set_eligible & dict_assets.keys()],
+        + [arr_flows for symbol, arr_flows in dict_assets.items() if symbol in set_eligible],
         limit=float(decimal_limit),
     )
     int_worst = find_worst_scenario(cls_losses)
@@ -648,7 +694,7 @@ def _find_worst_case(
 
 @type_checker
 def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
-    """Return how bad a portfolio is: its loss, and then its balance when there is no loss.
+    """Return how bad a portfolio is: its loss, and then its balance when the losses are equal.
 
     Parameters
     ----------
@@ -660,11 +706,7 @@ def _rank_case(cls_case: _WorstCase) -> tuple[Decimal, Decimal]:
     tuple[Decimal, Decimal]
         The larger the worse.
     """
-    decimal_loss = cls_case.loss
-    decimal_tie = _DECIMAL_ZERO
-    if decimal_loss == 0:
-        decimal_tie = _CLS_CONTEXT.minus(cls_case.balance)
-    return decimal_loss, decimal_tie
+    return cls_case.loss, _CLS_CONTEXT.minus(cls_case.balance)
 
 
 @type_checker
