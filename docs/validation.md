@@ -743,6 +743,15 @@ a linha 0, porque todas as linhas perdem o mesmo.
 Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
 com dois instrumentos por fator não são oferecidos pelo simulador.
 
+## Opções flexíveis com barreira
+
+Nenhum preço com barreira knock-in ou knock-out foi comparado com a B3. A conferência é contra uma integração
+numérica própria, com a mesma leitura do custo de carregamento, então ela confere a conta, não a leitura.
+Veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
+
+Os demais preços e fluxos de balcão também não foram comparados com a B3: só os dias dos fluxos seguem as
+figuras 7.10 a 7.19 do Manual.
+
 ## Falta conferir
 
 A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados das fórmulas 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator

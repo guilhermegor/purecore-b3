@@ -859,3 +859,56 @@ Fora da superfície, por delta ou por prazo, vale o que o spline manda:
 > [Fórmulas 1.22, seção 6.4 d, p. 99](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99)
 
 A mesma página limita o valor interpolado ao menor e ao maior valor dos vértices.
+
+## Balcão: valor de mercado e encerramento
+
+Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
+Ainda não é usado por `calculate_risk`.
+
+| Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
+|------------------|----------|------------------------|
+| 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
+| 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
+| 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
+| 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
+
+O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
+
+A posição é transferida a valor de mercado no prazo mínimo de execução:
+
+> "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
+> troca de fluxo financeiro equivalente ao seu respectivo valor de mercado (MtM) calculado sob os cenários de
+> risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Um swap ou termo que vence antes paga no próprio dia:
+
+> "O encerramento da posição equivale ao vencimento do contrato, que gera um fluxo financeiro para liquidação
+> no mesmo dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Uma opção flexível que vence até D+T paga o valor intrínseco no dia seguinte:
+
+> "é gerado um fluxo financeiro para liquidação em um dia após o vencimento, no valor intrínseco da opção
+> calculado no cenário de risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+
+Um pagamento posterior a D+T fica em D+T ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+A knock-out atingida no cenário, até o dia em que o contrato seria apreçado, encerra a posição nesse dia:
+
+> "Neste caso, a posição é encerrada na data de acionamento da barreira e é gerado um fluxo financeiro no
+> valor do rebate (no exemplo, R) definido no contrato, para liquidação em um dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)
+
+A opção que vence sem a knock-in atingida paga o rebate:
+
+> "Caso a barreira knock-in não seja acionada (inclusive no cenário de risco), é gerado um fluxo financeiro
+> para liquidação em um dia, no valor do rebate (no exemplo, R) definido no contrato."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
