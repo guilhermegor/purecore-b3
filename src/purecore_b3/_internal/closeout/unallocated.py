@@ -44,6 +44,26 @@ class WorstSum(metaclass=TypeChecker):
 
 
 @type_checker
+def repeat_worst(arr_losses: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return the largest loss of a position in every scenario.
+
+    It is what a contract of an independent set takes, whatever the scenario of the rest. No cent
+    cutoff is applied, so that losses below a cent still add up across positions.
+
+    Parameters
+    ----------
+    arr_losses : NDArray[np.float64]
+        A value per scenario, zero or negative.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The smallest of them, once per scenario.
+    """
+    return np.full_like(arr_losses, arr_losses.min())
+
+
+@type_checker
 def find_worst_sum(
     list_unlinked: Sequence[NDArray[np.float64]],
     *,

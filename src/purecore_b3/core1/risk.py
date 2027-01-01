@@ -31,10 +31,9 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.independent import pick_set_paths
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import check_coverage, check_source_levels
-from purecore_b3._internal.closeout.unallocated import find_worst_sum
+from purecore_b3._internal.closeout.unallocated import find_worst_sum, repeat_worst
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
 from purecore_b3.core0.assets import AssetPosition
@@ -232,15 +231,13 @@ def _measure_group(
     list[NDArray[np.float64]]
         Reais, zero or negative, a value per scenario for each position.
     """
-    return [
-        measure_losses(
-            pick_set_paths(
-                [cls_position.future.independent_set],
-                list_flows=_portfolio_flows([cls_position], cls_scenarios=cls_scenarios),
-            )
-        ).worst_positions
-        for cls_position in _sum_sides(positions)
-    ]
+    list_losses = []
+    for cls_position in _sum_sides(positions):
+        list_flows = _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
+        arr_losses = measure_losses(list_flows).worst_positions
+        bool_in_set = cls_position.future.independent_set is not None
+        list_losses.append(repeat_worst(arr_losses) if bool_in_set else arr_losses)
+    return list_losses
 
 
 @type_checker

@@ -195,6 +195,17 @@ def test_each_contract_of_an_independent_set_takes_its_own_worst_row() -> None:
     )
 
 
+def test_set_losses_below_a_cent_add_up() -> None:
+    """Each contract of the set loses R$ 0.006, and together they lose more than a cent."""
+    small = replace(CORN, multiplier=Decimal("0.003"), independent_set="s")
+    positions = [
+        Position(small, 1),
+        Position(replace(small, symbol="BGIG27", risk_factors={7: "cattle"}), 1),
+    ]
+    result = calculate_risk(positions, scenarios=SCENARIOS, master_count=2)
+    assert result.risk == Decimal("0.01")
+
+
 def test_master_count_below_two_raises() -> None:
     """B3's number is at least 2."""
     with pytest.raises(ValueError, match="master_count"):
