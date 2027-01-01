@@ -141,29 +141,17 @@ def estimate_open_quantities(
     _check_names(immunisation, instruments=instruments, structured=structured, rolling=rolling)
     dict_held = {str_name: quantities.get(str_name, 0) for str_name in instruments}
     dict_held.update(quantities)
-    list_days = []
-    for int_day in range(1, int_horizon + 1):
-        dict_held = {
-            str_name: int_quantity if int_day <= instruments[str_name].days_to_maturity else 0
-            for str_name, int_quantity in dict_held.items()
-        }
-        list_days.append(dict_held)
-        dict_held = _trade_day(
-            dict_held,
+    list_days = [_expire(dict_held, int_day=1, instruments=instruments)]
+    for int_day in range(1, int_horizon):
+        dict_traded = _trade_day(
+            list_days[-1],
             int_day=int_day,
             instruments=instruments,
             str_immunisation=immunisation[int_day - 1],
             structured=structured,
             rolling=rolling,
         )
-        require(
-            all(
-                int_day <= instruments[str_name].days_to_maturity
-                for str_name, int_quantity in dict_held.items()
-                if int_quantity
-            ),
-            message=f"D+{int_day}: an operation trades a matured instrument",
-        )
+        list_days.append(_expire(dict_traded, int_day=int_day + 1, instruments=instruments))
     return {
         str_name: np.array([dict_day[str_name] for dict_day in list_days], dtype=np.float64)
         for str_name in instruments
@@ -196,8 +184,8 @@ def _check_inputs(
     """
     require(int_horizon > 0, message="the horizon needs at least one day")
     require(
-        all(0 < cls_item.day <= int_horizon for cls_item in rolling),
-        message="every rolling day must be within the horizon",
+        all(0 < cls_item.day < int_horizon for cls_item in rolling),
+        message="every rolling day must be before the last day of the horizon",
     )
     list_series = [cls_item.daily_limits for cls_item in instruments.values()]
     list_series += [cls_item.daily_limits for cls_item in structured]
@@ -256,6 +244,55 @@ def _check_names(
 
 
 @type_checker
+def _expire(
+    dict_held: Mapping[str, int], *, int_day: int, instruments: Mapping[str, Instrument]
+) -> dict[str, int]:
+    """Return the contracts still alive at the start of a day.
+
+    Parameters
+    ----------
+    dict_held : Mapping[str, int]
+        Signed contracts.
+    int_day : int
+        The day, D+t.
+    instruments : Mapping[str, Instrument]
+        The instruments.
+
+    Returns
+    -------
+    dict[str, int]
+        Signed contracts, zero where the instrument has matured.
+    """
+    return {
+        str_name: int_quantity if int_day <= instruments[str_name].days_to_maturity else 0
+        for str_name, int_quantity in dict_held.items()
+    }
+
+
+@type_checker
+def _require_live(
+    int_traded: int, *, int_day: int, str_name: str, instruments: Mapping[str, Instrument]
+) -> None:
+    """Refuse a trade in a matured instrument, even one that a later trade undoes.
+
+    Parameters
+    ----------
+    int_traded : int
+        Contracts traded; zero is not a trade.
+    int_day : int
+        The day, D+t.
+    str_name : str
+        The instrument traded.
+    instruments : Mapping[str, Instrument]
+        The instruments.
+    """
+    require(
+        not int_traded or int_day <= instruments[str_name].days_to_maturity,
+        message=f"D+{int_day}: an operation trades a matured instrument ({str_name})",
+    )
+
+
+@type_checker
 def _trade_day(
     dict_held: dict[str, int],
     *,
@@ -302,7 +339,13 @@ def _trade_day(
         instruments=instruments,
         float_exposure=_exposure(dict_new, instruments=instruments),
     )
-    _immunise(dict_new, str_name=str_immunisation, dict_left=dict_left, instruments=instruments)
+    _immunise(
+        dict_new,
+        int_day=int_day,
+        str_name=str_immunisation,
+        dict_left=dict_left,
+        instruments=instruments,
+    )
     _close_pairs(dict_new, dict_left=dict_left, instruments=instruments)
     _trade_structured(dict_new, int_day=int_day, instruments=instruments, structured=structured)
     _roll(dict_new, int_day=int_day, rolling=rolling, instruments=instruments)
@@ -422,6 +465,7 @@ def _close(
 def _immunise(
     dict_held: dict[str, int],
     *,
+    int_day: int,
     str_name: str | None,
     dict_left: dict[str, int],
     instruments: Mapping[str, Instrument],
@@ -432,6 +476,8 @@ def _immunise(
     ----------
     dict_held : dict[str, int]
         Signed contracts, changed in place.
+    int_day : int
+        The day, D+t.
     str_name : str | None
         The immunisation instrument of the day.
     dict_left : dict[str, int]
@@ -444,6 +490,7 @@ def _immunise(
     float_needed = -_exposure(dict_held, instruments=instruments)
     int_needed = _round(float_needed / instruments[str_name].unit_exposure)
     int_traded = max(-dict_left[str_name], min(dict_left[str_name], int_needed))
+    _require_live(int_traded, int_day=int_day, str_name=str_name, instruments=instruments)
     dict_held[str_name] += int_traded
     dict_left[str_name] -= abs(int_traded)
 
@@ -530,7 +577,6 @@ def _trade_structured(
     structured : Sequence[Structured]
         The structured operations.
     """
-    dict_after_maturity: dict[int, float] = {}
     dict_short_legs: dict[str, float] = {}
     for cls_operation in sorted(
         structured, key=lambda cls_one: instruments[cls_one.long_leg].days_to_maturity
@@ -543,13 +589,10 @@ def _trade_structured(
             dict_held=dict_held,
             float_unit=instruments[str_long].unit_exposure,
             int_maturity=instruments[str_short].days_to_maturity,
-            dict_after_maturity=dict_after_maturity,
+            dict_short_legs=dict_short_legs,
             instruments=instruments,
         )
-        require(
-            not int_signed or int_day <= instruments[str_short].days_to_maturity,
-            message=f"D+{int_day}: an operation trades a matured instrument",
-        )
+        _require_live(int_signed, int_day=int_day, str_name=str_short, instruments=instruments)
         dict_held[str_long] += int_signed
         float_introduced = int_signed * instruments[str_long].unit_exposure
         dict_short_legs[str_short] = dict_short_legs.get(str_short, 0.0) - float_introduced
@@ -563,7 +606,7 @@ def _cap_to_mismatch(
     dict_held: Mapping[str, int],
     float_unit: float,
     int_maturity: int,
-    dict_after_maturity: dict[int, float],
+    dict_short_legs: Mapping[str, float],
     instruments: Mapping[str, Instrument],
 ) -> int:
     """Limit a structured operation while the short leg matures with the first position.
@@ -581,8 +624,8 @@ def _cap_to_mismatch(
         Unit exposure of the long leg.
     int_maturity : int
         Days to the maturity of the short leg.
-    dict_after_maturity : dict[int, float]
-        Exposure left after each maturity, updated with what this operation adds.
+    dict_short_legs : Mapping[str, float]
+        Exposure of the short legs already traded on the day and not yet in contracts.
     instruments : Mapping[str, Instrument]
         The instruments.
 
@@ -594,22 +637,25 @@ def _cap_to_mismatch(
     list_first = _closing_order(dict_held, instruments=instruments)[:1]
     if [instruments[str_name].days_to_maturity for str_name in list_first] != [int_maturity]:
         return int_signed
-    float_mismatch = dict_after_maturity.setdefault(
-        int_maturity,
-        _exposure(
-            {
-                str_name: int_held
-                for str_name, int_held in dict_held.items()
-                if instruments[str_name].days_to_maturity > int_maturity
-            },
-            instruments=instruments,
+    float_held = _exposure(
+        {
+            str_name: int_held
+            for str_name, int_held in dict_held.items()
+            if instruments[str_name].days_to_maturity > int_maturity
+        },
+        instruments=instruments,
+    )
+    float_mismatch = float_held + sum(
+        (
+            float_exposure
+            for str_name, float_exposure in dict_short_legs.items()
+            if instruments[str_name].days_to_maturity > int_maturity
         ),
+        0.0,
     )
     float_signed_unit = copysign(float_unit, int_signed * float_unit)
     int_cap = min(abs(int_signed), _round(max(-float_mismatch / float_signed_unit, 0.0)))
-    int_capped = int(copysign(int_cap, int_signed))
-    dict_after_maturity[int_maturity] += int_capped * float_unit
-    return int_capped
+    return int(copysign(int_cap, int_signed))
 
 
 @type_checker
@@ -667,5 +713,11 @@ def _roll(
         )
         int_needed = _round(float_expiring / instruments[cls_rolling.short_leg].unit_exposure)
         int_traded = max(-cls_rolling.limit, min(cls_rolling.limit, int_needed))
+        _require_live(
+            int_traded, int_day=int_day, str_name=cls_rolling.short_leg, instruments=instruments
+        )
+        _require_live(
+            int_traded, int_day=int_day, str_name=cls_rolling.long_leg, instruments=instruments
+        )
         dict_held[cls_rolling.short_leg] -= int_traded
         dict_held[cls_rolling.long_leg] += int_traded
