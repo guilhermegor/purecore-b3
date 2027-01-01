@@ -190,8 +190,8 @@ regras que faltam.
 da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
 
 **Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
-[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **O código do pacote ainda não
-foi comparado**: faltam os cenários daquele dia montados para o dólar. Negativo é abaixo da B3.
+[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. O código do pacote foi medido depois, com resultado diferente no `DOLH27`:
+[medição](validation.md#estimativa-do-encerramento-otimizado). A tabela abaixo é a do protótipo.
 
 | Carteira | Diferença em R$ |
 |----------|-----------------|

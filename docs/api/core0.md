@@ -166,9 +166,9 @@ ETFs de fator independente foram
 [estratégia otimizada](../method.md#16-a-estrategia-otimizada-como-estimativa). Nunca é usada sem
 esta chamada: `calculate_risk` e `calculate_balance` continuam levantando `UncoveredPositionError`.
 
-Um protótipo anterior da mesma leitura, e não este código, diferiu do simulador da B3 nos cenários de
-23/12/2026, em reais: `DOLG27` comprado -1,71 e vendido -421,89, `DOLH27` comprado +341,99 e vendido
--588,25 (negativo é abaixo da B3). Este código não foi comparado: [#46](https://github.com/guilhermegor/purecore-b3/issues/46).
+O resultado depende dos parâmetros informados. Contra o simulador da B3 nos cenários de 23/12/2026, a
+estimativa fica longe em parte das carteiras: veja a [medição](../validation.md#estimativa-do-encerramento-otimizado)
+e o [#46](https://github.com/guilhermegor/purecore-b3/issues/46).
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|

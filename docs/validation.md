@@ -716,12 +716,33 @@ calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0.
 sobre `PETR4`. O que isso não prova está em
 [Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
 
-## Estimativa do encerramento otimizado: ainda sem comparação
+## Estimativa do encerramento otimizado
 
-`core0.estimate_risk` **não foi comparado** com o simulador da B3. Para `DOLG27`, `DOLH27`, `WDOG27` e o
-par, faltam os cenários de 23/12/2026 montados para esses contratos e para o 1º vencimento, usado como
-hedge. As diferenças conhecidas são as de um protótipo anterior, em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado)
-e em [#46](https://github.com/guilhermegor/purecore-b3/issues/46).
+`core0.estimate_risk` contra os valores do simulador da B3 já registrados para 23/12/2026. O simulador não foi
+chamado de novo, e o código não foi ajustado a eles.
+
+**Conferência dos cenários, sem estratégia.** `calculate_risk` dá 35.588,17 / 35.430,65 no `DOLG27` no dia 2
+(registrado 35.591,90 / 35.431,87) e 7.703,54 / 9.010,71 no `WDOG27` no dia 3 (7.703,66 / 9.010,31).
+
+Estimativa menos B3, em R$ (comprado / vendido):
+
+| Carteira | B3 | A: o 1º vencimento fica sem limite após a transição | B: ele mantém o limite |
+|----------|----|-----------------------------------------------------|------------------------|
+| `DOLG27` | 35.800,85 / 35.901,99 | +5.165,20 / +8.408,51 | -1,72 / -421,90 |
+| `DOLH27` | 36.804,61 / 37.708,37 | +5.804,31 / +7.368,34 | +5.804,31 / +7.368,34 |
+| `WDOG27` | 7.703,66 / 9.010,31 | -0,12 / +0,40 | -0,12 / +0,40 |
+| `DOLG27` comprado, `DOLH27` vendido | 2.326,00 | -0,37 | -0,37 |
+
+A leitura A é a do exemplo do Manual. O protótipo anterior chegava a +341,99 / -588,25 no `DOLH27` encerrando o
+vencimento de D+4 antes dos passos do Manual, o que `estimate_risk` não permite pedir.
+
+**Como repetir.** Fatores 2906 (à vista), 2962 (`PRE`, composta 252) e 2945 (`CUPOM`, simples 360 em dias
+corridos, interpolada em dias úteis) de `CenariosTipoSpot261223.zip` e `CenariosTipoCurva261223.zip`, sem as
+linhas 9999 e 10000, com o prazo contado da sessão de cada dia. Fórmula 1, `M` 50 (`WDO` 10), `N` 1000.
+Sessões de D+1 a D+10: 28, 29 e 30/12, 04 a 08/01, 11 e 12/01. `DOLF27`: 4 sessões até o vencimento, limite
+53.000. Transição em D+3: `DOLG27` e `WDOG27` passam de 0 a 53.000; `DOLH27` fica em 0. Imunização: `DOLF27` em
+D+1 e D+2, `DOLG27` a partir de D+3. Exposição unitária: `M × N × fator PRE / fator de cupom` de hoje (leitura
+do pacote: a B3 não publica a fórmula). Sem operação estruturada nem de rolagem.
 
 ## Margem teórica bruta
 

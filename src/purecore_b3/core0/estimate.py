@@ -49,10 +49,11 @@ from purecore_b3.portfolio import Future, Position, Scenarios
 
 
 _STR_NOTICE = (
-    "Estimate, not B3's margin: the manual leaves rules of the optimised closeout open. An "
-    "earlier prototype of this reading, not this code, differed from B3's simulator on the "
-    "scenarios of 2026-12-23, in reais: DOLG27 long -1.71 and short -421.89, DOLH27 long "
-    "+341.99 and short -588.25 (negative is below B3). This code was not compared. "
+    "Estimate, not B3's margin: the manual leaves rules of the optimised closeout open, and the "
+    "result depends on the parameters given. Against B3's simulator on the scenarios of "
+    "2026-12-23, estimate minus B3 in reais, long and short: DOLG27 +5165.20 and +8408.51 when "
+    "the first maturity has no limit after the liquidity transition, -1.72 and -421.90 when it "
+    "keeps it; DOLH27 +5804.31 and +7368.34. "
     "https://github.com/guilhermegor/purecore-b3/issues/46"
 )
 
@@ -149,10 +150,11 @@ def estimate_risk(
     """**Estimate** the margin of futures closed with the optimised strategy.
 
     This is not B3's margin. The manual leaves rules of the strategy open, see
-    ``docs/decisions.md``. An earlier prototype of the same reading, not this code, differed from
-    B3's simulator on the scenarios of 2026-12-23: ``DOLG27`` long -1.71 and short -421.89,
-    ``DOLH27`` long +341.99 and short -588.25, in reais, negative below B3. This function was not
-    compared. https://github.com/guilhermegor/purecore-b3/issues/46
+    ``docs/decisions.md``, and the result depends on the parameters given. Against B3's
+    simulator on the scenarios of 2026-12-23, estimate minus B3 in reais, long and short:
+    ``DOLG27`` +5165.20 and +8408.51 when the first maturity has no limit after the liquidity
+    transition, -1.72 and -421.90 when it keeps it; ``DOLH27`` +5804.31 and +7368.34.
+    https://github.com/guilhermegor/purecore-b3/issues/46
 
     The positions named in ``closeout.unit_exposures`` are closed with the strategy. The others
     are closed as :func:`~purecore_b3.core0.calculate_risk` closes them.
