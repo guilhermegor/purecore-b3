@@ -747,7 +747,7 @@ class FixedLeg(metaclass=TypeChecker):
     value: Decimal
     contract_rate: Decimal
     rate_factor: str
-    days_to_base: int = 0
+    days_to_base: int
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or a value that is not positive."""
@@ -1119,6 +1119,10 @@ class Swap(metaclass=TypeChecker):
         require(
             tuple_calendar is None or len(tuple_calendar) == len(self.rate_business_days),
             message=f"{self.symbol}: calendar_days needs one number per day of the closeout",
+        )
+        require(
+            all(int_day >= 0 for int_day in self.calendar_days or ()),
+            message=f"{self.symbol}: calendar_days cannot be negative",
         )
 
 

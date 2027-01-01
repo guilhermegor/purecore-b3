@@ -60,8 +60,12 @@ _FORWARD = OtcForward(
 )
 _SWAP = Swap(
     symbol="SWP1",
-    active=FixedLeg(value=Decimal(1000), contract_rate=Decimal(0), rate_factor="one"),
-    passive=FixedLeg(value=Decimal(900), contract_rate=Decimal(0), rate_factor="one"),
+    active=FixedLeg(
+        value=Decimal(1000), contract_rate=Decimal(0), rate_factor="one", days_to_base=0
+    ),
+    passive=FixedLeg(
+        value=Decimal(900), contract_rate=Decimal(0), rate_factor="one", days_to_base=0
+    ),
     days_to_maturity=100,
     rate_business_days=_DAYS,
     calendar_days=None,
@@ -521,3 +525,76 @@ def test_contract_with_no_days_of_saque_raises() -> None:
     """An empty count is a wrong input, named like any other."""
     with pytest.raises(ValueError, match="SWP1"):
         replace(_SWAP, active=_INDEX_LEG, rate_business_days=())
+
+
+def test_fixed_leg_says_whether_it_has_started() -> None:
+    """A default of "started" would price a leg that has not with the wrong term."""
+    with pytest.raises(TypeError, match="days_to_base"):
+        FixedLeg(value=Decimal(1), contract_rate=Decimal(0), rate_factor="one")  # type: ignore[call-arg]
+
+
+def test_negative_calendar_day_raises() -> None:
+    """No contract has a negative number of days left."""
+    with pytest.raises(ValueError, match="SWP1"):
+        replace(_SWAP, calendar_days=(150, 149, 148, -1))
+
+
+_DISTINCT = Scenarios(
+    {
+        "spot": np.array([[5.0, 5.1, 5.2, 5.3]]),
+        "rate": np.array([[1.10, 1.11, 1.12, 1.13]]),
+        "carry": np.array([[1.02, 1.03, 1.04, 1.05]]),
+        "index": np.array([[100.0, 101.0, 103.0, 106.0]]),
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("cls_contract", "float_value"),
+    [
+        (
+            replace(
+                _SWAP,
+                active=FixedLeg(
+                    value=Decimal(1000),
+                    contract_rate=Decimal("0.12"),
+                    rate_factor="rate",
+                    days_to_base=0,
+                ),
+                passive=FloatingLeg(
+                    value=Decimal(900),
+                    contract_rate=Decimal("0.05"),
+                    percentage=Decimal(1),
+                    rate_factor="rate",
+                    index_factor="index",
+                    days_to_base=0,
+                    base_rate_factor=None,
+                ),
+            ),
+            1000 * 1.12 ** (100 / 252) / 1.12 - 900 * 103 / 100 * 1.05 ** (100 / 252),
+        ),
+        (
+            replace(_FORWARD, rate_factor="rate", carry_factor="carry"),
+            1000 * (5.2 / 1.04 - 5 / 1.12),
+        ),
+    ],
+)
+def test_each_factor_enters_its_own_term(
+    *, cls_contract: Swap | OtcForward, float_value: float
+) -> None:
+    """Formulas 121, 122 and 152 by hand on D+2, with a different scenario for every term.
+
+    The owed side is held, so that the value transferred is the margin.
+
+    Parameters
+    ----------
+    cls_contract : Swap | OtcForward
+        The contract.
+    float_value : float
+        Its value on D+2, by hand.
+    """
+    int_side = -1 if float_value > 0 else 1
+    cls_result = calculate_risk(
+        [], scenarios=_DISTINCT, otc_positions=[OtcPosition(cls_contract, int_side)]
+    )
+    assert float(cls_result.risk) == pytest.approx(abs(float_value), abs=0.01)
