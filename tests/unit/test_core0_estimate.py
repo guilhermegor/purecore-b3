@@ -267,3 +267,14 @@ def test_wrong_element_of_the_closeout_is_refused_at_construction(*, str_field: 
     }
     with pytest.raises(TypeError, match=str_field.capitalize()):
         replace(PLAN, **{str_field: [dict_good[str_field]] * 30 + ["wrong"]})
+
+
+def test_over_the_counter_position_is_refused_as_uncovered() -> None:
+    """An estimate never counts a contract over the counter as zero."""
+    with pytest.raises(UncoveredPositionError, match="OTC contracts"):
+        estimate_risk(
+            [Position(STUCK, 10)],
+            scenarios=SCENARIOS,
+            closeout=PLAN,
+            otc_positions=[object()],
+        )

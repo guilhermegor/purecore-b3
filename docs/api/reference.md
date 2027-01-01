@@ -28,6 +28,10 @@ Os tipos e os erros são importados direto de `purecore_b3`. O cálculo vem do m
 | `Option` | uma opção listada e os parâmetros dela | [Tipos](portfolio.md) |
 | `OptionPosition` | contratos mantidos em uma opção | [Tipos](portfolio.md) |
 | `MinimumMargin` | o que a margem mínima das opções vendidas precisa saber de um ativo-objeto | [Tipos](portfolio.md) |
+| `OtcForward`, `FlexibleOption`, `Swap` | os contratos de balcão com liquidação financeira | [Tipos](portfolio.md) |
+| `FixedLeg`, `FloatingLeg`, `IndexLeg`, `ExchangeLeg` | as pontas de um swap | [Tipos](portfolio.md) |
+| `KnockBarrier` | barreira de uma opção flexível | [Tipos](portfolio.md) |
+| `OtcPosition` | contratos mantidos no balcão | [Tipos](portfolio.md) |
 | `Scenarios` | o caminho de cada fator de risco | [Tipos](portfolio.md) |
 | `RiskResult` | resultado do cálculo | [Tipos](portfolio.md) |
 | `unit_margin.calculate_required_margin` | margem requerida por unidade | [Margem por unidade](unit_margin.md) |
