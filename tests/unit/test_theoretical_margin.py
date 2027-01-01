@@ -148,7 +148,7 @@ def test_one_instrument_of_two_classes_is_refused() -> None:
     )
 
     with pytest.raises(ValueError, match="two classes"):
-        calculate_theoretical_margin([], unit_margins=[_unit("10"), cls_stock])
+        calculate_theoretical_margin([_held()], unit_margins=[_unit("10"), cls_stock])
 
 
 def test_refusal_of_a_unit_margin_names_the_instrument() -> None:
@@ -284,3 +284,20 @@ def test_precision_of_the_caller_does_not_change_the_total() -> None:
         result = calculate_theoretical_margin([_held()], unit_margins=[_unit("2739.6157")])
 
     assert result.total == Decimal("8218.8471")
+
+
+def test_margins_of_instruments_not_held_are_ignored() -> None:
+    """A duplicate or another measure of an instrument that is not held changes nothing."""
+    cls_other = UnitMargin(
+        instrument_id="DOL",
+        holding="short",
+        holding_day=2,
+        measure="worst_scenario_loss",
+        amount=Decimal(1),
+    )
+
+    cls_result = calculate_theoretical_margin(
+        [_held()], unit_margins=[_unit("20"), cls_other, cls_other]
+    )
+
+    assert cls_result.total == Decimal(60)

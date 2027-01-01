@@ -90,6 +90,27 @@ def _trade(int_quantity: int, *, asset: Asset = STOCK, int_day: int = 2) -> Spot
     )
 
 
+def _each_customer(dict_customers: dict, *, tuple_row: tuple[int, int]) -> list:
+    """Return the margin of each customer alone in one scenario, as CORE0 measures it.
+
+    Parameters
+    ----------
+    dict_customers : dict
+        Trades of each customer.
+    tuple_row : tuple[int, int]
+        Prices of the scenario.
+
+    Returns
+    -------
+    list
+        One result per customer.
+    """
+    return [
+        calculate_customer_risk([], scenarios=_scenarios(tuple_row), asset_positions=list_own)
+        for list_own in dict_customers.values()
+    ]
+
+
 FLAT = _scenarios((10, 10))
 
 
@@ -141,27 +162,6 @@ def test_resource_covers_the_transitory_losses_together() -> None:
         liquidity=LiquidityResource(limit=Decimal(100), eligible=frozenset({"PETR4"})),
     )
     assert (cls_result.risk, cls_result.transitory_loss) == (Decimal(100), Decimal(100))
-
-
-def _each_customer(dict_customers: dict, *, tuple_row: tuple[int, int]) -> list:
-    """Return the margin of each customer alone in one scenario, as CORE0 measures it.
-
-    Parameters
-    ----------
-    dict_customers : dict
-        Trades of each customer.
-    tuple_row : tuple[int, int]
-        Prices of the scenario.
-
-    Returns
-    -------
-    list
-        One result per customer.
-    """
-    return [
-        calculate_customer_risk([], scenarios=_scenarios(tuple_row), asset_positions=list_own)
-        for list_own in dict_customers.values()
-    ]
 
 
 @pytest.mark.parametrize("int_seed", range(20))
