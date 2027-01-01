@@ -627,12 +627,29 @@ que nenhuma margem zero apareça por omissão.
 **Cuidado:** a margem `preço pago − pior preço de venda` só vale quando o recurso de liquidez cobre a venda
 inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
 
+### Proventos do ativo tomado emprestado
+
+**O documento:** o fluxo em dinheiro do evento é um débito da posição tomadora, na data do pagamento ou em D+T,
+[Manual, seção 7.4.2.4, p. 294](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=294).
+
+**Leitura:** o tomador coberto também deve o provento: a cobertura separa o ativo, não o dinheiro. O valor por
+unidade é o que o tomador deve, informado por quem chama; o pacote não calcula imposto. Um evento em ativo
+(desdobramento, grupamento) é informado mudando `quantity`.
+
+**Descartado:** exigir que todo empréstimo declare os proventos. Quebraria quem já usa `Loan`, e o pacote não
+teria como conferir uma lista vazia.
+
+**Doador:** o trecho fala da posição tomadora. `payments` em um empréstimo doado levanta `ValueError`.
+
+**Como conferir:** `test_covered_borrower_still_owes_the_payment`.
+
 ### O que falta nas posições em ativos
 
 | Não coberto | O que acontece |
 |-------------|----------------|
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
-| eventos corporativos do ativo tomado emprestado | não há como informar, e a margem sai **menor** que a da B3 |
+| evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
+| provento recebido pelo doador | não há como informar; o crédito não entra, e a margem não fica menor por isso |
 | posição de recompra do devedor | não há como informar |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
