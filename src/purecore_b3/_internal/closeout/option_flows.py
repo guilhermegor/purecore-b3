@@ -16,7 +16,8 @@ References
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 
 import numpy as np
 from numpy.typing import NDArray
@@ -141,6 +142,34 @@ def _check_levels(cls_option: Option, *, cls_scenarios: Scenarios) -> None:
     )
 
 
+@contextmanager
+@type_checker
+def _naming(str_name: str) -> Generator[None]:
+    """Put the name of an option or underlying in the errors of the pricing and the rule.
+
+    Parameters
+    ----------
+    str_name : str
+        What is being calculated.
+
+    Yields
+    ------
+    None
+        Nothing.
+
+    Raises
+    ------
+    UncoveredPositionError
+        The same, with the name.
+    ValueError
+        The same, with the name.
+    """
+    try:
+        yield
+    except (UncoveredPositionError, ValueError) as cls_error:
+        raise type(cls_error)(f"{str_name}: {cls_error}") from cls_error
+
+
 @type_checker
 def _premiums(
     cls_option: Option, *, cls_scenarios: Scenarios, int_day: int
@@ -170,23 +199,24 @@ def _premiums(
         message=f"{cls_option.symbol}: a volatility is negative",
     )
     int_days = cls_option.rate_business_days[int_day]
-    return option_premiums(
-        cls_option.formula_id,
-        cls_terms=OptionTerms(
-            spot=dict_levels[_INT_PRICE],
-            strike=float(cls_option.strike),
-            rate=_annual_rate(dict_levels[_INT_RATE], int_days=int_days),
-            carry=_annual_rate(
-                dict_levels.get(_INT_CARRY, np.ones_like(dict_levels[_INT_PRICE])),
-                int_days=int_days,
+    with _naming(cls_option.symbol):
+        return option_premiums(
+            cls_option.formula_id,
+            cls_terms=OptionTerms(
+                spot=dict_levels[_INT_PRICE],
+                strike=float(cls_option.strike),
+                rate=_annual_rate(dict_levels[_INT_RATE], int_days=int_days),
+                carry=_annual_rate(
+                    dict_levels.get(_INT_CARRY, np.ones_like(dict_levels[_INT_PRICE])),
+                    int_days=int_days,
+                ),
+                volatility=dict_levels[_INT_VOLATILITY],
+                business_days=int_days,
+                is_call=cls_option.is_call,
+                multiplier=float(cls_option.multiplier),
+                trading_unit=float(cls_option.trading_unit),
             ),
-            volatility=dict_levels[_INT_VOLATILITY],
-            business_days=int_days,
-            is_call=cls_option.is_call,
-            multiplier=float(cls_option.multiplier),
-            trading_unit=float(cls_option.trading_unit),
-        ),
-    )
+        )
 
 
 @type_checker
@@ -437,20 +467,21 @@ def _group_flows(
     float_unit = _find_unit(positions, str_underlying=cls_data.underlying)
     arr_closed = np.array([_closed_each_day(p, int_horizon=int_horizon) != 0 for p in positions])
     list_columns = np.flatnonzero(arr_closed.any(axis=0))
-    arr_added = np.max(
-        [
-            _added_on_day(
-                positions,
-                cls_scenarios=cls_scenarios,
-                cls_data=cls_data,
-                float_unit=float_unit,
-                int_day=int(int_column) + 1,
-                int_rows=int_rows,
-            )
-            for int_column in list_columns
-        ],
-        axis=0,
-    )
+    with _naming(cls_data.underlying):
+        arr_added = np.max(
+            [
+                _added_on_day(
+                    positions,
+                    cls_scenarios=cls_scenarios,
+                    cls_data=cls_data,
+                    float_unit=float_unit,
+                    int_day=int(int_column) + 1,
+                    int_rows=int_rows,
+                )
+                for int_column in list_columns
+            ],
+            axis=0,
+        )
     if arr_added.max() > 0 and list_columns.size > 1:
         raise UncoveredPositionError(
             f"{cls_data.underlying}: minimum margin of options that do not all close on one day "

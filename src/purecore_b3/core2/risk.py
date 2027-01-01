@@ -34,7 +34,13 @@ from purecore_b3.core0.risk import (
     _truncate_to_cents,
 )
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import LiquidityResource, Position, RiskResult, Scenarios
+from purecore_b3.portfolio import (
+    LiquidityResource,
+    OptionPosition,
+    Position,
+    RiskResult,
+    Scenarios,
+)
 
 
 _INT_SMALLEST_SUBSET = 2
@@ -67,7 +73,7 @@ class _WorstCase(metaclass=TypeChecker):
 
 @type_checker
 def calculate_risk(
-    customers: Mapping[str, Sequence[AssetPosition | Position]],
+    customers: Mapping[str, Sequence[AssetPosition | Position | OptionPosition]],
     *,
     scenarios: Scenarios,
     defaulting_customers: int,
@@ -79,7 +85,7 @@ def calculate_risk(
 
     Parameters
     ----------
-    customers : Mapping[str, Sequence[AssetPosition | Position]]
+    customers : Mapping[str, Sequence[AssetPosition | Position | OptionPosition]]
         For each customer, the spot trades whose collateral this participant posts. Leave out
         trades from option exercise, delivery failure positions and buy-ins: the customer
         collateralises them.
@@ -158,7 +164,9 @@ def calculate_risk(
 
 @type_checker
 def _read_trade(
-    cls_position: AssetPosition | Position, *, cls_liquidity: LiquidityResource | None
+    cls_position: AssetPosition | Position | OptionPosition,
+    *,
+    cls_liquidity: LiquidityResource | None,
 ) -> SpotTrade:
     """Return a spot trade, refusing what section 7.9 does not cover.
 
@@ -167,7 +175,7 @@ def _read_trade(
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position
+    cls_position : AssetPosition | Position | OptionPosition
         One position of a customer.
     cls_liquidity : LiquidityResource | None
         The liquidity resource.
@@ -185,12 +193,12 @@ def _read_trade(
 
 
 @type_checker
-def _require_spot(cls_position: AssetPosition | Position) -> SpotTrade:
+def _require_spot(cls_position: AssetPosition | Position | OptionPosition) -> SpotTrade:
     """Refuse what only the customer can collateralise.
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position
+    cls_position : AssetPosition | Position | OptionPosition
         The position.
 
     Returns

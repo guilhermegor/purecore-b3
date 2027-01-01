@@ -55,7 +55,7 @@ print(result.risk, result.transitory_loss)  # 500.00 500.00
 
 | Não coberto | O que acontece |
 |-------------|----------------|
-| futuros, termo e empréstimo | levanta `UncoveredPositionError`: a garantia é do comitente |
+| futuros, opções (`OptionPosition`), termo e empréstimo | levanta `UncoveredPositionError`: a garantia é do comitente |
 | operação de exercício de opção, posição de falha e recompra | o pacote não as reconhece; deixe-as fora |
 | conjunto independente de fatores | levanta `UncoveredPositionError` |
 | recurso de liquidez com um símbolo não elegível | levanta `UncoveredPositionError` |

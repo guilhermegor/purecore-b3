@@ -120,6 +120,10 @@ muda o número.
 `lines`. Passe em `positions` também a posição cuja margem por unidade foi recusada, e deixe de fora só a
 margem: ela aparece em `missing`. Uma posição que não é passada não é vista, e `is_partial` fica falso. O que fazer com um contrato que a B3 não cobre é decisão de quem chama.
 
+Uma opção entra como as demais posições, com a margem por unidade de [`unit_margin`](unit_margin.md): a
+função não encerra a opção, e um `OptionPosition` levanta `TypeError`. Sem margem por unidade, a opção
+aparece em `missing`.
+
 Uma lista vazia de posições devolve `total` 0, sem nada em `missing`.
 
 Levanta `ValueError` para margem por unidade de outra medida ou repetida, para um instrumento com margens de

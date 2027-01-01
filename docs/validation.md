@@ -745,6 +745,9 @@ com dois instrumentos por fator não são oferecidos pelo simulador.
 
 ## Margem de opções contra o simulador, sessão de 23/12/2026
 
+**As opções do `calculate_risk` não foram comparadas com o simulador da B3,** que respondia HTTP 500 em
+31/12/2026.
+
 **Medido com um encerramento feito em um script à parte,** antes de as opções entrarem em `calculate_risk`,
 e não refeito através dele. Os prêmios são
 os do pacote, a volatilidade é a do ramo [#32](https://github.com/guilhermegor/purecore-b3/issues/32), e os

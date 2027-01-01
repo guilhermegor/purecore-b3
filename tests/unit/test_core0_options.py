@@ -22,9 +22,12 @@ from purecore_b3 import (
     Position,
     Scenarios,
     UncoveredPositionError,
+    UnitMargin,
+    core2,
 )
-from purecore_b3._internal.closeout import options
-from purecore_b3.core0 import calculate_balance, calculate_risk
+from purecore_b3._internal.closeout import option_flows, options
+from purecore_b3.core0 import Asset, SpotTrade, calculate_balance, calculate_risk
+from purecore_b3.theoretical_margin import MarginPosition, calculate_theoretical_margin
 
 
 _INT_HORIZON = 4
@@ -381,3 +384,98 @@ def test_eligible_option_takes_part_in_the_liquidity_resource() -> None:
         minimum_margins=[_margin_data()],
     )
     assert cls_balance.balance == 0
+
+
+def _stock(**kwargs: object) -> Asset:
+    dict_asset = {
+        "symbol": "STOCK",
+        "risk_factor": "spot",
+        "settlement_days": 2,
+        "daily_liquidity_limit": Decimal(1000000),
+        "independent": False,
+        "independent_set": None,
+    }
+    return Asset(**{**dict_asset, **kwargs})
+
+
+def _purchase(**kwargs: object) -> SpotTrade:
+    return SpotTrade(
+        asset=_stock(**kwargs),
+        quantity=30,
+        settled=False,
+        settlement_day=2,
+        price=Decimal(100),
+    )
+
+
+def test_option_with_a_stock_on_the_same_underlying_is_calculated() -> None:
+    """3000 paid for the stock on D+2, and the premium of the call a day before the sale."""
+    cls_option = OptionPosition(_option(), -3)
+    decimal_risk = _risk(cls_option, asset_positions=[_purchase()])
+    assert decimal_risk == _risk(cls_option) + Decimal(3000)
+
+
+def test_option_on_the_factor_of_an_independent_stock_raises() -> None:
+    """The stock is netted apart from the scenarios."""
+    cls_scenarios = replace(
+        _scenarios(), envelopes={"spot": (np.full(4, 50.0), np.full(4, 200.0))}
+    )
+    with pytest.raises(UncoveredPositionError, match="independent"):
+        _risk(
+            OptionPosition(_option(), -3),
+            scenarios=cls_scenarios,
+            asset_positions=[_purchase(independent=True)],
+        )
+
+
+@pytest.mark.parametrize("int_trades", [0, 3])
+def test_core2_refuses_an_option(int_trades: int) -> None:
+    """Only spot trades can be collateralised by the participant: never counted as zero."""
+    own = [*[_purchase()] * int_trades, OptionPosition(_option(), -3)]
+    with pytest.raises(UncoveredPositionError, match="OptionPosition"):
+        core2.calculate_risk({"a": own}, scenarios=_scenarios(), defaulting_customers=2)
+
+
+def test_theoretical_margin_sums_the_margin_per_unit_of_a_written_option() -> None:
+    """It reads B3's figure per unit, and does not close out the option."""
+    cls_unit = UnitMargin(
+        instrument_id="CALL130",
+        holding="short",
+        holding_day=2,
+        measure="required_margin",
+        amount=Decimal("12.5"),
+    )
+    cls_held = MarginPosition(instrument_id="CALL130", holding="short", quantity=3)
+    assert calculate_theoretical_margin([cls_held], unit_margins=[cls_unit]).total == Decimal(
+        "37.5"
+    )
+
+
+def test_theoretical_margin_lists_an_option_without_margin_per_unit() -> None:
+    """It is not in the total as a zero: the total says it is partial."""
+    cls_held = MarginPosition(instrument_id="CALL130", holding="short", quantity=3)
+    assert calculate_theoretical_margin([cls_held], unit_margins=[]).missing == (cls_held,)
+
+
+def test_theoretical_margin_refuses_an_option_position() -> None:
+    """It takes units of an instrument, not the option and its parameters."""
+    with pytest.raises(TypeError):
+        calculate_theoretical_margin([OptionPosition(_option(), -3)], unit_margins=[])
+
+
+def _refuse(*_args: object, **_kwargs: object) -> None:
+    raise UncoveredPositionError("no reliable value")
+
+
+def test_pricing_error_names_the_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With many options, the caller has to know which one the pricing refused."""
+    monkeypatch.setattr(option_flows, "option_premiums", _refuse)
+    with pytest.raises(UncoveredPositionError, match="CALL130: no reliable value"):
+        _risk(OptionPosition(_option(), -3))
+
+
+def test_mixed_multipliers_that_would_cover_each_other_name_the_underlying() -> None:
+    """A bought call and a written one of another size, in one set."""
+    cls_other = _option(symbol="BIG", multiplier=Decimal(100))
+    with pytest.raises(UncoveredPositionError, match="spot: minimum margin"):
+        _risk(OptionPosition(_option(), -30), OptionPosition(cls_other, 1))
