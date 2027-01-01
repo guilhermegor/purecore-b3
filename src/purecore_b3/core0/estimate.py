@@ -205,6 +205,9 @@ def estimate_risk(
         for p in tuple_positions
         if p.future.days_to_maturity <= p.future.near_maturity_days
     )
+    _check_left_out(
+        tuple_near if len(tuple_near) < len(tuple_positions) else (), cls_closeout=closeout
+    )
     list_cases = [
         _measure(
             tuple(p for p in tuple_positions if p.future.symbol not in tuple_out),
@@ -329,6 +332,37 @@ def _check_futures(list_futures: list[Future], *, cls_scenarios: Scenarios) -> N
     for cls_future in list_futures:
         check_coverage(cls_future)
         check_source_levels(cls_future, cls_scenarios=cls_scenarios)
+
+
+@type_checker
+def _check_left_out(tuple_out: tuple[str, ...], *, cls_closeout: OptimisedCloseout) -> None:
+    """Refuse to leave out a contract that an operation of the strategy uses.
+
+    The second calculation leaves out the positions near maturity. The manual does not say
+    whether the strategy may still trade such a contract then.
+
+    Parameters
+    ----------
+    tuple_out : tuple[str, ...]
+        Contracts left out of the second calculation.
+    cls_closeout : OptimisedCloseout
+        The parameters.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the immunisation, a structured or a rolling operation names one of them.
+    """
+    set_used = set(cls_closeout.immunisation)
+    set_used.update(cls_item.long_leg for cls_item in cls_closeout.structured)
+    set_used.update(name for item in cls_closeout.structured for name in item.short_legs)
+    set_used.update(cls_item.short_leg for cls_item in cls_closeout.rolling)
+    set_used.update(cls_item.long_leg for cls_item in cls_closeout.rolling)
+    list_found = [str_symbol for str_symbol in tuple_out if str_symbol in set_used]
+    if list_found:
+        raise UncoveredPositionError(
+            f"{', '.join(list_found)} is near maturity and an operation of the strategy uses it"
+        )
 
 
 @type_checker

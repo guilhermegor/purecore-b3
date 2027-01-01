@@ -151,3 +151,16 @@ def test_position_of_the_same_group_outside_the_plan_is_refused() -> None:
         estimate_risk(
             [Position(STUCK, 10), Position(cls_other, 1)], scenarios=SCENARIOS, closeout=PLAN
         )
+
+
+def test_strategy_instrument_left_out_near_maturity_is_refused() -> None:
+    """The manual does not say what becomes of a hedge held in a position that is left out."""
+    cls_near = replace(HEDGE, symbol="CCMF27", days_to_maturity=3, near_maturity_days=3)
+    cls_plan = OptimisedCloseout(
+        unit_exposures={"CCMH27": Decimal(1), "CCMF27": Decimal(1)},
+        immunisation=[None, "CCMF27", None, None],
+    )
+    with pytest.raises(UncoveredPositionError, match="CCMF27 is near maturity"):
+        estimate_risk(
+            [Position(STUCK, 10), Position(cls_near, 1)], scenarios=SCENARIOS, closeout=cls_plan
+        )
