@@ -125,20 +125,17 @@ def estimate_open_quantities(
     Raises
     ------
     ValueError
-        If a series does not have ``T`` entries, or a unit exposure is zero or not finite.
+        If a series does not have ``T`` entries, a unit exposure is zero or not finite, a limit
+        is negative, a position has no instrument or has already matured, or an operation
+        trades a matured instrument.
     """
     int_horizon = len(immunisation)
-    list_series = [cls_item.daily_limits for cls_item in instruments.values()]
-    list_series += [cls_item.daily_limits for cls_item in structured]
-    list_names = [cls_item.short_legs for cls_item in structured]
-    require(
-        all(len(seq_series) == int_horizon for seq_series in list_series)
-        and all(len(seq_names) == int_horizon for seq_names in list_names),
-        message="every daily series needs one entry per day of the horizon",
-    )
-    require(
-        all(0 < abs(cls_item.unit_exposure) < inf for cls_item in instruments.values()),
-        message="unit_exposure must be finite and not zero",
+    _check_inputs(
+        quantities,
+        instruments=instruments,
+        int_horizon=int_horizon,
+        structured=structured,
+        rolling=rolling,
     )
     dict_held = {str_name: quantities.get(str_name, 0) for str_name in instruments}
     dict_held.update(quantities)
@@ -157,10 +154,66 @@ def estimate_open_quantities(
             structured=structured,
             rolling=rolling,
         )
+        require(
+            all(
+                int_day <= instruments[str_name].days_to_maturity
+                for str_name, int_quantity in dict_held.items()
+                if int_quantity
+            ),
+            message=f"D+{int_day}: an operation trades a matured instrument",
+        )
     return {
         str_name: np.array([dict_day[str_name] for dict_day in list_days], dtype=np.float64)
         for str_name in instruments
     }
+
+
+@type_checker
+def _check_inputs(
+    quantities: Mapping[str, int],
+    *,
+    instruments: Mapping[str, Instrument],
+    int_horizon: int,
+    structured: Sequence[Structured],
+    rolling: Sequence[Rolling],
+) -> None:
+    """Refuse inputs that would change or drop quantities without a warning.
+
+    Parameters
+    ----------
+    quantities : Mapping[str, int]
+        Signed contracts of the positions.
+    instruments : Mapping[str, Instrument]
+        The instruments.
+    int_horizon : int
+        Last day of the closeout.
+    structured : Sequence[Structured]
+        The structured operations.
+    rolling : Sequence[Rolling]
+        The rolling operations.
+    """
+    list_series = [cls_item.daily_limits for cls_item in instruments.values()]
+    list_series += [cls_item.daily_limits for cls_item in structured]
+    list_names = [cls_item.short_legs for cls_item in structured]
+    require(
+        all(len(seq_series) == int_horizon for seq_series in list_series)
+        and all(len(seq_names) == int_horizon for seq_names in list_names),
+        message="every daily series needs one entry per day of the horizon",
+    )
+    require(
+        all(0 < abs(cls_item.unit_exposure) < inf for cls_item in instruments.values()),
+        message="unit_exposure must be finite and not zero",
+    )
+    list_limits = [int_limit for seq_series in list_series for int_limit in seq_series]
+    list_limits += [cls_item.limit for cls_item in rolling]
+    require(all(int_limit >= 0 for int_limit in list_limits), message="a limit cannot be negative")
+    require(
+        all(
+            str_name in instruments and instruments[str_name].days_to_maturity > 0
+            for str_name in quantities
+        ),
+        message="every position needs an instrument that has not matured",
+    )
 
 
 @type_checker
@@ -377,8 +430,27 @@ def _close_pairs(
         sum((float_one for float_one in list_closeable if float_one > 0), 0.0),
         -sum((float_one for float_one in list_closeable if float_one < 0), 0.0),
     )
-    for float_side in (float_matched, -float_matched):
-        _close(dict_held, dict_left=dict_left, instruments=instruments, float_exposure=float_side)
+    float_first, _ = sorted(
+        (float_matched, -float_matched),
+        key=lambda float_side: max(
+            (
+                abs(instruments[str_name].unit_exposure)
+                for str_name, int_quantity in dict_held.items()
+                if int_quantity * instruments[str_name].unit_exposure * float_side > 0
+                and dict_left[str_name]
+            ),
+            default=0.0,
+        ),
+        reverse=True,
+    )
+    float_before = _exposure(dict_held, instruments=instruments)
+    _close(dict_held, dict_left=dict_left, instruments=instruments, float_exposure=float_first)
+    _close(
+        dict_held,
+        dict_left=dict_left,
+        instruments=instruments,
+        float_exposure=_exposure(dict_held, instruments=instruments) - float_before,
+    )
 
 
 @type_checker

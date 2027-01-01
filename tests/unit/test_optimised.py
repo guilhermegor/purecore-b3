@@ -122,12 +122,50 @@ def test_long_and_short_that_offset_are_closed_together() -> None:
 
 
 @pytest.mark.parametrize(
-    ("unit_exposure", "daily_limits"), [(0.0, [1, 1]), (float("nan"), [1, 1]), (1.0, [1])]
+    ("unit_exposure", "daily_limits", "message"),
+    [
+        (0.0, [1, 1], "unit_exposure"),
+        (float("nan"), [1, 1], "unit_exposure"),
+        (1.0, [1], "daily series"),
+        (1.0, [-1, 1], "negative"),
+    ],
 )
-def test_bad_instrument_is_refused(*, unit_exposure: float, daily_limits: list[int]) -> None:
+def test_bad_instrument_is_refused(
+    *, unit_exposure: float, daily_limits: list[int], message: str
+) -> None:
     """A zero exposure or a short series would give quantities that mean nothing."""
     instrument = Instrument(
         unit_exposure=unit_exposure, days_to_maturity=9, daily_limits=daily_limits
     )
-    with pytest.raises(ValueError, match="unit_exposure|daily series"):
+    with pytest.raises(ValueError, match=message):
         estimate_open_quantities({"A": 1}, instruments={"A": instrument}, immunisation=[None] * 2)
+
+
+def test_pair_of_different_sizes_never_adds_exposure() -> None:
+    """Rounding the coarser side to zero leaves the finer side open too."""
+    instruments = {
+        "A": Instrument(unit_exposure=50.0, days_to_maturity=20, daily_limits=[1, 0]),
+        "B": Instrument(unit_exposure=10.0, days_to_maturity=30, daily_limits=[2, 0]),
+    }
+    result = estimate_open_quantities(
+        {"A": 1, "B": -3}, instruments=instruments, immunisation=[None] * 2
+    )
+    assert [result["A"][1], result["B"][1]] == [1, -3]
+
+
+@pytest.mark.parametrize(
+    ("quantities", "message"),
+    [({"C": 1}, "needs an instrument"), ({"A": 2}, "matured instrument")],
+)
+def test_position_or_hedge_without_a_live_instrument_is_refused(
+    *, quantities: dict[str, int], message: str
+) -> None:
+    """A hedge in a matured instrument would vanish on the next day."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+        "H": Instrument(unit_exposure=1.0, days_to_maturity=1, daily_limits=[0, 9, 0]),
+    }
+    with pytest.raises(ValueError, match=message):
+        estimate_open_quantities(
+            quantities, instruments=instruments, immunisation=[None, "H", None]
+        )

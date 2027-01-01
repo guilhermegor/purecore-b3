@@ -178,7 +178,8 @@ regras que faltam.
 | limite do instrumento de imunização | o que sobra depois dos encerramentos do dia | um limite novo para a imunização deixaria o instrumento passar do limite diário |
 | exposição unitária | informada por quem chama | o Manual a define como derivada, sem fórmula por instrumento |
 
-**Tabela 7.22.** 58 das 60 células (D+1 a D+10) fecham. As duas outras são do `DOL 2º vencimento`, em D+4 e
+**Tabela 7.22.** Das 42 células de dia impressas (D+1 a D+6 e D+T), 40 fecham. D+7 a D+9 são a coluna
+"..." da tabela, e o teste repete nelas o valor de D+6. As duas que não fecham são do `DOL 2º vencimento`, em D+4 e
 D+5: a tabela imprime 15.000 e 19.982, e as operações da tabela 7.23 dão 19.982 e 19.964. O pacote segue as
 operações.
 
