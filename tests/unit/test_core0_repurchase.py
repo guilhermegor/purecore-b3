@@ -168,3 +168,33 @@ def test_repurchase_settling_on_the_last_day_is_calculated() -> None:
         [], scenarios=PRICES, asset_positions=[_repurchase(settlement_day=10)]
     )
     assert cls_result.risk == 90
+
+
+@pytest.mark.parametrize(
+    ("str_set", "str_risk"), [("x", "200.00"), (None, "100.00")], ids=["in_a_set", "no_set"]
+)
+def test_repurchase_of_an_asset_in_a_set_takes_the_set_worst_scenario(
+    *, str_set: str | None, str_risk: str
+) -> None:
+    """Section 7.10.2.2, p. 364: the two assets rise in different scenarios, and both are kept.
+
+    Parameters
+    ----------
+    str_set : str | None
+        Independent set of the first asset.
+    str_risk : str
+        Margin.
+    """
+    cls_other = replace(STOCK, symbol="VALE3", risk_factor="vale3")
+    cls_scenarios = Scenarios(
+        {
+            "petr4": np.array([[20.0] * 11, [10.0] * 11]),
+            "vale3": np.array([[10.0] * 11, [20.0] * 11]),
+        }
+    )
+    list_positions = [
+        _repurchase(asset=replace(STOCK, independent_set=str_set)),
+        _repurchase(asset=cls_other),
+    ]
+    cls_result = calculate_risk([], scenarios=cls_scenarios, asset_positions=list_positions)
+    assert cls_result.risk == Decimal(str_risk)
