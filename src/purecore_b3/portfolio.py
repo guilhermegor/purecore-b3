@@ -357,6 +357,10 @@ class Option(metaclass=TypeChecker):
         As in :attr:`Future.closeout_group`.
     daily_liquidity_limit_after_transition : Decimal | None
         As in :attr:`Future.daily_liquidity_limit_after_transition`.
+    underlying_traded_spot : bool | None
+        Whether the underlying is a stock, a unit or an ETF share, traded in the spot equity
+        market. Needed only by an option that matures up to its ``minimum_closeout_day``: its
+        exercise is paid two days after the maturity, and that of the others one day after.
     """
 
     symbol: str
@@ -377,6 +381,7 @@ class Option(metaclass=TypeChecker):
     independent_set: str | None
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
+    underlying_traded_spot: bool | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""

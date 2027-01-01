@@ -301,6 +301,7 @@ def test_two_data_for_one_underlying_raise() -> None:
                 "days_to_maturity": 2,
                 "daily_liquidity_limit": Decimal(1),
                 "rate_business_days": (2, 1, 0, 0, 0),
+                "underlying_traded_spot": False,
             },
             "matures",
         ),
@@ -368,7 +369,10 @@ def test_a_symbol_held_twice_raises() -> None:
 def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> None:
     """Section 7.4.2.1 (b), p. 258: three calls struck at 100, exercised at 110 on D+1."""
     cls_option = _option(
-        strike=Decimal(100), days_to_maturity=1, rate_business_days=(1, 0, 0, 0, 0)
+        strike=Decimal(100),
+        days_to_maturity=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        underlying_traded_spot=False,
     )
     assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
 
@@ -675,3 +679,78 @@ def test_volatility_at_or_below_zero_is_the_minimum_value(float_volatility: floa
         for float_level in (float_volatility, 1e-7)
     ]
     assert list_risks[0] == list_risks[1]
+
+
+def _expiring(*, maturity: int = 1, **kwargs: object) -> Option:
+    days = tuple(max(maturity - day, 0) for day in range(5))
+    return _option(
+        strike=Decimal(100),
+        days_to_maturity=maturity,
+        near_maturity_days=0,
+        rate_business_days=days,
+        **kwargs,
+    )
+
+
+def _margin_call(*, quantity: int, idx: list[float], option: Option) -> Decimal:
+    """Three calls struck at 100, with the underlying at 110, beside three futures."""
+    return calculate_balance(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(option, quantity)],
+        scenarios=_scenarios(
+            spot=_paths([100, 110, 110, 110, 110]),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths(idx),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data()],
+    ).margin_call
+
+
+@pytest.mark.parametrize(
+    ("quantity", "idx", "on_stock", "margin_call"),
+    [
+        (3, [100, 90, 90, 90, 90], True, 300),
+        (3, [100, 90, 90, 90, 90], False, 0),
+        (-3, [100, 100, 110, 110, 110], True, 0),
+        (-3, [100, 100, 110, 110, 110], False, 300),
+    ],
+)
+def test_exercise_of_a_stock_option_is_paid_a_day_later(
+    *, quantity: int, idx: list[float], on_stock: bool, margin_call: int
+) -> None:
+    """Section 7.4.2.4 (a), p. 282-283: D+3 for a maturity on D+1, and D+2 for the others."""
+    option = _expiring(underlying_traded_spot=on_stock)
+    assert _margin_call(quantity=quantity, idx=idx, option=option) == margin_call
+
+
+def test_stock_option_maturing_on_the_minimum_term_is_exercised_whole() -> None:
+    """Up to the minimum term inclusive, whatever the daily limit."""
+    cls_option = _expiring(
+        maturity=2, daily_liquidity_limit=Decimal(1), underlying_traded_spot=True
+    )
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("900.00")
+
+
+def test_payment_after_the_last_day_stays_on_it() -> None:
+    """A maturity on D+3 of four days pays on D+4 instead of D+5."""
+    cls_option = _expiring(maturity=3, minimum_closeout_day=4, underlying_traded_spot=True)
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("900.00")
+
+
+@pytest.mark.parametrize("maturity", [1, 2])
+def test_option_expiring_by_the_minimum_term_must_say_its_underlying(maturity: int) -> None:
+    """No silent default: the payment day depends on it."""
+    with pytest.raises(UncoveredPositionError, match="CALL130: underlying_traded_spot"):
+        _risk(OptionPosition(_expiring(maturity=maturity), -3))
+
+
+def test_disagreement_about_one_underlying_raises() -> None:
+    """One set of the minimum margin has one payment day."""
+    cls_other = _expiring(symbol="B", underlying_traded_spot=False)
+    with pytest.raises(ValueError, match="disagree on underlying_traded_spot"):
+        _risk(
+            OptionPosition(_expiring(underlying_traded_spot=True), -3),
+            OptionPosition(cls_other, -1),
+        )

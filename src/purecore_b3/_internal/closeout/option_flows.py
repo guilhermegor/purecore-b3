@@ -2,7 +2,9 @@
 
 Closing an option is one trade: a bought option is sold and a written one is bought back, and the
 premium of the day of the trade settles on the next day. An option that matures before the closeout
-can trade pays or receives its intrinsic value of the maturity day instead.
+can trade pays or receives its intrinsic value of the maturity day instead, one day later. An
+option on a stock that matures up to that day, inclusive, is exercised too, and paid two days
+later.
 
 References
 ----------
@@ -258,12 +260,99 @@ def _closed_each_day(cls_position: OptionPosition, *, int_horizon: int) -> NDArr
        p. 258: an option that matures before it can be traded counts its intrinsic value.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258
     """
-    cls_option = cls_position.option
-    int_end = min(cls_option.minimum_closeout_day, int_horizon + 1)
-    if 0 < cls_option.days_to_maturity < int_end:
+    if _is_exercised(cls_position.option, int_horizon=int_horizon):
         return _matured(cls_position, int_horizon=int_horizon)
     arr_open = open_quantities(cls_position, int_horizon=int_horizon)
     return arr_open - np.append(arr_open[1:], 0.0)
+
+
+@type_checker
+def _is_exercised(cls_option: Option, *, int_horizon: int) -> bool:
+    """Return whether the option ends by its exercise instead of a trade.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    bool
+        Whether it matures before it can be traded or, on a stock, up to that day.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it matures up to its minimum closeout day and does not say what its underlying is.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.4 (a),
+       p. 282-283: on a stock, the exercise up to the minimum term, inclusive, is paid two days
+       later. Section 7.4.2.1 (b), p. 258-259: other options, before the minimum term, one day.
+       https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282
+    """
+    int_maturity = cls_option.days_to_maturity
+    if not 0 < int_maturity <= min(cls_option.minimum_closeout_day, int_horizon):
+        return False
+    bool_spot = _read_spot(cls_option)
+    return bool_spot or int_maturity < cls_option.minimum_closeout_day
+
+
+@type_checker
+def _read_spot(cls_option: Option) -> bool:
+    """Return whether the underlying is traded in the spot equity market, as stated.
+
+    Parameters
+    ----------
+    cls_option : Option
+        An option that matures up to its minimum closeout day.
+
+    Returns
+    -------
+    bool
+        What was stated.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If nothing was.
+    """
+    if cls_option.underlying_traded_spot is None:
+        raise UncoveredPositionError(
+            f"{cls_option.symbol}: underlying_traded_spot is needed for an option that matures up "
+            "to the minimum closeout day"
+        )
+    return cls_option.underlying_traded_spot
+
+
+@type_checker
+def _settle(
+    arr_flows: NDArray[np.float64], *, cls_option: Option, int_horizon: int
+) -> NDArray[np.float64]:
+    """Move the flows of one option to the day they are paid.
+
+    Parameters
+    ----------
+    arr_flows : NDArray[np.float64]
+        On the day of the trade or of the maturity.
+    cls_option : Option
+        The option.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        One day later, or two for the exercise of an option on a stock. What would fall after
+        the last day stays on it.
+    """
+    arr_settled = settle_next_day(arr_flows)
+    if _is_exercised(cls_option, int_horizon=int_horizon) and cls_option.underlying_traded_spot:
+        return settle_next_day(arr_settled)
+    return arr_settled
 
 
 @type_checker
@@ -303,7 +392,7 @@ def option_cash_flows(
     Returns
     -------
     NDArray[np.float64]
-        Reais: a row per scenario, and a column per day from D+1, on the day the premium settles.
+        Reais: a row per scenario, and a column per day from D+1, on the day of the payment.
     """
     arr_closed = _closed_each_day(cls_position, int_horizon=cls_scenarios.horizon)
     arr_flows = np.zeros((len(next(iter(cls_scenarios.levels.values()))), arr_closed.size))
@@ -311,7 +400,7 @@ def option_cash_flows(
         arr_flows[:, int_column] = arr_closed[int_column] * _premiums(
             cls_position.option, cls_scenarios=cls_scenarios, int_day=int(int_column) + 1
         )
-    return settle_next_day(arr_flows)
+    return _settle(arr_flows, cls_option=cls_position.option, int_horizon=cls_scenarios.horizon)
 
 
 @type_checker
@@ -457,6 +546,28 @@ def _drop_reductions(
 
 
 @type_checker
+def _agree(positions: Sequence[OptionPosition]) -> Option:
+    """Return one option of a group, refusing two answers about the underlying.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Options of one underlying and maturity.
+
+    Returns
+    -------
+    Option
+        The first one.
+    """
+    require(
+        len({p.option.underlying_traded_spot for p in positions}) == 1,
+        message=f"{positions[0].option.symbol}: options of one underlying and maturity disagree "
+        "on underlying_traded_spot",
+    )
+    return positions[0].option
+
+
+@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -513,7 +624,7 @@ def _group_flows(
         arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
-    return settle_next_day(arr_flows)
+    return _settle(arr_flows, cls_option=_agree(positions), int_horizon=int_horizon)
 
 
 @type_checker

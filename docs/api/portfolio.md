@@ -167,6 +167,12 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 | `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
 
+| `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção que vence até o `minimum_closeout_day` |
+
+Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.
+
+As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.
+
 ## `OptionPosition`
 
 `option` e `quantity`. O `quantity` é o lado da posição: positivo na comprada (titular), negativo na

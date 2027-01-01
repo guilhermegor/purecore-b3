@@ -1556,6 +1556,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 | Ponto | O que o documento diz | O que o pacote faz, e por quê |
 |-------|----------------------|-------------------------------|
+| opção sobre ação que vence até o prazo mínimo, Manual p. 282-283 | "liquidação financeira para dois dias" | paga em vencimento + 2, e o chamador informa `underlying_traded_spot`; sem ele, levanta `UncoveredPositionError`. Descartado: um valor padrão, que paga no dia errado sem aviso. As versões 0.2.3 e 0.2.4 pagam um dia antes. No dia do prazo mínimo, a opção financeira é encerrada por operação, que liquida no mesmo dia que o exercício dela |
 | liquidação no vencimento, Manual p. 258 | "data de liquidação esperada" | o dia seguinte ao vencimento, como o prêmio de uma operação. Descartado: o próprio dia, que adianta o pagamento sem documento |
 | vence depois do primeiro dia possível e antes do fim do encerramento | o Manual só descreve o vencimento anterior ao prazo mínimo | levanta `UncoveredPositionError` |
 | `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |

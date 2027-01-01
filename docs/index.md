@@ -50,7 +50,7 @@ se o investidor é pessoa física ou instituição.
 | Recurso de liquidez com conjunto independente de fatores | levanta erro |
 | Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
 | Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |
-| Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima | coberto; [limites](decisions.md#leituras-do-encerramento-das-opcoes) |
+| Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima | coberto; [limites](decisions.md#leituras-do-encerramento-das-opcoes); em 0.2.3 e 0.2.4, opção sobre ação perto do vencimento liquida um dia antes |
 | Opções das fórmulas 63, 67 a 71, e com fator ou conjunto independente | levanta erro |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
 | Proventos em dinheiro do ativo tomado emprestado, informados em `Loan.payments` | coberto |
