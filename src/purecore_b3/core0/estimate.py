@@ -49,11 +49,13 @@ from purecore_b3.portfolio import Future, Position, Scenarios
 
 
 _STR_NOTICE = (
-    "Estimate, not B3's margin: the manual leaves rules of the optimised closeout open, and the "
-    "result depends on the parameters given. Against B3's simulator on the scenarios of "
-    "2026-12-23, estimate minus B3 in reais, long and short: DOLG27 +5165.20 and +8408.51 when "
-    "the first maturity has no limit after the liquidity transition, -1.72 and -421.90 when it "
-    "keeps it; DOLH27 +5804.31 and +7368.34. "
+    "Estimate, not B3's margin. Do not use it for DOLH27, nor for DOLG27 with the manual's "
+    "reading of the liquidity transition. Measured on 2026-12-23 against B3's margin simulator, "
+    "one contract per position: DOLH27 is above B3 by R$ 5804.31 long (15.8%) and R$ 7368.34 "
+    "short (19.5%). DOLG27, with no limit on the first maturity after the transition (the "
+    "manual's example), is above B3 by R$ 5165.20 long (14.4%) and R$ 8408.51 short (23.4%); "
+    "with that limit kept, below B3 by R$ 1.72 long and R$ 421.90 short (1.2%). WDOG27 is "
+    "within R$ 0.40, and long DOLG27 with short DOLH27 is R$ 0.37 below. "
     "https://github.com/guilhermegor/purecore-b3/issues/46"
 )
 
@@ -149,11 +151,17 @@ def estimate_risk(
 ) -> RiskEstimate:
     """**Estimate** the margin of futures closed with the optimised strategy.
 
-    This is not B3's margin. The manual leaves rules of the strategy open, see
-    ``docs/decisions.md``, and the result depends on the parameters given. Against B3's
-    simulator on the scenarios of 2026-12-23, estimate minus B3 in reais, long and short:
-    ``DOLG27`` +5165.20 and +8408.51 when the first maturity has no limit after the liquidity
-    transition, -1.72 and -421.90 when it keeps it; ``DOLH27`` +5804.31 and +7368.34.
+    This is not B3's margin. **Do not use it for** ``DOLH27``, nor for ``DOLG27`` with the
+    manual's reading of the liquidity transition. The manual leaves rules of the strategy open,
+    see ``docs/decisions.md``, and the result depends on the parameters given. Measured on
+    2026-12-23 against B3's margin simulator, one contract per position:
+
+    - ``DOLH27``: above B3 by R$ 5804.31 long (15.8%) and R$ 7368.34 short (19.5%);
+    - ``DOLG27``, with no limit on the first maturity after the transition (the manual's
+      example): above B3 by R$ 5165.20 long (14.4%) and R$ 8408.51 short (23.4%);
+    - ``DOLG27``, with that limit kept: below B3 by R$ 1.72 long and R$ 421.90 short (1.2%);
+    - ``WDOG27``: within R$ 0.40; long ``DOLG27`` with short ``DOLH27``: R$ 0.37 below.
+
     https://github.com/guilhermegor/purecore-b3/issues/46
 
     The positions named in ``closeout.unit_exposures`` are closed with the strategy. The others

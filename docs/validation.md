@@ -724,17 +724,19 @@ chamado de novo, e o código não foi ajustado a eles.
 **Conferência dos cenários, sem estratégia.** `calculate_risk` dá 35.588,17 / 35.430,65 no `DOLG27` no dia 2
 (registrado 35.591,90 / 35.431,87) e 7.703,54 / 9.010,71 no `WDOG27` no dia 3 (7.703,66 / 9.010,31).
 
-Estimativa menos B3, em R$ (comprado / vendido):
+**Cada carteira tem um contrato por posição**, em 23/12/2026. Estimativa menos B3, em R$ e em relação ao
+valor da B3 (comprado / vendido). Positivo é **acima** da B3, e negativo, **abaixo**.
 
 | Carteira | B3 | A: o 1º vencimento fica sem limite após a transição | B: ele mantém o limite |
 |----------|----|-----------------------------------------------------|------------------------|
-| `DOLG27` | 35.800,85 / 35.901,99 | +5.165,20 / +8.408,51 | -1,72 / -421,90 |
-| `DOLH27` | 36.804,61 / 37.708,37 | +5.804,31 / +7.368,34 | +5.804,31 / +7.368,34 |
+| `DOLG27` | 35.800,85 / 35.901,99 | +5.165,20 (14,4%) / +8.408,51 (23,4%) | -1,72 (0,0%) / -421,90 (1,2%) |
+| `DOLH27` | 36.804,61 / 37.708,37 | +5.804,31 (15,8%) / +7.368,34 (19,5%) | +5.804,31 (15,8%) / +7.368,34 (19,5%) |
 | `WDOG27` | 7.703,66 / 9.010,31 | -0,12 / +0,40 | -0,12 / +0,40 |
 | `DOLG27` comprado, `DOLH27` vendido | 2.326,00 | -0,37 | -0,37 |
 
-A leitura A é a do exemplo do Manual. O protótipo anterior chegava a +341,99 / -588,25 no `DOLH27` encerrando o
-vencimento de D+4 antes dos passos do Manual, o que `estimate_risk` não permite pedir.
+**A estimativa não serve para o `DOLH27`** em nenhuma das duas leituras, nem para o `DOLG27` na leitura A, que
+é a do exemplo do Manual. Que a leitura B chegue perto no `DOLG27` não a decide, porque o `DOLH27` fica longe
+nas duas.
 
 **Como repetir.** Fatores 2906 (à vista), 2962 (`PRE`, composta 252) e 2945 (`CUPOM`, simples 360 em dias
 corridos, interpolada em dias úteis) de `CenariosTipoSpot261223.zip` e `CenariosTipoCurva261223.zip`, sem as

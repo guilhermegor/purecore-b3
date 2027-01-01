@@ -164,8 +164,8 @@ informada, como diz "A transição de liquidez é informada no contrato".
 ### A estimativa do encerramento otimizado
 
 [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py) aplica a melhor leitura do Manual e
-devolve as quantidades abertas em cada dia. **É uma estimativa**: um protótipo da mesma leitura não
-bateu com o simulador da B3 em todas as carteiras. Por isso só
+devolve as quantidades abertas em cada dia. **É uma estimativa**: ela não
+bate com o simulador da B3 em todas as carteiras. Por isso só
 `core0.estimate_risk` a usa, e quem a chama pede a estimativa. O resultado é um `RiskEstimate`, que não
 herda de `RiskResult`, para não passar por margem. A estimativa também recusa fatores independentes,
 porque o extremo deles é escolhido pela exposição do encerramento simples.
@@ -189,17 +189,11 @@ regras que faltam.
 **Tabela 7.22.** As 42 células de dia impressas (D+1 a D+6 e D+T) fecham, e concordam com as operações
 da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
 
-**Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
-[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. O código do pacote foi medido depois, com resultado diferente no `DOLH27`:
-[medição](validation.md#estimativa-do-encerramento-otimizado). A tabela abaixo é a do protótipo.
-
-| Carteira | Diferença em R$ |
-|----------|-----------------|
-| `DOLG27` comprado | −1,71, numa só das leituras |
-| `DOLG27` vendido | −421,89 |
-| `DOLH27` comprado | +341,99 |
-| `DOLH27` vendido | −588,25 |
-| `WDOG27`, e o par `DOLG27`/`DOLH27` | até 0,41 |
+**Diferença contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 23/12/2026, com um contrato por posição, a
+estimativa ficou **acima** da B3 no `DOLH27` em 15,8% (comprado) e 19,5% (vendido), e no `DOLG27` em 14,4% e
+23,4% quando o 1º vencimento fica sem limite após a transição, que é a leitura do exemplo do Manual. Por isso
+ela **não serve** para essas carteiras. A [medição](validation.md#estimativa-do-encerramento-otimizado) traz
+os valores.
 
 **Como conferir:** [`test_optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py).
 
