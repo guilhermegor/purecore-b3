@@ -38,7 +38,8 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 | coberto |
+| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| Futuro da fórmula 4 (ouro), retirada da versão 1.22 | não coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
 | Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
 | Conjunto independente de fatores | coberto, declarado no contrato |
@@ -47,17 +48,18 @@ se o investidor é pessoa física ou instituição.
 | Garantia em dinheiro, um grupo de recurso de liquidez, saldo e chamada de margem | coberto |
 | Recurso de liquidez com conjunto independente de fatores | levanta erro |
 | Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
-| Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
+| Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |
 | Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
-| Ações, termo e empréstimo de ativos | [falta](https://github.com/guilhermegor/purecore-b3/issues/9) |
+| Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
+| Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
+| Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Balcão: swap, termo e opção flexível | [falta](https://github.com/guilhermegor/purecore-b3/issues/10) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
 [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
-A versão 1.19 não define as fórmulas 14, 23 e 24. A [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, define a 23 e a
-24, que ainda não são cobertas ([#7](https://github.com/guilhermegor/purecore-b3/issues/7)), e não
-lista mais a fórmula 4.
+As fórmulas 13 e 18 pedem `Future.start`, e seguem a versão 1.22. As 23 e 24 seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, e as outras, a 1.19. Veja [Decisões](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) para as
+que faltam.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
 
@@ -67,10 +69,14 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
 
+!!! warning "Evento corporativo de um ativo tomado emprestado não é visto"
+    O tomador paga o provento, e não há como informá-lo: a margem sai **menor** que a da B3. Veja
+    [Decisões](decisions.md#o-que-falta-nas-posicoes-em-ativos).
+
 !!! warning "As posições elegíveis ao recurso de liquidez também são informadas por quem chama"
     O pacote não confere `LiquidityResource.eligible`. Marcar um contrato que não é elegível reduz a
     margem sem aviso. Veja [Decisões](decisions.md#um-so-grupo-elegivel-informado-por-quem-chama).
 
 !!! warning "A transição de liquidez também é informada por quem chama"
-    Num DOL, WDO ou DDI perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem
+    Num DOL, WDO, DDI ou SCS perto do primeiro vencimento, `liquidity_transition_day=None` pode dar uma margem
     errada sem aviso. Veja [Método, 1.5](method.md#15-a-transicao-de-liquidez-muda-o-limite-perto-do-vencimento).

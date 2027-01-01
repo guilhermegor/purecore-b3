@@ -26,10 +26,13 @@ nem chama sistema algum.
 <!-- slug: features -->
 ## Funcionalidades
 
-- **`core0` para futuros listados:** fórmulas de risco 1 a 12, 15 a 17 e 20 a 22 da B3, como
+- **`core0` para futuros listados:** fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
+- **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal. Em compra à vista não
+  liquidada, quem chama diz se há recurso de liquidez.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
+- **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
 - **Garantia em dinheiro e recurso de liquidez**, com saldo de garantias e chamada de margem. As
   posições elegíveis são informadas por quem chama, e o pacote não confere.
 - **Posição sem cobertura levanta erro**, nunca conta como zero. Fatores e conjuntos de risco
@@ -40,12 +43,16 @@ nem chama sistema algum.
 - **Cada regra com a fonte:** documento, seção e página da B3, em
   [Método](https://guilhermegor.github.io/purecore-b3/latest/method/).
 
-Garantias em outros ativos que não dinheiro, opções, ações, empréstimo e balcão ainda não são cobertos, e o resultado só foi
-comparado com o simulador da B3 em parte:
+No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, opções, renda fixa,
+compromissadas, eventos corporativos, recompra e balcão ainda não são cobertos (a margem por unidade, acima,
+é à parte), e o resultado só foi
+comparado com a B3 em parte:
 
-- **comparadas:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5 e 7 em um contrato
-  de cada;
-- **não comparadas:** as fórmulas 1, 4, 9, 11, 12, 15, 16, 17, 20, 21 e 22.
+- **comparadas com o simulador:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5,
+  7, 9, 11, 15, 16, 18, 20, 22, 23 e 24 em um ou dois contratos de cada;
+- **comparadas com o arquivo `MT`:** as 9, 16, 18, 22, 23 e 24 nos contratos com liquidez, fora o
+  primeiro vencimento, onde um valor da 24 não confere (`TIEZ27` vendido, 0,93% acima);
+- **não comparadas:** as fórmulas 1, 12, 13, 17 e 21, e a 18 antes de começar a valorizar.
 
 Veja [Validação](https://guilhermegor.github.io/purecore-b3/latest/validation/).
 

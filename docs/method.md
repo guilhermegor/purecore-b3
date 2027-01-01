@@ -13,9 +13,10 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.
 |------------|-----------|--------|
 | Manual | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), capítulo 7, "Cálculo de risco" | 06/07/2026 |
 | Fórmulas | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf), capítulos 2 e 3 | 1.19, março de 2025 |
+| Fórmulas 1.22 | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), usado nas fórmulas 13, 18, 23 e 24, nas opções e na volatilidade | 1.22, dezembro de 2026 |
 | Nota técnica | B3, [Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf) | abril de 2024 |
 
-**Como conferir:** a página citada é a impressa no rodapé, que nos três arquivos é também a página do
+**Como conferir:** a página citada é a impressa no rodapé, que nos quatro arquivos é também a página do
 PDF. Os links abrem nela. Os textos entre aspas são literais. A B3 troca os arquivos quando revisa o
 documento, então compare a data ou a versão com a da tabela.
 
@@ -45,6 +46,12 @@ Nenhum contrato é encerrado antes de `minimum_closeout_day`.
 Para futuros esse prazo é 2:
 
 > "se consideram operações de encerramento somente a partir de D+2"
+>
+> [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
+
+O ajuste de cada dia é pago no dia seguinte (`settle_next_day`):
+
+> "é liquidado em D+2"
 >
 > [Manual, seção 7.4.2.1 (a), p. 255](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=255)
 
@@ -87,7 +94,7 @@ A estratégia é de um conjunto de instrumentos com o mesmo principal fator de r
 `closeout_group` diz qual é esse conjunto, e a condição de um não depende do outro.
 
 Por isso um contrato com `optimized_closeout=True` é calculado quando sai no primeiro dia possível, e
-levanta `UncoveredPositionError` quando não sai. Falta implementar a estratégia: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
+levanta `UncoveredPositionError` quando não sai. A estratégia existe só como estimativa (seção 1.6) e o cálculo não a usa: [#5](https://github.com/guilhermegor/purecore-b3/issues/5).
 
 ### 1.5 A transição de liquidez muda o limite perto do vencimento
 
@@ -117,6 +124,65 @@ A tabela mostra a troca do instrumento da ponta curta em D+3, e não imprime o l
 
 A partir de `liquidity_transition_day` vale `daily_liquidity_limit_after_transition`. Os prazos de cada
 contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf).
+
+### 1.6 A estratégia otimizada, como estimativa
+
+Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Nenhum cálculo do
+pacote usa este módulo ainda**: a posição da seção 1.4 continua levantando erro. As regras que o
+Manual deixa em aberto estão em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado).
+
+Em cada dia, nesta ordem: encerrar o que reduz a exposição direcional ao PFR, imunizar o resto, encerrar
+em conjunto o que se compensa, fazer as operações estruturadas e a rolagem.
+
+> "Reduz-se o máximo possível de exposição direcional ao PFR, através da realização
+> de operações de encerramento, respeitando-se o limite de liquidez diária de cada
+> instrumento e ativo definido em (A)"
+>
+> [Manual, seção 7.4.2.7, item B.vi, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+> "Imuniza-se, através de operação de imunização, a maior exposição direcional
+> residual possível, respeitando-se o limite de liquidez diária do instrumento de
+> imunização"
+>
+> [Manual, seção 7.4.2.7, item B.vii, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+> "Encerram-se conjuntamente posições com exposições compradas e vendidas ao
+> PFR, respeitando-se o limite de liquidez diária dos instrumentos e ativos"
+>
+> [Manual, seção 7.4.2.7, item B.viii, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+Enquanto a ponta curta da operação estruturada vence com as posições, ela só reduz o descasamento que
+sobra depois do vencimento:
+
+> "podem ser introduzidas no portfólio operações estruturadas para reduzir este descasamento."
+>
+> [Manual, seção 7.4.2.7, p. 325](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=325)
+
+Depois que a ponta curta muda, faz-se o máximo:
+
+> "realiza-se a
+> máxima quantidade de operações estruturadas, limitadas conforme seus limites de
+> liquidez diária e as quantidades das posições do portfólio."
+>
+> [Manual, seção 7.4.2.7, p. 330](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=330)
+
+A rolagem leva a exposição das posições que vão vencer:
+
+> "A quantidade necessária da operação estruturada de rolagem é obtida dividindo-se a
+> exposição decorrente das posições a vencer pela exposição unitária da ponta curta da
+> operação de rolagem"
+>
+> [Manual, seção 7.4.2.7, p. 331](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=331)
+
+> "Na data máxima do prazo de encerramento, são encerradas as posições remanescentes do
+> portfólio."
+>
+> [Manual, seção 7.4.2.7, item C, p. 319](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=319)
+
+A exposição unitária, o limite diário de cada dia (já com a transição de liquidez), o instrumento de
+imunização de cada dia e as operações são informados por quem chama.
+
+Teste: [`test_optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py), com a tabela 7.22.
 
 ## 2. Fluxos de caixa
 
@@ -153,7 +219,6 @@ taxa `H` que está dentro do preço é a de cada dia.
 | "Risco de contratos futuros de taxa de câmbio (1)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4) | [Fórmulas, seção 3.1 a e b, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
 | "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)" | `H × S × i / c / s` | `M × N` | [Fórmulas, seção 2.2 d, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 c, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
 | "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)" | `H × (1 / S) × i / c / s` | `M × N` | [Fórmulas, seção 2.2 e, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 d, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
-| "Risco de contratos futuros de ouro (4)" | `S × i` | `M × N` | [Fórmulas, seção 2.2 f, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 e, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
 | "Risco de contratos futuros de dívida externa (5)" | `S × c`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 f, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
 | "Risco de contratos futuros de taxa de juro – DI1 (6)" | `1 / i`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 g e h, p. 33-34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
 | "Risco de contratos futuros de cupom cambial – DDI (7)" | `H / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 j, p. 7-8](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7) | [Fórmulas, seção 3.1 j, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
@@ -168,6 +233,11 @@ taxa `H` que está dentro do preço é a de cada dia.
 | "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)" | `v`; a variação é vezes `H_BRL[t] / H_M1[t]` | `M × N` | [Fórmulas, seção 2.2 s, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
 | "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)" | `v × S × i / c` | `M × N` | [Fórmulas, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 q, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
 | "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)" | `S × i / c / v` | `M × N` | [Fórmulas, seção 2.2 w, p. 14-15](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 r, p. 36-37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros de taxa de juros internacionais (relação direta) (23)" | `1 / i`, com o fator de um dia | `M × N`, e `H1 × H2` | [Fórmulas 1.22, seção 2.2 i, p. 7](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) | [Fórmulas 1.22, seção 3.1 i, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
+| "Risco de contratos futuros de taxa de juros internacionais (relação inversa) (24)" | `1 / i`, com o fator de um dia | `M × N`, e `H1 / H3` | [Fórmulas 1.22, seção 2.2 j, p. 7-8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) | [Fórmulas 1.22, seção 3.1 i, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
+| "Risco de contratos futuros de swap de cupom cambial – SCC (13)", `T0 < 0` | `−H / c`, com o índice `S`, e a variação vezes `S[t] / S[t−1]` | `M × N` | [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | [Fórmulas 1.22, seção 3.1 k, p. 35-36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
+| "Risco de contratos futuros de swap de cupom cambial – SCS (18)", `T0 < 0` | `−H / (c × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas 1.22, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10) | [Fórmulas 1.22, seção 3.1 m, p. 36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=36) |
+| "Risco de contratos futuros de swap de cupom cambial – SCS (18)", `T0 >= 0` | valor `(1 / c_start − (c_t0 × s_t0) / (c × s)) × H / (c_t0 × s_t0)`: o valor em D+1, a variação depois | `M × N` | [Fórmulas 1.22, seção 2.2 n, p. 10-11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=10) | [Fórmulas 1.22, seção 3.1 k e m, p. 35-36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
 
 Um índice de hoje (D+0) igual a zero, e na fórmula 22 um valor forward `v` igual a zero, são trocados
 por `0,0000001`, o valor mínimo da B3. Um índice zero de D+1 em diante, ou negativo em qualquer dia,
@@ -179,6 +249,9 @@ levanta `ValueError`: veja [Decisões](decisions.md#zero-e-sinal-trocado-sao-rec
 
 Nas fórmulas 10, 12 e 15 o documento não tem `N`: um `trading_unit` diferente de `1` levanta
 `ValueError` nessas três.
+
+Nas fórmulas 23 e 24 o preço de `t−1` é antes multiplicado pelo fator de um dia de `t`, `1 + i_ov`, e as
+taxas de câmbio são as de `t`.
 
 ## 3. Perdas
 
@@ -302,6 +375,19 @@ instrumentos e nas garantias, a quantidade a vender (positiva) ou a comprar (neg
 >
 > [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
 
+Um ativo (`Asset`) declara a mesma marca que um contrato, em `independent` e `independent_set`. A
+exposição dele é o que o encerramento negocia em cada dia, e não o que falta negociar:
+
+> "cujo valor é dado pela quantidade a ser liquidamente comprada (valor negativo de exposição) ou
+> vendida (valor positivo de exposição) dos instrumentos, em cada data D+t, de acordo com a estratégia
+> de encerramento do portfólio"
+>
+> [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363)
+
+Um dia sem negócio tem exposição zero, e leva a ponta superior. **Leitura nossa:** o principal de um
+ativo tomado emprestado e entregue com atraso é avaliado por essa mesma regra; nenhum exemplo do
+Manual o mostra.
+
 Um **conjunto** de fatores independente é outra regra: os instrumentos dele têm cenários normais, mas o
 pior cenário é escolhido só para eles, separado do resto da carteira.
 
@@ -387,6 +473,187 @@ Manual (seção 6, com a citação da p. 364).
 A seção 7.6 do Manual inclui o recurso de liquidez, e nenhuma página diz como repartir o `VRL` entre o conjunto e o
 resto. Por isso `liquidity` com um contrato em conjunto levanta `UncoveredPositionError`. **Leitura nossa:** o
 grupo elegível é medido nos fluxos com o nível que a carteira inteira fixou.
+
+## 8. Posições que entregam um ativo
+
+Código: [`assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py). Os tipos públicos estão em
+[`core0/assets.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/assets.py).
+Só posições à vista em ETFs foram comparadas com o simulador da B3, em sete carteiras
+([Validação](validation.md#etfs-com-fator-independente)). Termo, empréstimo, dois ativos no mesmo fator e
+conjuntos não foram ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### 8.1 A projeção do que cada posição entrega e recebe
+
+| Posição | Dia projetado | Fonte |
+|---------|---------------|-------|
+| à vista e posição de falha | a data de liquidação | [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306) |
+| termo comprado | o vencimento, ou D+4 se vence depois | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) |
+| ativo tomado, recuperável pelo doador | o maior entre D+1 e o dia seguinte à carência, mais a liquidação, limitado ao vencimento e a D+T | [Manual, seção 7.4.2.6, p. 308](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=308) |
+| ativo tomado, não recuperável | o vencimento ou D+T, o menor | [Manual, seção 7.4.2.6, p. 309](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=309) |
+| ativo doado, recuperável | o maior entre D+2 e o dia seguinte à carência, mais a liquidação e um dia, limitado ao vencimento | [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291) |
+| ativo doado, não recuperável, que vence depois de D+T | ignorado | [Manual, seção 7.4.2.6, p. 302](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=302) |
+
+O ativo doado com antecipação segue a p. 291, e não o texto da p. 307 (veja
+[Decisões](decisions.md#problemas-encontrados-nos-documentos)):
+
+> "Supõe-se o registro do pedido de antecipação na tarde de D+2, portanto, a liquidar em D+N+3 (N+1 dias após o
+> pedido)."
+>
+> [Manual, seção 7.4.2.4, p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291)
+
+Uma venda coberta entrega a própria cobertura no mesmo dia: não há operação, só o recebimento de `Q × P`
+([Manual, seção 7.4.2.2, p. 271](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=271)).
+
+### 8.2 As operações de encerramento, por ativo
+
+> "Comprar, o quanto antes possível, o equivalente ao pior saldo negativo acumulado projetado entre a primeira
+> data possível de liquidação de uma operação de compra e D+T."
+>
+> [Manual, seção 7.4.2.6, passo 2, p. 310](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=310)
+
+> "vender o equivalente ao valor mínimo dessa sequência para evitar que sejam geradas novas obrigações de
+> entrega"
+>
+> [Manual, seção 7.4.2.6, passo 4, p. 310](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=310)
+
+As operações começam em D+2 e respeitam o limite de liquidez diária. Teste:
+`test_trades_of_the_manual_example_of_five_steps`.
+
+### 8.3 A falha de entrega adia o dinheiro
+
+> "A última etapa da metodologia identifica essas falhas, postergando as liquidações correspondentes."
+>
+> [Manual, seção 7.4.2.6, etapa 3, p. 312](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=312)
+
+A entrega acontece assim que o ativo chega, em partes se for preciso, e cada parte leva o seu dinheiro.
+
+### 8.4 Quem tomou emprestado paga o principal enquanto falha
+
+> "a débito do tomador e a crédito do doador, correspondente ao valor principal dos ativos (avaliado ao preço
+> de fechamento do dia anterior à falha)"
+>
+> [Manual, seção 7.4.2.4, p. 287](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=287)
+
+O valor volta no dia da entrega, pelo mesmo preço, como nas figuras 7.50a e 7.50b
+([Manual, seção 7.4.2.4, p. 289](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289)).
+
+### 8.5 Termo vendido sem cobertura que vence depois de D+T
+
+> "A diferença entre os dois fluxos no vencimento, quando negativa, é provisionada e lançada em D+"
+>
+> [Manual, seção 7.4.2.4, p. 286](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=286)
+
+A diferença é `Q × min(P − P2 × (1 + i), 0)`. Com vencimento até D+T, o termo é tratado como uma venda à
+vista.
+
+### 8.6 Compra à vista ainda não liquidada, e ação já liquidada
+
+Os dois casos saem do mesmo encerramento, sem regra própria. Na compra não liquidada, `Q × P` é pago em D+2
+e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q × max(P − P2, 0)`:
+
+> "o risco remanescente"
+>
+> [Manual, seção 7.4.2.2, p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264)
+
+A operação já liquidada (`settled=True`) não entra no encerramento: não traz ativo nem dinheiro, não cobre
+outra entrega e não exige margem. Se o recurso de liquidez não cobre a venda inteira,
+a margem é maior. Testes: `test_unsettled_purchase_requires_what_the_sale_does_not_recover` e
+`test_settled_stock_requires_no_margin`. Conferido com o simulador da B3 em dois
+ETFs: [Validação](validation.md#etfs-com-fator-independente).
+
+### 8.7 A subcarteira sem o que liquida em D+1
+
+> "No segundo cálculo, são desconsideradas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+
+Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
+refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
+[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+
+### 8.8 Operações que o participante colateraliza ficam fora
+
+As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
+[Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
+
+## Margem por unidade e deságio
+
+Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
+Foram comparadas com o simulador da B3 a margem da compra de ação, liquidada e não liquidada
+([Validação](validation.md#compra-nao-liquidada)), e a das opções, comprada e vendida
+([Validação](validation.md#opcao-comprada)), com os limites descritos lá. Futuros, ação emprestada, a perda no
+pior cenário e o deságio ainda não ([#4](https://github.com/guilhermegor/purecore-b3/issues/4)).
+
+### M.1 O que é a margem teórica máxima
+
+O resultado do `core0` para uma carteira com uma unidade do instrumento. Os valores vêm do arquivo `MT`,
+com os campos descritos no [layout do arquivo](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), aba `MARGEM TEÓRICA MÁXIMA`.
+
+> "portfólio hipotético que contém apenas uma quantidade"
+>
+> [Manual, seção 5.4, p. 151](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=151); a mesma definição, que começa na [p. 147](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=147), com "apenas uma quantidade do instrumento i", em [Manual, seção 5.3, p. 148](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=148)
+
+### M.2 Ação tomada em empréstimo
+
+A margem requerida é o valor de liquidação inteiro no pior cenário, com o principal.
+
+> "risco de mercado acrescido do principal, utilizando os preços estressados do pior cenário"
+>
+> [Nota técnica, seção 4.2, p. 16](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=16)
+
+### M.3 Compra à vista ainda não liquidada
+
+Com recurso de liquidez, `max(preço de compra − venda no pior cenário, 0)`; sem ele, o preço de compra.
+O comprador ainda deve o preço, e a venda do encerramento recupera parte dele:
+
+> "a ser coberto pela garantia requerida"
+>
+> [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264), onde o risco que sobra é `Q × (P − P2)`
+
+**Sem recurso de liquidez, a B3 pede o preço inteiro pago.** Quem chama diz qual é o caso em
+`sale_covered_by_liquidity`. No exemplo da B3:
+
+> "Na indisponibilidade de recursos de liquidez, esse deveria ser o valor a garantia"
+>
+> [Manual, seção 7.4.2, p. 304](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=304); o papel do recurso está em [Manual, seção 7.4.2.2 (a), p. 264](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=264) e [Manual, seção 7.4.2.2 (a), p. 265](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=265)
+
+### M.4 Operações à vista colateralizadas pela corretora
+
+O participante pode depositar a garantia das operações à vista no lugar do comitente. Essas operações
+saem da margem do comitente, e a função não sabe disso: quem chama decide se a posição entra.
+
+> "podem ser colateralizadas (i) pelo"
+>
+> [Manual, seção 1.2.1, p. 12](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=12)
+
+> "excluídas as operações do mercado à vista objeto de colateralização pelo participante de negociação pleno ou participante de liquidação"
+>
+> [Manual, seção 1.2.1.1 (a), p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13)
+
+### M.5 Perda no pior cenário e deságio
+
+**Perda de uma ação**, por unidade: `max(referência − long_value, 0)` na comprada e
+`max(short_value − referência, 0)` na tomada em empréstimo, com
+`referência = preço de referência / PRIC_FCTR`, o preço de uma unidade. A base é a definição de risco de
+mercado da Nota técnica:
+
+> "A métrica RCF é calculada descontando-se o valor a mercado das posições do resultado do somatório de fluxo
+> de caixa obtido a partir da aplicação da estratégia de encerramento da carteira no pior cenário de risco"
+>
+> [Nota técnica, seção 3.2, p. 9](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=9)
+
+**Leitura do pacote:** o preço de referência do arquivo faz o papel do valor de mercado, `long_value` e
+`short_value` o do pior cenário, e a conta é feita instrumento a instrumento, sem recurso de liquidez.
+
+**Perda de uma opção vendida**, por unidade: `|short_value| − preço de referência / PRIC_FCTR`, em que o
+preço de referência é o prêmio, o valor a mercado da definição acima. Com o prêmio igual ao custo de
+recomprar, 0; com prêmio 0 ou acima desse custo, levanta `UncoveredPositionError`. A opção comprada também
+levanta. A leitura e a evidência estão em
+[Decisões](decisions.md#perda-de-opcao-vendida-o-custo-de-recomprar-menos-o-premio).
+
+**Deságio:** `1 − valor mínimo / referência`, com a mesma referência de uma unidade. O arquivo traz os dois valores, no
+[layout](https://www.b3.com.br/data/files/FD/11/45/61/A7155710DFA44257AC094EA8/MargemteoricaMaxima-Atualizado2.xlsx), campos `Preço de Referência` e `Valor Mínimo de Crédito de Margem (Colateral)`. A fórmula
+é do pacote, e nenhum documento a imprime: veja [Decisões](decisions.md#desagio-1-valor-minimo-preco-de-referencia).
 
 ## Opções: apreçamento e margem mínima
 
