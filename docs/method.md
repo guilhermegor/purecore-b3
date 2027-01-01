@@ -651,8 +651,32 @@ levanta. A leitura e a evidência estão em
 
 Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
 
-**Estas funções ainda não entram em `calculate_risk`.** Uma carteira com opções não é calculada
-([#8](https://github.com/guilhermegor/purecore-b3/issues/8)).
+`calculate_risk` e `calculate_balance` recebem as opções em `option_positions`, com as fórmulas `60`, `61`,
+`62`, `64` e `65`. O prêmio vem desta seção, e o encerramento está em
+[`option_flows.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/option_flows.py).
+As demais fórmulas, e opções com fator ou conjunto independente, levantam `UncoveredPositionError`.
+
+### Encerramento de uma opção listada
+
+Encerrar é uma operação só: vende-se a opção comprada e recompra-se a lançada.
+
+> "supõe-se a execução de uma operação de encerramento a partir de seu prazo mínimo para execução"
+>
+> [Manual, seção 7.4.2.1 (b), p. 256](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=256)
+
+O prêmio do dia da operação é o da avaliação completa nos cenários, e liquida no dia seguinte. Com o limite
+diário menor que a posição, cada dia paga o prêmio dele ([Manual, seção 7.4.2.1 (b), p. 257](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=257)).
+
+A opção que vence antes do primeiro dia em que pode ser negociada não é encerrada:
+
+> "Para opção financeira listada com vencimento anterior ao prazo mínimo para execução das operações de
+> encerramento, seu fluxo de caixa é considerado no cálculo de risco na data de liquidação esperada e
+> corresponde ao valor intrínseco da opção na data de vencimento, estimado conforme cenários de risco."
+>
+> [Manual, seção 7.4.2.1 (b), p. 258](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258)
+
+O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
+vencimento tem de ser zero.
 
 Esta seção cita a versão **1.22** das Fórmulas, de dezembro de 2026:
 [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf).
@@ -707,6 +731,17 @@ O texto dos passos 4 e 6:
 > "A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"
 >
 > [Fórmulas 1.22, seção 6.1, passo 4.e, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
+
+### A margem mínima no cálculo
+
+> "O tratamento de margem mínima para opções é aplicado após a adoção dos procedimentos de subcarteira."
+>
+> [Manual, seção 7.7.4, p. 349](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=349)
+
+A pior subcarteira é escolhida sem a margem mínima. Depois o pagamento que a regra acrescenta entra no pior
+cenário dela, no dia em que o conjunto encerra, e vale o pior dos dois resultados (equação 7.21). Cenários ou
+subcarteiras empatados como o pior recebem todos a regra, para a ordem deles não decidir o número. Veja as
+[leituras](decisions.md#leituras-do-encerramento-das-opcoes).
 
 ### Volatilidade de uma opção
 

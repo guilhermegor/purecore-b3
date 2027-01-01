@@ -947,7 +947,7 @@ código da bivariada, [Fórmulas, seção 7.1 c, p. 89](https://www.b3.com.br/da
 **Custo:** uma fórmula como a de Black-Scholes pode existir nos dois lugares. É de propósito, porque cada
 cópia segue um dono diferente.
 
-**Uso previsto:** quando houver opções ([#8](https://github.com/guilhermegor/purecore-b3/issues/8)), uma
+**Uso previsto:** uma
 biblioteca de preços pode servir de comparação nos testes, com tolerância, como dependência só de
 desenvolvimento.
 
@@ -1078,8 +1078,9 @@ o limite novo, o encerramento que chega a esse dia é recusado. O valor do `DDIF
 ## Opções
 
 As funções de [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py)
-ainda não entram no cálculo da margem. Os testes estão em
-[`test_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py).
+dão o prêmio que o encerramento usa. Os testes estão em
+[`test_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_options.py) e em
+[`test_core0_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_options.py).
 As páginas abaixo são da [versão 1.22 das Fórmulas](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85), que o
 [Método](method.md) cita com link.
 
@@ -1106,8 +1107,21 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | preço neutro | "cenário neutro do CORE" | entra como argumento |
 | passos 4.c e 4.e, p. 89 | contam quantidades, e não tratam de tamanhos de contrato diferentes | com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta `UncoveredPositionError`: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo |
 
-**O que falta para ligar:** com o encerramento em vários dias, `P_cen` muda de dia para dia, e o documento
-não diz qual usar.
+### Leituras do encerramento das opções
+
+| Ponto | O que o documento diz | O que o pacote faz, e por quê |
+|-------|----------------------|-------------------------------|
+| liquidação no vencimento, Manual p. 258 | "data de liquidação esperada" | o dia seguinte ao vencimento, como o prêmio de uma operação. Descartado: o próprio dia, que adianta o pagamento sem documento |
+| vence depois do primeiro dia possível e antes do fim do encerramento | o Manual só descreve o vencimento anterior ao prazo mínimo | levanta `UncoveredPositionError` |
+| `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |
+| unidades de negociação diferentes no mesmo ativo-objeto e vencimento | não trata | levanta `UncoveredPositionError`: os exercícios estão em escalas diferentes, e a regra poderia desligar sem aviso |
+| cenários empatados como o pior | "apenas o pior cenário" | cada um recebe o próprio pagamento, e vale o pior. Descartado: a primeira linha, que faz a margem depender da ordem dos cenários |
+| momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
+| opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis. O acréscimo da margem mínima não entra, o que nunca aumenta o recurso |
+| opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
+
+**Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o
+simulador através de `calculate_risk`, ver [Validação](validation.md).
 
 ### Leituras do apreçamento
 

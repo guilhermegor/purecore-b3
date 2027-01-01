@@ -26,7 +26,7 @@ O manual da B3 define exatamente três.
 
 | Módulo | O que calcula | Regra própria | Manual | Estado |
 |--------|---------------|---------------|--------|--------|
-| `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | 7.7, p. 344 | futuros listados |
+| `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | 7.7, p. 344 | futuros e opções listadas |
 | `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | [adiado](https://github.com/guilhermegor/purecore-b3/issues/14) |
 | `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | 7.9, p. 355-357 | [adiado](https://github.com/guilhermegor/purecore-b3/issues/15) |
 
@@ -48,7 +48,8 @@ se o investidor é pessoa física ou instituição.
 | Recurso de liquidez com conjunto independente de fatores | levanta erro |
 | Garantia em outros ativos, mais de um grupo elegível e recurso de liquidez potencial | [falta](https://github.com/guilhermegor/purecore-b3/issues/30) |
 | Futuros das fórmulas 13, 18 e 19 (SCC, SCS e termo de metais), e 14, 23 e 24 | [falta](https://github.com/guilhermegor/purecore-b3/issues/7) |
-| Opções listadas com liquidação financeira | [falta](https://github.com/guilhermegor/purecore-b3/issues/8) |
+| Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima | coberto; [limites](decisions.md#leituras-do-encerramento-das-opcoes) |
+| Opções das fórmulas 63, 67 a 71, e com fator ou conjunto independente | levanta erro |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
 | Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |

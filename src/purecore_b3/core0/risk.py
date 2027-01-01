@@ -1,7 +1,8 @@
 """Margin of a customer's portfolio by CORE0.
 
 Covers listed futures of risk formulas 1 to 12, 15 to 17 and 20 to 22, with independent risk
-factors and sets, and stocks and fixed income ETF shares in the spot and forward markets and in
+factors and sets, listed options of formulas 60, 61, 62, 64 and 65 with their minimum margin,
+and stocks and fixed income ETF shares in the spot and forward markets and in
 securities lending, with cash collateral and one group of positions eligible for the liquidity
 resource, which is not covered together with an independent set. A position that needs another
 rule raises :class:`~purecore_b3.errors.UncoveredPositionError`.
