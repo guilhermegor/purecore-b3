@@ -126,7 +126,7 @@ No mesmo `PG`, os 116 grupos das fórmulas cobertas têm `PRAZO_MINIMO_PARA_ENCE
 
 ### A estratégia otimizada não é montada
 
-O contrato que não sai no primeiro dia continua levantando erro: a estratégia ainda não foi implementada, e
+O contrato que não sai no primeiro dia continua levantando erro: o cálculo ainda não usa a estratégia, e
 nenhuma função objetivo foi inventada.
 
 **O que a tabela de parâmetros traz.** A B3 publica a
@@ -160,6 +160,46 @@ informada, como diz "A transição de liquidez é informada no contrato".
 
 **Como conferir:** abra a tabela no link acima. A tabela 7.1 do Manual é o caso de
 `test_position_of_the_manual_that_outlasts_the_first_day_raises`.
+
+### A estimativa do encerramento otimizado
+
+[`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py) aplica a melhor leitura do Manual e
+devolve as quantidades abertas em cada dia. **É uma estimativa**: um protótipo da mesma leitura não
+bateu com o simulador da B3 em todas as carteiras. Por isso nenhum cálculo a usa sem pedido
+explícito, que ainda não existe.
+
+**Por quê:** a decisão é entregar a leitura atual e registrar a diferença conhecida, em vez de esperar as
+regras que faltam.
+
+**Leituras do pacote** (o Manual não as escreve):
+
+| Regra | Leitura | Descartado, e por quê |
+|-------|---------|-----------------------|
+| arredondamento | ao contrato mais próximo; no primeiro lado do encerramento em conjunto, para baixo, para não fechar mais que o outro lado compensa | para baixo dá 36 no lugar de 37 (36,6) e 14.981 no lugar de 14.982; para cima dá 19 no lugar de 18 (18,13) |
+| quando a operação estruturada só reduz o descasamento | quando o primeiro vencimento em carteira é o da ponta curta | comparar com qualquer vencimento em carteira: o `DDI 2º` vence no mesmo prazo do `DOL 2º`, e a tabela 7.22 deixa de fechar |
+| ordem entre instrumentos | o que vence antes, depois o nome | o exemplo não exercita; a ordem de quem chama faria o resultado depender dela |
+| ordem entre operações estruturadas | a de ponta longa mais curta | o exemplo não exercita |
+| ponta curta | soma as exposições das pontas longas e arredonda uma vez; sem limite diário | o limite impresso é 0, e a tabela 7.23 negocia a ponta curta |
+| quantidade da rolagem | exposição líquida do que vence, limitada pelo limite da rolagem | o exemplo só tem um caso, 4.982 |
+| limite do instrumento de imunização | o que sobra depois dos encerramentos do dia, e o que ela usa não sobra para o encerramento em conjunto | um limite novo para a imunização deixaria o instrumento passar do limite diário |
+| exposição unitária | informada por quem chama | o Manual a define como derivada, sem fórmula por instrumento |
+
+**Tabela 7.22.** As 42 células de dia impressas (D+1 a D+6 e D+T) fecham, e concordam com as operações
+da tabela 7.23. D+7 a D+9 são a coluna "..." da tabela, e o teste repete nelas o valor de D+6.
+
+**Diferença conhecida contra a B3**, registrada em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Em 28/12/2026 um protótipo, fora do pacote, foi comparado com o
+[simulador de margem](https://simulador.b3.com.br/) sobre os cenários de 23/12/2026. **Este módulo ainda não
+foi comparado**, porque não está ligado aos fluxos de caixa. Negativo é abaixo da B3.
+
+| Carteira | Diferença em R$ |
+|----------|-----------------|
+| `DOLG27` comprado | −1,71, numa só das leituras |
+| `DOLG27` vendido | −421,89 |
+| `DOLH27` comprado | +341,99 |
+| `DOLH27` vendido | −588,25 |
+| `WDOG27`, e o par `DOLG27`/`DOLH27` | até 0,41 |
+
+**Como conferir:** [`test_optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_optimised.py).
 
 ### A transição de liquidez é informada no contrato
 
