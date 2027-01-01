@@ -968,12 +968,35 @@ da seção 3.5, em `calculate_risk` e `calculate_balance`, por `otc_positions`.
   `CloseoutTerms`); `days_to_maturity`, em pregões, só coloca o vencimento de uma opção na coluna. O
   fator vale 1 quando não resta dia de saque. **Descartado:** um padrão igual à contagem de pregões, que apreça
   com um prazo menor perto de um feriado só da bolsa;
-- os fluxos de balcão se compensam com os dos demais contratos no mesmo dia e cenário, como entre quaisquer
-  posições da carteira;
-- um contrato de balcão perto do vencimento (`near_maturity_days`) entra na mesma regra de sub-carteiras dos
-  demais;
 - o prazo decorrido das pontas 123 a 126 é derivado de `rate_business_days` (base 252) ou de `calendar_days`
   (base 360), para as duas contagens não poderem divergir.
+
+**Compensação com o resto da carteira.** O texto mais próximo:
+
+> "Incorporar ao cálculo de risco, de forma robusta, os hedges naturais existentes entre os diversos
+> instrumentos e ativos, incluindo aqueles que constituem garantias"
+>
+> [Manual, seção 7.1, p. 249](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=249)
+
+A CORE também se aplica ao balcão "com garantia" ([p. 8](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=8)), e a perda permanente soma os fluxos
+de todas as posições (equação 7.8, [p. 338](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338)). **Nenhuma página diz com essas palavras** que um
+contrato de balcão compensa um listado: o pacote compensa, e a leitura é dele. Se a B3 não compensasse, o erro
+seria para **menos** margem que a dela.
+
+Um contrato **sem garantia total** é recusado (`full_guarantee=False`). A B3 não responde pela liquidação do que
+é "sem garantia", nem de um lado do "com garantia parcial" ([p. 39](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=39)), e compensar um ganho que
+ela não garante daria uma margem menor que a real.
+
+**Sub-carteira de vencimento próximo.** O contrato de balcão nunca é retirado:
+
+> "As garantias e as posições originais, excluídas as posições em derivativos listados financeiros e de
+> commodities a X dias dos respectivos vencimentos."
+>
+> [Manual, seção 7.6.8, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)
+
+O documento cita só os listados e não fala do balcão. Se a B3 também retirasse o balcão, o erro poderia ser para
+qualquer lado, porque a margem é o pior conjunto que se calcula; com o texto, o pacote calcula os dois conjuntos
+que ele descreve.
 
 **Fica fora, levantando erro ou sem função:**
 
@@ -990,6 +1013,7 @@ da seção 3.5, em `calculate_risk` e `calculate_balance`, por `otc_positions`.
 | rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
 | knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
 | rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
+| contrato de balcão sem garantia total | veja a leitura da compensação, acima |
 | contrato de balcão elegível ao recurso de liquidez | nenhuma página lida diz que um contrato de balcão usa o recurso |
 | fator de balcão que outro contrato declara independente ou em um conjunto | o encerramento desses fatores é calculado à parte, e nenhum documento diz como o balcão entra |
 | contrato de balcão em `core1`, `core2` e `estimate_risk` | não foi definido como entram |

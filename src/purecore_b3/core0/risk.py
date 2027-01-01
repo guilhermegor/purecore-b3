@@ -419,7 +419,7 @@ def _list_measures(
                     for int_place, cls_position in enumerate(asset_positions)
                     if int_place not in tuple_dropped
                 ],
-                otc_positions=[p for p in otc_positions if p.contract.symbol not in tuple_out],
+                otc_positions=otc_positions,
                 tuple_left_out=tuple_out,
                 cls_shared=cls_shared,
             ),
@@ -968,9 +968,13 @@ def _is_near_maturity(cls_position: Position | OptionPosition | OtcPosition) -> 
     Returns
     -------
     bool
-        Whether it is near maturity.
+        Whether it is near maturity. Never for a contract over the counter: only listed
+        derivatives are left out, section 7.6.8, p. 342.
     """
-    return cls_position.contract.days_to_maturity <= cls_position.contract.near_maturity_days
+    return (
+        not isinstance(cls_position, OtcPosition)
+        and cls_position.contract.days_to_maturity <= cls_position.contract.near_maturity_days
+    )
 
 
 @type_checker

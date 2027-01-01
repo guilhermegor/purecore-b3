@@ -94,6 +94,7 @@ def _check_contract(
     UncoveredPositionError
         If a factor is independent or in a set, or the contract is eligible.
     """
+    _require_guarantee(cls_contract)
     set_factors = set(_list_factors(cls_contract))
     set_missing = set_factors - set(cls_scenarios.levels)
     require(
@@ -104,6 +105,26 @@ def _check_contract(
         raise UncoveredPositionError(
             f"{cls_contract.symbol}: a contract over the counter with an independent factor or "
             "set, or eligible for the liquidity resource, is not covered"
+        )
+
+
+@type_checker
+def _require_guarantee(cls_contract: OtcForward | FlexibleOption | Swap) -> None:
+    """Refuse a contract whose gains B3 does not answer for.
+
+    Parameters
+    ----------
+    cls_contract : OtcForward | FlexibleOption | Swap
+        The contract.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is not fully guaranteed.
+    """
+    if not cls_contract.full_guarantee:
+        raise UncoveredPositionError(
+            f"{cls_contract.symbol}: a contract without full guarantee is not covered"
         )
 
 

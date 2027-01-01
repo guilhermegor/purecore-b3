@@ -948,8 +948,9 @@ class OtcForward(metaclass=TypeChecker):
     rate_business_days : tuple[int, ...]
         Days of saque left on today and on each day D+1 to D+T: the field of the same name of
         :func:`~purecore_b3.calendar.count_closeout_terms`.
-    near_maturity_days : int
-        As in :attr:`Future.near_maturity_days`.
+    full_guarantee : bool
+        Registered at B3 ``com garantia``, both sides guaranteed. There is no default, and
+        any other contract is not covered.
     minimum_closeout_day : int
         First day of the closeout on which it can be transferred.
     settlement_days : int
@@ -966,7 +967,7 @@ class OtcForward(metaclass=TypeChecker):
     start_price: Decimal
     days_to_maturity: int
     rate_business_days: tuple[int, ...]
-    near_maturity_days: int
+    full_guarantee: bool
     minimum_closeout_day: int
     settlement_days: int
 
@@ -1024,8 +1025,8 @@ class FlexibleOption(metaclass=TypeChecker):
         Trading sessions of B3 from today to maturity.
     rate_business_days : tuple[int, ...]
         As in :attr:`OtcForward.rate_business_days`.
-    near_maturity_days : int
-        As in :attr:`Future.near_maturity_days`.
+    full_guarantee : bool
+        As in :attr:`OtcForward.full_guarantee`.
     minimum_closeout_day : int
         First day of the closeout on which it can be transferred.
     settlement_days : int
@@ -1049,7 +1050,7 @@ class FlexibleOption(metaclass=TypeChecker):
     rebate: Decimal
     days_to_maturity: int
     rate_business_days: tuple[int, ...]
-    near_maturity_days: int
+    full_guarantee: bool
     minimum_closeout_day: int
     settlement_days: int
 
@@ -1088,8 +1089,8 @@ class Swap(metaclass=TypeChecker):
         As in :attr:`OtcForward.rate_business_days`.
     calendar_days : tuple[int, ...] | None
         Calendar days left on the same days, for a leg on 360 days; ``None`` otherwise.
-    near_maturity_days : int
-        As in :attr:`Future.near_maturity_days`.
+    full_guarantee : bool
+        As in :attr:`OtcForward.full_guarantee`.
     minimum_closeout_day : int
         First day of the closeout on which it can be transferred.
     settlement_days : int
@@ -1102,7 +1103,7 @@ class Swap(metaclass=TypeChecker):
     days_to_maturity: int
     rate_business_days: tuple[int, ...]
     calendar_days: tuple[int, ...] | None
-    near_maturity_days: int
+    full_guarantee: bool
     minimum_closeout_day: int
     settlement_days: int
 
@@ -1167,7 +1168,6 @@ def _store_terms(cls_contract: OtcForward | FlexibleOption | Swap) -> None:
     """
     tuple_names = (
         "days_to_maturity",
-        "near_maturity_days",
         "minimum_closeout_day",
         "settlement_days",
     )
@@ -1181,7 +1181,6 @@ def _store_terms(cls_contract: OtcForward | FlexibleOption | Swap) -> None:
     require(
         cls_contract.days_to_maturity > 0
         and cls_contract.minimum_closeout_day > 0
-        and cls_contract.near_maturity_days >= 0
         and cls_contract.settlement_days >= 0,
         message=f"{cls_contract.symbol}: days to maturity and of closeout must be positive",
     )

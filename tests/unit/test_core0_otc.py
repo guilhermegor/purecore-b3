@@ -12,11 +12,13 @@ from purecore_b3 import (
     FixedLeg,
     FlexibleOption,
     FloatingLeg,
+    Future,
     IndexLeg,
     KnockBarrier,
     LiquidityResource,
     OtcForward,
     OtcPosition,
+    Position,
     Scenarios,
     Swap,
     UncoveredPositionError,
@@ -46,7 +48,7 @@ _FORWARD = OtcForward(
     start_price=Decimal(5),
     days_to_maturity=100,
     rate_business_days=_DAYS,
-    near_maturity_days=0,
+    full_guarantee=True,
     minimum_closeout_day=2,
     settlement_days=1,
 )
@@ -57,7 +59,7 @@ _SWAP = Swap(
     days_to_maturity=100,
     rate_business_days=_DAYS,
     calendar_days=None,
-    near_maturity_days=0,
+    full_guarantee=True,
     minimum_closeout_day=2,
     settlement_days=0,
 )
@@ -79,7 +81,7 @@ _OPTION = FlexibleOption(
     rebate=Decimal(0),
     days_to_maturity=100,
     rate_business_days=_DAYS,
-    near_maturity_days=0,
+    full_guarantee=True,
     minimum_closeout_day=2,
     settlement_days=0,
 )
@@ -133,16 +135,45 @@ def test_contracts_offset_each_other() -> None:
     assert _risk(OtcPosition(_FORWARD, 1), OtcPosition(cls_other, -1)) == Decimal("0.00")
 
 
-def test_contract_near_maturity_is_also_left_out() -> None:
-    """Without the near one, nothing offsets the other, and that portfolio is the worse."""
-    cls_near = replace(_FORWARD, near_maturity_days=100)
-    cls_other = replace(_FORWARD, symbol="NDF2")
-    cls_result = calculate_risk(
-        [],
-        scenarios=_SCENARIOS,
-        otc_positions=[OtcPosition(cls_near, 1), OtcPosition(cls_other, -1)],
+def test_contract_stays_when_every_listed_position_is_left_out() -> None:
+    """Section 7.6.8, p. 342: only listed derivatives are left out, so the forward stays."""
+    cls_future = Future(
+        symbol="FUT",
+        formula_id=10,
+        risk_factors={7: "idx"},
+        multiplier=Decimal(10),
+        trading_unit=Decimal(1),
+        daily_liquidity_limit=Decimal(1000),
+        minimum_closeout_day=2,
+        days_to_maturity=25,
+        near_maturity_days=25,
+        optimized_closeout=False,
+        liquidity_transition_day=None,
+        independent_factors=frozenset(),
+        independent_set=None,
     )
-    assert (cls_result.risk, cls_result.left_out) == (Decimal("1000.00"), ("NDF1",))
+    arr_index = np.array([[100.0, 100, 200, 200], [100.0, 100, 0, 0]])
+    cls_result = calculate_risk(
+        [Position(cls_future, 1)],
+        scenarios=Scenarios({**_SCENARIOS.levels, "idx": arr_index}),
+        otc_positions=[OtcPosition(_FORWARD, 1)],
+    )
+    assert (cls_result.risk, cls_result.left_out) == (Decimal("1000.00"), ("FUT",))
+
+
+@pytest.mark.parametrize("cls_contract", [_FORWARD, _SWAP, _OPTION])
+def test_contract_without_full_guarantee_raises(
+    cls_contract: OtcForward | Swap | FlexibleOption,
+) -> None:
+    """Page 39: B3 does not answer for it, so its gains cannot offset a loss.
+
+    Parameters
+    ----------
+    cls_contract : OtcForward | Swap | FlexibleOption
+        The contract.
+    """
+    with pytest.raises(UncoveredPositionError, match="full guarantee"):
+        _risk(OtcPosition(replace(cls_contract, full_guarantee=False), 1))
 
 
 def test_metal_forward_takes_the_helper_rate() -> None:

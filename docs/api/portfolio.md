@@ -197,7 +197,7 @@ Os contratos de balcão com liquidação financeira. Os campos terminados em `_f
 | `symbol` | rótulo do contrato, de quem chama |
 | `days_to_maturity` | pregões de hoje até o vencimento |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T; vem de [`count_closeout_terms`](calendar.md) |
-| `near_maturity_days` | como em `Future` |
+| `full_guarantee` | registrado com garantia dos dois lados; `False` levanta `UncoveredPositionError` |
 | `minimum_closeout_day` | primeiro dia do encerramento em que o contrato pode ser transferido |
 | `settlement_days` | dias entre a transferência e o pagamento (`PRAZO_DE_LIQUIDACAO` do arquivo `PG`) |
 
