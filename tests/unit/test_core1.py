@@ -223,3 +223,14 @@ def test_an_uncovered_formula_raises() -> None:
         calculate_risk(
             [Position(replace(CORN, formula_id=13), 1)], scenarios=SCENARIOS, master_count=2
         )
+
+
+def test_two_losses_too_large_to_add_raise() -> None:
+    """Each position loses 1e308, which a float holds, and their sum is not finite."""
+    huge = Decimal("5e307")
+    positions = [
+        Position(replace(CORN, multiplier=huge), 1),
+        Position(replace(CATTLE, multiplier=huge), -1),
+    ]
+    with pytest.raises(ValueError, match="too large"):
+        calculate_risk(positions, scenarios=SCENARIOS, master_count=2)
