@@ -636,6 +636,11 @@ inteira. Sem `LiquidityResource`, a margem é o valor todo da compra.
 unidade é o que o tomador deve, informado por quem chama; o pacote não calcula imposto. Um evento em ativo
 (desdobramento, grupamento) é informado mudando `quantity`.
 
+**Datas:** o débito fica no dia do pagamento, ou em D+T, mesmo que o encerramento devolva o ativo antes, e mesmo
+que o pagamento seja depois do vencimento do empréstimo. Um pagamento em D+0 (`days_to_payment=0`) levanta
+`ValueError`: o trecho projeta o débito no processo de encerramento, que começa em D+1, e um provento de hoje já
+está no saldo do dia.
+
 **Descartado:** exigir que todo empréstimo declare os proventos. Quebraria quem já usa `Loan`, e o pacote não
 teria como conferir uma lista vazia.
 

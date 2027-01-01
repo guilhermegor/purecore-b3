@@ -160,6 +160,9 @@ def calculate_risk(
     Positions are taken as already marked at today's settlement price: today's adjustment is not
     part of the result.
 
+    A borrowed asset owes the payments in ``Loan.payments``, empty by default. The package cannot
+    know that one is missing, and then the margin is below B3's.
+
     Parameters
     ----------
     positions : Sequence[Position]

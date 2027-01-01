@@ -510,9 +510,10 @@ class CorporatePayment(metaclass=TypeChecker):
 class Loan(metaclass=TypeChecker):
     """A securities lending contract.
 
-    The package cannot notice a corporate event: a payment that is not informed in ``payments``
-    leaves the margin below B3's (Manual, section 7.4.2.4, p. 294). An event that changes the
-    quantity, such as a split, is informed by changing ``quantity``.
+    ``payments`` is empty by default, and the package cannot know that one is missing: a borrowed
+    asset with an event that is not informed gets a margin below B3's, with no error (Manual,
+    section 7.4.2.4, p. 294). A payment is debited on its day even after the asset is returned. An
+    event that changes the quantity, such as a split, is informed by changing ``quantity``.
 
     Attributes
     ----------

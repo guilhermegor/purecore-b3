@@ -74,9 +74,10 @@ Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta
     `BITF27`) está em um conjunto. Veja
     [onde ler cada campo](usage.md#fatores-e-conjuntos-independentes).
 
-!!! warning "Informe os proventos do ativo tomado emprestado"
-    O tomador paga o provento, e o pacote não tem como saber dele: sem `Loan.payments`, a margem sai
-    **menor** que a da B3. Veja [Decisões](decisions.md#proventos-do-ativo-tomado-emprestado).
+!!! warning "O pacote não sabe se falta um provento do ativo tomado emprestado"
+    Proventos em dinheiro são calculados quando informados em `Loan.payments`, que começa vazio. Se um faltar,
+    não há erro, e a margem sai **menor** que a da B3. Veja
+    [Decisões](decisions.md#proventos-do-ativo-tomado-emprestado).
 
 !!! warning "As posições elegíveis ao recurso de liquidez também são informadas por quem chama"
     O pacote não confere `LiquidityResource.eligible`. Marcar um contrato que não é elegível reduz a

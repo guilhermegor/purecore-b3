@@ -853,6 +853,15 @@ def test_payment_of_a_borrowed_asset_is_debited_on_its_day_or_on_the_last(
     assert (arr_with - arr_without)[0].tolist() == [0] * int_column + [-5] + [0] * (9 - int_column)
 
 
+def test_payment_after_the_asset_is_returned_is_still_debited_on_its_day() -> None:
+    """The closeout returns it on D+5, and the payment of D+7 stays on D+7."""
+    cls_loan = _borrowed(CorporatePayment(amount=Decimal(1), days_to_payment=7), grace=0)
+    cls_plain = _borrowed(grace=0)
+    arr_with = _close_assets([cls_loan], scenarios=_scenarios(10))[0]["PETR4"]
+    arr_without = _close_assets([cls_plain], scenarios=_scenarios(10))[0]["PETR4"]
+    assert (arr_with - arr_without)[0].tolist() == [0] * 6 + [-10] + [0] * 3
+
+
 def test_payments_of_one_loan_add_to_the_margin() -> None:
     """Two payments of 0.50 and 1 on ten units cost 15 more."""
     list_payments = [
