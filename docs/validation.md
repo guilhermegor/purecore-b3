@@ -137,6 +137,13 @@ conferida [mais abaixo](#formulas-2-3-5-e-7-um-contrato-de-cada), e a das 15, 16
 | 2 | `GBPG27` | 7262,5 | 7268,113 | 0,08% |
 | 3 | `CHFG27` | 6619,9 | 6629,105 | 0,14% |
 | 5 | `T05H27` | 105,27 | 104,2243 | 1,0% |
+| 23 | 24 contratos `EST` e `SFR` | | | até 0,03% |
+| 24 | 12 contratos `TIE` | | | até 0,03% |
+
+Nas fórmulas 23 e 24 o preço é `100.000 / (1 + r × dias / 360)`, com a taxa `r` do vértice da curva
+(`ESTR`, `SFR` ou `FTIE`) cujo prazo dá o preço mais perto do publicado. O prazo não foi calculado pelo
+vencimento, então isto confere o nocional e a forma da taxa, não o calendário.
+
 
 As diferenças de **preço** das fórmulas 2, 3, 5 e 7 não têm causa conhecida. A margem, medida à parte,
 confere.
@@ -182,7 +189,7 @@ estaria perto de 1. **A margem não:** com `S × c` ela confere com a B3, e com 
 
 | Fórmulas | Conferidas só contra o documento, porque |
 |----------|------------------------------------------|
-| 4, 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
+| 12 e 21 | nenhum contrato dos arquivos usa a fórmula |
 | 17 | o arquivo `MT` não tem contrato dela |
 | 9, 11 e 20 | o preço é `I × N / c` ou o próprio `v`, e nada além disso foi comparado |
 
@@ -233,6 +240,63 @@ conta.
 D+2. Não foram medidos a transição de liquidez, o primeiro vencimento, posições maiores, outras moedas e
 spreads, os demais títulos da fórmula 5, o `DDIF28` e o `T05H27`.
 
+### Fórmulas 9, 11, 15, 16, 18, 20, 22, 23 e 24: um contrato de cada
+
+29/12/2026 (UTC), um contrato, sem recurso de liquidez, com os mesmos cenários de 23/12/2026 e sem as linhas
+9999 e 10000; o `DDIG27` repetiu os valores do dia anterior, então o simulador era o da mesma sessão. O
+"limite da conta" é o da tabela acima. A diferença é pacote menos simulador, e o simulador é igual ao `MT` do
+dia 2 nas 24 linhas (as 22 da tabela e as 2 do `DDIG27`).
+
+| Fórmula | Contrato | Comprado: pacote / simulador / limite | Vendido: pacote / simulador / limite |
+|---------|----------|----------------------------------------|---------------------------------------|
+| 9 | `DAPQ28` | 3.523,29 / 3.526,57 / 26,46 | 4.241,68 / 4.248,84 / 27,37 |
+| 11 | `AUSG27` | 4.413,74 / 4.415,76 / 6,17 | 3.844,08 / 3.845,80 / 5,45 |
+| 15 | `ISPM27` | 280.225,11 / 280.233,87 / 108,48 | 265.888,70 / 265.892,05 / 116,93 |
+| 16 | `OC1J27` | 128,09 / 129,66 / 17,62 | 220,12 / 218,02 / 17,64 |
+| 18 | `SCSG701` | 34.997,34 / 34.999,64 / 48,64 | 34.923,34 / 34.925,44 / 47,95 |
+| 18 | `SCSH701` | 35.325,32 / 35.326,36 / 52,86 | 35.151,10 / 35.152,23 / 51,60 |
+| 20 | `CANG27` | 4.254,82 / 4.255,32 / 4,17 | 4.369,45 / 4.370,12 / 4,23 |
+| 22 | `ARBH27` | 131,78 / 131,78 / 0,03 | 206,93 / 206,94 / 0,04 |
+| 23 | `SFRH28` | 549,41 / 549,65 / 13,57 | 773,98 / 773,50 / 13,60 |
+| 23 | `ESTH28` | 872,44 / 873,52 / 15,14 | 942,19 / 936,05 / 15,22 |
+| 24 | `TIEH28` | 969,02 / 970,56 / 9,17 | 1.047,86 / 1.047,91 / 9,70 |
+
+Todas as diferenças cabem no limite da conta. No `OC1J27` o limite é grande perto da margem (14%), então essa
+linha confere pouco. A 18 foi calculada como já valorizando (`AccrualStarted`), e bate.
+
+**Fórmulas 23 e 24, como os fatores foram montados.** `ESTR`, `SFR` e `FTIE` como juro simples em base 360,
+com o prazo em dias corridos a partir da sessão do dia; o fator de um dia cobre os dias corridos desde a
+sessão anterior. Lidos como juro composto, o `TIEH28` vendido saía 19,61 acima (limite 9,83). Com o fator de
+um dia só, saíam até 10% de diferença. As duas escolhas são **leituras**, feitas sobre seis valores de uma
+sessão. A primeira contraria o código `0` de capitalização do `FP`, que o pacote lê como composta em outras
+curvas.
+
+### Fórmulas 9, 16, 18, 22, 23 e 24: os contratos com liquidez
+
+Contra o `MT` de 23/12/2026, dia 2, um contrato comprado e um vendido, montados como na tabela acima. Entram os
+contratos destes prefixos com limite de liquidez maior que zero, fora o primeiro vencimento: `DAP`, `OC1`,
+`SCS`, `ARB`, `SFR`, `EST` e `TIE`. A diferença em % é sobre o valor da B3.
+
+| Fórmula | Contratos | Valores | Dentro do limite da conta | Maior diferença em reais | Maior diferença em % |
+|---------|-----------|---------|---------------------------|--------------------------|----------------------|
+| 9 | 19 | 38 | 38 | 39,77 | 0,41 |
+| 16 | 41 | 82 | 82 | 22,71 | 23,04 |
+| 18 | 4 | 8 | 8 | 5,46 | 0,02 |
+| 22 | 5 | 10 | 10 | 0,02 | 0,01 |
+| 23 | 22 | 44 | 44 | 31,66 | 1,63 |
+| 24 | 11 | 22 | **21** | 15,44 | 0,93 |
+
+**Um valor não confere:** o `TIEZ27` vendido. O pacote dá 869,69 e a B3, 861,64: 8,05 a mais (0,93%), com
+limite da conta de 7,99. A causa não é conhecida. O comprado do mesmo contrato confere (802,21 contra 804,04).
+
+Os 23,04% da fórmula 16 são o `OC1G27` comprado, 2,04 contra 1,66, com limite de 15,05: a margem é pequena
+demais para essa comparação dizer muito. Das 66 comparações das fórmulas 23 e 24, seis são as que serviram para
+escolher a leitura dos fatores; das outras 60, 59 conferem.
+
+**Sem conferência:** a 13 não tem contrato listado, então nem o `MT` nem o simulador a respondem; a 18 antes
+de valorizar (`AccrualPending`) também não tem contrato identificado; 12, 17 e 21 não têm contrato; e na 1
+nenhum contrato utilizável (os de limite maior que zero são primeiros vencimentos).
+
 ### Um instrumento sozinho
 
 "Nosso" é a regra da margem por unidade ([#13](https://github.com/guilhermegor/purecore-b3/issues/13),
@@ -257,7 +321,11 @@ ainda fora da `main`) aplicada ao `MT`. Valores em reais; a diferença é simula
 
 O `WDOG27` do simulador é o `MT` do **dia 3**, não do dia 2. O `DOLG27` não é nenhum dos dias do
 `MT`. O arquivo de limites de liquidez de 23/12 traz 0 para `DOLG27` e `DOLH27`, e o simulador os
-encerra por uma estratégia que não foi reproduzida. A causa do `WDOG27` não é conhecida.
+encerra por uma estratégia que não foi reproduzida.
+
+**Leitura, não é texto da B3:** a diferença dos dois vem do encerramento otimizado, que fica fora do padrão
+do pacote e está em [#46](https://github.com/guilhermegor/purecore-b3/issues/46). No `WDOG27`, o dia 3 do `MT` (7.703,66 / 9.010,31) é igual ao simulador ao
+centavo: o contrato sai em D+3.
 
 ### Compra a liquidar
 
@@ -441,8 +509,7 @@ então o `DDIF27` perderia a liquidez já em D+2 e não seria encerrado nesse di
 dia, D+3, depois do encerramento em D+2. A tabela não dá transição para o SCS, que mesmo assim vai até o
 vencimento, e o valor intermediário do `DDIF27` não tem explicação.
 
-O `SCS` (fórmula 18) levanta `UncoveredPositionError`. O `DDI` (fórmula 7) é calculado com a transição que
-quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
+O `DDI` (fórmula 7) e o `SCS` (fórmula 18) são calculados com a transição que quem chama informar: com `liquidity_transition_day` 1 ou 2 e sem o limite novo, o encerramento em D+2 chega
 ao dia da transição e levanta `UncoveredPositionError`; com `None`, o pacote aceita a afirmação de que o
 limite vale em todos os dias. Veja
 [Decisões](decisions.md#a-transicao-de-liquidez-e-informada-no-contrato).
@@ -511,6 +578,14 @@ de 320 dias úteis, o lado comprado do `MT` de 23/12 perde quase o mesmo que o P
 alta da taxa (envelope do arquivo `CN`); no `DI1F29`, 3.334 contra 3.392 (alta) e 2.724 (queda). Nos
 vencimentos curtos o envelope não separa os dois lados.
 
+## Fórmula 18 no primeiro vencimento: `SCSF704`
+
+Dez contratos, 28/12/2026, por contrato: o simulador deu 49.432,94 (comprado) e 38.066,90 (vendido), que é o
+`MT` de 23/12 no **dia 4**, o do vencimento, e não no dia 2 (34.374,62 e 33.791,56). O limite do `LD` é 280,
+então não é o limite. O `SCSF704` se comporta como um contrato que perdeu a liquidez 2 sessões antes do
+vencimento (leitura, [Decisões](decisions.md#transicao-de-liquidez-do-1o-vencimento)). Informando essa
+transição, o pacote **recusa** o contrato. Sem informá-la, ele calcula o dia 2, abaixo da B3.
+
 ## Recurso de liquidez e garantia no simulador
 
 Consultado em 28/12/2026, com o [simulador](https://simulador.b3.com.br/):
@@ -560,6 +635,40 @@ vez, que é a do pacote.
 
 Os três casos para cima são somas a menos de 0,000000005 abaixo de um centavo, como 704.313,729999995.
 
+## ETFs com fator independente
+
+Simulador em 28/12/2026. O `MP` marca `HASH11` e `BITH11` como de fator independente. Cada carteira tem
+100 cotas, compra a R$ 1.000,00 ou venda a R$ 1,00, preços fora do mercado para que o saldo revele o preço
+usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 bilhão.
+
+| Carteira | Déficit (R$) | O que mostra |
+|----------|--------------|--------------|
+| compra de `HASH11` | 98.635,00 | vende a 13,65, a ponta inferior |
+| venda de `HASH11` | 5.920,00 | recompra a 60,20, a ponta superior |
+| compra de `BITH11` | 98.682,42 | |
+| venda de `BITH11` | 8.883,50 | |
+| compra de `HASH11` e venda de `BITH11` | 107.518,50 | soma exata: não se compensam |
+| compra de `HASH11` e de `BITH11` | 197.317,42 | soma exata |
+| compra e venda de `HASH11` | 99.900,00 | as quantidades se anulam, e nenhum preço entra |
+
+Controle com fatores comuns: a compra de `PETR4` (97.127,20) e a venda de `VALE3` (6.787,50) juntas dão
+103.175,98, menos que a soma de 103.914,70.
+
+### O pacote nas mesmas carteiras
+
+Calculado em 29/12/2026 com os envelopes do arquivo `CN` de 23/12/2026 (`HASH11`: 60,20 e 13,65;
+`BITH11`: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
+diária do arquivo (313.100 e 103.600 cotas). O déficit (`calculate_balance`) e o risco antes do recurso
+(`calculate_risk`, igual ao `riskWithoutCollateral`) dão os mesmos centavos do simulador nas sete
+carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+não entram na conta.
+
+Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
+a linha 0, porque todas as linhas perdem o mesmo.
+
+Não conferidos: dois ativos no mesmo fator, conjuntos, termo e empréstimo. Os sete fundos imobiliários
+com dois instrumentos por fator não são oferecidos pelo simulador.
+
 ## Falta conferir
 
 A estratégia das posições simples em dólar, o `WDO`, os fatores atrasados das fórmulas 9, 15 e 17, o `INDG27` e o futuro de fórmula 10 sem fator
@@ -568,3 +677,77 @@ Acompanhe em [#4](https://github.com/guilhermegor/purecore-b3/issues/4).
 
 Os envelopes do arquivo `CN` não servem para conferir a margem: a B3 calcula a margem teórica máxima com os
 cenários completos.
+
+## Margem por unidade
+
+`unit_margin` foi testado com os registros de `DI1F29`, `PETRA469W4`, `BOVA11`, `VALE3` e `PETR4` do `MT` e
+com um exemplo **construído** a partir do `USIM5` da Nota técnica, que só confere a coluna escolhida (margem de 6.950.000 para um nocional de 5.000.000, tomando 1 real
+de nocional como unidade).
+
+### Compra não liquidada
+
+Comparada com o simulador da B3 em 28/12/2026, com 1.000.000 de recurso de liquidez e 100 unidades. O valor é
+o `totalDeficitSurplus` da resposta, com o sinal trocado.
+
+| Posição | Simulador | `100 × max(preço − venda no pior cenário, 0)` |
+|---------|-----------|-----------------------------------------------|
+| `BOVA11` comprado a 130,00 | 0 | 0 |
+| `BOVA11` comprado a 164,69 | 2.964,42 | 2.964,42 |
+| `BOVA11` comprado a 170,00 | 3.495,42 | 3.495,42 |
+| `BOVA11` liquidado | 0 | 0 |
+| `PETR4` comprado a 50,00 | 2.127,20 | 2.127,20 |
+
+A venda no pior cenário é a margem comprada do `MT` de 23/12/2026, prazo 2: 135,0458 no `BOVA11` e 28,728 no
+`PETR4`.
+
+**Sem recurso de liquidez** o simulador pede o preço inteiro pago: 13.000, 16.469 e 17.000 nas três compras de
+`BOVA11`, o mesmo que a função com `sale_covered_by_liquidity=False`.
+
+**Falta conferir:** várias compras juntas, datas de liquidação diferentes e um recurso que cobre só uma parte.
+As opções estão na seção seguinte. Futuros, ação emprestada, a perda no pior cenário e o deságio não foram
+comparados.
+
+### Opção comprada
+
+Em 28/12/2026, o simulador pediu 0 para 100 opções compradas de `PETRA6` e de `PETRE485`, com preço de compra
+informado e sem recurso de liquidez. A função responde o mesmo. No mesmo dia, outras 13 compradas, com
+calls americanas e europeias e puts, vencendo em 30/12 e 08/01, também deram 0. As 16 vendidas de controle (100 unidades) pediram `−100 × short_value` do `MT` de
+23/12/2026, com diferença abaixo de 0,01. `PETRA6` é uma opção sobre `PETR3`, e as demais de `PETR` são
+sobre `PETR4`. O que isso não prova está em
+[Decisões](decisions.md#premio-de-opcao-comprada-e-ainda-nao-liquidada).
+
+## Margem teórica bruta
+
+A função foi testada com posições sintéticas e com um exemplo construído a partir do `USIM5`. A comparação da
+soma com a carteira usou só o simulador da B3, em 29/12/2026 (01:26 UTC), sem recurso de liquidez:
+
+| Carteira | Margem pedida | Soma das margens sozinhas |
+|---|---|---|
+| comprado em 1 `DOLF27` | 34.006,58 | |
+| vendido em 5 `WDOF27` | 34.310,50 | |
+| os dois juntos | **0** | 68.317,08 |
+| comprado em 200.000 `DOLF27` | **7.361.470.430,84** | 6.801.316.099,92 |
+| vendido em 1 `DOLF27` | 34.310,50 | |
+| vendido em 200.000 `DOLF27` | **8.744.483.912,92** | 6.862.099.712,39 |
+
+O limite de liquidez diária do `DOLF27` no arquivo `LD` de 23/12/2026 é 53.000 contratos.
+
+### Um instrumento sozinho, comprado e vendido
+
+A conferência contra o simulador é a de [Um instrumento sozinho](#um-instrumento-sozinho), de 28/12/2026,
+feita com o `integrations_b3.margin_simulator`, fora do pacote. Em 31/12/2026, `calculate_theoretical_margin`
+rodou sobre o mesmo `MT` de 23/12/2026 (prazo 2), com uma posição por vez e as mesmas quantidades, e o total,
+truncado em centavos, ficou assim contra os valores do simulador:
+
+| Tipo | Instrumentos, nos dois lados | Simulador menos total |
+|------|------------------------------|-----------------------|
+| ETF | `BOVA11`, liquidado e emprestado | 0 |
+| ação | `PETR4`, liquidado e emprestado | 0 |
+| opção | `PETRA469W4` e `PETRM469W4` | 0 comprada, 0,01 vendida |
+| futuro | `DI1F29`, `INDG27`, `WING27`, `CCMH27` e `BGIG27` | 0 ou 0,01 |
+| futuro de dólar | `DOLG27` | 208,95 e 470,12 |
+| futuro de dólar | `WDOG27` | 585,28 e 1.923,94 |
+
+No dólar o simulador pediu **mais** que a soma, já com uma só posição: veja
+[Um instrumento sozinho](#um-instrumento-sozinho) e [#46](https://github.com/guilhermegor/purecore-b3/issues/46). Os 585,28 e 1.923,94 do `WDOG27` são a
+diferença entre o dia 3 e o dia 2 do `MT`. Não foi feita uma nova chamada ao simulador em 31/12.

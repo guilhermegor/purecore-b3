@@ -1,6 +1,7 @@
 """Risk of a participant's trades not allocated yet, by CORE1.
 
-Covers the listed futures CORE0 covers. Any other instrument raises
+Covers the listed futures CORE0 covers, and was not compared with B3's simulator. Any other
+instrument raises
 :class:`~purecore_b3.errors.UncoveredPositionError`. A structured operation is not modelled: its
 legs passed as futures are accepted, and the risk can then be lower than B3's.
 
@@ -30,12 +31,15 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
+from purecore_b3._internal.closeout.independent import pick_set_paths
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import check_coverage, check_source_levels
 from purecore_b3._internal.closeout.unallocated import find_worst_sum
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
+from purecore_b3.core0.assets import AssetPosition
 from purecore_b3.core0.risk import _portfolio_flows, _to_decimal, _truncate_to_cents
+from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import Future, Position, Scenarios
 
 
@@ -79,10 +83,10 @@ class UnallocatedRisk(metaclass=TypeChecker):
 
 @type_checker
 def calculate_risk(
-    positions: Sequence[Position],
+    positions: Sequence[AssetPosition | Position],
     *,
     scenarios: Scenarios,
-    masters: Mapping[str, Sequence[Position]] = MappingProxyType({}),
+    masters: Mapping[str, Sequence[AssetPosition | Position]] = MappingProxyType({}),
     master_count: int,
 ) -> UnallocatedRisk:
     """Calculate the risk of the trades a participant has not allocated yet.
@@ -102,12 +106,12 @@ def calculate_risk(
 
     Parameters
     ----------
-    positions : Sequence[Position]
+    positions : Sequence[AssetPosition | Position]
         Trades not indicated for an eligible master account: positive bought, negative sold. A
-        contract may repeat.
+        contract may repeat. Only futures are covered.
     scenarios : Scenarios
         The path of every risk factor the contracts use.
-    masters : Mapping[str, Sequence[Position]]
+    masters : Mapping[str, Sequence[AssetPosition | Position]]
         Trades indicated for each eligible master account, by any label of it. B3's criteria of
         eligibility are not checked here.
     master_count : int
@@ -129,8 +133,10 @@ def calculate_risk(
         If some position needs a rule this version does not have.
     """
     require(master_count >= _INT_MINIMUM_MASTERS, message="master_count must be 2 or more")
-    dict_groups = {str_name: tuple(masters[str_name]) for str_name in sorted(masters)}
-    tuple_unlinked = tuple(positions)
+    dict_groups = {
+        str_name: tuple(map(_require_future, masters[str_name])) for str_name in sorted(masters)
+    }
+    tuple_unlinked = tuple(map(_require_future, positions))
     require(
         bool(tuple_unlinked or dict_groups) and all(dict_groups.values()),
         message="there is no position, or a master account has none",
@@ -158,6 +164,32 @@ def calculate_risk(
         worst_scenario=cls_worst.scenario,
         masters=tuple(sorted(list_names[int_row] for int_row in cls_worst.rows)),
     )
+
+
+@type_checker
+def _require_future(cls_position: AssetPosition | Position) -> Position:
+    """Refuse a position that is not a future.
+
+    Parameters
+    ----------
+    cls_position : AssetPosition | Position
+        One trade.
+
+    Returns
+    -------
+    Position
+        The same trade.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is in an asset.
+    """
+    if not isinstance(cls_position, Position):
+        raise UncoveredPositionError(
+            f"{type(cls_position).__name__}: only futures are covered in CORE1"
+        )
+    return cls_position
 
 
 @type_checker
@@ -202,7 +234,10 @@ def _measure_group(
     """
     return [
         measure_losses(
-            _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
+            pick_set_paths(
+                [cls_position.future.independent_set],
+                list_flows=_portfolio_flows([cls_position], cls_scenarios=cls_scenarios),
+            )
         ).worst_positions
         for cls_position in _sum_sides(positions)
     ]

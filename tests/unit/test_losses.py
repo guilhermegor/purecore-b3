@@ -8,7 +8,12 @@ import numpy as np
 from numpy.typing import NDArray
 import pytest
 
-from purecore_b3._internal.closeout.losses import Losses, find_worst_scenario, measure_losses
+from purecore_b3._internal.closeout.losses import (
+    Losses,
+    find_worst_scenario,
+    measure_losses,
+    settle_next_day,
+)
 
 
 def _flows(*floats_accumulated: float) -> NDArray[np.float64]:
@@ -146,6 +151,12 @@ def test_resource_on_an_unsettled_purchase_matches_the_simulator(
     arr_flows = _flows(0, -50000, -50000, -21272)
     cls_losses = measure_losses([arr_flows], eligible=[arr_flows], limit=float_limit)
     assert (cls_losses.permanent + cls_losses.transitory).item() == float_loss
+
+
+def test_flow_settles_one_day_later_and_one_past_the_last_day_stays_on_it() -> None:
+    """Section 7.4.1, p. 253: what would settle after D+T is represented on D+T."""
+    arr_flows = settle_next_day(np.array([[1.0, 2.0, 4.0]]))
+    assert arr_flows.tolist() == [[0.0, 1.0, 6.0]]
 
 
 def test_scenarios_equal_to_eight_decimals_give_the_first_row() -> None:

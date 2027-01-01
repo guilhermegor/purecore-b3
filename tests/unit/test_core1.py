@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
-from purecore_b3.core0 import calculate_risk as calculate_allocated
+from purecore_b3.core0 import Asset, SpotTrade, calculate_risk as calculate_allocated
 from purecore_b3.core1 import UnallocatedRisk, calculate_risk
 
 
@@ -215,6 +215,24 @@ def test_one_symbol_with_two_descriptions_raises() -> None:
         calculate_risk(
             [Position(CORN, 1), Position(other, 1)], scenarios=SCENARIOS, master_count=2
         )
+
+
+@pytest.mark.parametrize("in_master", [False, True])
+def test_an_asset_position_raises(in_master: bool) -> None:
+    """Only futures are covered: a spot trade is refused, not ignored."""
+    asset = Asset(
+        symbol="PETR4",
+        risk_factor="corn",
+        settlement_days=2,
+        daily_liquidity_limit=Decimal(1000),
+        independent=False,
+        independent_set=None,
+    )
+    trade = SpotTrade(asset=asset, quantity=1, settled=False, price=Decimal(10), settlement_day=2)
+    own = [] if in_master else [trade]
+    masters = {"a": [trade]} if in_master else {}
+    with pytest.raises(UncoveredPositionError, match="SpotTrade"):
+        calculate_risk(own, scenarios=SCENARIOS, masters=masters, master_count=2)
 
 
 def test_an_uncovered_formula_raises() -> None:

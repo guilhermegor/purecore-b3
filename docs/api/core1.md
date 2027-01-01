@@ -2,13 +2,14 @@
 
 Módulo `purecore_b3.core1`: risco das operações ainda não alocadas, sob o participante.
 
-> **Veja também:** [Tipos](portfolio.md) · [Método](../method.md#8-core1-operacoes-nao-alocadas) · [Erros](errors.md)
+> **Veja também:** [Tipos](portfolio.md) · [Método](../method.md#10-core1-operacoes-nao-alocadas) · [Erros](errors.md)
 
 ---
 
 ## `calculate_risk(positions, *, scenarios, master_count, masters={})`
 
-Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compensa perda.
+Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compensa perda. Só futuros são
+cobertos, e nenhum número foi comparado com o simulador da B3.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
