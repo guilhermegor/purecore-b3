@@ -13,7 +13,7 @@ Issue #18, the part in the numeric files of `_internal/closeout`.
 
 ## Next, to resume from
 
-- [ ] Waiting for a decision: integer vertex days in `interpolation.py` change a number
+- [x] `interpolation.py` compares the vertex days as integers
 - [ ] Second PR, after #60 and #9: strict overflow in `core0/risk.py`, the line on the delta's
       floor in `docs/decisions.md`, and the rest of #18 in `core0`, `portfolio.py`,
       `assets.py`, `otc.py` and `docs/`
