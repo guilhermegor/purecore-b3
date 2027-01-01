@@ -429,9 +429,14 @@ e a coluna da fórmula do arquivo [`MP`](https://www.b3.com.br/pesquisapregao/do
 reais, e um ativo entra pela quantidade em `Collateral.assets`, com o preço dos cenários. Não há campo para o
 valor de um ativo.
 
-**Ilíquida sem `liquidity`:** o `VRL` é zero, então o valor todo é excesso e a garantia não dá benefício. É o
-mesmo que o pacote faz para as posições sem recurso, e nunca reduz a margem. `LiquidityLimit` informa o `VRL`
-quando nenhuma posição é elegível.
+**Ilíquida sem `liquidity`:** o `VRL` é zero, então o valor todo é excesso e o valor contado da garantia é
+zero. `LiquidityLimit` informa o `VRL` quando nenhuma posição é elegível.
+
+**Fator independente:** mesmo com valor contado zero, a venda da garantia entra na exposição do fator, e por
+isso pode mudar o preço das posições e reduzir a margem. O Manual conta a "exposição do conjunto de garantias e
+posições nos demais instrumentos", pela quantidade que a estratégia compra ou vende,
+[Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363). Medido: 100 ações ilíquidas depositadas e 50 vendidas de outro ativo do mesmo fator, com
+envelope de 8 a 12 e venda a 1, dão chamada de 350, contra 550 sem o depósito.
 
 **Venda coberta e empréstimo coberto:** o ativo separado como cobertura não é garantia. Não o conte de novo em
 `Collateral.assets`, ou ele reduz a margem duas vezes, sem aviso.

@@ -125,9 +125,19 @@ def cap_illiquid(
     -------
     tuple[NDArray[np.float64], NDArray[np.float64]]
         Reais the collateral brings, and reais of resource left, per scenario.
+
+    Raises
+    ------
+    ValueError
+        If the value of the collateral does not fit a ``float64``.
     """
-    arr_liquid = np.sum([np.zeros(scenarios), *list_liquid], axis=0)
-    arr_illiquid = np.sum([np.zeros(scenarios), *list_illiquid], axis=0)
+    with np.errstate(over="ignore"):
+        arr_liquid = np.sum([np.zeros(scenarios), *list_liquid], axis=0)
+        arr_illiquid = np.sum([np.zeros(scenarios), *list_illiquid], axis=0)
+    require(
+        bool(np.isfinite(arr_liquid).all() and np.isfinite(arr_illiquid).all()),
+        message="the value of the collateral is too large to add up",
+    )
     arr_used = np.minimum(arr_illiquid, limit)
     return arr_liquid + arr_used, limit - arr_used
 

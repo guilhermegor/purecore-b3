@@ -510,3 +510,60 @@ def test_collateral_refuses_a_bad_amount_of_cash(str_cash: str) -> None:
     """
     with pytest.raises(ValueError, match="collateral"):
         Collateral(cash=Decimal(str_cash), assets=[])
+
+
+@pytest.mark.parametrize(
+    ("int_deposited", "str_call"), [(0, "550.00"), (100, "350.00")], ids=["without", "with"]
+)
+def test_illiquid_collateral_worth_nothing_still_moves_an_independent_factor(
+    *, int_deposited: int, str_call: str
+) -> None:
+    """Section 7.10.2.1, p. 363: the exposure counts the guarantees the closeout sells.
+
+    Parameters
+    ----------
+    int_deposited : int
+        Units deposited, illiquid and with no resource, so they count as zero.
+    str_call : str
+        Margin call.
+    """
+    cls_short = SpotTrade(
+        asset=replace(ALONE, symbol="PETR3"),
+        quantity=-50,
+        settled=False,
+        settlement_day=2,
+        price=Decimal(1),
+    )
+    list_assets = [
+        CollateralAsset(asset=ALONE, quantity=int_units, liquid=False)
+        for int_units in (int_deposited,)
+        if int_units
+    ]
+    cls_result = calculate_balance(
+        [],
+        scenarios=FIXED,
+        collateral=Collateral(cash=Decimal(0), assets=list_assets),
+        asset_positions=[cls_short],
+    )
+    assert cls_result.margin_call == Decimal(str_call)
+
+
+@pytest.mark.parametrize("bool_liquid", [True, False], ids=["liquid", "illiquid"])
+def test_collateral_worth_more_than_a_float_holds_raises(*, bool_liquid: bool) -> None:
+    """Ten units at 1e308 are no amount of reais.
+
+    Parameters
+    ----------
+    bool_liquid : bool
+        Whether the deposit is liquid.
+    """
+    cls_deposit = CollateralAsset(asset=STOCK, quantity=10, liquid=bool_liquid)
+    with pytest.raises(ValueError, match="collateral is too large"):
+        calculate_balance(
+            [],
+            scenarios=Scenarios(
+                {"petr4": np.full((1, 11), 1e308), "vale3": np.full((1, 11), 5.0)}
+            ),
+            collateral=Collateral(cash=Decimal(0), assets=[cls_deposit]),
+            asset_positions=[_short()],
+        )
