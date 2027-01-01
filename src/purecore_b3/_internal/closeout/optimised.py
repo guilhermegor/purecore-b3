@@ -78,7 +78,7 @@ class Rolling(metaclass=TypeChecker):
     long_leg : str
         The maturity rolled into.
     day : int
-        The only day, D+t, on which it is traded.
+        The only day, D+t, on which it is traded, before the last day of the horizon.
     limit : int
         Most operations on that day.
     """
@@ -127,8 +127,8 @@ def estimate_open_quantities(
     ValueError
         If a series does not have ``T`` entries, a unit exposure is zero or not finite, a limit
         is negative, a position has no instrument or has already matured, an operation names
-        an unknown instrument or trades a matured one, the horizon is empty, or a rolling day
-        is outside it.
+        an unknown instrument or trades a matured one, the horizon is empty, or a rolling day is
+        not before the last day of the horizon.
     """
     int_horizon = len(immunisation)
     _check_inputs(
