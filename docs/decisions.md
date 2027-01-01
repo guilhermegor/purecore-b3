@@ -607,7 +607,12 @@ mesma frase. **Descartado:** o preço do dia da liquidação.
 calcula a reversão, e não a execução da ordem pelo credor antes dela, cujo preço não é conhecido. O débito do
 principal lançado no dia do registro da recompra já está no saldo desse dia, e não entra.
 
-**Subcarteira 1:** uma recompra que liquida em D+1 sai do segundo cálculo, como as demais posições.
+**Limite conhecido:** nos dois pontos acima, a ordem executada antes pelo credor e o principal que ainda não
+estivesse no saldo, a margem pode sair **menor** que a da B3.
+
+**Subcarteira 1 (leitura nossa):** uma recompra que liquida em D+1 sai do segundo cálculo. A [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+desconsidera "as posições a liquidar em D+1", e nenhuma página diz se a recompra é uma delas. O cálculo com a
+carteira inteira continua valendo, e o pior dos dois é o resultado.
 
 ### O que o encerramento de ativos ainda recusa
 
@@ -616,7 +621,7 @@ principal lançado no dia do registro da recompra já está no saldo desse dia, 
   só compra a termo
 - recompra de um ativo de fator independente: ela não negocia nada, então não há exposição que escolha
   uma ponta do envelope
-- recompra que liquida depois do último dia dos cenários
+- recompra que liquida depois do último dia dos cenários: o dia da liquidação não tem coluna de fluxo de caixa
 
 ### A subcarteira 1 é aplicada como o texto manda, mesmo quando pesa muito
 
@@ -689,6 +694,7 @@ teria como conferir uma lista vazia.
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | provento recebido pelo doador | não há como informar; o crédito não entra, e a margem não fica menor por isso |
 | recompra de renda fixa pública | não há como informar |
+| recompra de um ativo de fator independente, ou que liquida depois do último dia | levanta `UncoveredPositionError` |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |

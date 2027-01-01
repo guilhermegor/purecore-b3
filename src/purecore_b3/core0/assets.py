@@ -705,6 +705,10 @@ class Repurchase(metaclass=TypeChecker):
     Only the debtor's position enters the risk; B3 disregards the creditor's (Manual, section
     7.4.2.2, p. 279). It trades nothing: the debtor pays a difference when B3 reverses it.
 
+    The margin can be below B3's in two cases: an order that the creditor executes before the
+    reversal is not computed, and the principal debited when the repurchase is registered is
+    taken as already in the balance of that day.
+
     Attributes
     ----------
     asset : Asset
@@ -785,7 +789,7 @@ class Repurchase(metaclass=TypeChecker):
 
 @type_checker
 def _require_price_day(cls_position: Repurchase, *, int_horizon: int) -> None:
-    """Refuse a repurchase whose price day the scenarios do not reach.
+    """Refuse a repurchase whose settlement day has no column of cash flows.
 
     Parameters
     ----------

@@ -91,9 +91,9 @@ def test_repurchase_trades_nothing_and_adds_to_a_sale() -> None:
 
 
 def test_repurchase_of_d1_is_left_out_of_the_second_calculation() -> None:
-    """Section 7.6.7, p. 341: it leaves with the purchase of D+1, and the sale is bought at 30.
+    """Our reading of section 7.6.7, p. 341: it leaves with the purchase of D+1.
 
-    Kept in, the debit of 20 would add to the 150 of that calculation.
+    The sale is then bought at 30. Kept in, the debit of 20 would add to those 150.
     """
     cls_purchase = SpotTrade(
         asset=STOCK, quantity=10, settled=False, settlement_day=1, price=Decimal(10)
@@ -121,7 +121,7 @@ def test_independent_asset_raises() -> None:
 
 
 def test_settlement_past_the_scenarios_raises() -> None:
-    """The price of that day is not there."""
+    """The day it settles has no column of cash flows."""
     with pytest.raises(UncoveredPositionError, match="after the last day"):
         calculate_risk([], scenarios=PRICES, asset_positions=[_repurchase(settlement_day=11)])
 
@@ -148,3 +148,13 @@ def test_impossible_repurchase_raises(*, dict_change: dict[str, object], str_mes
     """
     with pytest.raises(ValueError, match=str_message):
         _repurchase(**dict_change)
+
+
+def test_two_repurchases_of_one_asset_are_added_in_every_scenario() -> None:
+    """The creditor's price counts where the scenario stays below it: 40 and 100, twice each."""
+    cls_position = _repurchase(creditor_price=Decimal(14))
+    cls_scenarios = Scenarios({"petr4": np.array([[12.0] * 11, [20.0] * 11])})
+    cls_result = calculate_risk(
+        [], scenarios=cls_scenarios, asset_positions=[cls_position, cls_position]
+    )
+    assert (cls_result.risk, cls_result.worst_scenario) == (Decimal(200), 1)
