@@ -329,15 +329,11 @@ def _read_spot(cls_option: Option) -> bool:
 
 
 @type_checker
-def _settle(
-    arr_flows: NDArray[np.float64], *, cls_option: Option, int_horizon: int
-) -> NDArray[np.float64]:
-    """Move the flows of one option to the day they are paid.
+def _find_delay(cls_option: Option, *, int_horizon: int) -> int:
+    """Return how many days after the trade or the maturity the option is paid.
 
     Parameters
     ----------
-    arr_flows : NDArray[np.float64]
-        On the day of the trade or of the maturity.
     cls_option : Option
         The option.
     int_horizon : int
@@ -345,14 +341,32 @@ def _settle(
 
     Returns
     -------
-    NDArray[np.float64]
-        One day later, or two for the exercise of an option on a stock. What would fall after
-        the last day stays on it.
+    int
+        Two for the exercise of an option on a stock, and one otherwise.
     """
-    arr_settled = settle_next_day(arr_flows)
-    if _is_exercised(cls_option, int_horizon=int_horizon) and cls_option.underlying_traded_spot:
-        return settle_next_day(arr_settled)
-    return arr_settled
+    is_exercised = _is_exercised(cls_option, int_horizon=int_horizon)
+    return 2 if is_exercised and cls_option.underlying_traded_spot else 1
+
+
+@type_checker
+def _settle(arr_flows: NDArray[np.float64], *, int_delay: int) -> NDArray[np.float64]:
+    """Move some flows to the day they are paid.
+
+    Parameters
+    ----------
+    arr_flows : NDArray[np.float64]
+        On the day of the trade or of the maturity.
+    int_delay : int
+        Days until the payment, ``1`` or ``2``.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The same flows later. What would fall after the last day stays on it.
+    """
+    for _ in range(int_delay):
+        arr_flows = settle_next_day(arr_flows)
+    return arr_flows
 
 
 @type_checker
@@ -400,7 +414,8 @@ def option_cash_flows(
         arr_flows[:, int_column] = arr_closed[int_column] * _premiums(
             cls_position.option, cls_scenarios=cls_scenarios, int_day=int(int_column) + 1
         )
-    return _settle(arr_flows, cls_option=cls_position.option, int_horizon=cls_scenarios.horizon)
+    int_delay = _find_delay(cls_position.option, int_horizon=cls_scenarios.horizon)
+    return _settle(arr_flows, int_delay=int_delay)
 
 
 @type_checker
@@ -546,25 +561,55 @@ def _drop_reductions(
 
 
 @type_checker
-def _agree(positions: Sequence[OptionPosition]) -> Option:
-    """Return one option of a group, refusing two answers about the underlying.
+def _require_one_answer(positions: Sequence[OptionPosition]) -> None:
+    """Refuse a set whose options contradict each other about the underlying.
+
+    One that says nothing contradicts nothing.
 
     Parameters
     ----------
     positions : Sequence[OptionPosition]
         Options of one underlying and maturity.
-
-    Returns
-    -------
-    Option
-        The first one.
     """
     require(
-        len({p.option.underlying_traded_spot for p in positions}) == 1,
+        len({p.option.underlying_traded_spot for p in positions} - {None}) <= 1,
         message=f"{positions[0].option.symbol}: options of one underlying and maturity disagree "
         "on underlying_traded_spot",
     )
-    return positions[0].option
+
+
+@type_checker
+def _find_set_delay(
+    positions: Sequence[OptionPosition], *, arr_added: NDArray[np.float64], int_horizon: int
+) -> int:
+    """Return when what the minimum margin changes in a set is paid.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Options of one underlying and maturity.
+    arr_added : NDArray[np.float64]
+        What the rule changes, per scenario asked for.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    int
+        Days after the close, the same for every option whenever there is something to pay.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the rule changes a set whose options are paid on different days.
+    """
+    set_delays = {_find_delay(p.option, int_horizon=int_horizon) for p in positions}
+    if len(set_delays) > 1 and arr_added.any():
+        raise UncoveredPositionError(
+            f"{positions[0].option.symbol}: minimum margin of a set whose options are paid on "
+            "different days is not covered"
+        )
+    return min(set_delays)
 
 
 @type_checker
@@ -624,7 +669,9 @@ def _group_flows(
         arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
-    return _settle(arr_flows, cls_option=_agree(positions), int_horizon=int_horizon)
+    _require_one_answer(positions)
+    int_delay = _find_set_delay(positions, arr_added=arr_added, int_horizon=int_horizon)
+    return _settle(arr_flows, int_delay=int_delay)
 
 
 @type_checker

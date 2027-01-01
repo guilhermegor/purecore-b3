@@ -771,3 +771,55 @@ def test_signalling_nan_names_the_field(field: str) -> None:
     kwargs = {"liquidity_transition_day": 3, field: Decimal("sNaN")}
     with pytest.raises(ValueError, match=f"{field} must be"):
         _option(**kwargs)
+
+
+def _two_delays() -> tuple[OptionPosition, OptionPosition]:
+    """Written calls far from the money: ``A`` is exercised on D+2, and ``B`` is traded on it."""
+    dict_terms = {
+        "days_to_maturity": 2,
+        "near_maturity_days": 0,
+        "rate_business_days": (2, 1, 0, 0, 0),
+        "underlying_traded_spot": True,
+    }
+    cls_exercised = _option(symbol="A", **dict_terms)
+    cls_traded = _option(
+        symbol="B",
+        minimum_closeout_day=1,
+        daily_liquidity_limit=Decimal(0),
+        liquidity_transition_day=2,
+        daily_liquidity_limit_after_transition=Decimal(1000),
+        **dict_terms,
+    )
+    return OptionPosition(cls_exercised, -1), OptionPosition(cls_traded, -1)
+
+
+def _margin_of_the_set(*positions: OptionPosition) -> Decimal:
+    """Hold them beside a future that credits on D+4."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 40)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 101, 101]),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
+    ).margin_call
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_minimum_margin_of_a_set_paid_on_two_days_raises(order: slice) -> None:
+    """No page says how the correction is split, and the order must not choose."""
+    with pytest.raises(UncoveredPositionError, match="paid on different days"):
+        _margin_of_the_set(*_two_delays()[order])
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_option_silent_about_its_underlying_joins_one_that_says(order: slice) -> None:
+    """Neither matures inside the window, so nothing depends on the field."""
+    cls_said = _option(symbol="A", underlying_traded_spot=True)
+    positions = (OptionPosition(cls_said, -3), OptionPosition(_option(symbol="B"), -3))
+    decimal_risk = _risk(*positions[order])
+    assert decimal_risk == _risk(OptionPosition(_option(), -6))

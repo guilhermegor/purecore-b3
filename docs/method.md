@@ -866,7 +866,7 @@ inclusive, é pago **dois** dias depois, sem limite diário:
 
 > "o exercício gera somente uma liquidação financeira para dois dias referente ao valor intrínseco"
 >
-> [Manual, seção 7.4.2.4 (a), p. 282](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282), com as figuras 7.42 e 7.43 na p. 283
+> [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283), com as figuras 7.42 e 7.43
 
 As versões 0.2.3 e 0.2.4 do pacote pagam essas opções um dia antes.
 
