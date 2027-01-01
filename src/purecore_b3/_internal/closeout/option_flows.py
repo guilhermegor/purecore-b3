@@ -430,6 +430,39 @@ def _find_unit(positions: Sequence[OptionPosition], *, str_underlying: str) -> f
 
 
 @type_checker
+def _drop_reductions(
+    arr_added: NDArray[np.float64], *, str_underlying: str
+) -> NDArray[np.float64]:
+    """Return nothing to add for a group that closes over several days, or refuse it.
+
+    A reduction left out never lowers the margin; a payment left out would.
+
+    Parameters
+    ----------
+    arr_added : NDArray[np.float64]
+        The largest change of any day, one per scenario asked for.
+    str_underlying : str
+        The underlying.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Zeros.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the rule adds a payment in some scenario.
+    """
+    if arr_added.max() > 0:
+        raise UncoveredPositionError(
+            f"{str_underlying}: minimum margin of options that do not all close on one day "
+            "is not covered"
+        )
+    return np.zeros_like(arr_added)
+
+
+@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -482,11 +515,8 @@ def _group_flows(
             ],
             axis=0,
         )
-    if arr_added.max() > 0 and list_columns.size > 1:
-        raise UncoveredPositionError(
-            f"{cls_data.underlying}: minimum margin of options that do not all close on one day "
-            "is not covered"
-        )
+    if list_columns.size > 1:
+        arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
     return settle_next_day(arr_flows)
@@ -522,7 +552,7 @@ def _added_on_day(
     Returns
     -------
     NDArray[np.float64]
-        Reais, zero or positive, one per scenario asked for.
+        Reais, one per scenario asked for, negative when the sets pay less.
     """
     list_day = [
         _premiums(p.option, cls_scenarios=cls_scenarios, int_day=int_day) for p in positions
@@ -558,7 +588,10 @@ def _added_payment(
 ) -> float:
     """Return what B3's ``M*`` adds to the premiums of the written options, in one scenario.
 
-    ``M*`` takes the place of the value of the written options of a set in the worst scenario.
+    ``M*`` takes the place of the value of the written options of a set in the worst scenario, so
+    it can also be below them: capped at ``Pay_min``, a set pays less than its premiums. The
+    portfolio with every set replaced is then compared with the one without the rule, equation
+    7.21.
 
     Parameters
     ----------
@@ -574,7 +607,7 @@ def _added_payment(
     Returns
     -------
     float
-        Reais, zero or positive.
+        Reais, negative when the sets pay less.
     """
     dict_values = minimum_margin_values(
         [
@@ -585,7 +618,7 @@ def _added_payment(
     )
     return float(
         sum(
-            max(_value_written(positions, is_call=is_call, list_day=list_day) - float_value, 0.0)
+            _value_written(positions, is_call=is_call, list_day=list_day) - float_value
             for is_call, float_value in dict_values.items()
         )
     )

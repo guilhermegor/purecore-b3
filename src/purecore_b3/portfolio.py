@@ -76,6 +76,25 @@ class AccrualPending(metaclass=TypeChecker):
 
 
 @type_checker
+def _copy_int(value: int) -> int:
+    """Return one element of a collection as a plain integer, refusing a float.
+
+    The check of a whole collection only looks at some of its elements.
+
+    Parameters
+    ----------
+    value : int
+        The element, a Python or NumPy integer.
+
+    Returns
+    -------
+    int
+        The same number.
+    """
+    return int(value)
+
+
+@type_checker
 def _copy_day(int_day: int | None) -> int | None:
     """Return an optional day as a plain integer.
 
@@ -186,7 +205,7 @@ class Future(metaclass=TypeChecker):
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
                 "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
-                "independent_factors": frozenset(self.independent_factors),
+                "independent_factors": frozenset(map(_copy_int, self.independent_factors)),
             },
         )
         _check_ranges(self)
@@ -376,8 +395,8 @@ class Option(metaclass=TypeChecker):
                 "days_to_maturity": int(self.days_to_maturity),
                 "near_maturity_days": int(self.near_maturity_days),
                 "liquidity_transition_day": _copy_day(self.liquidity_transition_day),
-                "independent_factors": frozenset(self.independent_factors),
-                "rate_business_days": tuple(int(day) for day in self.rate_business_days),
+                "independent_factors": frozenset(map(_copy_int, self.independent_factors)),
+                "rate_business_days": tuple(map(_copy_int, self.rate_business_days)),
             },
         )
         _check_ranges(self)

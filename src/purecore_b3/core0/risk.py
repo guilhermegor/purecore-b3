@@ -379,16 +379,18 @@ def _apply_minimum(
     list_cases = [fn_measure() for fn_measure, _ in list_measures]
     cls_worst = max(list_cases, key=_rank_case)
     list_with_minimum = [
-        fn_measure(
-            list_minimum=find_minimum_flows(
+        fn_measure(list_minimum=list_flows)
+        for (fn_measure, list_options), cls_case in zip(list_measures, list_cases, strict=True)
+        if _rank_case(cls_case) == _rank_case(cls_worst)
+        for list_flows in [
+            find_minimum_flows(
                 list_options,
                 cls_scenarios=cls_shared.scenarios,
                 minimum_margins=cls_shared.minimum_margins,
                 int_rows=cls_case.tied,
             )
-        )
-        for (fn_measure, list_options), cls_case in zip(list_measures, list_cases, strict=True)
-        if _rank_case(cls_case) == _rank_case(cls_worst)
+        ]
+        if list_flows
     ]
     return max([cls_worst, *list_with_minimum], key=_rank_case)
 

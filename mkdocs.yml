@@ -19,6 +19,7 @@ nav:
       - Margem por unidade: api/unit_margin.md
       - Margem teórica bruta: api/theoretical_margin.md
       - Tipos: api/portfolio.md
+      - Operações: api/operations.md
       - Erros: api/errors.md
       - Índice de nomes: api/reference.md
   - Projeto:

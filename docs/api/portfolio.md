@@ -162,14 +162,15 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 |-------|-----------|
 | `formula_id` | `60`, `61`, `62`, `64` ou `65` |
 | `strike` | preço de exercício, na escala do nível do ativo-objeto vezes `trading_unit` |
-| `is_call` | compra ou venda |
+| `is_call` | o tipo: `True` é opção de compra (*call*), `False` é opção de venda (*put*) |
 | `risk_factors` | `0` preço do ativo-objeto (ou do futuro, em `62` e `65`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`) e `4` a volatilidade anual da opção |
 | `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T |
 
 ## `OptionPosition`
 
-`option` e `quantity`: positiva na compra, negativa no lançamento.
+`option` e `quantity`. O `quantity` é o lado da posição: positivo na comprada (titular), negativo na
+lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 
 ## `MinimumMargin`
 

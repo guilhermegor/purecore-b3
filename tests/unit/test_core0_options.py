@@ -25,7 +25,7 @@ from purecore_b3 import (
     UnitMargin,
     core2,
 )
-from purecore_b3._internal.closeout import option_flows, options
+from purecore_b3._internal.closeout import options
 from purecore_b3.core0 import Asset, SpotTrade, calculate_balance, calculate_risk
 from purecore_b3.theoretical_margin import MarginPosition, calculate_theoretical_margin
 
@@ -463,15 +463,16 @@ def test_theoretical_margin_refuses_an_option_position() -> None:
         calculate_theoretical_margin([OptionPosition(_option(), -3)], unit_margins=[])
 
 
-def _refuse(*_args: object, **_kwargs: object) -> None:
-    raise UncoveredPositionError("no reliable value")
-
-
-def test_pricing_error_names_the_option(monkeypatch: pytest.MonkeyPatch) -> None:
-    """With many options, the caller has to know which one the pricing refused."""
-    monkeypatch.setattr(option_flows, "option_premiums", _refuse)
-    with pytest.raises(UncoveredPositionError, match="CALL130: no reliable value"):
-        _risk(OptionPosition(_option(), -3))
+def test_pricing_error_names_the_option() -> None:
+    """A carry of 100% for one day is beyond the American approximation."""
+    cls_option = _option(
+        formula_id=64,
+        risk_factors={0: "spot", 1: "rate", 2: "carry", 4: "vol"},
+        rate_business_days=(1,) * 5,
+    )
+    cls_scenarios = _scenarios(carry=np.full((2, 5), 2.0), vol=np.zeros((2, 5)))
+    with pytest.raises(UncoveredPositionError, match="CALL130: the American"):
+        _risk(OptionPosition(cls_option, -3), scenarios=cls_scenarios)
 
 
 def test_mixed_multipliers_that_would_cover_each_other_name_the_underlying() -> None:
@@ -479,3 +480,44 @@ def test_mixed_multipliers_that_would_cover_each_other_name_the_underlying() -> 
     cls_other = _option(symbol="BIG", multiplier=Decimal(100))
     with pytest.raises(UncoveredPositionError, match="spot: minimum margin"):
         _risk(OptionPosition(_option(), -30), OptionPosition(cls_other, 1))
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"rate_business_days": (30, 29, 28.9, 27, 26)},
+        {"rate_business_days": (30, 29, 28, 27, np.float64(26.5))},
+        {"independent_factors": frozenset({1.0})},
+    ],
+)
+def test_option_with_a_float_where_an_integer_goes_raises(kwargs: dict[str, object]) -> None:
+    """Never truncated: every element is checked, not one taken as a sample."""
+    with pytest.raises(TypeError):
+        _option(**kwargs)
+
+
+def test_option_takes_numpy_integers() -> None:
+    """The days counted with NumPy are stored as plain integers."""
+    cls_option = _option(rate_business_days=tuple(np.array(_TUPLE_DAYS)))
+    assert cls_option.rate_business_days == _TUPLE_DAYS
+
+
+def test_minimum_margin_reduction_of_one_set_offsets_the_increase_of_another() -> None:
+    """Step 6, p. 91: the calls on ``spot_b`` are worth less than ``Pay_min``, which caps them."""
+    cls_other = _option(symbol="B", risk_factors={0: "spot_b", 1: "rate", 4: "vol"})
+    decimal_risk = _risk(
+        OptionPosition(_option(), -3),
+        OptionPosition(cls_other, -1),
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            spot_b=_paths([100] + [200] * 4),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+        ),
+        minimum_margins=[
+            _margin_data(minimum_delta=Decimal(1)),
+            _margin_data(underlying="spot_b", minimum_delta=Decimal(1)),
+        ],
+    )
+    float_want = 3 * (100 * 0.2 * 10 + _premium(spot=100, day=0)) + (130 * 1.2 - 130) * 10
+    assert float(decimal_risk) == pytest.approx(float_want, abs=0.01)

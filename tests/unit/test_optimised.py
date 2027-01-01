@@ -188,10 +188,10 @@ def test_closing_never_touches_the_other_side_after_rounding() -> None:
     ("immunisation", "short_leg", "day", "message"),
     [
         ([], "A", 1, "at least one day"),
-        ([None], "A", 0, "rolling day"),
-        ([None], "A", 2, "rolling day"),
-        ([None], "Z", 1, "unknown instrument"),
-        (["Z"], "A", 1, "unknown instrument"),
+        ([None] * 2, "A", 0, "rolling day"),
+        ([None] * 2, "A", 2, "rolling day"),
+        ([None] * 2, "Z", 1, "unknown instrument"),
+        (["Z", None], "A", 1, "unknown instrument"),
     ],
 )
 def test_input_that_would_be_ignored_is_refused(
@@ -240,3 +240,78 @@ def test_matured_short_leg_is_refused_even_when_it_nets_to_zero() -> None:
             immunisation=[None] * 3,
             structured=operations,
         )
+
+
+def test_mismatch_counts_the_short_legs_not_yet_netted() -> None:
+    """A short leg traded earlier in the day already offsets what is left after the maturity."""
+    dict_maturities = {"L1": 20, "L2": 30, "SLATE": 40, "SEARLY": 5, "E": 5}
+    instruments = {
+        name: Instrument(unit_exposure=1.0, days_to_maturity=days, daily_limits=[0, 0])
+        for name, days in dict_maturities.items()
+    }
+    result = estimate_open_quantities(
+        {"L1": 10, "L2": -10, "E": 10},
+        instruments=instruments,
+        immunisation=[None] * 2,
+        structured=[
+            Structured(long_leg="L1", short_legs=["SLATE"] * 2, daily_limits=[10, 0]),
+            Structured(long_leg="L2", short_legs=["SEARLY"] * 2, daily_limits=[10, 0]),
+        ],
+    )
+    assert [result["L2"][1], result["SEARLY"][1]] == [-10, 0]
+
+
+def test_matured_hedge_rolled_out_the_same_day_is_refused() -> None:
+    """A trade in a matured instrument is refused even when nothing of it stays."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+        "H": Instrument(unit_exposure=1.0, days_to_maturity=1, daily_limits=[0, 9, 0]),
+        "N": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+    }
+    with pytest.raises(ValueError, match="matured instrument"):
+        estimate_open_quantities(
+            {"A": -3},
+            instruments=instruments,
+            immunisation=[None, "H", None],
+            rolling=[Rolling(short_leg="H", long_leg="N", day=2, limit=9)],
+        )
+
+
+def test_roll_into_a_matured_instrument_is_refused() -> None:
+    """The rolled contracts would vanish on the next day."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0, 0]),
+        "H": Instrument(unit_exposure=1.0, days_to_maturity=1, daily_limits=[0, 0, 0]),
+    }
+    with pytest.raises(ValueError, match="matured instrument"):
+        estimate_open_quantities(
+            {"A": 3},
+            instruments=instruments,
+            immunisation=[None] * 3,
+            rolling=[Rolling(short_leg="A", long_leg="H", day=2, limit=9)],
+        )
+
+
+def test_last_day_trades_nothing() -> None:
+    """What is open on D+T is closed, so a hedge of that day is not traded."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=9, daily_limits=[0, 0]),
+        "H": Instrument(unit_exposure=1.0, days_to_maturity=1, daily_limits=[0, 9]),
+    }
+    result = estimate_open_quantities({"A": -3}, instruments=instruments, immunisation=[None, "H"])
+    assert result["A"].tolist() == [-3, -3]
+
+
+def test_rolling_stops_at_its_limit() -> None:
+    """No more than the limit of the rolling operation changes maturity."""
+    instruments = {
+        "A": Instrument(unit_exposure=1.0, days_to_maturity=5, daily_limits=[0, 0]),
+        "B": Instrument(unit_exposure=1.0, days_to_maturity=30, daily_limits=[0, 0]),
+    }
+    result = estimate_open_quantities(
+        {"A": 10},
+        instruments=instruments,
+        immunisation=[None] * 2,
+        rolling=[Rolling(short_leg="A", long_leg="B", day=1, limit=3)],
+    )
+    assert [result["A"][1], result["B"][1]] == [7, 3]

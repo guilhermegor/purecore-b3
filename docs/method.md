@@ -127,8 +127,9 @@ contrato estão nos itens 18 e 19 da [tabela de parâmetros](https://www.b3.com.
 
 ### 1.6 A estratégia otimizada, como estimativa
 
-Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Nenhum cálculo do
-pacote usa este módulo ainda**: a posição da seção 1.4 continua levantando erro. As regras que o
+Código: [`optimised.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/optimised.py). **Só
+[`estimate_risk`](api/core0.md) usa este módulo**: no `calculate_risk`, a posição da seção 1.4 continua
+levantando erro. As regras que o
 Manual deixa em aberto estão em [Decisões](decisions.md#a-estimativa-do-encerramento-otimizado).
 
 Em cada dia, nesta ordem: encerrar o que reduz a exposição direcional ao PFR, imunizar o resto, encerrar
@@ -856,7 +857,10 @@ O texto dos passos 4 e 6:
 >
 > [Manual, seção 7.7.4, p. 349](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=349)
 
-A pior subcarteira é escolhida sem a margem mínima. Depois o pagamento que a regra acrescenta entra no pior
+O `M*` do passo 6 toma o lugar do valor das lançadas de cada conjunto, para mais ou para menos
+([Fórmulas 1.22, seção 6.1, p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
+
+A pior subcarteira é escolhida sem a margem mínima. Depois a diferença que a regra faz entra no pior
 cenário dela, no dia em que o conjunto encerra, e vale o pior dos dois resultados (equação 7.21). Cenários ou
 subcarteiras empatados como o pior recebem todos a regra, para a ordem deles não decidir o número. Veja as
 [leituras](decisions.md#leituras-do-encerramento-das-opcoes).

@@ -8,6 +8,7 @@ from importlib.metadata import PackageNotFoundError, version
 
 from purecore_b3.curves import convert_rates, interpolate_curve
 from purecore_b3.errors import PurecoreB3Error, UncoveredPositionError
+from purecore_b3.operations import Rolling, Structured
 from purecore_b3.portfolio import (
     AccrualPending,
     AccrualStarted,
@@ -73,7 +74,9 @@ __all__ = [
     "Position",
     "PurecoreB3Error",
     "RiskResult",
+    "Rolling",
     "Scenarios",
+    "Structured",
     "UncoveredPositionError",
     "UnitMargin",
 ]
