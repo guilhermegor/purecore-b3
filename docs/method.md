@@ -27,7 +27,7 @@ O Manual define exatamente três, em [Manual, seção 7.2, p. 250](https://www.b
 | Módulo | O que calcula | Regra própria | Fonte | Estado |
 |--------|---------------|---------------|-------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | [Manual, seção 7.7, p. 344](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=344) | futuros listados |
-| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352) | [adiado](https://github.com/guilhermegor/purecore-b3/issues/14) |
+| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352) | futuros listados |
 | `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | [Manual, seção 7.9, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355) | posições à vista |
 
 ## 1. Estratégia de encerramento
@@ -654,6 +654,56 @@ O risco do participante é calculado com todas as posições e sem as de D+1, e 
 O pacote não tem função para o saldo: com dinheiro em reais, é essa subtração. Outros ativos em garantia
 exigem o valor de crédito mínimo, que não é calculado.
 
+## 10. CORE1: operações não alocadas
+
+Código: [`core1`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core1/risk.py).
+O Manual não traz exemplo numérico desta seção, e nenhum número foi comparado com o simulador da B3.
+Só futuros são cobertos: uma posição em ativo levanta `UncoveredPositionError`.
+
+### 10.1 Ganho não compensa perda
+
+> "O algoritmo de mensuração do risco das operações não alocadas baseia-se na hipótese de não compensação entre
+> posições ganhadoras e perdedoras, uma vez que não se pode afirmar a priori se serão alocadas para um
+> mesmo comitente ou para comitentes distintos."
+>
+> [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352), continua na p. 353
+
+### 10.2 Cada posição é encerrada sozinha
+
+> "No módulo CORE1, cada posição decorrente de uma operação não alocada, à exceção das posições
+> elegíveis ao recurso de liquidez e das posições oriundas de operações estruturadas, tem sua estratégia de
+> encerramento avaliada individualmente."
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353)
+
+> "Para cada instrumento j , uma posição comprada de tamanho Qj Compras , com Qj Compras ≥ 0 dada pela
+> soma das quantidades do instrumento nas operações de compra não alocadas e não pertencentes
+> ao subconjunto B"
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353), e o mesmo para as vendas
+
+As posições são, para cada instrumento, uma comprada com a soma das compras e uma vendida com a soma das
+vendas. A perda de cada uma é o pior fluxo acumulado, nunca positivo, equações 7.28 e 7.29, e a do
+conjunto é a soma das perdas no mesmo cenário, equação 7.34, [Manual, seção 7.8, p. 354](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=354).
+
+Um futuro não está entre as posições elegíveis ao recurso de liquidez, que são compras à vista e a termo
+de renda variável e posições doadoras de empréstimo, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353). Por isso `core1` não recebe
+recurso.
+
+### 10.3 Contas máster
+
+> "O risco das posições não alocadas sob responsabilidade do participante de negociação pleno ou
+> participante de liquidação P é dado pela maior soma, em valor absoluto, de (i) risco das operações não
+> alocadas e não indicadas para conta máster elegível (ou seja, risco das operações pertencentes ao conjunto
+> Anm ) e (ii) Ni maior(es) risco(s) de contas másteres elegíveis, sendo (i) e (ii) avaliados sob o mesmo
+> cenário de risco"
+>
+> [Manual, seção 7.8, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355), equação 7.35
+
+A soma está em [`unallocated.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/unallocated.py).
+
+`Ni` "deve ser maior ou igual a 2", [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352). O risco é calculado sem garantias.
+
 ## Margem por unidade e deságio
 
 Código: [`unit_margin.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/unit_margin.py).
@@ -897,3 +947,56 @@ Fora da superfície, por delta ou por prazo, vale o que o spline manda:
 > [Fórmulas 1.22, seção 6.4 d, p. 99](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=99)
 
 A mesma página limita o valor interpolado ao menor e ao maior valor dos vértices.
+
+## Balcão: valor de mercado e encerramento
+
+Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
+Ainda não é usado por `calculate_risk`.
+
+| Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
+|------------------|----------|------------------------|
+| 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
+| 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
+| 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
+| 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
+
+O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
+
+A posição é transferida a valor de mercado no prazo mínimo de execução:
+
+> "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
+> troca de fluxo financeiro equivalente ao seu respectivo valor de mercado (MtM) calculado sob os cenários de
+> risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Um swap ou termo que vence antes paga no próprio dia:
+
+> "O encerramento da posição equivale ao vencimento do contrato, que gera um fluxo financeiro para liquidação
+> no mesmo dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259)
+
+Uma opção flexível que vence até D+T paga o valor intrínseco no dia seguinte:
+
+> "é gerado um fluxo financeiro para liquidação em um dia após o vencimento, no valor intrínseco da opção
+> calculado no cenário de risco."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)
+
+Um pagamento posterior a D+T fica em D+T ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)).
+
+A knock-out atingida no cenário, até o dia em que o contrato seria apreçado, encerra a posição nesse dia:
+
+> "Neste caso, a posição é encerrada na data de acionamento da barreira e é gerado um fluxo financeiro no
+> valor do rebate (no exemplo, R) definido no contrato, para liquidação em um dia."
+>
+> [Manual, seção 7.4.2.1 (c), p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)
+
+A opção que vence sem a knock-in atingida paga o rebate:
+
+> "Caso a barreira knock-in não seja acionada (inclusive no cenário de risco), é gerado um fluxo financeiro
+> para liquidação em um dia, no valor do rebate (no exemplo, R) definido no contrato."
+>
+> [Manual, seção 7.4.2.1 (c), p. 261](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261)

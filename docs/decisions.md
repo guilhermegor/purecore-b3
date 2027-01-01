@@ -917,6 +917,200 @@ e a ponderação pela quantidade é o sentido usual, não uma fórmula impressa 
 **Efeito de separar as datas:** cada data tem o seu piso em zero, então uma compra barata de uma data não
 reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta com um preço médio só.
 
+### Balcão: o que as fórmulas e o Manual definem por inteiro
+
+**Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, com as barreiras
+da seção 3.5, como funções que ainda não entram em `calculate_risk`.
+
+**Leituras que nenhum documento diz:**
+
+- o valor de um termo é o de quem ganha quando o ativo-objeto sobe;
+- a data de referência do valor base de um swap é D+0, então o prazo decorrido no dia `t` é `t`, e o índice
+  de referência é o nível de hoje;
+- numa opção flexível, a knock-out vista no cenário vale até o dia em que o contrato seria apreçado, inclusive
+  o da transferência: ela vence a transferência, e o rebate é pago no dia seguinte. Depois desse dia não muda
+  nada ([Manual, seção 7.4.2.1 (c), p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260));
+- no dia do vencimento e depois, os fatores de juro e de carrego valem 1, porque o contrato paga o que define,
+  sem desconto ([Manual, seção 7.4.2.1 (c), p. 259](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=259));
+- o prazo entre a transferência e o pagamento é o `PRAZO_DE_LIQUIDACAO` do arquivo `PG`, informado por quem
+  chama;
+- o expoente das fórmulas conta dias de saque, e a coluna `t` é o `t`-ésimo pregão. Quando há dia de saque sem
+  pregão, as duas contagens diferem, e o Manual não diz que uma serve pelas duas. Por isso quem chama sempre
+  informa `rate_business_days`, os dias de saque que restam em cada coluna (o mesmo de
+  `CloseoutTerms`); `days_to_maturity`, em pregões, só coloca o vencimento de uma opção na coluna. O
+  fator vale 1 quando não resta dia de saque. **Descartado:** um padrão igual à contagem de pregões, que apreça
+  com um prazo menor perto de um feriado só da bolsa.
+
+**Fica fora, levantando erro ou sem função:**
+
+| O que | Por quê |
+|-------|---------|
+| swap ou termo que vence depois do dia da transferência e até D+T | o Manual só mostra a transferência em D+T. No `PG` de 23/12/2026, grupos de balcão permitem D+5 |
+| vencimento pago no encerramento em um dia de saque sem pregão | o último pregão ainda tem um dia de saque pela frente, e o valor dele não é o que o contrato paga. Nenhum documento diz qual preço fixa o pagamento |
+| opção com knock-out atingida antes de hoje | o rebate venceu no máximo hoje ([Manual, p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)), então não há o que encerrar: deixe o contrato fora da carteira |
+| termos 153 e 154 | a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada |
+| termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
+| pontas 121 e 122 com data-base dentro do encerramento | depois dela `H` passaria a contar de D+0, antes da data-base |
+| pontas 123 a 126 com data-base dentro do encerramento | depois dela o expoente impresso passa a contar de D+0, antes da data-base |
+| rebate com nocional diferente de 1 | a p. 55 multiplica `R` por `N`, e a p. 62 paga `R` no vencimento sem `N` |
+| rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
+| knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
+| rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
+
+**Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
+(dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a
+taxa pelo acréscimo desde a data-base, porque a p. 49 não imprime essa condição; a taxa de câmbio zero é
+recusada, em vez de trocada pelo valor mínimo; com a data-base já alcançada, os fatores até ela valem 1, então os
+ramos com `S_start` zero e diferente de zero coincidem (p. 48); uma barreira simples que não esteja acima do
+strike numa compra, ou abaixo dele numa venda, é recusada, porque daria prêmio zero ou negativo.
+
+**Como conferir:** [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py):
+paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
+acompanha o índice, e os dias dos fluxos das figuras 7.10 a 7.19.
+
+### Barreiras: o custo de carregamento das fórmulas 3.5 c
+
+Isto é uma **leitura do pacote**, não uma afirmação da B3.
+
+| Versão | Variáveis `A` a `D` | `μ` | Onde |
+|--------|---------------------|-----|------|
+| 1.19 | `S e^(−cT)` | `(i − c − σ²/2) / σ²` | [p. 56-57](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=56) |
+| 1.22 | `S e^((c−i)T)` | `(c − σ²/2) / σ²` | [p. 57-58](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57) |
+
+**Escolha:** a forma da 1.19, com um só `c` no pacote inteiro, o rendimento que entra na fórmula de Garman.
+As linhas da 1.22 viram exatamente as da 1.19 quando se troca o `c` delas por `i − c`. Elas estão certas se o
+`c` delas for o custo de carregamento, e erradas se for o rendimento.
+
+**Por que o rendimento:** a própria 1.22 diz que, atingida a barreira, `P_Kin(S;K;i;c;…) = P_G(S;K;i;c;…)`
+([p. 56](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=56)), com o mesmo `c`, e `P_G` usa `S e^(−cT)` ([p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38)). Com o
+rendimento, só a forma da 1.19 concorda com as duas páginas, e knock-in mais knock-out sem rebate volta a ser a
+opção simples.
+
+**Descartado:** as linhas da 1.22 como estão (a soma de knock-in e knock-out não dá a opção simples), passar um
+`c` diferente só para as barreiras (a p. 56 passa o mesmo) e continuar recusando.
+
+**Outras leituras das barreiras:**
+
+- a barreira é comparada sem o ajuste `H′`, a partir do nível de hoje (D+0), e uma vez atingida continua
+  atingida ([p. 57](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57));
+- `was_breached` não tem padrão, para nunca ser esquecido;
+- preço do ativo, strike, barreira ou volatilidade zero são recusados, em vez de trocados pelo valor mínimo;
+- o `λ` dentro de `N` em `F` é o sem limite, e o `λ_lim` só entra nos expoentes, como impresso
+  ([p. 57-58](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=57)).
+
+**O que a B3 define e surpreende:** com as barreiras knock-in e knock-out em lados opostos, a fórmula enquanto a
+knock-in não é atingida ignora a knock-out ([p. 60-62](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=60)). O pacote segue o documento.
+
+**Como conferir:** em [`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py),
+os preços sem o ajuste são comparados com uma integração numérica que não usa as variáveis da B3, nas oito
+combinações de `η`, `φ` e `K` contra `H`, com e sem rebate. `H′` é testado à parte.
+
+### No CORE1, a compra e a venda de um contrato não dividem o limite diário
+
+**Atenção:** com esta leitura o risco **pode sair menor que o da B3**.
+
+**O documento:**
+
+> "No módulo CORE1, cada posição decorrente de uma operação não alocada, à exceção das posições
+> elegíveis ao recurso de liquidez e das posições oriundas de operações estruturadas, tem sua estratégia de
+> encerramento avaliada individualmente."
+>
+> [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353)
+
+**Leitura nossa:** a frase acima é o motivo da escolha. Uma posição avaliada sozinha usa o limite de liquidez
+diária inteiro: a compra, a venda e cada conta máster. As operações de um mesmo lado, no mesmo grupo, são
+somadas antes.
+
+**O que o Manual não diz:** se essas posições dividem o limite, que indica, para cada instrumento, "sua
+quantidade máxima acumulada passível de execução, por dia",
+[Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253). Há uma estratégia para o conjunto sem conta máster e outra para
+cada conta máster, [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352). A única regra de limite conjunto que achamos é a
+de garantias e posições do mesmo portfólio, vendidas à vista,
+[Manual, seção 7.4.2.5, p. 299](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299).
+
+**Quanto pode mudar:** 2.000 contratos comprados e 2.000 vendidos, limite de 2.000 por dia, prazo mínimo D+2,
+`M` de 450 e o preço andando 1 ponto por dia, para baixo num cenário e para cima no outro:
+
+| Como o limite é usado | Risco |
+|-----------------------|-------|
+| cada lado com o limite inteiro (este pacote) | R$ 1.800.000,00 |
+| dividido na proporção das quantidades | R$ 2.250.000,00 |
+| um lado encerra em D+2 e o outro em D+3 | R$ 2.700.000,00 |
+
+Este exemplo não é o máximo da diferença.
+
+**O que foi rejeitado:** medimos em 3.000 sorteios de uma compra e uma venda de 1.000 a 4.000 contratos,
+limite de 2.000, sete dias e dois cenários, contra todas as ordens de prioridade entre os dois lados, dia a
+dia.
+
+- **Dividir na proporção das quantidades.** Não é o pior caso: alguma ordem de prioridade deu um risco maior
+  em 65% dos sorteios. Uma prioridade fixa, o mesmo lado sempre primeiro, também não: perdeu para a que muda
+  de dia para dia em 1,7%.
+- **Um teto para qualquer divisão,** em que cada posição toma, a cada dia, a pior entre a quantidade aberta
+  quando encerra sozinha e quando encerra por último. Nunca ficou abaixo de uma ordem de prioridade, mas ficou
+  acima de todas em 9,4% dos sorteios, até o dobro: ele supõe que todas as posições são as últimas ao mesmo
+  tempo, o que nenhuma divisão faz.
+
+Nenhuma divisão fixa é o pior caso, porque ele depende do caminho dos preços.
+
+**Como conferir:** `test_a_purchase_and_a_sale_each_take_the_whole_limit` e
+`test_trades_of_one_side_share_the_daily_limit`, em [`test_core1.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core1.py), conferem só a leitura
+escolhida. Os valores de R$ 2.250.000,00 e R$ 2.700.000,00 e as porcentagens dos sorteios foram medidos à parte,
+e nenhum teste os confere. Para refazer os sorteios: `numpy.random.default_rng(14)`; em cada um,
+`integers(1, 5, size=2) * 1000` contratos (compra e venda) e depois `integers(-3, 4, size=(2, 7))`, a variação
+diária do preço em cada cenário; o encerramento começa em D+2. Nada foi comparado com a B3.
+
+### No CORE1, o fator e o conjunto independentes valem por posição
+
+**O documento:** o nível do fator independente sai da exposição "para cada portfólio", [Manual, seção 7.10.2.1, p. 363](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363),
+e o conjunto independente tem medidas próprias, [Manual, seção 7.10.2.2, p. 364](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=364). Nenhuma página diz o que é a
+carteira no CORE1.
+
+**Leitura nossa:** a carteira é a posição, que é avaliada individualmente. Cada uma leva a ponta do envelope
+em que perde, e cada contrato de um conjunto leva o seu próprio pior cenário.
+
+**O que foi rejeitado:** somar a exposição ou escolher o cenário do conjunto com todas as operações não
+alocadas, porque faria uma compra compensar uma venda. A nossa leitura não dá margem menor que essa.
+
+**Como conferir:** `test_an_independent_factor_takes_the_losing_envelope_of_each_position` e
+`test_each_contract_of_an_independent_set_takes_its_own_worst_row`.
+
+### No CORE1, as maiores contas máster são escolhidas em cada cenário
+
+**O documento:** equação 7.35, [Manual, seção 7.8, p. 355](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=355): a "maior soma" das operações sem conta máster com as `Ni`
+maiores contas, no mesmo cenário.
+
+**Leitura nossa:** em cada cenário entram as `Ni` contas que mais perdem nele. Com menos contas que `Ni`,
+entram todas. `master_count` não tem valor padrão: é um parâmetro que a B3 define, e 2 é só o mínimo.
+
+**O que foi rejeitado:** escolher as contas pelo pior cenário de cada uma e depois somar num cenário, o que
+pode dar uma soma que não é a maior.
+
+**Como conferir:** `test_only_the_largest_master_accounts_count` e
+`test_master_accounts_are_added_in_one_scenario`.
+
+### No CORE1, nenhum contrato é retirado perto do vencimento
+
+As subcarteiras retiram posições da carteira. Como cada posição do `core1` perde zero ou mais, sozinha,
+retirar uma nunca aumenta o risco: a carteira inteira é sempre a pior, e só ela é calculada.
+
+**O documento:** o procedimento de subcarteira 2 calcula a medida com e sem as posições perto do vencimento e
+toma a pior, [Manual, seção 7.6.8, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341).
+
+**O que foi rejeitado:** calcular as duas carteiras. A menor nunca é a pior, então o número seria o mesmo.
+
+**Como conferir:** `test_a_contract_near_maturity_stays_in`.
+
+### O que o `core1` não recebe
+
+- **Operações estruturadas,** avaliadas por estrutura, [Manual, seção 7.8, p. 353](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=353): não há tipo para elas. Passar as
+  pernas como posições separadas não compensa uma com a outra, mas o encerramento por estrutura não é
+  modelado, e **o risco pode sair menor que o da B3**.
+- **Quantidade líquida:** quem chama passa as operações, ou a soma de cada lado. Uma compra já compensada
+  com uma venda dá margem menor, e o pacote não tem como perceber.
+- **Elegibilidade da conta máster,** [Manual, seção 7.8, p. 352](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352): depende do cadastro, e quem chama informa só as
+  elegíveis. As operações de uma conta não elegível vão em `positions`.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro

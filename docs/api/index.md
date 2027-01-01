@@ -9,6 +9,7 @@ A interface pública, agrupada pela divisão de nível superior do próprio cód
 | Grupo | Conteúdo |
 |-------|----------|
 | [`core0`](core0.md) | Margem de posições alocadas, com garantia do comitente |
+| [`core1`](core1.md) | Risco das operações não alocadas |
 | [`core2`](core2.md) | Risco das posições à vista colateralizadas pelo participante |
 | [Calendário](calendar.md) | O prazo até o vencimento em cada dia do encerramento |
 | [Curvas](curves.md) | Do cenário por vértice ao prazo do contrato |
