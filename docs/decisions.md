@@ -880,6 +880,42 @@ lado prudente, e o campo vazio já é o jeito do arquivo dizer que não há valo
 **Quando não há deságio:** preço 0, ou valor mínimo acima do preço. Os dois casos existem no arquivo (o
 segundo em códigos como `PETR4 BZ`) e levantam `UncoveredPositionError`, em vez de 0 ou de um número negativo.
 
+### O total não compensa posições e usa o prazo de 2 dias
+
+**Para que serve:** uma referência para conferir uma chamada de margem, só como teste de sanidade. **Não é um
+teto nem um piso.** Posições que se compensam fazem a soma ficar acima da margem da carteira. Uma posição acima
+do limite de liquidez diária encerra em mais dias, e a B3 pede mais que a soma; o adicional de concentração
+também fica de fora. Os dois lados foram medidos no simulador, em [Validação](validation.md#margem-teorica-bruta).
+
+**Prazo padrão:** `holding_day=2`, em dias úteis, é escolha do pacote (dono, 27/12/2026), não regra da B3.
+Um prazo maior muda o número. Cada posição pode informar o seu, porque um ativo emprestado pode precisar de
+um prazo maior. Uma margem por unidade de outro prazo que não o pedido levanta `ValueError`.
+
+**O que é somado:** só a margem requerida (`required_margin`). A perda no pior cenário é recusada. Assim uma opção comprada
+conta com a margem requerida, que é 0, e a perda dela, que o arquivo não traz, nunca entra como zero em uma
+soma de perdas, porque o pacote não soma perdas.
+
+**Posição sem margem por unidade:** vai para `missing`, e `is_partial` fica verdadeiro; o total cobre só as
+linhas listadas. Quem usa decide o que fazer com um contrato que a B3 não cobre. Foi descartado levantar erro,
+que jogaria fora o total das outras posições. Um erro das regras continua levantando erro.
+
+**Entradas que se contradizem:** um instrumento com margem de `long` ou `short` e também de ação levanta
+`ValueError`. Duas posições iguais são dois lotes, e somam.
+
+**Limite:** uma margem negativa de futuro tirada direto do `MT` é recusada. Uma margem de ação tirada direto
+do arquivo é positiva e **não tem como ser distinguida**: use sempre `calculate_required_margin`.
+
+### Um preço médio por data de liquidação
+
+**O documento:** dá um preço médio à soma das compras em cada data de liquidação, [Manual, seção 7.4.2.6, p. 306](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=306).
+
+**Escolha:** a chave continua sendo instrumento, `holding` e prazo, sem data. O chamador passa o preço médio
+de uma data, e para outra data faz outro cálculo e soma os totais. **Leitura:** a página diz "preço médio",
+e a ponderação pela quantidade é o sentido usual, não uma fórmula impressa ali.
+
+**Efeito de separar as datas:** cada data tem o seu piso em zero, então uma compra barata de uma data não
+reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta com um preço médio só.
+
 ## Escolhas do pacote
 
 ### Uma posição sem cobertura levanta erro
