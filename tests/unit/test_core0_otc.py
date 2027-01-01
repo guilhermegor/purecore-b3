@@ -116,14 +116,13 @@ def _risk(*tuple_positions: OtcPosition) -> Decimal:
         (OtcPosition(_FORWARD, -2), "2000.00"),
         (OtcPosition(_SWAP, 1), "0.00"),
         (OtcPosition(_SWAP, -1), "100.00"),
-        (OtcPosition(_OPTION, -1), "500.00"),
         (OtcPosition(_OPTION, 1), "0.00"),
     ],
 )
 def test_contract_is_transferred_at_its_value(*, cls_position: OtcPosition, str_risk: str) -> None:
     """Section 7.4.2.1 (c), p. 259: the market value on the transfer day, D+2.
 
-    The spot there is 4 in the worst scenario of the forward and 6 in that of the written call.
+    The spot there is 4 in the worst scenario of the forward.
 
     Parameters
     ----------
@@ -261,14 +260,14 @@ def test_every_kind_of_leg_is_priced(cls_leg: FloatingLeg | IndexLeg | ExchangeL
 
 
 def test_knock_out_in_a_scenario_pays_the_rebate() -> None:
-    """Page 260: the written option owes the rebate of the day the barrier is reached."""
+    """Page 260: where the forward loses 1000, the barrier is reached and 30 come back."""
     cls_option = replace(
         _OPTION,
         notional=Decimal(1),
         knock_out=KnockBarrier(level=Decimal("5.5"), is_down=False, was_breached=False),
         rebate=Decimal(30),
     )
-    assert _risk(OtcPosition(cls_option, -1)) == Decimal("30.00")
+    assert _risk(OtcPosition(cls_option, 1), OtcPosition(_FORWARD, -1)) == Decimal("970.00")
 
 
 @pytest.mark.parametrize(
@@ -436,7 +435,7 @@ _INDEX_LEG = IndexLeg(
     ("cls_position", "str_risk"),
     [
         (OtcPosition(replace(_SWAP, active=_INDEX_LEG), -1), "100.00"),
-        (OtcPosition(_OPTION, -1), "500.00"),
+        (OtcPosition(_OPTION, 1), "0.00"),
     ],
 )
 def test_factor_with_an_empty_name_is_not_read_for_an_absent_one(
@@ -454,3 +453,57 @@ def test_factor_with_an_empty_name_is_not_read_for_an_absent_one(
     cls_scenarios = Scenarios({**_SCENARIOS.levels, "": np.full((2, 4), 0.5)})
     cls_result = calculate_risk([], scenarios=cls_scenarios, otc_positions=[cls_position])
     assert cls_result.risk == Decimal(str_risk)
+
+
+def test_written_flexible_option_raises() -> None:
+    """Section 7.6.9, p. 342: its minimum margin applies, and this version does not have it."""
+    with pytest.raises(UncoveredPositionError, match="minimum margin"):
+        _risk(OtcPosition(_OPTION, -1))
+
+
+@pytest.mark.parametrize(
+    ("cls_first", "int_forward", "str_symbol"),
+    [
+        (
+            replace(_SWAP, days_to_maturity=1, rate_business_days=(1, 0, 0, 0)),
+            1,
+            "SWP1",
+        ),
+        (
+            replace(
+                _OPTION,
+                notional=Decimal(1),
+                knock_out=KnockBarrier(level=Decimal("4.5"), is_down=False, was_breached=False),
+                rebate=Decimal(30),
+            ),
+            -1,
+            "FLX1",
+        ),
+    ],
+)
+def test_contract_that_settles_on_the_first_day_is_also_left_out(
+    *, cls_first: Swap | FlexibleOption, int_forward: int, str_symbol: str
+) -> None:
+    """Section 7.6.7, p. 341: its gain must not be counted on to pay the forward's loss.
+
+    Parameters
+    ----------
+    cls_first : Swap | FlexibleOption
+        A contract paid on D+1: at maturity, or knocked out at today's price.
+    int_forward : int
+        The side of the forward that loses 1000.
+    str_symbol : str
+        The contract left out.
+    """
+    cls_result = calculate_risk(
+        [],
+        scenarios=_SCENARIOS,
+        otc_positions=[OtcPosition(cls_first, 1), OtcPosition(_FORWARD, int_forward)],
+    )
+    assert (cls_result.risk, cls_result.left_out) == (Decimal("1000.00"), (str_symbol,))
+
+
+def test_contract_with_no_days_of_saque_raises() -> None:
+    """An empty count is a wrong input, named like any other."""
+    with pytest.raises(ValueError, match="SWP1"):
+        replace(_SWAP, active=_INDEX_LEG, rate_business_days=())

@@ -54,7 +54,11 @@ from purecore_b3._internal.closeout.option_flows import (
     find_tied,
     option_cash_flows,
 )
-from purecore_b3._internal.closeout.otc_flows import check_otc, otc_cash_flows
+from purecore_b3._internal.closeout.otc_flows import (
+    check_otc,
+    find_paid_first_day,
+    otc_cash_flows,
+)
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
@@ -421,14 +425,16 @@ def _list_measures(
                     if int_place not in tuple_dropped
                 ]
                 + _owed_after_the_first_day([asset_positions[i] for i in tuple_dropped]),
-                otc_positions=otc_positions,
+                otc_positions=[p for p in otc_positions if p.contract.symbol not in tuple_out],
                 tuple_left_out=tuple_out,
                 cls_shared=cls_shared,
             ),
             [p for p in option_positions if p.option.symbol not in tuple_out],
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
-            (*positions, *option_positions, *otc_positions), asset_positions=asset_positions
+            (*positions, *option_positions, *otc_positions),
+            asset_positions=asset_positions,
+            paid_first_day=find_paid_first_day(otc_positions, cls_scenarios=cls_shared.scenarios),
         )
     ]
 
@@ -899,6 +905,7 @@ def _portfolios_to_measure(
     positions: Sequence[Position | OptionPosition | OtcPosition],
     *,
     asset_positions: Sequence[AssetPosition],
+    paid_first_day: tuple[str, ...],
 ) -> list[tuple[tuple[str, ...], tuple[int, ...]]]:
     """Return what each calculation leaves out, equations 7.18 and 7.19.
 
@@ -908,6 +915,8 @@ def _portfolios_to_measure(
         Every future, option and contract.
     asset_positions : Sequence[AssetPosition]
         Every position in an asset.
+    paid_first_day : tuple[str, ...]
+        Contracts over the counter that settle on D+1.
 
     Returns
     -------
@@ -926,8 +935,8 @@ def _portfolios_to_measure(
         if cls_position.settles_first_day
     )
     dict_portfolios = dict.fromkeys(
-        (tuple_futures, tuple_places)
-        for tuple_places in ((), tuple_first)
+        (tuple_futures + tuple_paid, tuple_places)
+        for tuple_paid, tuple_places in (((), ()), (paid_first_day, tuple_first))
         for tuple_futures in ((), tuple_near)
     )
     int_whole = len(positions) + len(asset_positions)

@@ -1183,8 +1183,9 @@ def _store_terms(cls_contract: OtcForward | FlexibleOption | Swap) -> None:
         },
     )
     require(
-        cls_contract.days_to_maturity > 0
+        len(cls_contract.rate_business_days) > 0
+        and cls_contract.days_to_maturity > 0
         and cls_contract.minimum_closeout_day > 0
         and cls_contract.settlement_days >= 0,
-        message=f"{cls_contract.symbol}: days to maturity and of closeout must be positive",
+        message=f"{cls_contract.symbol}: the days of saque and of closeout must be given",
     )

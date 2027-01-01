@@ -60,12 +60,119 @@ def check_otc(
         Symbols eligible for the liquidity resource.
     """
     for cls_position in positions:
+        _require_not_written(cls_position)
         _check_contract(
             cls_position.contract,
             cls_scenarios=cls_scenarios,
             set_fixed=set_fixed,
             set_eligible=set_eligible,
         )
+
+
+@type_checker
+def _require_not_written(cls_position: OtcPosition) -> None:
+    """Refuse a written flexible option, whose minimum margin this version does not have.
+
+    Parameters
+    ----------
+    cls_position : OtcPosition
+        The position.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is a written option: section 7.6.9, p. 342, applies the minimum margin to options
+        over the counter too.
+    """
+    if cls_position.quantity < 0 and isinstance(cls_position.contract, FlexibleOption):
+        raise UncoveredPositionError(
+            f"{cls_position.contract.symbol}: the minimum margin of a written flexible option "
+            "is not covered"
+        )
+
+
+@type_checker
+def find_paid_first_day(
+    positions: Sequence[OtcPosition], *, cls_scenarios: Scenarios
+) -> tuple[str, ...]:
+    """Return the contracts that settle on D+1 by their own terms, section 7.6.7, p. 341.
+
+    A swap or forward that matures on D+1, and an option knocked out at today's price, whose
+    rebate is paid on the next day. A transfer of the closeout is not one.
+
+    Parameters
+    ----------
+    positions : Sequence[OtcPosition]
+        The contracts.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    tuple[str, ...]
+        Their symbols.
+    """
+    return tuple(
+        cls_position.contract.symbol
+        for cls_position in positions
+        if _is_paid_first_day(cls_position.contract, levels=cls_scenarios.levels)
+    )
+
+
+@type_checker
+def _is_paid_first_day(
+    cls_contract: OtcForward | FlexibleOption | Swap,
+    *,
+    levels: Mapping[str, NDArray[np.float64]],
+) -> bool:
+    """Return whether one contract settles on D+1.
+
+    Parameters
+    ----------
+    cls_contract : OtcForward | FlexibleOption | Swap
+        The contract.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios.
+
+    Returns
+    -------
+    bool
+        It does.
+    """
+    if isinstance(cls_contract, FlexibleOption):
+        return _is_knocked_out_today(cls_contract, levels=levels)
+    return cls_contract.days_to_maturity == 1
+
+
+@type_checker
+def _is_knocked_out_today(
+    cls_option: FlexibleOption, *, levels: Mapping[str, NDArray[np.float64]]
+) -> bool:
+    """Return whether today's price reaches the knock-out of an option.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The option.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios; column 0 is today.
+
+    Returns
+    -------
+    bool
+        It does, in some row.
+    """
+    cls_barrier = cls_option.knock_out
+    if cls_barrier is None:
+        return False
+    arr_today = levels[cls_option.spot_factor][:, 0]
+    arr_helper = _find_optional(
+        {185: cls_option.exchange_factor}.get(cls_option.formula_id), levels=levels
+    )
+    arr_price = arr_today * otc._or_ones(arr_helper, like=levels[cls_option.spot_factor])[:, 0]
+    float_level = float(cls_barrier.level)
+    dict_reached = {True: arr_price <= float_level, False: arr_price >= float_level}
+    return bool(dict_reached[cls_barrier.is_down].any())
 
 
 @type_checker

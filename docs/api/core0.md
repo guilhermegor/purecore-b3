@@ -89,7 +89,7 @@ Levantam `UncoveredPositionError`: os termos `153` a `156`; o swap ou termo que 
 transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
 encerramento; os casos de rebate listados em [Decisões](../decisions.md#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro);
 a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um
-conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; e qualquer contrato de balcão em
+conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (`quantity` negativo); e qualquer contrato de balcão em
 `core1`, `core2` e `estimate_risk`.
 
 ## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=(), ...)`
