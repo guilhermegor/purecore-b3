@@ -251,6 +251,18 @@ diferentes também não são detectados: nada no contrato diz que são da mesma 
 **Sem evidência:** o arquivo não tem grupo nas fórmulas 12 e 21. O pacote usa o mesmo número que o
 termo tem nas outras: forward com spread `7` e `5`, e a 21 como a 22.
 
+### Os qualificadores das opções
+
+O arquivo `MP` de 23/12/2026 traz os das fórmulas 60 (`0`, `1`, `2`, `4`), 61 e 65 (`0`, `1`, `4`) e 69 (`0`,
+`1`, `3`, `4`).
+
+**Leitura do pacote:** ele não traz grupo nas fórmulas **62** e **64**. O pacote usa o número que cada termo tem
+nas outras: `0`, `1` e `4` na 62, e `0`, `1`, `2` e `4` na 64. O conjunto tem que ser exatamente esse: outro
+levanta `ValueError`, que diz quais são esperados.
+
+A fórmula **70** segue recusada: nenhum contrato desse arquivo a usa, então ninguém precisa dela e nada poderia
+conferi-la.
+
 ### Na fórmula 15, `v` é o fator de carrego e `s` é o índice à vista
 
 **O documento:** chama `v` de valor da curva forward e `s` de spread.
@@ -1610,7 +1622,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora. Quando o conjunto das compras e o das vendas do mesmo objeto e vencimento se qualificam, cada um tem o mesmo `Pay_min` de piso, "por conjunto"; descartado: um só piso na soma dos dois. Conferir: comparar com o simulador |
 | momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
 | opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta `UncoveredPositionError`: nenhuma página diz como o `M*` se divide entre as opções |
-| opção lançada da fórmula 69, Fórmulas seção 6.1 | não trata moeda estrangeira | levanta `UncoveredPositionError`. Descartado: converter o payoff pela taxa do dia ou do cenário, que o documento não diz e pode dar margem menor. A fórmula 70 segue recusada: o arquivo `MP` de 23/12/2026 não traz os qualificadores dela |
+| opção lançada da fórmula 69, Fórmulas seção 6.1 | não trata moeda estrangeira | levanta `UncoveredPositionError`. Descartado: converter o payoff pela taxa do dia ou do cenário, que o documento não diz e pode dar margem menor. |
 | opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
 
 **Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o
