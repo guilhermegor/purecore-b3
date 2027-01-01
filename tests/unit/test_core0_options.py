@@ -863,3 +863,78 @@ def test_option_on_a_future_cannot_be_on_a_spot_asset(formula_id: int) -> None:
     """True would pay its exercise a day late."""
     with pytest.raises(ValueError, match="CALL130: formula .* is an option on a future"):
         _option(formula_id=formula_id, underlying_traded_spot=True)
+
+
+_EXPIRING_ON_D1 = {
+    "days_to_maturity": 1,
+    "near_maturity_days": 0,
+    "rate_business_days": (1, 0, 0, 0, 0),
+}
+
+
+def _foreign(**kwargs: object) -> Option:
+    dict_option = {
+        "formula_id": 69,
+        "strike": Decimal(100),
+        "risk_factors": {0: "spot", 1: "rate", 3: "fx", 4: "vol"},
+        "underlying_traded_spot": False,
+    }
+    return _option(**{**dict_option, **kwargs})
+
+
+def _foreign_scenarios(*, idx: list[float]) -> Scenarios:
+    """Underlying at 110, no interest, almost no volatility, and R$ 5 then R$ 6 per unit."""
+    return _scenarios(
+        spot=_paths([100, 110, 110, 110, 110]),
+        rate=np.full((1, 5), 1.0),
+        vol=np.zeros((1, 5)),
+        fx=_paths([5, 5, 6, 6, 6]),
+        idx=_paths(idx),
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "margin_call"),
+    [
+        ({}, 300),
+        (
+            {
+                "days_to_maturity": 1,
+                "near_maturity_days": 0,
+                "rate_business_days": (1,) + (0,) * 4,
+            },
+            600,
+        ),
+    ],
+)
+def test_bought_option_in_a_foreign_currency_is_converted_on_its_day(
+    *, kwargs: dict[str, object], margin_call: int
+) -> None:
+    """``H_t`` times the premium, p. 19: 1800 sold or 1500 exercised; the future pays 2100."""
+    cls_balance = calculate_balance(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(_foreign(**kwargs), 3)],
+        scenarios=_foreign_scenarios(idx=[100, 100, 30, 30, 30]),
+        collateral=Decimal(0),
+    )
+    assert float(cls_balance.margin_call) == pytest.approx(margin_call, abs=0.01)
+
+
+def test_written_option_in_a_foreign_currency_raises() -> None:
+    """Section 6.1 does not say at which rate its minimum margin is compared."""
+    with pytest.raises(UncoveredPositionError, match="CALL130: the minimum margin"):
+        _risk(
+            OptionPosition(_foreign(), -3),
+            scenarios=_foreign_scenarios(idx=[100] * 5),
+        )
+
+
+@pytest.mark.parametrize("rate", [0.0, -5.0])
+def test_exchange_rate_that_is_not_positive_raises(rate: float) -> None:
+    """It would turn the premium into nothing, or into a debt."""
+    cls_scenarios = replace(
+        _foreign_scenarios(idx=[100] * 5),
+        levels={**_foreign_scenarios(idx=[100] * 5).levels, "fx": np.full((1, 5), rate)},
+    )
+    with pytest.raises(ValueError, match="CALL130: exchange_rate"):
+        _risk(OptionPosition(_foreign(), 3), scenarios=cls_scenarios)

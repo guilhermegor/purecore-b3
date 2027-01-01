@@ -339,7 +339,8 @@ class Option(metaclass=TypeChecker):
     symbol : str
         Trading code, such as ``DOLG27C006500``.
     formula_id : int
-        B3's risk formula: ``60``, ``61``, ``62``, ``64`` or ``65``.
+        B3's risk formula: ``60``, ``61``, ``62``, ``64``, ``65`` or ``69``. Only bought options of
+        ``69`` are covered in CORE0.
     strike : Decimal
         Exercise price, on the scale of the underlying level times ``trading_unit``.
     is_call : bool
@@ -347,7 +348,8 @@ class Option(metaclass=TypeChecker):
     risk_factors : Mapping[int, str]
         The scenario of each term, by B3's qualifier: ``0`` price of the underlying (of the
         underlying future in ``62`` and ``65``), ``1`` interest rate factor and ``2`` carry factor
-        for the term left (``2`` only in ``60`` and ``64``), and ``4`` the volatility of this
+        for the term left (``2`` only in ``60`` and ``64``), ``3`` reais per unit of the foreign
+        currency (only ``69``), and ``4`` the volatility of this
         option, annual, as a fraction. Its matrix holds the volatility of this strike on each
         scenario and day.
     multiplier : Decimal

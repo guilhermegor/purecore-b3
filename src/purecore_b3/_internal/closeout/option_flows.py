@@ -42,6 +42,7 @@ from purecore_b3.portfolio import MinimumMargin, Option, OptionPosition, Scenari
 _INT_PRICE = 0
 _INT_RATE = 1
 _INT_CARRY = 2
+_INT_EXCHANGE = 3
 _INT_VOLATILITY = 4
 _DICT_QUALIFIERS = {
     60: frozenset({0, 1, 2, 4}),
@@ -49,7 +50,9 @@ _DICT_QUALIFIERS = {
     62: frozenset({0, 1, 4}),
     64: frozenset({0, 1, 2, 4}),
     65: frozenset({0, 1, 4}),
+    69: frozenset({0, 1, 3, 4}),
 }
+_INT_FOREIGN = 69
 
 
 @type_checker
@@ -237,6 +240,7 @@ def _premiums(
                 is_call=cls_option.is_call,
                 multiplier=float(cls_option.multiplier),
                 trading_unit=float(cls_option.trading_unit),
+                exchange_rate=dict_levels.get(_INT_EXCHANGE),
             ),
         )
 
@@ -627,6 +631,30 @@ def _find_set_delay(
 
 
 @type_checker
+def _require_home_currency(positions: Sequence[OptionPosition]) -> None:
+    """Refuse the minimum margin of options priced in a foreign currency.
+
+    Section 6.1 of the formulas compares prices and payoffs with premiums and does not say at
+    which exchange rate.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        A set with at least one written option.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If one of them is of formula ``69``.
+    """
+    list_found = [p.option.symbol for p in positions if p.option.formula_id == _INT_FOREIGN]
+    if list_found:
+        raise UncoveredPositionError(
+            f"{list_found[0]}: the minimum margin of a written option of formula 69 is not covered"
+        )
+
+
+@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -660,6 +688,7 @@ def _group_flows(
     UncoveredPositionError
         If the rule adds a payment and the group does not close on a single day.
     """
+    _require_home_currency(positions)
     int_horizon = cls_scenarios.horizon
     float_unit = _find_unit(positions, str_underlying=cls_data.underlying)
     arr_closed = np.array([_closed_each_day(p, int_horizon=int_horizon) != 0 for p in positions])

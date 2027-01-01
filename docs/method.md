@@ -880,9 +880,13 @@ A página não prevê um preço médio que junte compras de datas de liquidaçã
 Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
 
 `calculate_risk` e `calculate_balance` recebem as opções em `option_positions`, com as fórmulas `60`, `61`,
-`62`, `64` e `65`. O prêmio vem desta seção, e o encerramento está em
+`62`, `64`, `65` e `69`. O prêmio vem desta seção, e o encerramento está em
 [`option_flows.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/option_flows.py).
 As demais fórmulas, e opções com fator ou conjunto independente, levantam `UncoveredPositionError`.
+
+Na `69`, o prêmio em moeda estrangeira é convertido pela taxa `H` do próprio dia, o qualificador `3`
+([Fórmulas 1.22, seção 2.3 i, p. 19](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19)). A lançada levanta `UncoveredPositionError`: a
+margem mínima da seção 6.1 compara payoffs e prêmios e não diz a que taxa de câmbio.
 
 ### Encerramento de uma opção listada
 
