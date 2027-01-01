@@ -793,7 +793,8 @@ numérica própria, com a mesma leitura do custo de carregamento, então ela con
 Veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
 
 Os demais preços e fluxos de balcão também não foram comparados com a B3: só os dias dos fluxos seguem as
-figuras 7.10 a 7.19 do Manual.
+figuras 7.10 a 7.19 do Manual. Isso vale também para os contratos em `calculate_risk`: nenhum preço nem
+fluxo foi comparado com o simulador ou com um número calculado pela B3.
 
 ## Falta conferir
 

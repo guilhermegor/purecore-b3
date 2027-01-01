@@ -54,6 +54,11 @@ from purecore_b3._internal.closeout.option_flows import (
     find_tied,
     option_cash_flows,
 )
+from purecore_b3._internal.closeout.otc_flows import (
+    check_otc,
+    find_paid_first_day,
+    otc_cash_flows,
+)
 from purecore_b3._internal.closeout.strategy import check_common_first_day, open_quantities
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
@@ -73,6 +78,7 @@ from purecore_b3.portfolio import (
     LiquidityLimit,
     MinimumMargin,
     OptionPosition,
+    OtcPosition,
     Position,
     RiskResult,
     Scenarios,
@@ -152,6 +158,7 @@ def calculate_risk(
     asset_positions: Sequence[AssetPosition] = (),
     option_positions: Sequence[OptionPosition] = (),
     minimum_margins: Sequence[MinimumMargin] = (),
+    otc_positions: Sequence[OtcPosition] = (),
 ) -> RiskResult:
     """Calculate the margin of a customer's portfolio, before any collateral and resource.
 
@@ -177,6 +184,8 @@ def calculate_risk(
         Listed options whose premium is paid on the trade.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
+    otc_positions : Sequence[OtcPosition]
+        Swaps, forwards and flexible options with financial settlement.
 
     Returns
     -------
@@ -196,12 +205,12 @@ def calculate_risk(
     cls_worst = _find_worst_portfolio(
         positions,
         cls_scenarios=scenarios,
-        decimal_collateral=_DECIMAL_ZERO,
+        cls_collateral=Collateral(cash=_DECIMAL_ZERO, assets=()),
         cls_liquidity=None,
         asset_positions=asset_positions,
-        collateral_assets=(),
         option_positions=option_positions,
         minimum_margins=minimum_margins,
+        otc_positions=otc_positions,
     )
     return RiskResult(
         risk=_truncate_to_cents(cls_worst.loss),
@@ -222,6 +231,7 @@ def calculate_balance(
     asset_positions: Sequence[AssetPosition] = (),
     option_positions: Sequence[OptionPosition] = (),
     minimum_margins: Sequence[MinimumMargin] = (),
+    otc_positions: Sequence[OtcPosition] = (),
 ) -> CollateralBalance:
     """Calculate the collateral balance of a customer's portfolio, and the margin call.
 
@@ -245,6 +255,8 @@ def calculate_balance(
         Listed options whose premium is paid on the trade.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
+    otc_positions : Sequence[OtcPosition]
+        Swaps, forwards and flexible options with financial settlement.
 
     Returns
     -------
@@ -266,12 +278,12 @@ def calculate_balance(
     cls_worst = _find_worst_portfolio(
         positions,
         cls_scenarios=scenarios,
-        decimal_collateral=collateral.cash,
+        cls_collateral=collateral,
         cls_liquidity=liquidity,
         asset_positions=asset_positions,
-        collateral_assets=collateral.assets,
         option_positions=option_positions,
         minimum_margins=minimum_margins,
+        otc_positions=otc_positions,
     )
     decimal_balance = _truncate_to_cents(cls_worst.balance)
     return CollateralBalance(
@@ -289,12 +301,12 @@ def _find_worst_portfolio(
     positions: Sequence[Position],
     *,
     cls_scenarios: Scenarios,
-    decimal_collateral: Decimal,
+    cls_collateral: Collateral,
     cls_liquidity: LiquidityLimit | None,
     asset_positions: Sequence[AssetPosition],
     option_positions: Sequence[OptionPosition],
     minimum_margins: Sequence[MinimumMargin],
-    collateral_assets: Sequence[CollateralAsset],
+    otc_positions: Sequence[OtcPosition],
 ) -> _WorstCase:
     """Return the worst case among the portfolios to measure, equations 7.18 to 7.21.
 
@@ -304,8 +316,8 @@ def _find_worst_portfolio(
         The portfolio.
     cls_scenarios : Scenarios
         The scenarios.
-    decimal_collateral : Decimal
-        Cash deposited.
+    cls_collateral : Collateral
+        Cash and assets deposited.
     cls_liquidity : LiquidityLimit | None
         The liquidity resource.
     asset_positions : Sequence[AssetPosition]
@@ -314,14 +326,16 @@ def _find_worst_portfolio(
         The options.
     minimum_margins : Sequence[MinimumMargin]
         The data of the minimum margin.
-    collateral_assets : Sequence[CollateralAsset]
-        Assets deposited.
+    otc_positions : Sequence[OtcPosition]
+        Swaps, forwards and flexible options with financial settlement.
 
     Returns
     -------
     _WorstCase
         The losses, not truncated yet.
     """
+    tuple_otc = tuple(otc_positions)
+    collateral_assets = cls_collateral.assets
     tuple_options = tuple(option_positions)
     tuple_positions = tuple(positions)
     tuple_assets = tuple(asset_positions)
@@ -333,20 +347,28 @@ def _find_worst_portfolio(
         live_positions=tuple_live,
         cls_scenarios=cls_scenarios,
         collateral_assets=tuple(collateral_assets),
+        otc_positions=tuple_otc,
     )
     set_eligible, decimal_limit = _read_liquidity(
         cls_liquidity,
         list_sets=[p.future.independent_set for p in tuple_positions]
         + [p.asset.independent_set for p in tuple_live],
-    )
-    require(
-        set_eligible <= set_all,
-        message=f"eligible symbols with no position: {sorted(set_eligible - set_all)}",
+        set_held=set_all,
     )
     dict_deposits = _plan_deposits(collateral_assets, int_horizon=cls_scenarios.horizon)
+    check_otc(
+        tuple_otc,
+        cls_scenarios=cls_scenarios,
+        set_fixed=_find_fixed_factors(
+            tuple_positions,
+            asset_positions=tuple_live,
+            deposited=tuple(cls_deposit.asset for cls_deposit in collateral_assets),
+        ),
+        set_eligible=set_eligible,
+    )
     cls_shared = _Shared(
         cls_scenarios,
-        decimal_collateral,
+        cls_collateral.cash,
         set_eligible,
         decimal_limit,
         tuple(minimum_margins),
@@ -356,6 +378,7 @@ def _find_worst_portfolio(
         tuple_positions,
         option_positions=tuple_options,
         asset_positions=tuple_assets,
+        otc_positions=tuple_otc,
         cls_shared=cls_shared,
     )
     return _apply_minimum(list_measures, cls_shared=cls_shared)
@@ -367,6 +390,7 @@ def _list_measures(
     *,
     option_positions: tuple[OptionPosition, ...],
     asset_positions: tuple[AssetPosition, ...],
+    otc_positions: tuple[OtcPosition, ...],
     cls_shared: _Shared,
 ) -> list[tuple[partial[_WorstCase], list[OptionPosition]]]:
     """Return how to measure each portfolio, equations 7.18 and 7.19.
@@ -379,6 +403,8 @@ def _list_measures(
         The options.
     asset_positions : tuple[AssetPosition, ...]
         The positions in assets.
+    otc_positions : tuple[OtcPosition, ...]
+        The contracts over the counter.
     cls_shared : _Shared
         What every portfolio shares.
 
@@ -399,13 +425,16 @@ def _list_measures(
                     if int_place not in tuple_dropped
                 ]
                 + _owed_after_the_first_day([asset_positions[i] for i in tuple_dropped]),
+                otc_positions=[p for p in otc_positions if p.contract.symbol not in tuple_out],
                 tuple_left_out=tuple_out,
                 cls_shared=cls_shared,
             ),
             [p for p in option_positions if p.option.symbol not in tuple_out],
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
-            (*positions, *option_positions), asset_positions=asset_positions
+            (*positions, *option_positions, *otc_positions),
+            asset_positions=asset_positions,
+            paid_first_day=find_paid_first_day(otc_positions, cls_scenarios=cls_shared.scenarios),
         )
     ]
 
@@ -461,6 +490,7 @@ def _check_portfolio(
     live_positions: tuple[AssetPosition, ...],
     cls_scenarios: Scenarios,
     collateral_assets: tuple[CollateralAsset, ...],
+    otc_positions: tuple[OtcPosition, ...],
 ) -> frozenset[str]:
     """Refuse a portfolio this version cannot measure.
 
@@ -478,6 +508,8 @@ def _check_portfolio(
         The scenarios.
     collateral_assets : tuple[CollateralAsset, ...]
         Assets deposited.
+    otc_positions : tuple[OtcPosition, ...]
+        The contracts over the counter.
 
     Returns
     -------
@@ -485,7 +517,7 @@ def _check_portfolio(
         Every symbol of a position.
     """
     require(
-        len(positions) + len(asset_positions) + len(option_positions) > 0,
+        len(positions) + len(asset_positions) + len(option_positions) + len(otc_positions) > 0,
         message="the portfolio has no position",
     )
     check_common_first_day((*positions, *option_positions))
@@ -493,7 +525,11 @@ def _check_portfolio(
         check_coverage(cls_position.future)
         check_source_levels(cls_position.future, cls_scenarios=cls_scenarios)
     check_same_statements(positions)
-    tuple_contracts: tuple[Position | OptionPosition, ...] = (*positions, *option_positions)
+    tuple_contracts: tuple[Position | OptionPosition | OtcPosition, ...] = (
+        *positions,
+        *option_positions,
+        *otc_positions,
+    )
     set_symbols = {p.contract.symbol for p in tuple_contracts}
     require(
         len(set_symbols) == len(tuple_contracts),
@@ -809,7 +845,10 @@ def _require_one_side(
 
 @type_checker
 def _read_liquidity(
-    cls_liquidity: LiquidityLimit | None, *, list_sets: Sequence[str | None]
+    cls_liquidity: LiquidityLimit | None,
+    *,
+    list_sets: Sequence[str | None],
+    set_held: frozenset[str],
 ) -> tuple[frozenset[str], Decimal]:
     """Return the eligible symbols and the resource available.
 
@@ -819,6 +858,8 @@ def _read_liquidity(
         The liquidity resource.
     list_sets : Sequence[str | None]
         The independent set of every position, or ``None``.
+    set_held : frozenset[str]
+        Every symbol of a position.
 
     Returns
     -------
@@ -829,6 +870,10 @@ def _read_liquidity(
         return frozenset(), _DECIMAL_ZERO
     _require_no_set(list_sets)
     set_eligible: frozenset[str] = getattr(cls_liquidity, "eligible", frozenset())
+    require(
+        set_eligible <= set_held,
+        message=f"eligible symbols with no position: {sorted(set_eligible - set_held)}",
+    )
     return set_eligible, cls_liquidity.limit
 
 
@@ -857,16 +902,21 @@ def _require_no_set(list_sets: Sequence[str | None]) -> None:
 
 @type_checker
 def _portfolios_to_measure(
-    positions: Sequence[Position | OptionPosition], *, asset_positions: Sequence[AssetPosition]
+    positions: Sequence[Position | OptionPosition | OtcPosition],
+    *,
+    asset_positions: Sequence[AssetPosition],
+    paid_first_day: tuple[str, ...],
 ) -> list[tuple[tuple[str, ...], tuple[int, ...]]]:
     """Return what each calculation leaves out, equations 7.18 and 7.19.
 
     Parameters
     ----------
-    positions : Sequence[Position | OptionPosition]
-        Every future and option.
+    positions : Sequence[Position | OptionPosition | OtcPosition]
+        Every future, option and contract.
     asset_positions : Sequence[AssetPosition]
         Every position in an asset.
+    paid_first_day : tuple[str, ...]
+        Contracts over the counter that settle on D+1.
 
     Returns
     -------
@@ -885,8 +935,8 @@ def _portfolios_to_measure(
         if cls_position.settles_first_day
     )
     dict_portfolios = dict.fromkeys(
-        (tuple_futures, tuple_places)
-        for tuple_places in ((), tuple_first)
+        (tuple_futures + tuple_paid, tuple_places)
+        for tuple_paid, tuple_places in (((), ()), (paid_first_day, tuple_first))
         for tuple_futures in ((), tuple_near)
     )
     int_whole = len(positions) + len(asset_positions)
@@ -927,20 +977,24 @@ def _name_left_out(
 
 
 @type_checker
-def _is_near_maturity(cls_position: Position | OptionPosition) -> bool:
+def _is_near_maturity(cls_position: Position | OptionPosition | OtcPosition) -> bool:
     """Return whether the contract is also left out in a second calculation.
 
     Parameters
     ----------
-    cls_position : Position | OptionPosition
+    cls_position : Position | OptionPosition | OtcPosition
         The position.
 
     Returns
     -------
     bool
-        Whether it is near maturity.
+        Whether it is near maturity. Never for a contract over the counter: only listed
+        derivatives are left out, section 7.6.8, p. 342.
     """
-    return cls_position.contract.days_to_maturity <= cls_position.contract.near_maturity_days
+    return (
+        not isinstance(cls_position, OtcPosition)
+        and cls_position.contract.days_to_maturity <= cls_position.contract.near_maturity_days
+    )
 
 
 @type_checker
@@ -1082,6 +1136,7 @@ def _find_worst_case(
     tuple_left_out: tuple[str, ...],
     cls_shared: _Shared,
     list_minimum: Sequence[tuple[frozenset[str], NDArray[np.float64]]] = (),
+    otc_positions: Sequence[OtcPosition] = (),
 ) -> _WorstCase:
     """Return the largest loss of one portfolio among the scenarios.
 
@@ -1104,6 +1159,8 @@ def _find_worst_case(
         What every portfolio shares.
     list_minimum : Sequence[tuple[frozenset[str], NDArray[np.float64]]]
         Payments of the minimum margin, with the written options of each set.
+    otc_positions : Sequence[OtcPosition]
+        Swaps, forwards and flexible options with financial settlement.
 
     Returns
     -------
@@ -1115,6 +1172,7 @@ def _find_worst_case(
         for p in option_positions
     }
     list_extra = [*dict_options.values(), *(arr_flows for _, arr_flows in list_minimum)]
+    list_extra += [otc_cash_flows(p, cls_scenarios=cls_shared.scenarios) for p in otc_positions]
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_shared.scenarios)
     dict_assets, list_values, arr_assets, arr_limit = _close_with_deposits(
         asset_positions, cls_shared=cls_shared
