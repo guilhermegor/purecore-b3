@@ -454,7 +454,7 @@ def _drop_reductions(
     UncoveredPositionError
         If the rule adds a payment in some scenario.
     """
-    if arr_added.max() > 0:
+    if (arr_added > 0).any():
         raise UncoveredPositionError(
             f"{str_underlying}: minimum margin of options that do not all close on one day "
             "is not covered"
