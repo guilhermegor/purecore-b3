@@ -948,7 +948,7 @@ reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta co
 ### Balcão: o que as fórmulas e o Manual definem por inteiro
 
 **Escolha:** os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, com as barreiras
-da seção 3.5, como funções que ainda não entram em `calculate_risk`.
+da seção 3.5, em `calculate_risk` e `calculate_balance`, por `otc_positions`.
 
 **Leituras que nenhum documento diz:**
 
@@ -967,7 +967,13 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
   informa `rate_business_days`, os dias de saque que restam em cada coluna (o mesmo de
   `CloseoutTerms`); `days_to_maturity`, em pregões, só coloca o vencimento de uma opção na coluna. O
   fator vale 1 quando não resta dia de saque. **Descartado:** um padrão igual à contagem de pregões, que apreça
-  com um prazo menor perto de um feriado só da bolsa.
+  com um prazo menor perto de um feriado só da bolsa;
+- os fluxos de balcão se compensam com os dos demais contratos no mesmo dia e cenário, como entre quaisquer
+  posições da carteira;
+- um contrato de balcão perto do vencimento (`near_maturity_days`) entra na mesma regra de sub-carteiras dos
+  demais;
+- o prazo decorrido das pontas 123 a 126 é derivado de `rate_business_days` (base 252) ou de `calendar_days`
+  (base 360), para as duas contagens não poderem divergir.
 
 **Fica fora, levantando erro ou sem função:**
 
@@ -984,6 +990,9 @@ da seção 3.5, como funções que ainda não entram em `calculate_risk`.
 | rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
 | knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
 | rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
+| contrato de balcão elegível ao recurso de liquidez | nenhuma página lida diz que um contrato de balcão usa o recurso |
+| fator de balcão que outro contrato declara independente ou em um conjunto | o encerramento desses fatores é calculado à parte, e nenhum documento diz como o balcão entra |
+| contrato de balcão em `core1`, `core2` e `estimate_risk` | não foi definido como entram |
 
 **Outras leituras das pontas 123 a 126:** `H`, `T`, `T0` e `T1` são recebidos já contados na unidade do vértice
 (dias corridos na base 360, dias de saque na base 252), e `T1` sempre em dias corridos; a ponta 124 não divide a

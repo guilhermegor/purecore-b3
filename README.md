@@ -38,6 +38,8 @@ nem chama sistema algum.
 - **Margem por unidade e deságio** a partir do arquivo `MT`, com um só sinal. Em compra à vista não
   liquidada, quem chama diz se há recurso de liquidez.
 - **Margem teórica bruta** de uma lista de posições: a soma sem compensação, que não é a margem da carteira.
+- **Balcão com liquidação financeira:** swap, termo de metais e de câmbio e opção flexível, transferidos a
+  valor de mercado. Nenhum preço nem fluxo foi comparado com a B3.
 - **Curvas por vértice:** converte as taxas e interpola no prazo do contrato.
 - **Encerramento com limite de liquidez diária** e perdas permanente e transitória.
 - **Ações e cotas de ETF de renda fixa:** à vista, termo e empréstimo, com falha de entrega.
@@ -55,7 +57,7 @@ O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk`
 margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
 
 No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, ações e cotas de ETF de renda fixa, renda fixa,
-compromissadas, eventos corporativos, recompra e balcão ainda não são cobertos (a margem por unidade, acima,
+compromissadas, eventos corporativos e recompra ainda não são cobertos (a margem por unidade, acima,
 é à parte), e o resultado só foi
 comparado com a B3 em parte:
 

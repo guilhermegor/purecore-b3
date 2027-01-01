@@ -953,7 +953,7 @@ A mesma página limita o valor interpolado ao menor e ao maior valor dos vértic
 ## Balcão: valor de mercado e encerramento
 
 Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
-Ainda não é usado por `calculate_risk`.
+`calculate_risk` e `calculate_balance` recebem esses contratos em `otc_positions`.
 
 | Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
 |------------------|----------|------------------------|
