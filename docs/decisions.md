@@ -1594,21 +1594,12 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 **Escolha:** seguir o documento mais novo. **Descartado:** o procedimento por delta, e o maior dos dois.
 
-O Manual de Administração de Risco da Câmara B3 de 30/11/2026, seção 7.6.9, p. 373 a 377, já
-abandona o delta, mas **discorda das Fórmulas** sobre quando a regra vale. No Manual, ela vale para
-todo conjunto liquidamente vendido depois dos passos 2.2 e 2.3, agrupado por ativo-objeto,
-vencimento e tipo (passos 1 e 3, p. 373 e 374):
-
-> "Seleção dos conjuntos em que a quantidade das posições lançadoras remanescentes é maior do que
-> a quantidade das posições titulares remanescentes (grupos com quantidade liquidamente vendida)."
-
-As Fórmulas pedem também uma lançada além do preço de exercício limite (passo 2.b) e um pior
-payoff negativo além de um limite (passo 3.e), somando compras e vendas:
-
-> "Caso as condições (ii.) e (iii.) não sejam simultaneamente satisfeitas, o processo de cálculo do
-> prêmio mínimo deve ser desconsiderado."
->
-> [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
+O [Manual de 30/11/2026, seção 7.6.9, p. 373 a 377](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373), já abandona o delta, mas
+**discorda das Fórmulas** sobre quando a regra vale: nele, ela vale para todo conjunto
+liquidamente vendido depois dos passos 2.2 e 2.3, agrupado por ativo-objeto, vencimento e tipo,
+e as Fórmulas pedem também uma lançada além do preço de exercício limite (passo 2.b) e um pior
+payoff negativo além de um limite (passo 3.e), somando compras e vendas. As citações estão em
+[Método](method.md#onde-o-manual-de-30112026-discorda).
 
 **Escolha:** continuar nas Fórmulas, mais novas e mais precisas, até o simulador da B3 responder
 ([#66](https://github.com/guilhermegor/purecore-b3/issues/66)). Se ele responder, segue-se o

@@ -190,8 +190,8 @@ lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 | `minimum_delta` | o delta mínimo da B3, de 0 a 1 |
 
 A regra aplicada é a das [Fórmulas 1.22, seção 6.1, p. 85 a 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85).
-O Manual de Administração de Risco da Câmara B3 de 30/11/2026, seção 7.6.9, p. 373 a 377, discorda
-delas e a aplica a mais carteiras. **A margem do pacote pode ficar abaixo da da B3:** com calls no
+O [Manual de 30/11/2026, seção 7.6.9, p. 373 a 377](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373),
+discorda delas e a aplica a mais carteiras. **A margem do pacote pode ficar abaixo da da B3:** com calls no
 dinheiro lançadas e o futuro comprado, a diferença medida foi de 23,2% a 52,4%. Veja
 [Decisões](../decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
 
