@@ -1097,7 +1097,9 @@ Nas duas, quem tem o valor recebe o nocional na moeda auxiliar (cupom `c`) e pag
 | rebate com barreira simples e knock-in ainda não atingida | na fórmula da p. 59 o `R` das duas opções se cancela, e a p. 62 diz que ele é pago |
 | knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
 | rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
-| opção flexível lançada | a margem mínima vale também para as opções de balcão ([Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)), e o pacote não a calcula para elas. A comprada não entra na contagem das titulares de um conjunto listado, o que só pode aumentar a margem |
+| opção flexível lançada com barreira ainda ativa, rebate, ou das fórmulas `184` e `185` | o payoff do passo 3.c é o valor intrínseco simples ([Fórmulas 1.22, p. 87](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=87)): nenhum documento diz como a barreira, o rebate ou o câmbio entram |
+| opção flexível lançada com outra opção no mesmo ativo-objeto e vencimento | as p. 86 e 89 agrupam também por mercado, e o passo 3.a da p. 86 e a p. 88 não: nenhum documento diz se o balcão se soma ao conjunto listado, nem a outro contrato de balcão. O ativo-objeto é comparado pelo nome do fator, então duas opções sobre o mesmo ativo têm de usar o mesmo nome: com nomes diferentes o pacote não vê o compartilhamento e calcula um caso que deveria recusar, com uma margem que pode ficar abaixo da B3 |
+| opção flexível comprada ao lado de listadas | ela não entra na contagem das titulares de um conjunto listado, o que só pode aumentar a margem |
 | contrato de balcão sem garantia total | veja a leitura da compensação, acima |
 | contrato de balcão elegível ao recurso de liquidez | nenhuma página lida diz que um contrato de balcão usa o recurso |
 | fator de balcão que outro contrato declara independente ou em um conjunto | o encerramento desses fatores é calculado à parte, e nenhum documento diz como o balcão entra |
@@ -1595,6 +1597,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | payoff e prêmios, p. 87 a 91 | não usa o multiplicador | multiplica o payoff e o termo `S × δ_min × |Env|` pelo multiplicador, para somar reais com reais |
 | fórmula do passo 6, p. 91 | não define o sinal | valores de fluxo de caixa: quantidade lançada negativa, pagamento negativo |
 | preço neutro | "cenário neutro do CORE" | entra como argumento |
+| opção flexível lançada, sozinha no ativo-objeto e vencimento | as p. 85 a 91 não a distinguem da listada, e o Manual, p. 342, inclui o balcão | o contrato é um conjunto: `P_p` é o valor de hoje, `P_cen` o do dia em que ele encerra (vencimento ou transferência), o multiplicador é o nocional e `S` é o `spot_factor`. O que a regra muda é pago no dia em que a opção é paga. Nunca comparado com a B3 |
 | passos 4.c e 4.e, p. 89 | contam quantidades, e não tratam de tamanhos de contrato diferentes | com compra e venda de multiplicadores diferentes no mesmo conjunto, levanta `UncoveredPositionError`: uma compra pequena cobriria uma venda grande e a margem sairia menor. Descartado: somar em unidades do ativo |
 
 ### Leituras do encerramento das opções

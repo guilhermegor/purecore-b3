@@ -8,6 +8,7 @@ References
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from decimal import Decimal
@@ -17,6 +18,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout import otc
+from purecore_b3._internal.closeout.option_flows import (
+    added_payment,
+    find_data,
+    index_margins,
+    make_underlying,
+    naming,
+)
+from purecore_b3._internal.closeout.options import OptionLeg
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
 from purecore_b3.errors import UncoveredPositionError
@@ -27,6 +36,8 @@ from purecore_b3.portfolio import (
     FloatingLeg,
     IndexLeg,
     KnockBarrier,
+    MinimumMargin,
+    Option,
     OtcForward,
     OtcPosition,
     Scenarios,
@@ -38,6 +49,7 @@ _INT_CALENDAR_BASE = 360
 _INT_EXCHANGE_FORWARD = 152
 _INT_INVERSE_FORWARD = 154
 _SET_COMPOSED_FORWARDS = frozenset({153, 154})
+_SET_WRITABLE_OPTIONS = frozenset({181, 182, 183})
 
 
 @type_checker
@@ -47,6 +59,7 @@ def check_otc(
     cls_scenarios: Scenarios,
     set_fixed: frozenset[str],
     set_eligible: frozenset[str],
+    listed: Sequence[Option],
 ) -> None:
     """Refuse a contract whose factors are missing or netted apart, or that is eligible.
 
@@ -60,9 +73,11 @@ def check_otc(
         Factors other contracts declare independent or in a set.
     set_eligible : frozenset[str]
         Symbols eligible for the liquidity resource.
+    listed : Sequence[Option]
+        The listed options of the portfolio.
     """
+    _require_coverable_written(positions, listed=listed)
     for cls_position in positions:
-        _require_not_written(cls_position)
         _check_contract(
             cls_position.contract,
             cls_scenarios=cls_scenarios,
@@ -72,25 +87,210 @@ def check_otc(
 
 
 @type_checker
-def _require_not_written(cls_position: OtcPosition) -> None:
-    """Refuse a written flexible option, whose minimum margin this version does not have.
+def _list_written(positions: Sequence[OtcPosition]) -> list[tuple[FlexibleOption, int]]:
+    """Return the written flexible options.
 
     Parameters
     ----------
-    cls_position : OtcPosition
-        The position.
+    positions : Sequence[OtcPosition]
+        The contracts.
+
+    Returns
+    -------
+    list[tuple[FlexibleOption, int]]
+        Each one sold, with its negative quantity.
+    """
+    return [
+        (p.contract, p.quantity)
+        for p in positions
+        if p.quantity < 0 and isinstance(p.contract, FlexibleOption)
+    ]
+
+
+@type_checker
+def _require_coverable_written(
+    positions: Sequence[OtcPosition], *, listed: Sequence[Option]
+) -> None:
+    """Refuse a written flexible option whose minimum margin the documents do not settle.
+
+    Parameters
+    ----------
+    positions : Sequence[OtcPosition]
+        The contracts.
+    listed : Sequence[Option]
+        The listed options.
+    """
+    list_keys = [
+        (p.contract.spot_factor, p.contract.days_to_maturity)
+        for p in positions
+        if isinstance(p.contract, FlexibleOption)
+    ] + [(cls_option.risk_factors[0], cls_option.days_to_maturity) for cls_option in listed]
+    dict_count = Counter(list_keys)
+    for cls_option, _ in _list_written(positions):
+        _require_plain(cls_option)
+        _require_alone(
+            cls_option, int_options=dict_count[cls_option.spot_factor, cls_option.days_to_maturity]
+        )
+
+
+@type_checker
+def _require_plain(cls_option: FlexibleOption) -> None:
+    """Refuse a written option whose payoff is not the intrinsic value of step 3c.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The contract.
 
     Raises
     ------
     UncoveredPositionError
-        If it is a written option: section 7.6.9, p. 342, applies the minimum margin to options
-        over the counter too.
+        If it is not of formulas 181 to 183, has a barrier still active or pays a rebate.
+
+    References
+    ----------
+    .. [1] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026, section 6.1, p. 87.
     """
-    if cls_position.quantity < 0 and isinstance(cls_position.contract, FlexibleOption):
+    cls_in = cls_option.knock_in
+    tuple_plain = (
+        cls_option.formula_id in _SET_WRITABLE_OPTIONS,
+        cls_option.limit_barrier is None,
+        cls_option.knock_out is None,
+        cls_in is None or cls_in.was_breached,
+        cls_option.rebate == 0,
+    )
+    if not all(tuple_plain):
         raise UncoveredPositionError(
-            f"{cls_position.contract.symbol}: the minimum margin of a written flexible option "
-            "is not covered"
+            f"{cls_option.symbol}: the minimum margin of a written flexible option is covered "
+            "only for formulas 181 to 183 with no barrier still active and no rebate"
         )
+
+
+@type_checker
+def _require_alone(cls_option: FlexibleOption, *, int_options: int) -> None:
+    """Refuse a written option that shares its underlying and maturity.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The contract.
+    int_options : int
+        Options of the portfolio with that underlying and maturity, this one included.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If there are others: p. 86 and 89 also group by market, p. 86 step 3a and p. 88 do not.
+    """
+    if int_options > 1:
+        raise UncoveredPositionError(
+            f"{cls_option.symbol}: a written flexible option that shares its underlying and "
+            "maturity with another option is not covered"
+        )
+
+
+@type_checker
+def find_otc_minimum_flows(
+    positions: Sequence[OtcPosition],
+    *,
+    cls_scenarios: Scenarios,
+    minimum_margins: Sequence[MinimumMargin],
+    int_rows: Sequence[int],
+) -> list[tuple[frozenset[str], NDArray[np.float64]]]:
+    """Return the payments the minimum margin adds for the written flexible options.
+
+    Each one is alone in its underlying and maturity, so it is a set of its own.
+
+    Parameters
+    ----------
+    positions : Sequence[OtcPosition]
+        The contracts of one portfolio, already checked.
+    cls_scenarios : Scenarios
+        The scenarios.
+    minimum_margins : Sequence[MinimumMargin]
+        One per underlying with written options.
+    int_rows : Sequence[int]
+        The worst scenario, and every one tied with it.
+
+    Returns
+    -------
+    list[tuple[frozenset[str], NDArray[np.float64]]]
+        The symbol of each written option, and reais: zero in every other scenario.
+    """
+    dict_data = index_margins(minimum_margins)
+    return [
+        (
+            frozenset({cls_option.symbol}),
+            _written_flows(
+                cls_option,
+                int_quantity=int_quantity,
+                cls_scenarios=cls_scenarios,
+                cls_data=find_data(dict_data, str_underlying=cls_option.spot_factor),
+                int_rows=int_rows,
+            ),
+        )
+        for cls_option, int_quantity in _list_written(positions)
+    ]
+
+
+@type_checker
+def _written_flows(
+    cls_option: FlexibleOption,
+    *,
+    int_quantity: int,
+    cls_scenarios: Scenarios,
+    cls_data: MinimumMargin,
+    int_rows: Sequence[int],
+) -> NDArray[np.float64]:
+    """Return what the minimum margin adds for one written flexible option.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The contract written.
+    int_quantity : int
+        Contracts, negative.
+    cls_scenarios : Scenarios
+        The scenarios.
+    cls_data : MinimumMargin
+        The underlying's data.
+    int_rows : Sequence[int]
+        The scenarios to add to.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais, on the day the option is paid: zero in every other scenario.
+    """
+    levels = cls_scenarios.levels
+    int_priced, int_paid = otc.find_closing_days(
+        cls_option.days_to_maturity,
+        horizon=cls_scenarios.horizon,
+        minimum_closeout_day=cls_option.minimum_closeout_day,
+        settlement_days=cls_option.settlement_days,
+        is_option=True,
+    )
+    arr_flows = np.zeros((len(levels[cls_option.spot_factor]), cls_scenarios.horizon))
+    with naming(cls_option.symbol):
+        arr_values = otc.flexible_option_values(
+            cls_option.formula_id, cls_option=_flex_terms(cls_option, levels=levels)
+        )
+        for int_row in int_rows:
+            cls_leg = OptionLeg(
+                strike=float(cls_option.strike),
+                is_call=cls_option.is_call,
+                quantity=int_quantity,
+                multiplier=float(cls_option.notional),
+                scenario_premium=float(arr_values[int_row, int_priced]),
+                market_premium=float(arr_values[int_row, 0]),
+            )
+            cls_underlying = make_underlying(
+                cls_data, float_price=float(levels[cls_option.spot_factor][int_row, 0])
+            )
+            arr_flows[int_row, int_paid - 1] = -added_payment(
+                [cls_leg], cls_underlying=cls_underlying
+            )
+    return arr_flows
 
 
 @type_checker
@@ -201,9 +401,10 @@ def _is_knocked_out_today(
         {185: cls_option.exchange_factor}.get(cls_option.formula_id), levels=levels
     )
     arr_price = arr_today * otc._or_ones(arr_helper, like=levels[cls_option.spot_factor])[:, 0]
-    float_level = float(cls_barrier.level)
-    dict_reached = {True: arr_price <= float_level, False: arr_price >= float_level}
-    return _read_agreed(dict_reached[cls_barrier.is_down], str_symbol=cls_option.symbol)
+    arr_reached = otc.reaches_barrier(
+        arr_price, level=float(cls_barrier.level), is_down=cls_barrier.is_down
+    )
+    return _read_agreed(arr_reached, str_symbol=cls_option.symbol)
 
 
 @type_checker
@@ -512,8 +713,34 @@ def _option_flows(
     NDArray[np.float64]
         The flows.
     """
+    return otc.flexible_option_flows(
+        cls_option.formula_id,
+        cls_option=_flex_terms(cls_option, levels=levels),
+        minimum_closeout_day=cls_option.minimum_closeout_day,
+        settlement_days=cls_option.settlement_days,
+    )
+
+
+@type_checker
+def _flex_terms(
+    cls_option: FlexibleOption, *, levels: Mapping[str, NDArray[np.float64]]
+) -> otc.FlexOption:
+    """Return a flexible option as the pricing takes it.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The contract.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios.
+
+    Returns
+    -------
+    otc.FlexOption
+        Its terms and scenarios.
+    """
     arr_spot = levels[cls_option.spot_factor]
-    cls_terms = otc.FlexOption(
+    return otc.FlexOption(
         spot=arr_spot,
         rate=levels[cls_option.rate_factor],
         carry=_read_carry(cls_option.carry_factor, levels=levels, arr_spot=arr_spot),
@@ -529,12 +756,6 @@ def _option_flows(
         knock_in=_read_barrier(cls_option.knock_in),
         knock_out=_read_barrier(cls_option.knock_out),
         rebate=float(cls_option.rebate),
-    )
-    return otc.flexible_option_flows(
-        cls_option.formula_id,
-        cls_option=cls_terms,
-        minimum_closeout_day=cls_option.minimum_closeout_day,
-        settlement_days=cls_option.settlement_days,
     )
 
 

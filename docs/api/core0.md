@@ -89,8 +89,15 @@ Levantam `UncoveredPositionError`: os termos `155` e `156`; o swap ou termo que 
 transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
 encerramento; os casos de rebate listados em [Decisões](../decisions.md#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro);
 a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um
-conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (`quantity` negativo); e qualquer contrato de balcão em
+conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (`quantity` negativo) fora das condições abaixo; e qualquer contrato de balcão em
 `core1`, `core2` e `estimate_risk`.
+
+A opção flexível lançada é calculada, com a
+[margem mínima](../method.md#margem-minima-das-opcoes-lancadas), quando é das fórmulas `181` a
+`183`, não tem barreira ainda ativa (uma knock-in já atingida não conta) nem rebate, e é a única
+opção da carteira, listada ou flexível, com o mesmo `spot_factor` e o mesmo `days_to_maturity`.
+Ela precisa de um `MinimumMargin` em `minimum_margins`, com `underlying` igual ao `spot_factor`.
+Os ativos-objeto são comparados pelo nome do fator: use o mesmo nome nas opções listadas.
 
 ## `calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=(), ...)`
 
