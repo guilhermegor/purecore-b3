@@ -183,9 +183,12 @@ fração abaixo de 1: 12,5% é `0.125`, e `12.5` levanta `ValueError`. `trading_
 `multiplier` é `1`.
 
 **Exceção à regra de nunca aproximar em silêncio:** no exercício dentro do encerramento, o pacote paga o
-valor de exercício, como o Manual descreve para a opção sobre futuro (p. 258, figura 7.8). Não se sabe se a
-câmara abre também uma posição em DI1, e o pacote não a projeta: **a margem pode ficar abaixo da da B3, sem
-erro** ([Decisões](../decisions.md#exercicio-de-opcao-sobre-futuro-de-di-formula-63-dentro-do-encerramento),
+valor intrínseco, o único fluxo que o Manual de Administração de Risco mostra. O exercício abre uma posição no
+futuro (MPO de 10/11/2026, seção 7.2, p. 148-149; no DI1, OC 034/2025-VPC, cláusula 4), e não se sabe se o CORE
+a projeta: se projeta, **a margem pode ficar abaixo da da B3, sem erro**. Vale também para as outras opções sobre
+futuro que entregam o futuro (`62` e `65`); as de dólar e de Ibovespa liquidam em dinheiro. A decisão é esperar o
+simulador ([#66](https://github.com/guilhermegor/purecore-b3/issues/66)) e, sem resposta dele, levantar erro
+([Decisões](../decisions.md#exercicio-de-opcao-sobre-futuro-de-di-formula-63-dentro-do-encerramento),
 [#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
 
 `is_call=True` é uma compra de **taxa**. Com `strike=0.125`, a comprada recebe se a taxa no vencimento for 14%
