@@ -699,8 +699,8 @@ quantidade, ao preço do cenário, com um fluxo em D+1
 - o preço é em reais por unidade, e não em percentual do valor de face;
 - a quantidade líquida acima de `daily_liquidity_limit` levanta erro: a seção não diz como dividir em dias;
 - fator ou conjunto independente levanta erro: o pacote ainda não faz a busca própria deles para o título;
-- o recurso de liquidez nunca se aplica ao título, mesmo que o símbolo esteja em `eligible`: a lista da p. 353 não
-  inclui renda fixa privada. A margem não fica menor por isso;
+- o recurso de liquidez nunca se aplica ao título: a lista da p. 353 não inclui renda fixa privada. O símbolo
+  de um título em `eligible` levanta erro, em vez de ser ignorado;
 - falha de entrega não é coberta, e não há como informá-la: não a passe como `BondTrade`.
 
 **O que foi rejeitado:** descrever o título como `Asset`. A recompra sairia em D+1 e liquidaria em D+2, e o crédito

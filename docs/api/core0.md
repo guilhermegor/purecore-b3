@@ -207,6 +207,7 @@ ETFs de fator independente foram
 | falha de entrega de renda fixa privada | não é coberta; não a passe como `BondTrade` |
 | renda fixa privada com quantidade acima do limite diário, ou fator ou conjunto independente | levanta `UncoveredPositionError` |
 | renda fixa privada em `core1`, `core2` ou `estimate_risk` | levanta `UncoveredPositionError` |
+| símbolo de um título privado em `LiquidityResource.eligible` | levanta `UncoveredPositionError` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | recompra de um ativo de fator independente, ou que liquida depois do último dia | levanta `UncoveredPositionError` |
 | recompra de renda fixa privada ou pública (cotas de ETF são cobertas) | não há como informar |

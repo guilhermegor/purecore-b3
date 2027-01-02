@@ -1203,7 +1203,9 @@ def _find_worst_case(
     }
     list_extra = [*dict_options.values(), *(arr_flows for _, arr_flows in list_minimum)]
     list_extra += [otc_cash_flows(p, cls_scenarios=cls_shared.scenarios) for p in otc_positions]
-    list_extra += _close_bonds(bond_trades, scenarios=cls_shared.scenarios)
+    list_extra += _close_bonds(
+        bond_trades, scenarios=cls_shared.scenarios, eligible=cls_shared.eligible
+    )
     list_flows = _portfolio_flows(positions, cls_scenarios=cls_shared.scenarios)
     dict_assets, list_values, arr_assets, arr_limit = _close_with_deposits(
         asset_positions, cls_shared=cls_shared

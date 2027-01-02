@@ -10,6 +10,7 @@ from purecore_b3 import Future, Position, Scenarios, UncoveredPositionError
 from purecore_b3.core0 import (
     Asset,
     BondTrade,
+    LiquidityResource,
     OptimisedCloseout,
     PrivateBond,
     SpotTrade,
@@ -328,6 +329,20 @@ def test_margin_refuses_what_is_not_covered(*, dict_change: dict) -> None:
     """
     with pytest.raises(UncoveredPositionError, match="DEBA11"):
         calculate_risk([], scenarios=_scenarios(90.0), asset_positions=[_trade(**dict_change)])
+
+
+def test_bond_listed_as_eligible_is_refused() -> None:
+    """The resource is not applied to a private bond, and the caller is told."""
+    cls_liquidity = LiquidityResource(limit=Decimal(1000), eligible=frozenset({"DEBA11"}))
+
+    with pytest.raises(UncoveredPositionError, match="DEBA11: a private bond is not eligible"):
+        calculate_balance(
+            [],
+            scenarios=_scenarios(90.0),
+            collateral=Decimal(0),
+            liquidity=cls_liquidity,
+            asset_positions=[_trade()],
+        )
 
 
 def test_factor_declared_independent_by_an_asset_is_refused() -> None:

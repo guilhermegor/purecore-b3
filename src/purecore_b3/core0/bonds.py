@@ -205,7 +205,7 @@ def _find_bond_symbols(
 
 @type_checker
 def _close_bonds(
-    trades: Sequence[BondTrade], *, scenarios: Scenarios
+    trades: Sequence[BondTrade], *, scenarios: Scenarios, eligible: frozenset[str]
 ) -> list[NDArray[np.float64]]:
     """Return the cash of closing every bond.
 
@@ -215,15 +215,28 @@ def _close_bonds(
         Bond trades, one symbol per bond.
     scenarios : Scenarios
         The path of the price of each bond.
+    eligible : frozenset[str]
+        Symbols the caller lists for the liquidity resource.
 
     Returns
     -------
     list[NDArray[np.float64]]
         Reais of each bond: a row per scenario, and a column per day from D+1.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a bond is listed for the liquidity resource, or cannot be closed.
     """
     dict_trades: dict[str, list[BondTrade]] = {}
     for cls_trade in trades:
         dict_trades.setdefault(cls_trade.bond.symbol, []).append(cls_trade)
+    list_listed = sorted(eligible & set(dict_trades))
+    _refuse(
+        bool(list_listed),
+        message=f"{', '.join(list_listed)}: a private bond is not eligible for the liquidity "
+        "resource, remove it from eligible",
+    )
     return [
         _close_bond(
             list_trades, prices=_find_bond_prices(list_trades[0].bond, cls_scenarios=scenarios)
