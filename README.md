@@ -57,8 +57,8 @@ O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk`
 margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
 
 No cálculo de carteira (`core0`), ainda não são cobertas as garantias em outros ativos que não
-dinheiro, ações e cotas de ETF de renda fixa. Da renda fixa, só são cobertos o empréstimo de título
-público e a operação à vista privada a liquidar em D+1 (a margem por unidade, acima, é à parte).
+dinheiro, ações e cotas de ETF de renda fixa. Da renda fixa, só são cobertos o empréstimo e a
+compromissada pré-fixada de título público e a operação à vista privada a liquidar em D+1 (a margem por unidade, acima, é à parte).
 O resultado só foi comparado com a B3 em parte:
 
 - **comparadas com o simulador:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5,
