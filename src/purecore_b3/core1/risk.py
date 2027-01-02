@@ -1,12 +1,14 @@
 """Risk of a participant's trades not allocated yet, by CORE1.
 
-Covers the listed futures CORE0 covers, and was not compared with B3's simulator. Any other
-instrument raises
+Covers the listed futures and options CORE0 covers, and was not compared with B3's simulator. Any
+other instrument raises
 :class:`~purecore_b3.errors.UncoveredPositionError`. A structured operation is not modelled: its
 legs passed as futures are accepted, and the risk can then be lower than B3's.
 
 Every position is closed on its own, so a gain never pays for a loss. No collateral enters, and
-no liquidity resource: a future is never among the positions eligible for it.
+no liquidity resource: futures and options are never among the positions eligible for it.
+
+The minimum margin of written options is not applied: B3's formulas limit it to CORE0 and CORE M.
 
 The number is an estimate: this package is independent of B3, and B3's own calculation is the
 one that counts.
@@ -16,6 +18,9 @@ References
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.8,
    p. 352-355.
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=352
+.. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026, section 6.1, p. 85 (minimum
+   margin).
+   https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85
 
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
@@ -23,7 +28,7 @@ References
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from math import isfinite
 from types import MappingProxyType
@@ -33,13 +38,26 @@ from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import check_coverage, check_source_levels
+from purecore_b3._internal.closeout.option_flows import check_options, option_cash_flows
 from purecore_b3._internal.closeout.unallocated import find_worst_sum, repeat_worst
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
 from purecore_b3.core0.assets import AssetPosition
-from purecore_b3.core0.risk import _portfolio_flows, _to_decimal, _truncate_to_cents
+from purecore_b3.core0.risk import (
+    _find_fixed_factors,
+    _portfolio_flows,
+    _to_decimal,
+    _truncate_to_cents,
+)
 from purecore_b3.errors import UncoveredPositionError
-from purecore_b3.portfolio import Future, OptionPosition, OtcPosition, Position, Scenarios
+from purecore_b3.portfolio import (
+    Future,
+    Option,
+    OptionPosition,
+    OtcPosition,
+    Position,
+    Scenarios,
+)
 
 
 _INT_MINIMUM_MASTERS = 2
@@ -109,7 +127,8 @@ def calculate_risk(
     ----------
     positions : Sequence[AssetPosition | Position | OptionPosition | OtcPosition]
         Trades not indicated for an eligible master account: positive bought, negative sold. A
-        contract may repeat. Only futures are covered.
+        contract may repeat. Only futures and options are covered. A bought option is taken as
+        paid.
     scenarios : Scenarios
         The path of every risk factor the contracts use.
     masters : Mapping[str, Sequence[AssetPosition | Position | OptionPosition | OtcPosition]]
@@ -135,9 +154,9 @@ def calculate_risk(
     """
     require(master_count >= _INT_MINIMUM_MASTERS, message="master_count must be 2 or more")
     dict_groups = {
-        str_name: tuple(map(_require_future, masters[str_name])) for str_name in sorted(masters)
+        str_name: tuple(map(_require_listed, masters[str_name])) for str_name in sorted(masters)
     }
-    tuple_unlinked = tuple(map(_require_future, positions))
+    tuple_unlinked = tuple(map(_require_listed, positions))
     require(
         bool(tuple_unlinked or dict_groups) and all(dict_groups.values()),
         message="there is no position, or a master account has none",
@@ -168,10 +187,10 @@ def calculate_risk(
 
 
 @type_checker
-def _require_future(
+def _require_listed(
     cls_position: AssetPosition | Position | OptionPosition | OtcPosition,
-) -> Position:
-    """Refuse a position that is not a future.
+) -> Position | OptionPosition:
+    """Refuse a position that is not a listed future or option.
 
     Parameters
     ----------
@@ -180,52 +199,73 @@ def _require_future(
 
     Returns
     -------
-    Position
+    Position | OptionPosition
         The same trade.
 
     Raises
     ------
     UncoveredPositionError
-        If it is in an asset.
+        If it is in an asset or over the counter.
     """
-    if not isinstance(cls_position, Position):
+    if not isinstance(cls_position, Position | OptionPosition):
         raise UncoveredPositionError(
-            f"{type(cls_position).__name__}: only futures are covered in CORE1"
+            f"{type(cls_position).__name__}: only listed futures and options are covered in CORE1"
         )
     return cls_position
 
 
 @type_checker
-def _check_contracts(positions: Sequence[Position], *, cls_scenarios: Scenarios) -> None:
+def _check_symbols(positions: Sequence[Position | OptionPosition]) -> None:
+    """Refuse one symbol described in two ways.
+
+    Parameters
+    ----------
+    positions : Sequence[Position | OptionPosition]
+        Every trade of the participant.
+    """
+    dict_contracts: dict[str, Future | Option] = {}
+    for cls_position in positions:
+        cls_contract = cls_position.contract
+        require(
+            dict_contracts.setdefault(cls_contract.symbol, cls_contract) == cls_contract,
+            message=f"{cls_contract.symbol}: the same symbol is described differently",
+        )
+
+
+@type_checker
+def _check_contracts(
+    positions: Sequence[Position | OptionPosition], *, cls_scenarios: Scenarios
+) -> None:
     """Refuse an uncovered contract, or one symbol described in two ways.
 
     Parameters
     ----------
-    positions : Sequence[Position]
+    positions : Sequence[Position | OptionPosition]
         Every trade of the participant.
     cls_scenarios : Scenarios
         The scenarios.
     """
-    dict_futures: dict[str, Future] = {}
-    for cls_position in positions:
-        cls_future = cls_position.future
-        require(
-            dict_futures.setdefault(cls_future.symbol, cls_future) == cls_future,
-            message=f"{cls_future.symbol}: the same symbol is described differently",
-        )
-        check_coverage(cls_future)
-        check_source_levels(cls_future, cls_scenarios=cls_scenarios)
+    _check_symbols(positions)
+    tuple_futures = tuple(p for p in positions if isinstance(p, Position))
+    for cls_position in tuple_futures:
+        check_coverage(cls_position.future)
+        check_source_levels(cls_position.future, cls_scenarios=cls_scenarios)
+    check_options(
+        [p for p in positions if isinstance(p, OptionPosition)],
+        cls_scenarios=cls_scenarios,
+        set_fixed=_find_fixed_factors(tuple_futures, asset_positions=(), deposited=()),
+    )
 
 
 @type_checker
 def _measure_group(
-    positions: Sequence[Position], *, cls_scenarios: Scenarios
+    positions: Sequence[Position | OptionPosition], *, cls_scenarios: Scenarios
 ) -> list[NDArray[np.float64]]:
     """Return the aggregate loss of each position of one group, equations 7.28 and 7.29.
 
     Parameters
     ----------
-    positions : Sequence[Position]
+    positions : Sequence[Position | OptionPosition]
         The trades of the group.
     cls_scenarios : Scenarios
         The scenarios.
@@ -237,33 +277,39 @@ def _measure_group(
     """
     list_losses = []
     for cls_position in _sum_sides(positions):
-        list_flows = _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
+        list_flows = (
+            [option_cash_flows(cls_position, cls_scenarios=cls_scenarios)]
+            if isinstance(cls_position, OptionPosition)
+            else _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
+        )
         arr_losses = measure_losses(list_flows).worst_positions
-        bool_in_set = cls_position.future.independent_set is not None
+        bool_in_set = cls_position.contract.independent_set is not None
         list_losses.append(repeat_worst(arr_losses) if bool_in_set else arr_losses)
     return list_losses
 
 
 @type_checker
-def _sum_sides(positions: Sequence[Position]) -> list[Position]:
+def _sum_sides(
+    positions: Sequence[Position | OptionPosition],
+) -> list[Position | OptionPosition]:
     """Return one position bought and one sold per contract.
 
     Parameters
     ----------
-    positions : Sequence[Position]
+    positions : Sequence[Position | OptionPosition]
         The trades.
 
     Returns
     -------
-    list[Position]
+    list[Position | OptionPosition]
         The sums, with no netting between the two sides.
     """
-    dict_futures = {p.future.symbol: p.future for p in positions}
+    dict_firsts = {p.contract.symbol: p for p in positions}
     dict_sums: dict[tuple[str, bool], int] = {}
     for cls_position in positions:
-        tuple_key = (cls_position.future.symbol, cls_position.quantity > 0)
+        tuple_key = (cls_position.contract.symbol, cls_position.quantity > 0)
         dict_sums[tuple_key] = dict_sums.get(tuple_key, 0) + cls_position.quantity
     return [
-        Position(dict_futures[str_symbol], int_quantity)
+        replace(dict_firsts[str_symbol], quantity=int_quantity)
         for (str_symbol, _), int_quantity in dict_sums.items()
     ]

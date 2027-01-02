@@ -99,7 +99,9 @@ def test_the_worst_path_of_a_set_does_not_stack_its_contracts() -> None:
     """Forty contracts do not take forty matrices of memory."""
     list_flows = [np.ones((10_000, 10)) for _ in range(40)]
     tracemalloc.start()
-    pick_set_paths(["a"] * 40, list_flows=list_flows)
-    int_peak = tracemalloc.get_traced_memory()[1]
-    tracemalloc.stop()
+    try:
+        pick_set_paths(["a"] * 40, list_flows=list_flows)
+        int_peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
     assert int_peak < 8 * list_flows[0].nbytes

@@ -1355,3 +1355,117 @@ def test_equal_loss_of_two_portfolios_gives_the_smallest_balance() -> None:
         collateral=Decimal("999271408.03428113106866455078125"),
     )
     assert cls_result.balance == Decimal("-0.01")
+
+
+def test_an_overflow_under_strict_numpy_settings_is_the_documented_error() -> None:
+    """The caller's ``np.errstate`` does not replace the ``ValueError``."""
+    cls_future = replace(FORWARD, multiplier=Decimal(1))
+    cls_scenarios = _corn(0, 1e308, 1e308, 1e308)
+    with np.errstate(all="raise"), pytest.raises(ValueError, match="too large to add up"):
+        calculate_risk([Position(cls_future, 10)], scenarios=cls_scenarios)
+
+
+def _manual_portfolio() -> tuple[list[Position], Scenarios]:
+    """Return two futures that pay the flows of sections 7.6 and 7.7, and their scenario.
+
+    The price of each one is the accumulated flow of the manual, less the collateral for all the
+    positions. A day is added in front, where the first adjustment is settled.
+    """
+    arr_eligible = np.array([232960, -48380, -48380, -48380, -13080, -13080, -13080])
+    arr_all = np.array([372856, -18135, -131144, -95844, -95844, 28766, -63066]) - 139896
+    cls_future = replace(
+        FORWARD,
+        multiplier=Decimal(1),
+        daily_liquidity_limit=Decimal(10**6),
+        minimum_closeout_day=8,
+    )
+    list_positions = [
+        Position(replace(cls_future, symbol=str_symbol, risk_factors={7: str_symbol}), 1)
+        for str_symbol in ("ELIGIBLE", "OTHERS")
+    ]
+    dict_paths = {"ELIGIBLE": arr_eligible, "OTHERS": arr_all - arr_eligible}
+    return list_positions, Scenarios(
+        {
+            str_symbol: _path(0, *arr_path, arr_path[-1], arr_path[-1])
+            for str_symbol, arr_path in dict_paths.items()
+        }
+    )
+
+
+def test_balance_of_the_manual_example_of_the_resource() -> None:
+    """Sections 7.6.6 and 7.7.1, p. 340 and 346-347: -63,066 and -38,078 give -101,144."""
+    list_positions, cls_scenarios = _manual_portfolio()
+    cls_result = calculate_balance(
+        list_positions,
+        scenarios=cls_scenarios,
+        collateral=Decimal(139896),
+        liquidity=LiquidityResource(limit=Decimal(30000), eligible=frozenset({"ELIGIBLE"})),
+    )
+    assert (cls_result.balance, cls_result.permanent_loss, cls_result.transitory_loss) == (
+        Decimal(-101144),
+        Decimal(63066),
+        Decimal(38078),
+    )
+
+
+def test_an_excess_of_collateral_includes_the_liquidity_resource() -> None:
+    """The worst accumulated flow is -271,040, and the resource gives back 30,000 of it."""
+    list_positions, cls_scenarios = _manual_portfolio()
+    cls_result = calculate_balance(
+        list_positions,
+        scenarios=cls_scenarios,
+        collateral=Decimal(1_000_000),
+        liquidity=LiquidityResource(limit=Decimal(30000), eligible=frozenset({"ELIGIBLE"})),
+    )
+    assert cls_result.balance == Decimal(1_000_000 - 271_040 + 30_000)
+
+
+def test_resource_goes_to_its_contract_when_an_independent_one_comes_first() -> None:
+    """The flows are matched to the symbols by contract, and not by the order of the factors."""
+    cls_first = replace(
+        UNIT, symbol="INDEPENDENT", risk_factors={7: "flat"}, independent_factors=frozenset({7})
+    )
+    cls_second = replace(UNIT, symbol="ELIGIBLE", risk_factors={7: "dip"}, minimum_closeout_day=3)
+    cls_scenarios = Scenarios(
+        {"flat": _path(70, 70, 70, 70, 70), "dip": _path(100, 0, 100, 100, 100)},
+        envelopes={"flat": (np.full(4, 70.0), np.full(4, 70.0))},
+    )
+    cls_result = calculate_balance(
+        [Position(cls_first, 1), Position(cls_second, 1)],
+        scenarios=cls_scenarios,
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(500), eligible=frozenset({"ELIGIBLE"})),
+    )
+    assert cls_result.balance == 0
+
+
+@pytest.mark.xfail(strict=True, reason="docs/decisions.md: float64 near R$ 1 billion")
+@pytest.mark.parametrize(
+    ("int_day", "str_limit", "list_paths"),
+    [
+        (3, "1000000000", [(0, -1e9, 0, -0.01, -0.01)]),
+        (2, "999999999.99", [(0, -1e9, 0, 0), (0, -0.009999994, -0.009999994, -0.009999994)]),
+    ],
+    ids=["cap_of_the_resource", "order_of_the_scenarios"],
+)
+def test_one_cent_near_a_billion_is_called(
+    *, int_day: int, str_limit: str, list_paths: list[tuple[float, ...]]
+) -> None:
+    """The two examples of the limit of ``float64`` with the liquidity resource.
+
+    Parameters
+    ----------
+    int_day : int
+        First day of the closeout.
+    str_limit : str
+        The liquidity resource.
+    list_paths : list[tuple[float, ...]]
+        Prices of each scenario, from today on.
+    """
+    cls_result = calculate_balance(
+        [Position(replace(UNIT, minimum_closeout_day=int_day), 1)],
+        scenarios=Scenarios({"corn": np.array(list_paths, dtype=np.float64)}),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(str_limit), eligible=frozenset({UNIT.symbol})),
+    )
+    assert cls_result.margin_call == Decimal("0.01")

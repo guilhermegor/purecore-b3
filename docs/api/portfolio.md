@@ -150,7 +150,7 @@ vencimentos diferentes precisam de nomes diferentes**, ou um usa o fator do outr
 aviso. Por exemplo, `"juro DOLG27"` e `"juro DOLH27"`; o preço à vista `"dólar"` é um só para os dois.
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
-carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do
+carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator de juro e o de custo de carregamento são `1`, porque não resta prazo, e essa coluna entra na conta. Um preço forward não tem valor definido nesse dia, e quem chama o informa ([Curvas](curves.md#prazo-fora-da-curva)). Depois do
 vencimento, repita o último valor, que é lido mas não soma ao risco.
 
 ## `Option`
@@ -167,6 +167,9 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 | `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
 | `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
+
+Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
+um dos fatores da opção independente ou em um conjunto.
 
 Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.
 
