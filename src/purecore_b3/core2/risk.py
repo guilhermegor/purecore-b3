@@ -26,7 +26,8 @@ from math import isfinite
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require
-from purecore_b3.core0.assets import AssetPosition, SpotTrade, _close_assets
+from purecore_b3.core0.assets import SpotTrade, _close_assets
+from purecore_b3.core0.bonds import _AssetOrBond
 from purecore_b3.core0.risk import (
     _find_symbols,
     _require_same_factors,
@@ -74,7 +75,7 @@ class _WorstCase(metaclass=TypeChecker):
 
 @type_checker
 def calculate_risk(
-    customers: Mapping[str, Sequence[AssetPosition | Position | OptionPosition | OtcPosition]],
+    customers: Mapping[str, Sequence[_AssetOrBond | Position | OptionPosition | OtcPosition]],
     *,
     scenarios: Scenarios,
     defaulting_customers: int,
@@ -86,7 +87,7 @@ def calculate_risk(
 
     Parameters
     ----------
-    customers : Mapping[str, Sequence[AssetPosition | Position | OptionPosition | OtcPosition]]
+    customers : Mapping[str, Sequence[_AssetOrBond | Position | OptionPosition | OtcPosition]]
         For each customer, the spot trades whose collateral this participant posts. Leave out
         trades from option exercise, delivery failure positions and buy-ins: the customer
         collateralises them.
@@ -165,7 +166,7 @@ def calculate_risk(
 
 @type_checker
 def _read_trade(
-    cls_position: AssetPosition | Position | OptionPosition | OtcPosition,
+    cls_position: _AssetOrBond | Position | OptionPosition | OtcPosition,
     *,
     cls_liquidity: LiquidityResource | None,
 ) -> SpotTrade:
@@ -176,7 +177,7 @@ def _read_trade(
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position | OptionPosition | OtcPosition
+    cls_position : _AssetOrBond | Position | OptionPosition | OtcPosition
         One position of a customer.
     cls_liquidity : LiquidityResource | None
         The liquidity resource.
@@ -195,13 +196,13 @@ def _read_trade(
 
 @type_checker
 def _require_spot(
-    cls_position: AssetPosition | Position | OptionPosition | OtcPosition,
+    cls_position: _AssetOrBond | Position | OptionPosition | OtcPosition,
 ) -> SpotTrade:
     """Refuse what only the customer can collateralise.
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position | OptionPosition | OtcPosition
+    cls_position : _AssetOrBond | Position | OptionPosition | OtcPosition
         The position.
 
     Returns
