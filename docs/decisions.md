@@ -251,6 +251,18 @@ diferentes também não são detectados: nada no contrato diz que são da mesma 
 **Sem evidência:** o arquivo não tem grupo nas fórmulas 12 e 21. O pacote usa o mesmo número que o
 termo tem nas outras: forward com spread `7` e `5`, e a 21 como a 22.
 
+### Os qualificadores das opções
+
+O arquivo `MP` de 23/12/2026 traz os das fórmulas 60 (`0`, `1`, `2`, `4`), 61 e 65 (`0`, `1`, `4`) e 69 (`0`,
+`1`, `3`, `4`).
+
+**Leitura do pacote:** ele não traz grupo nas fórmulas **62** e **64**. O pacote usa o número que cada termo tem
+nas outras: `0`, `1` e `4` na 62, e `0`, `1`, `2` e `4` na 64. O conjunto tem que ser exatamente esse: outro
+levanta `ValueError`, que diz quais são esperados.
+
+A fórmula **70** segue recusada: nenhum contrato desse arquivo a usa, então ninguém precisa dela e nada poderia
+conferi-la.
+
 ### Na fórmula 15, `v` é o fator de carrego e `s` é o índice à vista
 
 **O documento:** chama `v` de valor da curva forward e `s` de spread.
@@ -1302,7 +1314,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
-para cada motivo. A transição de liquidez sem o novo limite é conferida por
+para cada motivo, menos a transição de liquidez. A transição de liquidez sem o novo limite é conferida por
 `test_first_ddi_inside_the_liquidity_transition_raises`, no mesmo arquivo.
 
 ### Garantia e recurso de liquidez com fatores e conjuntos independentes
@@ -1629,7 +1641,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 | Ponto | O que o documento diz | O que o pacote faz, e por quê |
 |-------|----------------------|-------------------------------|
-| opção sobre ação que vence até o prazo mínimo, Manual p. 282-283 | "liquidação financeira para dois dias" | paga em vencimento + 2, e o chamador informa `underlying_traded_spot`; sem ele, levanta `UncoveredPositionError` nas fórmulas `60`, `61` e `64`; nas `62` e `65`, sobre futuro, a resposta é `False` pela própria fórmula. Dois `True` e `False` para o mesmo ativo-objeto levantam `ValueError`. O que cair depois de D+T fica em D+T, como todo fluxo ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)). Descartado: um valor padrão, que paga no dia errado sem aviso. As versões 0.2.3 e 0.2.4 pagam um dia antes. No dia do prazo mínimo, a opção financeira é encerrada por operação, que liquida no mesmo dia que o exercício dela. Num conjunto cujas opções são pagas em dias diferentes, a margem mínima que o muda levanta `UncoveredPositionError`: nenhuma página diz como reparti-la |
+| opção sobre ação que vence até o prazo mínimo, Manual p. 282-283 | "liquidação financeira para dois dias" | paga em vencimento + 2, e o chamador informa `underlying_traded_spot`; sem ele, levanta `UncoveredPositionError` nas fórmulas `60`, `61` e `64`; nas `62`, `63`, `65` e `69`, sobre futuro, a resposta é `False` pela própria fórmula. Dois `True` e `False` para o mesmo ativo-objeto levantam `ValueError`. O que cair depois de D+T fica em D+T, como todo fluxo ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)). Descartado: um valor padrão, que paga no dia errado sem aviso. As versões 0.2.3 e 0.2.4 pagam um dia antes. No dia do prazo mínimo, a opção financeira é encerrada por operação, que liquida no mesmo dia que o exercício dela. Num conjunto cujas opções são pagas em dias diferentes, a margem mínima que o muda levanta `UncoveredPositionError`: nenhuma página diz como reparti-la |
 | liquidação no vencimento, Manual p. 258 | "data de liquidação esperada" | o dia seguinte ao vencimento, como o prêmio de uma operação. Descartado: o próprio dia, que adianta o pagamento sem documento |
 | vence depois do primeiro dia possível e antes do fim do encerramento | o Manual só descreve o vencimento anterior ao prazo mínimo | levanta `UncoveredPositionError` |
 | `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |
@@ -1638,6 +1650,10 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora. Quando o conjunto das compras e o das vendas do mesmo objeto e vencimento se qualificam, cada um tem o mesmo `Pay_min` de piso, "por conjunto"; descartado: um só piso na soma dos dois. Conferir: comparar com o simulador |
 | momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
 | opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta `UncoveredPositionError`: nenhuma página diz como o `M*` se divide entre as opções |
+| PU dos futuros na fórmula 63, Fórmulas seção 3.1 h | `PU = N / i` | `N` é o `trading_unit`, e o `i` de cada prazo vem de um cenário. O arquivo `MP` só traz os qualificadores `1` e `4`: o fator do futuro-objeto é informado em `di_terms` |
+| exercício de opção sobre DI1 antes do prazo mínimo, Manual p. 258, figura 7.8 | "valor intrínseco da opção na data de vencimento", também na opção sobre futuro | fluxo em dinheiro um dia depois. A página não trata a posição em DI1 que o exercício gera, e o pacote não a projeta |
+| opção lançada da fórmula 63, Fórmulas seção 6.1 | compara o preço do ativo-objeto com os exercícios | levanta `UncoveredPositionError`: o exercício é uma taxa, e o documento não diz como compará-los |
+| opção lançada da fórmula 69, Fórmulas seção 6.1 | não trata moeda estrangeira | levanta `UncoveredPositionError`. Descartado: converter o payoff pela taxa do dia ou do cenário, que o documento não diz e pode dar margem menor. |
 | opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
 
 **Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o

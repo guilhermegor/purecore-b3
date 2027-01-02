@@ -160,20 +160,42 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 
 | Campo | Descrição |
 |-------|-----------|
-| `formula_id` | `60`, `61`, `62`, `64` ou `65` |
+| `formula_id` | `60` a `65` ou `69`; da `63` e da `69`, no `core0`, só a opção comprada |
 | `strike` | preço de exercício, na escala do nível do ativo-objeto vezes `trading_unit` |
 | `is_call` | o tipo: `True` é opção de compra (*call*), `False` é opção de venda (*put*) |
-| `risk_factors` | `0` preço do ativo-objeto (ou do futuro, em `62` e `65`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
-| `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
+| `risk_factors` | `0` preço do ativo-objeto (ou do futuro-objeto, em `62`, `65` e `69`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`), `3` reais por unidade da moeda estrangeira (só `69`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
+| `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` e da `63`, em que é o valor nocional do futuro de DI |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
-| `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
+| `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
 
 Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
 um dos fatores da opção independente ou em um conjunto.
 
-Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.
+Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo. Nesse caso a margem pode sair
+**menor** que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
 
 As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.
+
+### Opção sobre futuro de DI (fórmula `63`)
+
+`risk_factors` tem só `1`, o fator de juro para o prazo da opção, e `4`. `strike` é a **taxa** de exercício como
+fração abaixo de 1: 12,5% é `0.125`, e `12.5` levanta `ValueError`. `trading_unit` é o valor nocional `N` e
+`multiplier` é `1`.
+
+**A posição em DI1 que o exercício gera não é projetada:** a opção paga só o valor intrínseco. A margem pode
+sair menor que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
+
+`is_call=True` é uma compra de **taxa**. Com `strike=0.125`, a comprada recebe se a taxa no vencimento for 14%
+(o PU do futuro cai abaixo do PU do exercício) e não recebe nada se for 11%. `is_call=False` é o contrário.
+
+`di_terms` é um `DiTerms`, com hoje e cada dia de D+1 a D+T em cada sequência:
+
+| Campo | Descrição |
+|-------|-----------|
+| `underlying_rate_factor` | nome, em `Scenarios.levels`, do fator de juro para o prazo do futuro-objeto |
+| `underlying_rate_business_days` | dias de saque que restam para o vencimento do futuro |
+| `calendar_days` | dias corridos que restam para o vencimento da opção |
+| `underlying_calendar_days` | dias corridos que restam para o vencimento do futuro |
 
 ## `OptionPosition`
 
