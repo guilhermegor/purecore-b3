@@ -211,6 +211,9 @@ class Future(metaclass=TypeChecker):
         _check_ranges(self)
 
 
+_SET_ON_FUTURES = frozenset({62, 65})
+
+
 @type_checker
 def _as_float(amount: Decimal) -> float:
     """Return an amount as a float, and a signalling NaN as NaN.
@@ -378,7 +381,9 @@ class Option(metaclass=TypeChecker):
     underlying_traded_spot : bool | None
         Whether the underlying is a stock, a unit or an ETF share, traded in the spot equity
         market. Needed only by an option that matures up to its ``minimum_closeout_day``: its
-        exercise is paid two days after the maturity, and that of the others one day after.
+        exercise is paid two days after the maturity, and that of the others one day after. An
+        option of formula ``62`` or ``65`` is on a future: ``None`` is stored as ``False``, and
+        ``True`` is refused.
     """
 
     symbol: str
@@ -449,6 +454,25 @@ def _check_option_ranges(cls_option: Option) -> None:
         message=f"{cls_option.symbol}: rate_business_days counts down to zero, today first",
     )
     _check_maturity_day(cls_option)
+    if cls_option.formula_id in _SET_ON_FUTURES:
+        _set_on_future(cls_option)
+
+
+@type_checker
+def _set_on_future(cls_option: Option) -> None:
+    """Answer that the underlying of an option on a future is not traded in the spot market.
+
+    Parameters
+    ----------
+    cls_option : Option
+        An option of formula ``62`` or ``65``, with its fields already stored.
+    """
+    require(
+        not cls_option.underlying_traded_spot,
+        message=f"{cls_option.symbol}: formula {cls_option.formula_id} is an option on a future, "
+        "so underlying_traded_spot cannot be True",
+    )
+    store_fields(cls_option, dict_values={"underlying_traded_spot": False})
 
 
 @type_checker

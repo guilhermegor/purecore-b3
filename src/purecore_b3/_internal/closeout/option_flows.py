@@ -586,7 +586,11 @@ def _drop_reductions(
 
 @type_checker
 def _find_set_delay(
-    positions: Sequence[OptionPosition], *, arr_added: NDArray[np.float64], int_horizon: int
+    positions: Sequence[OptionPosition],
+    *,
+    arr_added: NDArray[np.float64],
+    int_day: int,
+    int_horizon: int,
 ) -> int:
     """Return when what the minimum margin changes in a set is paid.
 
@@ -596,13 +600,16 @@ def _find_set_delay(
         Options of one underlying and maturity.
     arr_added : NDArray[np.float64]
         What the rule changes, per scenario asked for.
+    int_day : int
+        Day on which the set closes.
     int_horizon : int
-        Last day of the closeout.
+        Last day of the closeout. What would be paid after it is paid on it.
 
     Returns
     -------
     int
-        Days after the close, the same for every option whenever there is something to pay.
+        Days after the close, leading to the day every option is paid on whenever there is
+        something to pay.
 
     Raises
     ------
@@ -610,7 +617,8 @@ def _find_set_delay(
         If the rule changes a set whose options are paid on different days.
     """
     set_delays = {_find_delay(p.option, int_horizon=int_horizon) for p in positions}
-    if len(set_delays) > 1 and _drop_noise(arr_added, int_decimals=8).any():
+    set_days = {min(int_day + int_delay, int_horizon) for int_delay in set_delays}
+    if len(set_days) > 1 and _drop_noise(arr_added, int_decimals=8).any():
         raise UncoveredPositionError(
             f"{positions[0].option.symbol}: minimum margin of a set whose options are paid on "
             "different days is not covered"
@@ -675,7 +683,9 @@ def _group_flows(
         arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
-    int_delay = _find_set_delay(positions, arr_added=arr_added, int_horizon=int_horizon)
+    int_delay = _find_set_delay(
+        positions, arr_added=arr_added, int_day=int(list_columns[0]) + 1, int_horizon=int_horizon
+    )
     return _settle(arr_flows, int_delay=int_delay)
 
 

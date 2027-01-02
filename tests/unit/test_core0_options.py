@@ -773,20 +773,20 @@ def test_signalling_nan_names_the_field(field: str) -> None:
         _option(**kwargs)
 
 
-def _two_delays() -> tuple[OptionPosition, OptionPosition]:
-    """Written calls far from the money: ``A`` is exercised on D+2, and ``B`` is traded on it."""
+def _two_delays(day: int = 2) -> tuple[OptionPosition, OptionPosition]:
+    """Written calls far from the money: ``A`` is exercised on ``day``, ``B`` is traded on it."""
     dict_terms = {
-        "days_to_maturity": 2,
+        "days_to_maturity": day,
         "near_maturity_days": 0,
-        "rate_business_days": (2, 1, 0, 0, 0),
+        "rate_business_days": tuple(max(day - done, 0) for done in range(5)),
         "underlying_traded_spot": True,
     }
-    cls_exercised = _option(symbol="A", **dict_terms)
+    cls_exercised = _option(symbol="A", minimum_closeout_day=day, **dict_terms)
     cls_traded = _option(
         symbol="B",
         minimum_closeout_day=1,
         daily_liquidity_limit=Decimal(0),
-        liquidity_transition_day=2,
+        liquidity_transition_day=day,
         daily_liquidity_limit_after_transition=Decimal(1000),
         **dict_terms,
     )
@@ -849,6 +849,32 @@ def test_exercise_on_the_minimum_term_is_paid_by_the_underlying(
 def test_float_residue_does_not_refuse_a_set_paid_on_two_days(float_added: float) -> None:
     """A change below the noise of the sums is no change."""
     int_delay = option_flows._find_set_delay(
-        _two_delays(), arr_added=np.array([float_added]), int_horizon=_INT_HORIZON
+        _two_delays(),
+        arr_added=np.array([float_added]),
+        int_day=2,
+        int_horizon=_INT_HORIZON,
     )
     assert int_delay == 1
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_set_paid_on_the_last_day_by_both_delays_is_not_refused(order: slice) -> None:
+    """Closing on D+3 of four, one day later and two days later are both D+4."""
+    decimal_risk = _risk(
+        *_two_delays(day=3)[order], minimum_margins=[_margin_data(minimum_delta=Decimal(1))]
+    )
+    assert float(decimal_risk) == pytest.approx(2 * 200, abs=0.01)
+
+
+@pytest.mark.parametrize("formula_id", [62, 65])
+def test_option_on_a_future_need_not_say_its_underlying(formula_id: int) -> None:
+    """The formula says it: exercised on D+1 and paid on D+2."""
+    cls_option = _expiring(formula_id=formula_id, risk_factors={0: "spot", 1: "rate", 4: "vol"})
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
+
+
+@pytest.mark.parametrize("formula_id", [62, 65])
+def test_option_on_a_future_cannot_be_on_a_spot_asset(formula_id: int) -> None:
+    """True would pay its exercise a day late."""
+    with pytest.raises(ValueError, match="CALL130: formula .* is an option on a future"):
+        _option(formula_id=formula_id, underlying_traded_spot=True)
