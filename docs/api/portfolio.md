@@ -219,7 +219,9 @@ Os contratos de balcão com liquidação financeira. Os campos terminados em `_f
 | `FlexibleOption` | `formula_id` (`181` a `185`), `strike`, `is_call`, `notional`, `spot_factor`, `rate_factor` e `carry_factor` (taxas ao ano, capitalização contínua; carrego só em `181` e `185`), `volatility_factor` (anual, como fração), `exchange_factor` (`184` e `185`), `spread_factor` (`185`), `limit_barrier`, `knock_in`, `knock_out`, `rebate` |
 | `Swap` | `active` e `passive`, cada uma uma ponta, e `calendar_days`: dias corridos que restam em cada coluna, para pontas na base 360, ou `None` |
 
-Os campos sem valor (`None`) precisam ser informados: não há padrão.
+Os campos sem valor (`None`) precisam ser informados: não há padrão. A exceção são `rate_factor` e
+`spread_factor` de `OtcForward`, que valem `None` quando não informados; a fórmula que os usa levanta
+`ValueError` sem eles.
 
 ## `FixedLeg`, `FloatingLeg`, `IndexLeg` e `ExchangeLeg`
 

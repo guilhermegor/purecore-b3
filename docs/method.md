@@ -1018,6 +1018,31 @@ Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/pu
 
 O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
 
+O risco de um termo em câmbio composto é o câmbio auxiliar vezes o valor do contrato, `RM = H × P`, na direta
+(`153`) e na inversa (`154`):
+
+> "c) Risco de contratos a termo em taxa de câmbio composta – relação direta (153)"
+>
+> [Fórmulas 1.22, seção 2.5 c, p. 22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=22)
+
+> "d) Risco de contratos a termo em taxa de câmbio composta – relação inversa (154)"
+>
+> "Spread entre o custo de carregamento da taxa de câmbio com a taxa auxiliar no dia t, ao período e em fator,
+> para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 2.5 d, p. 23](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=23)
+
+O valor do contrato é `P = N × (1/c − S / (S_start × c × s))` na direta e `P = N × (1/c − S_start / (S × c × s))`
+na inversa:
+
+> "Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação direta"
+>
+> "Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação inversa"
+>
+> "Spread de cupom cambial, ao período e em fator, para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 3.4 c e d, p. 54](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=54)
+
 A posição é transferida a valor de mercado no prazo mínimo de execução:
 
 > "A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
