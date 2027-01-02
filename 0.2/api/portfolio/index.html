@@ -1862,8 +1862,14 @@ vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
 <td><code>rate_business_days</code></td>
 <td>dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de <a href="../calendar/"><code>count_closeout_terms</code></a></td>
 </tr>
+<tr>
+<td><code>underlying_traded_spot</code></td>
+<td>opcional: <code>True</code> se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; <code>False</code> se não. Obrigatório na opção das fórmulas <code>60</code>, <code>61</code> e <code>64</code> (à vista, índice e moeda) que vence até o <code>minimum_closeout_day</code>. Nas fórmulas <code>62</code> e <code>65</code>, que são sobre futuro, não precisa: o pacote assume <code>False</code> e recusa <code>True</code>.</td>
+</tr>
 </tbody>
 </table>
+<p>Toda opção é tomada como <strong>já paga</strong>: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.</p>
+<p>As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.</p>
 <h2 id="optionposition"><code>OptionPosition</code><a class="headerlink" href="#optionposition" title="Permanent link">&para;</a></h2>
 <p><code>option</code> e <code>quantity</code>. O <code>quantity</code> é o lado da posição: positivo na comprada (titular), negativo na
 lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</p>
@@ -1905,8 +1911,12 @@ lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</
 </thead>
 <tbody>
 <tr>
-<td>termo</td>
+<td>termo <code>151</code> e <code>152</code></td>
 <td>ganha com a alta do ativo-objeto</td>
+</tr>
+<tr>
+<td>termo <code>153</code> e <code>154</code></td>
+<td>recebe o nocional na moeda auxiliar e paga a moeda estrangeira: ganha quando ela perde valor</td>
 </tr>
 <tr>
 <td>opção de compra (<code>is_call=True</code>)</td>
@@ -1922,6 +1932,11 @@ lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</
 </tr>
 </tbody>
 </table>
+<p><strong>Atenção ao sinal nos termos <code>153</code> e <code>154</code>.</strong> Um termo de dólar contra euro, com <code>N</code> = 1.000.000 dólares:
+<code>quantity=1</code> <strong>recebe dólares e paga euros</strong>. Na <code>153</code>, com <code>S</code> em dólares por euro, ganha se o euro cai; na
+<code>154</code>, com <code>S</code> em moeda estrangeira por dólar, ganha se <code>S</code> sobe. Quem comprou o euro informa <code>quantity=-1</code>.
+Com os fatores iguais a 1, câmbio auxiliar 5, preço combinado 1,08 e o euro em 1,188 (10% acima), a <code>153</code> com
+<code>quantity=1</code> perde R$ 500.000. Nada disso foi comparado com a B3.</p>
 <h2 id="otcforward-flexibleoption-e-swap"><code>OtcForward</code>, <code>FlexibleOption</code> e <code>Swap</code><a class="headerlink" href="#otcforward-flexibleoption-e-swap" title="Permanent link">&para;</a></h2>
 <p>Os contratos de balcão com liquidação financeira. Os campos terminados em <code>_factor</code> são nomes em
 <code>Scenarios.levels</code>, com o valor que a fórmula da B3 usa, sem conversão.</p>
@@ -1969,7 +1984,7 @@ lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</
 <tbody>
 <tr>
 <td><code>OtcForward</code></td>
-<td><code>formula_id</code> (<code>151</code> metais, <code>152</code> câmbio), <code>spot_factor</code>, <code>rate_factor</code> (fator ao período), <code>helper_factor</code> (só <code>151</code>), <code>carry_factor</code> (só <code>152</code>), <code>notional</code>, <code>start_price</code></td>
+<td><code>formula_id</code> (<code>151</code> metais, <code>152</code> câmbio, <code>153</code> e <code>154</code> câmbio composto, direta e inversa), <code>spot_factor</code>, <code>rate_factor</code> (fator ao período, só <code>151</code> e <code>152</code>), <code>helper_factor</code> (<code>151</code>, <code>153</code> e <code>154</code>), <code>carry_factor</code> (<code>152</code> a <code>154</code>), <code>spread_factor</code> (<code>153</code> e <code>154</code>), <code>notional</code>, <code>start_price</code></td>
 </tr>
 <tr>
 <td><code>FlexibleOption</code></td>
@@ -1981,7 +1996,9 @@ lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</
 </tr>
 </tbody>
 </table>
-<p>Os campos sem valor (<code>None</code>) precisam ser informados: não há padrão.</p>
+<p>Os campos sem valor (<code>None</code>) precisam ser informados: não há padrão. A exceção são <code>rate_factor</code> e
+<code>spread_factor</code> de <code>OtcForward</code>, que valem <code>None</code> quando não informados; a fórmula que os usa levanta
+<code>ValueError</code> sem eles.</p>
 <h2 id="fixedleg-floatingleg-indexleg-e-exchangeleg"><code>FixedLeg</code>, <code>FloatingLeg</code>, <code>IndexLeg</code> e <code>ExchangeLeg</code><a class="headerlink" href="#fixedleg-floatingleg-indexleg-e-exchangeleg" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

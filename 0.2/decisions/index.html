@@ -966,6 +966,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#recompra-o-preco-e-o-da-vespera-da-liquidacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recompra: o preço é o da véspera da liquidação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-o-encerramento-de-ativos-ainda-recusa" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2727,6 +2738,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#recompra-o-preco-e-o-da-vespera-da-liquidacao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recompra: o preço é o da véspera da liquidação
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#o-que-o-encerramento-de-ativos-ainda-recusa" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4058,13 +4080,31 @@ termo somados passam do número.</p>
 como independente ou em um conjunto, o cálculo levanta <code>UncoveredPositionError</code>, como acontece entre dois futuros
 que discordam. <strong>Descartado:</strong> usar o nível do cenário para o termo e o envelope ou o conjunto para o futuro.</p>
 <p><strong>Como conferir:</strong> <code>test_interest_factor_that_a_future_declares_raises</code>.</p>
+<h3 id="recompra-o-preco-e-o-da-vespera-da-liquidacao">Recompra: o preço é o da véspera da liquidação<a class="headerlink" href="#recompra-o-preco-e-o-da-vespera-da-liquidacao" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o texto diz preço <code>P4</code> "simulado nos cenários de risco em D+3", <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279">Manual, seção 7.4.2.2, p. 279</a>. A figura
+7.37a usa <code>P3</code>, e o capítulo 3 usa o fechamento de três dias depois da última falha, com a reversão no quarto,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82">Manual, seção 3.4, p. 82</a>.</p>
+<p><strong>Leitura:</strong> o preço do dia anterior à liquidação, como nas figuras. O <code>P4</code> do texto não bate com o "em D+3" da
+mesma frase. <strong>Descartado:</strong> o preço do dia da liquidação.</p>
+<p><strong>Qual dá a margem maior:</strong> nenhum dos dois sempre. Se o preço do cenário sobe do terceiro para o quarto dia, o
+<code>P4</code> daria margem maior; se cai, o <code>P3</code> dá. Vale o mesmo para o ETF, entre o dia 1 e o dia 2.</p>
+<p><strong>Quem chama informa</strong> os dois preços médios da ordem de recompra e o dia da liquidação da reversão. O pacote
+calcula a reversão, e não a execução da ordem pelo credor antes dela, cujo preço não é conhecido. O débito do
+principal lançado no dia do registro da recompra já está no saldo desse dia, e não entra.</p>
+<p><strong>Limites conhecidos:</strong> a margem pode sair <strong>menor</strong> que a da B3 em três casos: a ordem executada antes pelo
+credor, o principal que ainda não estivesse no saldo, e a B3 usar o <code>P4</code> do texto com o preço subindo no dia da
+liquidação.</p>
+<p><strong>Subcarteira 1:</strong> uma recompra que liquida em D+1 sai do segundo cálculo, como toda posição a liquidar em D+1,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a> e <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348">Manual, seção 7.7.3, p. 348</a>. O cálculo com a carteira inteira mantém o débito, e o pior dos
+dois é o resultado.</p>
 <h3 id="o-que-o-encerramento-de-ativos-ainda-recusa">O que o encerramento de ativos ainda recusa<a class="headerlink" href="#o-que-o-encerramento-de-ativos-ainda-recusa" title="Permanent link">&para;</a></h3>
 <ul>
 <li>ativo que não fecha até D+T, pelo limite diário ou por um horizonte curto</li>
 <li>termo vendido sem cobertura, depois de D+T, em quantidade acima do limite diário: a figura 7.47 mostra uma
   só compra a termo</li>
-<li>posição de recompra do devedor: o texto usa o preço <code>P4</code> e a figura 7.37a usa <code>P3</code>,
-  <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279">Manual, seção 7.4.2.2, p. 279</a>. Não há função para ela</li>
+<li>recompra de um ativo de fator independente: ela não negocia nada, então não há exposição que escolha
+  uma ponta do envelope</li>
+<li>recompra que liquida depois do último dia dos cenários: o dia da liquidação não tem coluna de fluxo de caixa</li>
 </ul>
 <h3 id="a-subcarteira-1-e-aplicada-como-o-texto-manda-mesmo-quando-pesa-muito">A subcarteira 1 é aplicada como o texto manda, mesmo quando pesa muito<a class="headerlink" href="#a-subcarteira-1-e-aplicada-como-o-texto-manda-mesmo-quando-pesa-muito" title="Permanent link">&para;</a></h3>
 <p><strong>O documento:</strong> o segundo cálculo desconsidera tudo o que liquida em D+1, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a>. No
@@ -4133,8 +4173,12 @@ teria como conferir uma lista vazia.</p>
 <td>não há como informar; o crédito não entra, e a margem não fica menor por isso</td>
 </tr>
 <tr>
-<td>posição de recompra do devedor</td>
+<td>recompra de renda fixa privada ou pública (cotas de ETF são cobertas)</td>
 <td>não há como informar</td>
+</tr>
+<tr>
+<td>recompra de um ativo de fator independente, ou que liquida depois do último dia</td>
+<td>levanta <code>UncoveredPositionError</code></td>
 </tr>
 <tr>
 <td>entrega de um ativo que também está em garantia</td>
@@ -4513,6 +4557,21 @@ que ele descreve.</p>
 (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a>). O pacote lê assim o contrato de balcão que se liquida em D+1
 pelos próprios termos: o swap ou termo que vence em D+1, e a opção cuja knock-out é atingida pelo preço de hoje,
 que paga o rebate no dia seguinte. A transferência do encerramento não conta.</p>
+<p><strong>Termos em câmbio composto, 153 e 154.</strong> As duas fórmulas impressas estão certas: são <strong>uma só posição cotada
+de dois jeitos</strong> (<a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=54">p. 54</a>). A 153 cota <code>S</code> em moeda auxiliar por unidade da moeda estrangeira, e a
+154 o inverso, como as pontas de swap da <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=45">p. 45</a>. O segundo termo da 153 é a ponta composta,
+<strong>subtraída</strong>: por isso ela cai quando a taxa sobe. Uma versão anterior desta página dizia que uma das fórmulas
+estava trocada; era engano, por comparar o termo inteiro com uma ponta só.</p>
+<p>Nas duas, quem tem o valor recebe o nocional na moeda auxiliar (cupom <code>c</code>) e paga a moeda estrangeira (cupom
+<code>c × s</code>), e o valor é zero na paridade coberta: <code>S_start = S / s</code> na 153 e <code>S x s</code> na 154.</p>
+<p><strong>Duas leituras que a B3 não escreve, e que não foram comparadas com ela:</strong></p>
+<ul>
+<li>o nocional <code>N</code> está na moeda auxiliar: é o único jeito de <code>H × N</code> ser em reais;</li>
+<li><code>quantity</code> positivo é o lado que a fórmula avalia, que ganha quando a moeda estrangeira perde valor. O
+  <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=126">Manual, seção 5, p. 126</a>
+  só diz que a posição comprada é a ativa no ativo-objeto de referência, sem dizer qual é nestes contratos.</li>
+</ul>
+<p><code>S_start</code> zero é recusado, em vez de trocado pelo valor mínimo de <code>10^-7</code>, que inventaria um preço.</p>
 <p><strong>Fica fora, levantando erro ou sem função:</strong></p>
 <table>
 <thead>
@@ -4533,10 +4592,6 @@ que paga o rebate no dia seguinte. A transferência do encerramento não conta.<
 <tr>
 <td>opção com knock-out atingida antes de hoje</td>
 <td>o rebate venceu no máximo hoje (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260">Manual, p. 260</a>), então não há o que encerrar: deixe o contrato fora da carteira</td>
-</tr>
-<tr>
-<td>termos 153 e 154</td>
-<td>a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada</td>
 </tr>
 <tr>
 <td>termos 155 e empréstimo 156</td>
@@ -5217,6 +5272,11 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>opção sobre ação que vence até o prazo mínimo, Manual p. 282-283</td>
+<td>"liquidação financeira para dois dias"</td>
+<td>paga em vencimento + 2, e o chamador informa <code>underlying_traded_spot</code>; sem ele, levanta <code>UncoveredPositionError</code> nas fórmulas <code>60</code>, <code>61</code> e <code>64</code>; nas <code>62</code> e <code>65</code>, sobre futuro, a resposta é <code>False</code> pela própria fórmula. Dois <code>True</code> e <code>False</code> para o mesmo ativo-objeto levantam <code>ValueError</code>. O que cair depois de D+T fica em D+T, como todo fluxo (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253">Manual, seção 7.4.1, p. 253</a>). Descartado: um valor padrão, que paga no dia errado sem aviso. As versões 0.2.3 e 0.2.4 pagam um dia antes. No dia do prazo mínimo, a opção financeira é encerrada por operação, que liquida no mesmo dia que o exercício dela. Num conjunto cujas opções são pagas em dias diferentes, a margem mínima que o muda levanta <code>UncoveredPositionError</code>: nenhuma página diz como reparti-la</td>
+</tr>
 <tr>
 <td>liquidação no vencimento, Manual p. 258</td>
 <td>"data de liquidação esperada"</td>

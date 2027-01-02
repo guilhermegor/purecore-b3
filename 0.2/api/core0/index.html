@@ -1613,7 +1613,7 @@ estão em <a href="../portfolio/#otcposition">Tipos</a>.</p>
 </span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="n">result</span> <span class="o">=</span> <span class="n">calculate_risk</span><span class="p">([],</span> <span class="n">scenarios</span><span class="o">=</span><span class="n">scenarios</span><span class="p">,</span> <span class="n">otc_positions</span><span class="o">=</span><span class="p">[</span><span class="n">OtcPosition</span><span class="p">(</span><span class="n">forward</span><span class="p">,</span> <span class="mi">1</span><span class="p">)])</span>
 </span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a><span class="n">result</span><span class="o">.</span><span class="n">risk</span>  <span class="c1"># Decimal("1000.00")</span>
 </span></code></pre></div>
-<p>Levantam <code>UncoveredPositionError</code>: os termos <code>153</code> a <code>156</code>; o swap ou termo que vence depois do dia da
+<p>Levantam <code>UncoveredPositionError</code>: os termos <code>155</code> e <code>156</code>; o swap ou termo que vence depois do dia da
 transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
 encerramento; os casos de rebate listados em <a href="../../decisions/#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro">Decisões</a>;
 a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um
@@ -1778,6 +1778,10 @@ participante colateraliza. O preço do ativo vem de <code>scenarios</code>, na c
 <td><code>CorporatePayment</code></td>
 <td><code>amount</code> (reais por unidade devidos pelo tomador), <code>days_to_payment</code> (<code>1</code> é D+1)</td>
 </tr>
+<tr>
+<td><code>Repurchase</code></td>
+<td>do devedor que falhou: <code>asset</code>, <code>quantity</code> (positiva), <code>debtor_price</code>, <code>creditor_price</code> (preços médios da ordem de recompra), <code>settlement_day</code> (liquidação da reversão, <code>1</code> é D+1)</td>
+</tr>
 </tbody>
 </table>
 <p>Os prazos são dias úteis contados de hoje: D+1 é <code>1</code>. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
@@ -1800,8 +1804,28 @@ ETFs de fator independente foram
 <td>o pacote não tem como notar, e a margem sai <strong>menor</strong> que a da B3</td>
 </tr>
 <tr>
-<td>posição de recompra do devedor</td>
+<td>recompra de um ativo de fator independente, ou que liquida depois do último dia</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>recompra de renda fixa privada ou pública (cotas de ETF são cobertas)</td>
 <td>não há como informar</td>
+</tr>
+<tr>
+<td>ordem de recompra executada pelo credor antes da reversão</td>
+<td>não é calculada: a margem pode sair <strong>menor</strong> que a da B3</td>
+</tr>
+<tr>
+<td>principal debitado no registro da recompra</td>
+<td>suposto já no saldo do dia; se não estiver, a margem sai <strong>menor</strong></td>
+</tr>
+<tr>
+<td>preço da recompra</td>
+<td>o da véspera da liquidação; se a B3 usar o do dia (<code>P4</code>) e o preço subir, a margem sai <strong>menor</strong></td>
+</tr>
+<tr>
+<td>preço médio zero na ordem de recompra</td>
+<td>levanta <code>ValueError</code></td>
 </tr>
 <tr>
 <td>entrega de um ativo que também está em garantia</td>

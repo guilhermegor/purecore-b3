@@ -1436,7 +1436,8 @@ também podem ser sintéticos, para um teste.</p>
 <h2 id="por-que-um-contrato-levanta-uncoveredpositionerror">Por que um contrato levanta <code>UncoveredPositionError</code>?<a class="headerlink" href="#por-que-um-contrato-levanta-uncoveredpositionerror" title="Permanent link">&para;</a></h2>
 <p>Porque ele precisa de uma regra que esta versão não tem. A lista está em <a href="../">Início</a>. Contar a
 posição como zero daria uma margem errada, sem aviso: menor que a real, ou maior quando ela protege
-outra posição da carteira.</p>
+outra posição da carteira. Os motivos, com o porquê de cada um, estão em
+<a href="../decisions/#uma-posicao-sem-cobertura-levanta-erro">Decisões</a>.</p>
 <h2 id="como-adiciono-ou-atualizo-uma-dependencia">Como adiciono ou atualizo uma dependência?<a class="headerlink" href="#como-adiciono-ou-atualizo-uma-dependencia" title="Permanent link">&para;</a></h2>
 <p>Use o Poetry para que o arquivo de lock continue sendo a fonte da verdade:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>poetry<span class="w"> </span>add<span class="w"> </span>&lt;package&gt;<span class="w">          </span><span class="c1"># dependência de runtime</span>

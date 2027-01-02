@@ -989,6 +989,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#89-recompra-registrada-para-quem-falhou-a-entrega" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.9 Recompra registrada para quem falhou a entrega
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2512,6 +2523,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#89-recompra-registrada-para-quem-falhou-a-entrega" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        8.9 Recompra registrada para quem falhou a entrega
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3614,11 +3636,41 @@ ETFs: <a href="../validation/#etfs-com-fator-independente">Validação</a>.</p>
 <p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a></p>
 </blockquote>
 <p>Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
-refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
-<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348">Manual, seção 7.7.3, p. 348</a>. <code>left_out</code> traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.</p>
+refeito com o que sobra. A regra vale para toda posição que liquida em D+1, inclusive a recompra, e a única
+exceção é a do empréstimo doado que volta direto para a carteira de garantias:</p>
+<blockquote>
+<p>"são desconsideradas as posições a liquidar em D+1, exceto as posições de empréstimo doadoras a liquidar em D+1
+com a entrega do ativo diretamente na carteira de garantias B3"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a></p>
+<p>"excluídas as posições a liquidar em D+1"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348">Manual, seção 7.7.3, p. 348</a></p>
+</blockquote>
+<p>Combinada com a seção 4, há até quatro cálculos, e vale o pior. <code>left_out</code> traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.</p>
 <h3 id="88-operacoes-que-o-participante-colateraliza-ficam-fora">8.8 Operações que o participante colateraliza ficam fora<a class="headerlink" href="#88-operacoes-que-o-participante-colateraliza-ficam-fora" title="Permanent link">&para;</a></h3>
 <p>As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
 <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13">Manual, seção 1.2.1, p. 13</a>. Quem chama não as inclui em <code>asset_positions</code>.</p>
+<h3 id="89-recompra-registrada-para-quem-falhou-a-entrega">8.9 Recompra registrada para quem falhou a entrega<a class="headerlink" href="#89-recompra-registrada-para-quem-falhou-a-entrega" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"a posição é considerada para fins de cálculo de risco, prevendo-se a ocorrência do fluxo financeiro devedor"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279">Manual, seção 7.4.2.2, p. 279</a></p>
+</blockquote>
+<p>Só a posição do devedor entra: a do credor é desconsiderada, na mesma página. No dia em que a reversão liquida,
+o devedor paga (equação 3.4):</p>
+<p><code>Q × max(P − P_devedor, P_credor − P_devedor, 0)</code></p>
+<p><code>P</code> é o preço de fechamento do cenário no dia anterior, como nas figuras 7.37a e 7.37b
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=280">Manual, seção 7.4.2.2, p. 280</a>). Sobre o preço da reversão:</p>
+<blockquote>
+<p>"PFechamento : cotação de fechamento do ativo ao final de D_Última falha + 3"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82">Manual, seção 3.4, p. 82</a></p>
+</blockquote>
+<p><code>P_devedor</code> e <code>P_credor</code> são os preços médios que constam na ordem de recompra:</p>
+<blockquote>
+<p>"preço médio do ativo, constante na ordem de recompra objeto da reversão"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82">Manual, seção 3.4, p. 82</a></p>
+</blockquote>
+<p>Nada é comprado nem vendido. Código: <code>measure_repurchases</code> e <code>core0.Repurchase</code>. Testes:
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repurchase.py"><code>test_core0_repurchase.py</code></a>.
+Nenhum número foi comparado com o simulador da B3.</p>
 <h2 id="9-posicoes-colateralizadas-pelo-participante-core2">9. Posições colateralizadas pelo participante (<code>core2</code>)<a class="headerlink" href="#9-posicoes-colateralizadas-pelo-participante-core2" title="Permanent link">&para;</a></h2>
 <p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core2/risk.py"><code>core2/risk.py</code></a>.
 O Manual não traz exemplo numérico desta seção, e nenhum número foi comparado com o simulador da B3.</p>
@@ -3821,6 +3873,14 @@ corresponde ao valor intrínseco da opção na data de vencimento, estimado conf
 </blockquote>
 <p>O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O <code>rate_business_days</code> do dia do
 vencimento tem de ser zero.</p>
+<p>Nas fórmulas <code>62</code> e <code>65</code>, que são sobre futuro, não precisa: o pacote assume <code>False</code> e recusa <code>True</code>.</p>
+<p>Nas opções sobre ações, units e cotas de ETF (<code>underlying_traded_spot=True</code>), o exercício até o prazo mínimo,
+inclusive, é pago <strong>dois</strong> dias depois, sem limite diário:</p>
+<blockquote>
+<p>"o exercício gera somente uma liquidação financeira para dois dias referente ao valor intrínseco"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283">Manual, seção 7.4.2.4 (a), p. 283</a>, com as figuras 7.42 e 7.43</p>
+</blockquote>
+<p>As versões 0.2.3 e 0.2.4 do pacote pagam essas opções um dia antes.</p>
 <p>Esta seção cita a versão <strong>1.22</strong> das Fórmulas, de dezembro de 2026:
 <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf">CORE – Fórmulas e Mapeamentos</a>.</p>
 <table>
@@ -3973,6 +4033,11 @@ analisado."</p>
 <td>seção 3.4 a e b, p. 53</td>
 </tr>
 <tr>
+<td>153 e 154</td>
+<td>termo de câmbio composto, direta e inversa</td>
+<td>seção 2.5 c e d, p. 22-23, e 3.4 c e d, p. 54</td>
+</tr>
+<tr>
 <td>121 e 122</td>
 <td>pontas de swap prefixada e em taxa de juros</td>
 <td>seção 3.3 a, f e g, p. 44-47</td>
@@ -3995,6 +4060,24 @@ analisado."</p>
 </tbody>
 </table>
 <p>O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).</p>
+<p>O risco de um termo em câmbio composto é o câmbio auxiliar vezes o valor do contrato, <code>RM = H × P</code>, na direta
+(<code>153</code>) e na inversa (<code>154</code>):</p>
+<blockquote>
+<p>"c) Risco de contratos a termo em taxa de câmbio composta – relação direta (153)"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=22">Fórmulas 1.22, seção 2.5 c, p. 22</a></p>
+<p>"d) Risco de contratos a termo em taxa de câmbio composta – relação inversa (154)"</p>
+<p>"Spread entre o custo de carregamento da taxa de câmbio com a taxa auxiliar no dia t, ao período e em fator,
+para o prazo do contrato"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=23">Fórmulas 1.22, seção 2.5 d, p. 23</a></p>
+</blockquote>
+<p>O valor do contrato é <code>P = N × (1/c − S / (S_start × c × s))</code> na direta e <code>P = N × (1/c − S_start / (S × c × s))</code>
+na inversa:</p>
+<blockquote>
+<p>"Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação direta"</p>
+<p>"Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação inversa"</p>
+<p>"Spread de cupom cambial, ao período e em fator, para o prazo do contrato"</p>
+<p><a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=54">Fórmulas 1.22, seção 3.4 c e d, p. 54</a></p>
+</blockquote>
 <p>A posição é transferida a valor de mercado no prazo mínimo de execução:</p>
 <blockquote>
 <p>"A operação de encerramento desta posição envolve a transferência de titularidade do contrato mediante
