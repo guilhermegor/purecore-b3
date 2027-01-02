@@ -91,11 +91,11 @@ os 68 grupos das fórmulas 1, 6, 8 e 10 têm `PRAZO_DE_LIQUIDACAO` igual a 1.
 
 **Consequência:** as posições têm que estar marcadas ao preço de ajuste de hoje. Uma operação do dia, feita a
 outro preço, ainda tem um ajuste a pagar ou receber que o pacote não soma. O mesmo vale para o
-fluxo adicional das operações em *after hours* das fórmulas 10 e 11, [Fórmulas, seção 2.2 p e r, p. 11-12](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11).
+fluxo adicional das operações em *after hours* das fórmulas 10 e 11, [Fórmulas, seção 2.2 q e s, p. 12-13](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=12).
 
 ### Quantidade positiva ganha quando o preço de ajuste sobe
 
-**Consequência no DI1:** o preço de ajuste é o PU, `N / i`, [Fórmulas, seção 3.1 h, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34), que cai quando a taxa sobe.
+**Consequência no DI1:** o preço de ajuste é o PU, `N / i`, [Fórmulas, seção 3.1 g, p. 34](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=34), que cai quando a taxa sobe.
 Quem está comprado em taxa tem quantidade negativa aqui.
 
 **A confirmar:** a B3 publica margens comprada e vendida diferentes para o DI1, e falta verificar qual lado
@@ -413,8 +413,8 @@ risco e na de apreçamento.
 **Escolha:** retirar a 4. Um contrato com ela levanta `UncoveredPositionError`.
 
 **Por quê:** a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4), a atual, não a define, e os arquivos `MP` de 18, 21, 22 e 23
-de dezembro de 2026 não têm contrato com ela. Os futuros de ouro usam a fórmula 11. Nenhuma versão do
-pacote tinha sido publicada, então ninguém depende dela. A conferência, com os números, está no
+de dezembro de 2026 não têm contrato com ela. Os futuros de ouro usam a fórmula 11. As versões 0.1.0, 0.1.1 e
+0.1.2 do pacote calculavam a 4, e a 0.2.0 a retirou, como mudança incompatível. A conferência, com os números, está no
 [#27](https://github.com/guilhermegor/purecore-b3/issues/27#issuecomment-8148586527).
 
 **Descartado:** manter a fórmula da 1.19, que calcularia um contrato que a B3 não mapeia mais.
@@ -1401,9 +1401,9 @@ engano, e não quem reativa a escrita de propósito pelo NumPy.
 
 ### O preço vem do documento da B3, e não de outra biblioteca
 
-**O documento:** define o preço de cada instrumento, [Fórmulas, seção 3, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) a 68, e até a
-matemática auxiliar: a normal acumulada com os coeficientes, [Fórmulas, seção 7.1 a, p. 88](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=88), e o
-código da bivariada, [Fórmulas, seção 7.1 c, p. 89](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=89).
+**O documento:** define o preço de cada instrumento, [Fórmulas, seção 3, p. 33](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=33) a 69, e até a
+matemática auxiliar: a normal acumulada com os coeficientes, [Fórmulas, seção 6.2 a, p. 92](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=92), e o
+código da bivariada, [Fórmulas, seção 6.2 c, p. 93](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=93).
 
 **Escolha:** implementar aqui essas fórmulas. Foram descartadas duas alternativas:
 
@@ -1668,7 +1668,7 @@ As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os tes
 | [Manual, seção 7.7.1, p. 346](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346) | imprime −207.974 para `PT_SemGar`, que pela definição é −68.078 | segue a definição |
 | [Manual, seção 7.6.6, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) | soma −63.066 e −68.078 e imprime −131.114; a soma é −131.144, como em [Manual, seção 7.4.2.6 (b), p. 316](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=316) | usa a soma certa |
 | [Manual, seção 7.4.2.6, p. 307](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=307) | para o ativo doado com antecipação em D+2, o texto espera a liquidação em D+3 (ações) e D+2 (ETF); a [p. 291](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=291) e as figuras 7.52a e 7.52b dizem D+N+3, ou seja, D+5 e D+4 | **Leitura:** segue a p. 291, que as figuras repetem. **Descartado:** o D+3 (D+2) da p. 307, que conta com o ativo dois dias antes e pode reduzir a margem. Conferir: `test_lent_asset_returns_when_it_can_be_recalled` |
-| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista a fórmula 14, que nem a 1.19 nem a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf) definem. A 23 e a 24 só estão na 1.22. Mudar as outras para a 1.22 é outra tarefa ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)) | levanta `UncoveredPositionError` na 14 |
+| arquivo [`FR`](https://www.b3.com.br/pesquisapregao/download?filelist=FR261223.zip) | lista a fórmula 14, que nem a 1.19 nem a [1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf) definem. A 23 e a 24 só estão na 1.22. | levanta `UncoveredPositionError` na 14 |
 
 ## Curvas por vértice
 

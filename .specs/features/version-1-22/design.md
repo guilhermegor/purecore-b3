@@ -151,15 +151,4 @@ checked: sessions before 18 December.
 
 ## Applying the map
 
-`apply.py` and `map.json`, next to this note, leave the repository in the commit that applies the
-map. `apply.py <root>` is a dry run, and `--write` changes the files. It runs once, after the open pull requests are on `main`. Run
-on copies of `main` and of 14 branches, it moved three files (`docs/method.md`, `docs/decisions.md` and
-`market_risk.py`), and `mkdocs build --strict` passed on the moved copy of `main`. It stops on a
-citation it does not know.
-
-A person still has to read:
-
-- the sentences that compare the two versions, which the script lists and does not touch;
-- `docs/method.md`, the sentence that says the other sections still cite 1.19;
-- on the branch with formulas 23 and 24, the docstring ends with two references to 1.22, to merge
-  into one.
+The citations were moved. The script and the map that did it are in the git history of this folder.
