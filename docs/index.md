@@ -27,7 +27,7 @@ O manual da B3 define exatamente três.
 | Módulo | O que calcula | Regra própria | Manual | Estado |
 |--------|---------------|---------------|--------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | 7.7, p. 344 | futuros e opções listadas |
-| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | futuros listados, sem comparação com o simulador da B3 |
+| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | futuros e opções listadas, sem comparação com o simulador da B3 |
 | `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | 7.9, p. 355-357 | posições à vista |
 
 O participante é o participante de negociação pleno (PNP) ou o participante de liquidação. O que
@@ -38,9 +38,9 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários, ou no último](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
 | Futuro da fórmula 4 (ouro), retirada da versão 1.22 | não coberto |
-| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
+| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice, com preços e fatores positivos |
 | Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
 | Conjunto independente de fatores | coberto, declarado no contrato |
 | Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |

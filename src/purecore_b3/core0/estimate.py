@@ -32,6 +32,7 @@ from purecore_b3._internal.closeout.market_risk import (
     check_coverage,
     check_source_levels,
     daily_adjustments,
+    scale_adjustments,
 )
 from purecore_b3._internal.closeout.optimised import Instrument, estimate_open_quantities
 from purecore_b3._internal.closeout.strategy import (
@@ -39,7 +40,7 @@ from purecore_b3._internal.closeout.strategy import (
     check_common_first_day,
     open_quantities,
 )
-from purecore_b3._internal.utils.typing import TypeChecker, type_checker
+from purecore_b3._internal.utils.typing import TypeChecker, type_checker, validate_type
 from purecore_b3._internal.validation import require, store_fields, validate_fields
 from purecore_b3.core0.assets import AssetPosition
 from purecore_b3.core0.risk import _CLS_CONTEXT, _DECIMAL_ZERO, _to_decimal, _truncate_to_cents
@@ -58,6 +59,26 @@ _STR_NOTICE = (
     "within R$ 0.40, and long DOLG27 with short DOLH27 is R$ 0.37 below. "
     "https://github.com/guilhermegor/purecore-b3/issues/46"
 )
+
+
+@type_checker
+def _copy_names(seq_names: Sequence[object]) -> tuple[object, ...]:
+    """Return a copy of the immunisation instruments, with every day checked.
+
+    Parameters
+    ----------
+    seq_names : Sequence[object]
+        One symbol, or ``None``, per day.
+
+    Returns
+    -------
+    tuple[object, ...]
+        The copy.
+    """
+    tuple_names = tuple(seq_names)
+    for obj_name in tuple_names:
+        validate_type(obj_name, expected_type=str | None, param_name="immunisation")
+    return tuple_names
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -92,7 +113,7 @@ class OptimisedCloseout(metaclass=TypeChecker):
             self,
             dict_values={
                 "unit_exposures": MappingProxyType(dict(self.unit_exposures)),
-                "immunisation": tuple(self.immunisation),
+                "immunisation": _copy_names(self.immunisation),
                 "hedges": _copy_series(self.hedges, type_=Future, name="hedges"),
                 "structured": _copy_series(self.structured, type_=Structured, name="structured"),
                 "rolling": _copy_series(self.rolling, type_=Rolling, name="rolling"),
@@ -518,7 +539,10 @@ def _measure(
     cls_losses = measure_losses(
         [
             settle_next_day(
-                arr_open * daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios)
+                scale_adjustments(
+                    daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios),
+                    arr_open=arr_open,
+                )
             )
             for str_symbol, arr_open in dict_open.items()
             if str_symbol in dict_futures

@@ -389,3 +389,29 @@ def test_future_refuses_a_padded_label(
     dict_change, str_message = tuple_case
     with pytest.raises(ValueError, match=str_message):
         Future(**{**dict_future, **dict_change})  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "str_field",
+    [
+        "multiplier",
+        "trading_unit",
+        "daily_liquidity_limit",
+        "daily_liquidity_limit_after_transition",
+    ],
+)
+def test_a_signalling_nan_names_its_field(
+    *, dict_future: dict[str, object], str_field: str
+) -> None:
+    """``float`` of a signalling NaN raises with no name, so it is refused before.
+
+    Parameters
+    ----------
+    dict_future : dict[str, object]
+        A valid future.
+    str_field : str
+        The field.
+    """
+    dict_change = {"liquidity_transition_day": 2, str_field: Decimal("sNaN")}
+    with pytest.raises(ValueError, match=f"{str_field} must be"):
+        Future(**{**dict_future, **dict_change})  # type: ignore[arg-type]
