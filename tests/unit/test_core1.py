@@ -381,3 +381,15 @@ def test_expiring_option_without_its_underlying_raises() -> None:
     )
     with pytest.raises(UncoveredPositionError, match="underlying_traded_spot"):
         _option_risk(OptionPosition(cls_option, -3))
+
+
+@pytest.mark.parametrize("formula_id", [62, 65])
+def test_expiring_option_on_a_future_need_not_say_its_underlying(formula_id: int) -> None:
+    """The formula says it, as in CORE0."""
+    cls_option = _call(
+        formula_id=formula_id,
+        days_to_maturity=1,
+        near_maturity_days=0,
+        rate_business_days=(1, 0, 0, 0, 0),
+    )
+    assert _option_risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
