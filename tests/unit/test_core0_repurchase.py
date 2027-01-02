@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from purecore_b3 import Scenarios, UncoveredPositionError
+from purecore_b3._internal.closeout.assets import measure_repurchases
 from purecore_b3.core0 import Asset, Repurchase, SpotTrade, calculate_risk
 
 
@@ -198,3 +199,10 @@ def test_repurchase_of_an_asset_in_a_set_takes_the_set_worst_scenario(
     ]
     cls_result = calculate_risk([], scenarios=cls_scenarios, asset_positions=list_positions)
     assert cls_result.risk == Decimal(str_risk)
+
+
+def test_repurchases_debit_each_scenario_its_own_amount() -> None:
+    """At 12 the creditor's 14 counts, 40 each; at 20 the price does, 100 each."""
+    arr_prices = np.array([[12.0] * 11, [20.0] * 11])
+    arr_flows = measure_repurchases([(4, 10, 10.0, 14.0)] * 2, prices=arr_prices)
+    assert arr_flows.sum(axis=1).tolist() == [-80.0, -200.0]

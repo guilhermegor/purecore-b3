@@ -9,6 +9,8 @@ negociação pleno ou de liquidação.
 
 ## `calculate_risk(customers, *, scenarios, defaulting_customers, liquidity=None)`
 
+Os ativos são ações e cotas de ETF de renda fixa; títulos públicos e privados não são cobertos.
+
 Em cada cenário, soma as perdas dos `N` comitentes que juntos mais perdem, e devolve um `RiskResult` com o
 pior cenário. É o risco antes de qualquer garantia: com dinheiro em reais, o saldo é `garantia - risk`.
 
