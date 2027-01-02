@@ -67,6 +67,9 @@ have the same text and images in V65, 6 pages later.
 - `docs/index.md` (the row of public fixed income) and `docs/method.md` ("A taxa do empréstimo e o
   cupom entram em `Loan.payments`"): say that `Loan.payments` is what the borrower owes, and that
   what a lender is to receive is not modelled (comment on #78, from the review of #80).
+- `src/purecore_b3/core0/assets.py`, docstring of `Repo`: cite the operations manual of
+  10/11/2026, section 7.7.4, p. 206, for the meaning of `price`, besides the risk manual
+  (comment on #78, from the review of #82).
 
 Dry run on `main` f604d4c: 47 files, no page to choose, 3 places listed (the (7.33) sentence and two
 numbers of test data).
@@ -78,9 +81,10 @@ and reports the addresses that the docs do not use. Move it to `bin/` with #78 a
 No scheduled workflow, and never a required check: a B3 page that is down must not
 stop a merge.
 
-## Rehearsal
+## Rehearsals
 
-Run on `main` aaed12d (with #77) merged with #79 (cab7c14) and #80 (1f99eb5), with `--write`. The
-script moved no page that was already of the new manual. A range of the new manual is kept only by a
-row in `choices.json`: before the real run, read the dry run for "Pages to choose" and "range" lines
-that come from a citation dated 30/11/2026, and for pull requests merged after these.
+With #77, #79 and #80 (`--write`), the suite, ruff, the docs code references and
+`mkdocs --strict` passed. With `main` 7dca67d, a378bb9 and 0929d36 (`--write`), no line that
+already named the new manual changed. A plain page is kept when the last date written before it
+in its paragraph is 30/11/2026 or 03/12/2026. A page of the new manual cited with no date, or
+with an old date after the new one, would still be moved: read the dry run before the real run.

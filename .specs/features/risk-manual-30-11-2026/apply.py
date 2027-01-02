@@ -259,6 +259,17 @@ def document_before(text: str) -> str:
     return kind
 
 
+def is_of_new_version(before: str) -> bool:
+    """Return whether the last date written before a page, in its paragraph, is a new version's.
+
+    Dates inside links do not count: ``move_links`` has already moved the old ones.
+    """
+    paragraph = re.split(r"\n\s*\n", LINK.sub("", before)[-200:])[-1]
+    dates = {date: data["date"].index(date) for data in MANUALS.values() for date in data["date"]}
+    found = re.findall("|".join(dates), paragraph)
+    return bool(found) and dates[found[-1]] == 1
+
+
 def set_pages(
     chunk: str, *, move: Move, kind: str, first: int | None, where: str, near: str
 ) -> str:
@@ -331,6 +342,8 @@ def move_plain(text: str, *, move: Move, name: str) -> str:
 
     def swap_page(match: re.Match) -> str:
         if any(start <= match.start() < end for start, end in links):
+            return match[0]
+        if is_of_new_version(text[: match.start()]):
             return match[0]
         kind = document_before(text[: match.start()])
         near = around(text, start=match.start(), end=match.end())
