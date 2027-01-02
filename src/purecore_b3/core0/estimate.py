@@ -536,15 +536,16 @@ def _measure(
     dict_futures = {p.future.symbol: p.future for p in positions}
     dict_futures.update({cls_future.symbol: cls_future for cls_future in cls_closeout.hedges})
     _check_limits_read(dict_planned, dict_futures=dict_futures, cls_closeout=cls_closeout)
-    dict_adjustments = {
-        str_symbol: daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios)
-        for str_symbol in dict_open
-        if str_symbol in dict_futures
-    }
     cls_losses = measure_losses(
         [
-            settle_next_day(scale_adjustments(arr_adjustments, arr_open=dict_open[str_symbol]))
-            for str_symbol, arr_adjustments in dict_adjustments.items()
+            settle_next_day(
+                scale_adjustments(
+                    daily_adjustments(dict_futures[str_symbol], cls_scenarios=cls_scenarios),
+                    arr_open=arr_open,
+                )
+            )
+            for str_symbol, arr_open in dict_open.items()
+            if str_symbol in dict_futures
         ]
     )
     int_worst = find_worst_scenario(cls_losses)

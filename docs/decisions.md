@@ -1275,7 +1275,8 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
-para cada motivo.
+para cada motivo. A transição de liquidez sem o novo limite é conferida por
+`test_first_ddi_inside_the_liquidity_transition_raises`, no mesmo arquivo.
 
 ### Garantia e recurso de liquidez com fatores e conjuntos independentes
 
@@ -1606,7 +1607,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |
 | unidades de negociação diferentes no mesmo ativo-objeto e vencimento | não trata | levanta `UncoveredPositionError`: os exercícios estão em escalas diferentes, e a regra poderia desligar sem aviso |
 | cenários empatados como o pior | "apenas o pior cenário" | cada um recebe o próprio pagamento, e vale o pior. Descartado: a primeira linha, que faz a margem depender da ordem dos cenários |
-| conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora Quando o conjunto das compras e o das vendas do mesmo objeto e vencimento se qualificam, cada um tem o mesmo `Pay_min` de piso, "por conjunto"; descartado: um só piso na soma dos dois. Conferir: comparar com o simulador |
+| conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora. Quando o conjunto das compras e o das vendas do mesmo objeto e vencimento se qualificam, cada um tem o mesmo `Pay_min` de piso, "por conjunto"; descartado: um só piso na soma dos dois. Conferir: comparar com o simulador |
 | momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
 | opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta `UncoveredPositionError`: nenhuma página diz como o `M*` se divide entre as opções |
 | opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |

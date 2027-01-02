@@ -719,7 +719,8 @@ class CollateralBalance(metaclass=TypeChecker):
     """Collateral balance of a customer, in reais.
 
     Amounts are truncated to cents, so ``permanent_loss`` and ``transitory_loss`` can add up to
-    one cent less than ``margin_call`` or, at the edge of a cent, one more.
+    one cent less than ``margin_call`` or, at the edge of a cent, one more. That bound holds
+    within ``float64`` precision, see ``docs/decisions.md``.
 
     Attributes
     ----------
