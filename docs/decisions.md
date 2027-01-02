@@ -714,8 +714,8 @@ Nenhum número foi comparado com o simulador da B3.
 
 **O que as figuras não mostram:** nenhum fluxo de taxa de empréstimo nem de cupom. O Manual de Procedimentos
 Operacionais de 10/11/2026 faz o tomador pagar a remuneração do contrato na liquidação
-([seção 7.6.4](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=191)) e o cupom de renda fixa pública na data do pagamento
-([seção 7.9.7](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=271)).
+([MPO 10/11/2026, seção 7.6.4](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=191)) e o cupom de renda fixa pública na data do pagamento
+([MPO 10/11/2026, seção 7.9.7](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=271)).
 
 **Leitura:** os dois entram em `Loan.payments`, em ações, cotas de ETF e títulos públicos. **Deixar qualquer um de
 fora dá uma margem que pode ficar menor que a da B3**, sem erro. O que o doador receberia não é creditado, e a
@@ -725,9 +725,9 @@ margem não fica menor por isso.
 
 ### Renda fixa pública: o que o texto não diz
 
-- a p. 309 escreve "renda fixa pública ou cotas de ETF de renda fixa" para o prazo de 4 dias, e o item anterior dá 1
+- a [p. 336 do Manual 30/11/2026](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=336) escreve "renda fixa pública ou cotas de ETF de renda fixa" para o prazo de 4 dias, e o item anterior dá 1
   dia às cotas: o pacote usa 4 dias para os títulos, como a figura 7.58;
-- o tomador que não pode ser chamado a devolver está na lista da p. 306 e não tem texto de projeção: vale o menor
+- o tomador que não pode ser chamado a devolver está na lista da [p. 333](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=333) e não tem texto de projeção: vale o menor
   entre o vencimento e D+T, como em ações;
 - fator ou conjunto independente levanta erro;
 - um título em `eligible` levanta erro, e a margem nunca usa o recurso de liquidez para ele.

@@ -1,4 +1,4 @@
-"""Securities lending of public bonds, manual section 7.4.2.4 (e), p. 295-297."""
+"""Securities lending of public bonds, manual of 30/11/2026, section 7.4.2.4 (e), p. 322-324."""
 
 from decimal import Decimal
 

@@ -184,6 +184,12 @@ class PublicBond(metaclass=TypeChecker):
     independent_set : str | None
         Label of its independent set of factors, which is not covered. ``None`` states there is
         none; there is no default.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 30/11/2026, section 7.4.2.4
+       (e), p. 322-324.
+       https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=322
     """
 
     symbol: str

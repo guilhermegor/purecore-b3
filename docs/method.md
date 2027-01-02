@@ -12,12 +12,16 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.
 | Nome curto | Documento | Versão |
 |------------|-----------|--------|
 | Manual | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), capítulo 7, "Cálculo de risco" | 06/07/2026 |
+| Manual 30/11/2026 | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), usado no empréstimo de renda fixa pública (seção 8.11) | 30/11/2026, a versão em vigor |
+| MPO | B3, [Manual de Procedimentos Operacionais da Câmara B3](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf), usado na taxa de empréstimo e no cupom | 10/11/2026 |
 | Fórmulas (ou Fórmulas 1.22) | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), capítulos 2, 3, 4, 5 e 6 | 1.22, dezembro de 2026 |
 | Nota técnica | B3, [Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf) | abril de 2024 |
 
-**Como conferir:** a página citada é a impressa no rodapé, que nos três arquivos é também a página do
+**Como conferir:** a página citada é a impressa no rodapé, que em todos os arquivos é também a página do
 PDF. Os links abrem nela. Os textos entre aspas são literais. A B3 troca os arquivos quando revisa o
 documento, então compare a data ou a versão com a da tabela.
+
+As outras seções ainda citam o Manual de 06/07/2026.
 
 **Versão das Fórmulas:** o pacote segue a 1.22. A exceção são as variáveis das opções com barreira, que seguem
 a 1.19: veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
@@ -660,11 +664,11 @@ Nenhum número foi comparado com o simulador da B3.
 
 > "O pior caso para as obrigações de entrega é, de forma geral, um pedido de antecipação da liquidação pelo doador em D+1, o que gera uma obrigação de entrega pelo tomador em D+5."
 >
-> [Manual, seção 7.4.2.4, p. 295](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=295)
+> [Manual 30/11/2026, seção 7.4.2.4, p. 322](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=322)
 
 > "envolve a hipótese de solicitação de antecipação da liquidação pelo doador em D+2 com recebimento do ativo em D+6."
 >
-> [Manual, seção 7.4.2.4, p. 296](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=296)
+> [Manual 30/11/2026, seção 7.4.2.4, p. 323](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=323)
 
 O recall leva 4 dias dos dois lados, e a operação à vista liquida em 1 dia. O encerramento é o das seções 8.1 a
 8.4: a compra parte de D+2, respeita o limite diário e, quando não chega a tempo, há falha de entrega, como na
