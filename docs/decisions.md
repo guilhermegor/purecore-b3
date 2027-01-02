@@ -591,13 +591,38 @@ que discordam. **Descartado:** usar o nível do cenário para o termo e o envelo
 
 **Como conferir:** `test_interest_factor_that_a_future_declares_raises`.
 
+### Recompra: o preço é o da véspera da liquidação
+
+**O documento:** o texto diz preço `P4` "simulado nos cenários de risco em D+3", [Manual, seção 7.4.2.2, p. 279](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279). A figura
+7.37a usa `P3`, e o capítulo 3 usa o fechamento de três dias depois da última falha, com a reversão no quarto,
+[Manual, seção 3.4, p. 82](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82).
+
+**Leitura:** o preço do dia anterior à liquidação, como nas figuras. O `P4` do texto não bate com o "em D+3" da
+mesma frase. **Descartado:** o preço do dia da liquidação.
+
+**Qual dá a margem maior:** nenhum dos dois sempre. Se o preço do cenário sobe do terceiro para o quarto dia, o
+`P4` daria margem maior; se cai, o `P3` dá. Vale o mesmo para o ETF, entre o dia 1 e o dia 2.
+
+**Quem chama informa** os dois preços médios da ordem de recompra e o dia da liquidação da reversão. O pacote
+calcula a reversão, e não a execução da ordem pelo credor antes dela, cujo preço não é conhecido. O débito do
+principal lançado no dia do registro da recompra já está no saldo desse dia, e não entra.
+
+**Limites conhecidos:** a margem pode sair **menor** que a da B3 em três casos: a ordem executada antes pelo
+credor, o principal que ainda não estivesse no saldo, e a B3 usar o `P4` do texto com o preço subindo no dia da
+liquidação.
+
+**Subcarteira 1:** uma recompra que liquida em D+1 sai do segundo cálculo, como toda posição a liquidar em D+1,
+[Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341) e [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). O cálculo com a carteira inteira mantém o débito, e o pior dos
+dois é o resultado.
+
 ### O que o encerramento de ativos ainda recusa
 
 - ativo que não fecha até D+T, pelo limite diário ou por um horizonte curto
 - termo vendido sem cobertura, depois de D+T, em quantidade acima do limite diário: a figura 7.47 mostra uma
   só compra a termo
-- posição de recompra do devedor: o texto usa o preço `P4` e a figura 7.37a usa `P3`,
-  [Manual, seção 7.4.2.2, p. 279](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279). Não há função para ela
+- recompra de um ativo de fator independente: ela não negocia nada, então não há exposição que escolha
+  uma ponta do envelope
+- recompra que liquida depois do último dia dos cenários: o dia da liquidação não tem coluna de fluxo de caixa
 
 ### A subcarteira 1 é aplicada como o texto manda, mesmo quando pesa muito
 
@@ -669,7 +694,8 @@ teria como conferir uma lista vazia.
 | renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | provento recebido pelo doador | não há como informar; o crédito não entra, e a margem não fica menor por isso |
-| posição de recompra do devedor | não há como informar |
+| recompra de renda fixa privada ou pública (cotas de ETF são cobertas) | não há como informar |
+| recompra de um ativo de fator independente, ou que liquida depois do último dia | levanta `UncoveredPositionError` |
 | entrega de um ativo que também está em garantia | levanta `UncoveredPositionError` |
 | empréstimo doado que volta direto para uma carteira de garantias | levanta `UncoveredPositionError` |
 | ativo doado que só serve a um empréstimo tomado que vence depois de D+T | levanta `UncoveredPositionError` |
