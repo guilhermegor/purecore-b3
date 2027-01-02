@@ -968,9 +968,12 @@ class ExchangeLeg(metaclass=TypeChecker):
 
 @dataclass(frozen=True, kw_only=True)
 class OtcForward(metaclass=TypeChecker):
-    """A forward with financial settlement: on metals, ``151``, or on an exchange rate, ``152``.
+    """A forward with financial settlement: metals ``151``, exchange rate ``152`` to ``154``.
 
-    Values are to the side that gains with the underlying.
+    In ``151`` and ``152`` a positive quantity gains when the underlying rises. In ``153`` and
+    ``154`` it receives the notional, in the helper currency, and pays the foreign one, so it
+    gains when the foreign currency weakens: when the rate falls in ``153``, quoted as helper
+    currency per foreign unit, and when it rises in ``154``, quoted the other way.
 
     Attributes
     ----------
@@ -980,14 +983,15 @@ class OtcForward(metaclass=TypeChecker):
         B3's risk formula.
     spot_factor : str
         Price of the underlying, or the exchange rate.
-    rate_factor : str
-        Interest factor for the term left.
+    rate_factor : str | None
+        Interest factor for the term left, of ``151`` and ``152``; ``None`` in the others.
     helper_factor : str | None
-        Exchange rate into reais, of formula ``151`` only.
+        Exchange rate into reais, of ``151``, ``153`` and ``154``.
     carry_factor : str | None
-        Carry factor for the term left, of formula ``152`` only.
+        Carry factor for the term left, of ``152``, ``153`` and ``154``; in the last two, that
+        of the helper currency.
     notional : Decimal
-        Notional.
+        Notional; in ``153`` and ``154``, in the helper currency.
     start_price : Decimal
         Price agreed by the parties.
     days_to_maturity : int
@@ -1002,12 +1006,14 @@ class OtcForward(metaclass=TypeChecker):
         First day of the closeout on which it can be transferred.
     settlement_days : int
         Days from the transfer to its payment, B3's ``PRAZO_DE_LIQUIDACAO``.
+    spread_factor : str | None
+        Spread factor of the foreign currency over the helper one, of ``153`` and ``154``.
     """
 
     symbol: str
     formula_id: int
     spot_factor: str
-    rate_factor: str
+    rate_factor: str | None = None
     helper_factor: str | None
     carry_factor: str | None
     notional: Decimal
@@ -1017,6 +1023,7 @@ class OtcForward(metaclass=TypeChecker):
     full_guarantee: bool
     minimum_closeout_day: int
     settlement_days: int
+    spread_factor: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a wrong field, or a factor the formula does not take."""
@@ -1024,12 +1031,7 @@ class OtcForward(metaclass=TypeChecker):
         _store_terms(self)
         _require_positive(self.notional, name=f"{self.symbol}: notional")
         require_amount(self.start_price, name=f"{self.symbol}: start_price")
-        tuple_given = (self.helper_factor is not None, self.carry_factor is not None)
-        dict_wanted = {151: (True, False), 152: (False, True)}
-        require(
-            dict_wanted.get(self.formula_id, tuple_given) == tuple_given,
-            message=f"{self.symbol}: 151 takes helper_factor, and 152 takes carry_factor",
-        )
+        _check_forward_factors(self)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1193,6 +1195,37 @@ class OtcPosition(metaclass=TypeChecker):
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.contract.symbol}: quantity cannot be zero")
+
+
+@type_checker
+def _check_forward_factors(cls_forward: OtcForward) -> None:
+    """Refuse a factor the formula does not take, and the lack of one it does.
+
+    A formula this version does not know is only asked for its interest factor.
+
+    Parameters
+    ----------
+    cls_forward : OtcForward
+        The contract.
+    """
+    tuple_given = (
+        cls_forward.rate_factor is not None,
+        cls_forward.helper_factor is not None,
+        cls_forward.carry_factor is not None,
+        cls_forward.spread_factor is not None,
+    )
+    dict_wanted = {
+        151: (True, True, False, False),
+        152: (True, False, True, False),
+        153: (False, True, True, True),
+        154: (False, True, True, True),
+    }
+    require(
+        dict_wanted.get(cls_forward.formula_id, (True, *tuple_given[1:])) == tuple_given,
+        message=f"{cls_forward.symbol}: 151 takes rate_factor and helper_factor; 152 takes "
+        "rate_factor and carry_factor; 153 and 154 take helper_factor, carry_factor and "
+        "spread_factor, and no rate_factor",
+    )
 
 
 @type_checker

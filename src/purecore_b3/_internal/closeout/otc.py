@@ -383,6 +383,57 @@ def fx_forward_values(
 
 
 @type_checker
+def composed_forward_values(
+    *,
+    spot: NDArray[np.float64],
+    helper: NDArray[np.float64],
+    carry: NDArray[np.float64],
+    spread: NDArray[np.float64],
+    notional: float,
+    start_price: float,
+    rate_business_days: tuple[int, ...],
+    is_inverse: bool,
+) -> NDArray[np.float64]:
+    """Return the value of a forward on a composed exchange rate, formula ``153`` or ``154``.
+
+    It is the value to the side that receives the notional in the helper currency and pays the
+    foreign one: formulas 2.5 c and d, p. 22-23, and 3.4 c and d, p. 54.
+
+    Parameters
+    ----------
+    spot : NDArray[np.float64]
+        Exchange rate ``S``: helper currency per foreign unit in ``153``, the inverse in ``154``.
+    helper : NDArray[np.float64]
+        Helper exchange rate ``H``, into reais.
+    carry : NDArray[np.float64]
+        Carry factor of the helper currency for the term left, ``c``.
+    spread : NDArray[np.float64]
+        Spread factor for the same term, ``s``.
+    notional : float
+        Notional, in the helper currency.
+    start_price : float
+        Rate agreed by the parties, ``S_start``.
+    rate_business_days : tuple[int, ...]
+        Days of saque left to maturity on each column.
+    is_inverse : bool
+        Formula ``154``.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        ``H x N x (1/c - S / (S_start x c x s))``, or with ``S_start / S`` when inverse.
+    """
+    _check_matrices(spot, helper, carry, spread)
+    _check_forward(spot, helper, notional=notional, start_price=start_price)
+    require(start_price > 0, message="otc: a composed forward needs an agreed price above zero")
+    arr_left = _find_days_left(rate_business_days, columns=spot.shape[1])
+    arr_carry = _factor_to_maturity(carry, days_left=arr_left)
+    arr_spread = _factor_to_maturity(spread, days_left=arr_left)
+    arr_ratio = start_price / spot if is_inverse else spot / start_price
+    return helper * notional * (1 - arr_ratio / arr_spread) / arr_carry
+
+
+@type_checker
 def prefixed_leg_values(
     *,
     rate: NDArray[np.float64],

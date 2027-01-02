@@ -192,10 +192,17 @@ lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 
 | Contrato | `quantity` positivo |
 |----------|---------------------|
-| termo | ganha com a alta do ativo-objeto |
+| termo `151` e `152` | ganha com a alta do ativo-objeto |
+| termo `153` e `154` | recebe o nocional na moeda auxiliar e paga a moeda estrangeira: ganha quando ela perde valor |
 | opção de compra (`is_call=True`) | é o titular, e ganha com a alta do ativo-objeto |
 | opção de venda (`is_call=False`) | é o titular, e ganha com a queda do ativo-objeto |
 | swap | recebe a ponta `active` e paga a `passive` |
+
+**Atenção ao sinal nos termos `153` e `154`.** Um termo de dólar contra euro, com `N` = 1.000.000 dólares:
+`quantity=1` **recebe dólares e paga euros**. Na `153`, com `S` em dólares por euro, ganha se o euro cai; na
+`154`, com `S` em moeda estrangeira por dólar, ganha se `S` sobe. Quem comprou o euro informa `quantity=-1`.
+Com os fatores iguais a 1, câmbio auxiliar 5, preço combinado 1,08 e o euro em 1,188 (10% acima), a `153` com
+`quantity=1` perde R$ 500.000. Nada disso foi comparado com a B3.
 
 ## `OtcForward`, `FlexibleOption` e `Swap`
 
@@ -213,11 +220,13 @@ Os contratos de balcão com liquidação financeira. Os campos terminados em `_f
 
 | Contrato | Campos próprios |
 |----------|-----------------|
-| `OtcForward` | `formula_id` (`151` metais, `152` câmbio), `spot_factor`, `rate_factor` (fator ao período), `helper_factor` (só `151`), `carry_factor` (só `152`), `notional`, `start_price` |
+| `OtcForward` | `formula_id` (`151` metais, `152` câmbio, `153` e `154` câmbio composto, direta e inversa), `spot_factor`, `rate_factor` (fator ao período, só `151` e `152`), `helper_factor` (`151`, `153` e `154`), `carry_factor` (`152` a `154`), `spread_factor` (`153` e `154`), `notional`, `start_price` |
 | `FlexibleOption` | `formula_id` (`181` a `185`), `strike`, `is_call`, `notional`, `spot_factor`, `rate_factor` e `carry_factor` (taxas ao ano, capitalização contínua; carrego só em `181` e `185`), `volatility_factor` (anual, como fração), `exchange_factor` (`184` e `185`), `spread_factor` (`185`), `limit_barrier`, `knock_in`, `knock_out`, `rebate` |
 | `Swap` | `active` e `passive`, cada uma uma ponta, e `calendar_days`: dias corridos que restam em cada coluna, para pontas na base 360, ou `None` |
 
-Os campos sem valor (`None`) precisam ser informados: não há padrão.
+Os campos sem valor (`None`) precisam ser informados: não há padrão. A exceção são `rate_factor` e
+`spread_factor` de `OtcForward`, que valem `None` quando não informados; a fórmula que os usa levanta
+`ValueError` sem eles.
 
 ## `FixedLeg`, `FloatingLeg`, `IndexLeg` e `ExchangeLeg`
 
