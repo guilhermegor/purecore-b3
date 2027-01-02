@@ -6,6 +6,9 @@ can trade pays or receives its intrinsic value of the maturity day instead, one 
 option on a stock that matures up to that day, inclusive, is exercised too, and paid two days
 later.
 
+A bought binary option, of formula ``71``, pays and receives nothing in the closeout. A written
+one is not covered.
+
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.1 (b),
@@ -13,6 +16,10 @@ References
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=256
 
 .. [2] B3. *CORE – Fórmulas e Mapeamentos*, v1.22, December 2026, section 6.1, p. 85-91.
+.. [3] B3. *Manual de Administração de Risco da Câmara B3*, 30/11/2026, section 7.10.1.1,
+   p. 395-396.
+   https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=395
+
    ``docs/method.md`` has the literal quote and the link of each rule.
 """
 
@@ -45,6 +52,7 @@ _INT_RATE = 1
 _INT_CARRY = 2
 _INT_EXCHANGE = 3
 _INT_VOLATILITY = 4
+_INT_BINARY = 71
 _DICT_QUALIFIERS = {
     60: frozenset({0, 1, 2, 4}),
     61: frozenset({0, 1, 4}),
@@ -53,6 +61,7 @@ _DICT_QUALIFIERS = {
     64: frozenset({0, 1, 2, 4}),
     65: frozenset({0, 1, 4}),
     69: frozenset({0, 1, 3, 4}),
+    71: frozenset({1}),
 }
 _SET_NO_MINIMUM = frozenset({63, 69})
 
@@ -73,9 +82,32 @@ def check_options(
         Factors other contracts declare independent or in a set.
     """
     for cls_position in positions:
+        _require_bought_binary(cls_position)
         _check_coverage(cls_position.option, set_fixed=set_fixed)
         _check_levels(cls_position.option, cls_scenarios=cls_scenarios)
     _require_one_answer([cls_position.option for cls_position in positions])
+
+
+@type_checker
+def _require_bought_binary(cls_position: OptionPosition) -> None:
+    """Refuse a written binary option.
+
+    The manual gives its amount, but not the day of the payment nor its minimum margin.
+
+    Parameters
+    ----------
+    cls_position : OptionPosition
+        The position.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it is of formula ``71`` and written.
+    """
+    if cls_position.option.formula_id == _INT_BINARY and cls_position.quantity < 0:
+        raise UncoveredPositionError(
+            f"{cls_position.option.symbol}: a written option of formula 71 is not covered"
+        )
 
 
 @type_checker
@@ -94,7 +126,8 @@ def find_underlying(cls_option: Option) -> str:
     """
     if cls_option.di_terms is not None:
         return cls_option.di_terms.underlying_rate_factor
-    return cls_option.risk_factors[_INT_PRICE]
+    int_qualifier = _INT_RATE if cls_option.formula_id == _INT_BINARY else _INT_PRICE
+    return cls_option.risk_factors[int_qualifier]
 
 
 @type_checker
@@ -579,8 +612,33 @@ def option_cash_flows(
     NDArray[np.float64]
         Reais: a row per scenario, and a column per day from D+1, on the day of the payment.
     """
+    int_scenarios = len(next(iter(cls_scenarios.levels.values())))
+    if cls_position.option.formula_id == _INT_BINARY:
+        return np.zeros((int_scenarios, cls_scenarios.horizon))
+    return _premium_flows(cls_position, cls_scenarios=cls_scenarios)
+
+
+@type_checker
+def _premium_flows(
+    cls_position: OptionPosition, *, cls_scenarios: Scenarios
+) -> NDArray[np.float64]:
+    """Return the payments of an option closed by a premium or by its exercise.
+
+    Parameters
+    ----------
+    cls_position : OptionPosition
+        The position.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Reais: a row per scenario, and a column per day from D+1, on the day of the payment.
+    """
+    int_scenarios = len(next(iter(cls_scenarios.levels.values())))
     arr_closed = _closed_each_day(cls_position, int_horizon=cls_scenarios.horizon)
-    arr_flows = np.zeros((len(next(iter(cls_scenarios.levels.values()))), arr_closed.size))
+    arr_flows = np.zeros((int_scenarios, arr_closed.size))
     for int_column in np.flatnonzero(arr_closed):
         arr_flows[:, int_column] = arr_closed[int_column] * _premiums(
             cls_position.option, cls_scenarios=cls_scenarios, int_day=int(int_column) + 1
@@ -619,7 +677,7 @@ def _group_sets(
         The positions of each set.
     """
     dict_groups: dict[tuple[str, int], list[OptionPosition]] = {}
-    for cls_position in positions:
+    for cls_position in (p for p in positions if p.option.formula_id != _INT_BINARY):
         tuple_key = (find_underlying(cls_position.option), cls_position.option.days_to_maturity)
         dict_groups.setdefault(tuple_key, []).append(cls_position)
     return dict_groups

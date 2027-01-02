@@ -380,8 +380,9 @@ class Option(metaclass=TypeChecker):
     symbol : str
         Trading code, such as ``DOLG27C006500``.
     formula_id : int
-        B3's risk formula: ``60``, ``61``, ``62``, ``63``, ``64``, ``65`` or ``69``. Only bought
-        options of ``63`` and ``69`` are covered in CORE0.
+        B3's risk formula: ``60``, ``61``, ``62``, ``63``, ``64``, ``65``, ``69`` or ``71``. Only
+        bought options of ``63`` and ``69`` are covered in CORE0, and only bought options of
+        ``71``, whose ``risk_factors`` has the qualifier ``1``.
     strike : Decimal
         Exercise price, on the scale of the underlying level times ``trading_unit``. In ``63``, the
         exercise rate as an annual fraction below 1: ``0.125`` for 12.5%.

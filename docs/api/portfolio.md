@@ -160,7 +160,7 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 
 | Campo | Descrição |
 |-------|-----------|
-| `formula_id` | `60` a `65` ou `69`; da `63` e da `69`, no `core0`, só a opção comprada |
+| `formula_id` | `60` a `65`, `69` ou `71`; da `63` e da `69`, no `core0`, só a opção comprada; da `71`, só a comprada, com `risk_factors` só no qualificador `1` |
 | `strike` | preço de exercício, na escala do nível do ativo-objeto vezes `trading_unit` |
 | `is_call` | o tipo: `True` é opção de compra (*call*), `False` é opção de venda (*put*) |
 | `risk_factors` | `0` preço do ativo-objeto (ou do futuro-objeto, em `62`, `65` e `69`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`), `3` reais por unidade da moeda estrangeira (só `69`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |

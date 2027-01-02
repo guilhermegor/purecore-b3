@@ -1154,3 +1154,36 @@ def test_written_option_left_out_of_the_worst_sub_portfolio_still_raises() -> No
             option_positions=[OptionPosition(cls_option, -1)],
             scenarios=cls_scenarios,
         )
+
+
+def _binary(**kwargs: object) -> Option:
+    return _option(**{"symbol": "CPM", "formula_id": 71, "risk_factors": {1: "rate"}, **kwargs})
+
+
+def test_a_bought_binary_option_adds_no_flow() -> None:
+    """The manual gives a bought one a flow of zero, whatever the scenarios."""
+    result = calculate_risk(
+        [],
+        option_positions=[OptionPosition(_binary(), 500)],
+        scenarios=_scenarios(),
+    )
+    assert result.risk == Decimal("0.00")
+
+
+def test_a_near_binary_option_stays_in_the_second_portfolio() -> None:
+    """The manual of 30/11/2026 does not leave it out, section 7.6.8, p. 373."""
+    near = _binary(days_to_maturity=1, near_maturity_days=1, rate_business_days=(1, 0, 0, 0, 0))
+    result = calculate_risk(
+        [],
+        option_positions=[OptionPosition(near, 1), OptionPosition(_option(), 1)],
+        scenarios=_scenarios(),
+    )
+    assert result.left_out == ()
+
+
+def test_a_written_binary_option_raises() -> None:
+    """Neither the day of its payment nor its minimum margin is settled."""
+    with pytest.raises(UncoveredPositionError, match="formula 71"):
+        calculate_risk(
+            [], option_positions=[OptionPosition(_binary(), -1)], scenarios=_scenarios()
+        )

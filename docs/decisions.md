@@ -1673,8 +1673,36 @@ simulador através de `calculate_risk`, ver [Validação](validation.md).
   folga de 0,1% é escolha do pacote.
 - **`float64` no lugar de `Decimal`:** prêmio é resultado de modelo aproximado.
 - **Sem cobertura:** fórmula `68`, porque a seção 2.3 j, p. 19, define `F = F(S; i; c)` e usa `S` na fórmula;
-  a `71` (digital do COPOM), que é calculada em conjunto por posição; e as opções flexíveis
+  a `67` e a `71` lançada, abaixo; e as opções flexíveis
   ([#10](https://github.com/guilhermegor/purecore-b3/issues/10)).
+
+### Fórmulas 67 e 71: o que está definido
+
+**Opção comprada da fórmula 71:** o fluxo é zero. O [Manual de 30/11/2026, seção 7.10.1.1, p. 395 e 396](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=395)
+diz que ele é "sempre nulo", com exercício discreto ou contínuo, e a [seção 2.3 k das Fórmulas, p. 21](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=21)
+dá zero ao lado comprado. Ela fica na subcarteira 2, [Manual de 30/11/2026, seção 7.6.8, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373).
+Fica fora dos conjuntos da margem mínima, que só existe com opção lançada. O único fator pedido é o do
+qualificador `1`, o que o arquivo `MP` de 23/12/2026 traz nos seus quatro grupos.
+
+**Opção lançada da fórmula 71:** levanta `UncoveredPositionError`. O valor está definido (a maior quantidade
+lançada do vencimento paga 100 pontos), mas falta:
+
+- o dia do pagamento: "payoff da opção encerrada no dia anterior", p. 396, sem dizer se o encerramento é o
+  vencimento ou a operação de recompra;
+- a margem mínima: a seção 7.6.9 do Manual usa o valor intrínseco e o prêmio, que a opção binária não tem, e
+  nenhum texto a exclui;
+- a seção 2.3 k tem um caso de resultado já conhecido (`du ≤ dp` e `K = S`) que o Manual não tem, e não
+  achamos nos arquivos da B3 de onde vem o `dp`.
+
+**Rejeitado:** lançar o pagamento em D+1, o dia mais desfavorável. Não é o que algum documento diz.
+
+**Fórmula 67:** levanta `UncoveredPositionError`. A [seção 2.3 b, p. 16](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16) define o ajuste
+diário, mas a seção 7.4.2.1 do Manual só descreve o encerramento de futuro, (a), e de opção com prêmio, (b):
+faltam o encerramento de uma opção com ajuste, o dia de cada pagamento e do exercício, e a margem mínima. O
+arquivo `MP` de 23/12/2026 não traz grupo nessa fórmula.
+
+**Como conferir:** `test_a_bought_binary_option_adds_no_flow`,
+`test_a_near_binary_option_stays_in_the_second_portfolio` e `test_a_written_binary_option_raises`.
 
 ### Conferência com os prêmios de referência da B3
 
