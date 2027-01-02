@@ -12,8 +12,8 @@ the futures pricing manual V59 to V65. The differences between the versions are 
 
 `apply.py <repo>` is a dry run, `--write` changes the files. It downloads the PDFs into a temporary
 folder and needs `pdftotext` and `git`. It runs **once** (a second run would shift the equations
-again), after the open pull requests on the shared pages are on `main`. `apply.py` and `page-map.md`
-`choices.json` and `page-map.md` leave the repository in the commit that applies them.
+again), after the open pull requests on the shared pages are on `main`.
+`apply.py`, `choices.json` and `page-map.md` leave the repository in the commit that applies them.
 
 ## What the script decides, and what a person reads
 
