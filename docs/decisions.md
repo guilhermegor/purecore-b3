@@ -1153,6 +1153,20 @@ strike numa compra, ou abaixo dele numa venda, é recusada, porque daria prêmio
 paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
 acompanha o índice, e os dias dos fluxos das figuras 7.10 a 7.19.
 
+### Dias de saque repetidos em uma ponta em índice
+
+A B3 pode ter pregão em um dia sem liquidação bancária, e então o prazo em dias de saque se
+repete em duas colunas. Nas fórmulas `123` e `124`, com curva de carregamento de base 252, `H`
+é contado em dias de saque, o fator do contrato usa `T + H − T0`, que não muda de uma coluna
+para outra, e nada pede que `H` cresça a cada uma
+([Fórmulas 1.22, p. 47 a 49](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=47)),
+então o pacote aceita a contagem repetida. Na base 360 os dias são corridos e têm de crescer:
+uma contagem repetida é um erro de entrada.
+
+**Como conferir:** `test_index_leg_on_business_days_takes_a_flat_count` e
+`test_index_leg_on_business_days_refuses_a_falling_count`, em
+[`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py).
+
 ### Barreiras: o custo de carregamento das fórmulas 3.5 c
 
 Isto é uma **leitura do pacote**, não uma afirmação da B3.
@@ -1621,6 +1635,33 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 **Escolha:** seguir o documento mais novo. **Descartado:** o procedimento por delta, e o maior dos dois.
 
+O [Manual de 30/11/2026, seção 7.6.9, p. 373 a 377](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373), já abandona o delta, mas
+**discorda das Fórmulas** sobre quando a regra vale: nele, ela vale para todo conjunto
+liquidamente vendido depois dos passos 2.2 e 2.3, agrupado por ativo-objeto, vencimento e tipo,
+e as Fórmulas pedem também uma lançada além do preço de exercício limite (passo 2.b) e um pior
+payoff negativo além de um limite (passo 3.e), somando compras e vendas. As citações estão em
+[Método](method.md#onde-o-manual-de-30112026-discorda).
+
+**Escolha:** continuar nas Fórmulas, mais novas e mais precisas, até o simulador da B3 responder
+([#66](https://github.com/guilhermegor/purecore-b3/issues/66)). Se ele responder, segue-se o
+simulador. Se não responder na semana de 04/01/2027, o pacote passa a usar a maior das duas
+leituras: na dúvida, ele não fica abaixo da B3. O mesmo vale para a opção flexível
+lançada. **A margem do pacote pode ficar abaixo da da B3.** Medido com um script à parte, com os
+cenários públicos de 23/12/2026 do dólar, 10 calls `DOLG27` lançadas no dinheiro e 10 futuros
+comprados, em que o pior cenário é uma queda:
+
+| `minimum_delta` | pacote (Fórmulas) | regra do Manual | diferença |
+|-----------------|-------------------|-----------------|-----------|
+| 0 | R$ 406.156 | R$ 470.567 | +15,9% |
+| 0,05 | R$ 406.156 | R$ 500.217 | +23,2% |
+| 0,25 | R$ 406.156 | R$ 618.817 | +52,4% |
+
+Uma call e uma put lançadas no dinheiro, 10 de cada, dão +7,8%, +11,5% e +25,9% com os mesmos
+deltas. A linha de delta 0 é o piso: não depende de nenhum valor suposto para o `minimum_delta`,
+que a B3 não publica. Os números maiores valem só com o delta de cada linha.
+São hipóteses do script, e não dados da B3: volatilidade de 15%, taxas constantes, os dois deltas e,
+para o pior payoff de cada tipo, os preços simulados das Fórmulas, que o Manual não define.
+
 ### Leituras da margem mínima
 
 | Ponto | O que está impresso | O que o pacote faz, e por quê |
@@ -1658,6 +1699,20 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 **Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o
 simulador através de `calculate_risk`, ver [Validação](validation.md).
+
+### Exercício de opção sobre futuro de DI (fórmula `63`) dentro do encerramento
+
+Esta é uma **exceção** à regra de nunca aproximar em silêncio.
+
+- **O que o pacote faz:** paga o valor de exercício, em dinheiro, um dia depois, como o Manual
+  descreve para a opção listada que vence antes do prazo mínimo, "como opção sobre índice ou opção
+  sobre futuro" ([Manual, seção 7.4.2.1 (b), p. 258, figura 7.8](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258)).
+- **O que não se sabe:** se a câmara abre uma posição em DI1 no exercício. O texto lido não trata
+  dela, e o pacote não a projeta.
+- **Por que não é recusada:** o texto dá esse fluxo para a opção sobre futuro.
+- **Efeito:** a margem pode ficar abaixo da da B3, sem erro nenhum.
+- **Como conferir:** [#76](https://github.com/guilhermegor/purecore-b3/issues/76) e o simulador
+  da B3 ([#66](https://github.com/guilhermegor/purecore-b3/issues/66)).
 
 ### Leituras do apreçamento
 

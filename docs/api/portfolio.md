@@ -182,8 +182,11 @@ As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre 
 fração abaixo de 1: 12,5% é `0.125`, e `12.5` levanta `ValueError`. `trading_unit` é o valor nocional `N` e
 `multiplier` é `1`.
 
-**A posição em DI1 que o exercício gera não é projetada:** a opção paga só o valor intrínseco. A margem pode
-sair menor que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
+**Exceção à regra de nunca aproximar em silêncio:** no exercício dentro do encerramento, o pacote paga o
+valor de exercício, como o Manual descreve para a opção sobre futuro (p. 258, figura 7.8). Não se sabe se a
+câmara abre também uma posição em DI1, e o pacote não a projeta: **a margem pode ficar abaixo da da B3, sem
+erro** ([Decisões](../decisions.md#exercicio-de-opcao-sobre-futuro-de-di-formula-63-dentro-do-encerramento),
+[#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
 
 `is_call=True` é uma compra de **taxa**. Com `strike=0.125`, a comprada recebe se a taxa no vencimento for 14%
 (o PU do futuro cai abaixo do PU do exercício) e não recebe nada se for 11%. `is_call=False` é o contrário.
@@ -210,6 +213,15 @@ lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
 | `envelope_down` e `envelope_up` | menor e maior retorno dos cenários do envelope |
 | `neutral_price` | preço no cenário neutro do CORE, na escala dos exercícios |
 | `minimum_delta` | o delta mínimo da B3, de 0 a 1 |
+
+A regra aplicada é a das [Fórmulas 1.22, seção 6.1, p. 85 a 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85).
+O [Manual de 30/11/2026, seção 7.6.9, p. 373 a 377](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373),
+discorda delas e a aplica a mais carteiras. **A margem do pacote pode ficar abaixo da da B3:** com calls no
+dinheiro lançadas e o futuro comprado, a diferença medida foi de 15,9% com `minimum_delta` 0, e
+de 23,2% a 52,4% com deltas supostos de 0,05 e 0,25. Esses percentuais comparam a margem do
+pacote com um cálculo nosso da regra do Manual, com volatilidade, taxa e preços supostos: nada foi
+comparado com a B3. Veja
+[Decisões](../decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
 
 ## `OtcPosition`
 

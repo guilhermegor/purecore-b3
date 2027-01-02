@@ -1022,6 +1022,32 @@ O texto dos passos 4 e 6:
 >
 > [Fórmulas 1.22, seção 6.1, passo 4.e, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
 
+### Onde o Manual de 30/11/2026 discorda
+
+O Manual de Administração de Risco da Câmara B3 de 30/11/2026 ([páginas com as versões em vigor](https://www.b3.com.br/pt_br/regulacao/estrutura-normativa/estrutura-normativa/pos-negociacao/)) agrupa por ativo-objeto, vencimento e tipo, e
+aplica a regra a todo conjunto liquidamente vendido:
+
+> "Agrupamento das posições em opções do portfólio do comitente por ativo-objeto, data de
+> vencimento e por tipo (opção de compra e opção e venda)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 1, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373)
+
+> "Seleção dos conjuntos em que a quantidade das posições lançadoras remanescentes é maior do que
+> a quantidade das posições titulares remanescentes (grupos com quantidade liquidamente vendida)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 3, p. 374](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=374)
+
+As Fórmulas pedem também uma lançada além do preço de exercício limite e um pior payoff negativo
+além de um limite:
+
+> "Caso as condições (ii.) e (iii.) não sejam simultaneamente satisfeitas, o processo de cálculo do
+> prêmio mínimo deve ser desconsiderado."
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
+
+O pacote segue as Fórmulas. Veja
+[Decisões](decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
+
 ### A margem mínima no cálculo
 
 > "O tratamento de margem mínima para opções é aplicado após a adoção dos procedimentos de subcarteira."
