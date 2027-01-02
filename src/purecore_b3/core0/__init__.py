@@ -6,6 +6,7 @@ from purecore_b3.core0.assets import (
     CorporatePayment,
     Forward,
     Loan,
+    PublicBond,
     Repurchase,
     SpotTrade,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "Loan",
     "OptimisedCloseout",
     "PrivateBond",
+    "PublicBond",
     "Repurchase",
     "RiskEstimate",
     "Rolling",

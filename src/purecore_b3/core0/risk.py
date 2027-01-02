@@ -73,6 +73,7 @@ from purecore_b3.core0.assets import (
     SpotTrade,
     _close_assets,
     _owed_after_the_first_day,
+    _require_no_eligible_bond,
     _require_usable_loans,
 )
 from purecore_b3.core0.bonds import (
@@ -1154,6 +1155,7 @@ def _close_with_deposits(
         Flows by symbol, the value of each deposit with whether it is liquid, what the
         collateral brings in each scenario and the liquidity resource it leaves.
     """
+    _require_no_eligible_bond(asset_positions, eligible=cls_shared.eligible)
     dict_assets, dict_prices = _close_assets(
         asset_positions,
         scenarios=cls_shared.scenarios,

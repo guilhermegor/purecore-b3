@@ -1752,8 +1752,9 @@ def _check_leg(cls_leg: SwapLeg, *arr_matrices: NDArray[np.float64], day_base: i
     require(
         len(tuple_days) == int_columns
         and tuple_days[0] == 0
-        and list(tuple_days) == sorted(set(tuple_days)),
-        message="otc: elapsed days need one increasing number per column, from 0",
+        and list(tuple_days) == sorted({252: tuple_days}.get(day_base, set(tuple_days))),
+        message="otc: elapsed days need one number per column, from 0, that grows on 360 days "
+        "and does not fall on 252",
     )
     require(
         0 < cls_leg.days_to_maturity > cls_leg.days_to_base,

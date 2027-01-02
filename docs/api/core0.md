@@ -198,7 +198,8 @@ print(result.margin_call)
 | `Asset` | `symbol`, `risk_factor`, `settlement_days` (2 para ações, 1 para cotas de ETF de renda fixa), `daily_liquidity_limit`, `independent` e `independent_set` (as marcas do `MP`, sem valor padrão) |
 | `SpotTrade` | `asset`, `quantity` (positiva na compra), `settled`, `settlement_day` e `price` (obrigatórios se não liquidada), `covered` |
 | `Forward` | `asset`, `quantity`, `price`, `maturity`, `covered`, `interest_factor` (venda sem cobertura depois de D+T) |
-| `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral`, `payments` (proventos do ativo tomado) |
+| `PublicBond` | `symbol`, `risk_factor` (preço em reais por unidade), `daily_liquidity_limit`, `independent`, `independent_set`; só em `Loan` |
+| `Loan` | `asset` (`Asset` ou `PublicBond`), `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral`, `payments` (o que o tomador deve: proventos, cupons e a taxa do empréstimo; o que faltar pode deixar a margem menor que a da B3) |
 | `CorporatePayment` | `amount` (reais por unidade devidos pelo tomador), `days_to_payment` (`1` é D+1) |
 | `Repurchase` | do devedor que falhou: `asset`, `quantity` (positiva), `debtor_price`, `creditor_price` (preços médios da ordem de recompra), `settlement_day` (liquidação da reversão, `1` é D+1) |
 | `PrivateBond` | `symbol`, `risk_factor` (preço em reais por unidade), `daily_liquidity_limit`, `independent`, `independent_set` |
@@ -210,7 +211,10 @@ ETFs de fator independente foram
 
 | Não coberto | O que acontece |
 |-------------|----------------|
-| renda fixa pública, operações compromissadas, empréstimo de renda fixa | não há como informar; não descreva um título como `Asset` |
+| operações compromissadas, empréstimo de renda fixa privada, renda fixa pública à vista, a termo ou em garantia | não há como informar; não descreva um título como `Asset` |
+| taxa de empréstimo ou cupom não informados em `Loan.payments` | o pacote não tem como notar, e a margem pode sair **menor** que a da B3 |
+| multas por falha de entrega | não são modeladas |
+| título público com fator ou conjunto independente, ou em `eligible` | levanta `UncoveredPositionError` |
 | falha de entrega de renda fixa privada | não é coberta; não a passe como `BondTrade` |
 | renda fixa privada com quantidade acima do limite diário, ou fator ou conjunto independente | levanta `UncoveredPositionError` |
 | renda fixa privada em `core1`, `core2` ou `estimate_risk` | levanta `UncoveredPositionError` |

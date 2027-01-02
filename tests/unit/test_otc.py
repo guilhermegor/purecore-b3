@@ -419,6 +419,26 @@ def test_index_leg_compounds_on_business_days() -> None:
     assert arr_values[0, 0] == pytest.approx(1000 * 1.1**2)
 
 
+def test_index_leg_on_business_days_takes_a_flat_count() -> None:
+    """Formula 123, p. 47-49: the term T + H is that of today, whether H grows or not."""
+    cls_leg = _leg(contract_rate=0.1, elapsed_days=(0, 1, 1), days_to_maturity=504)
+    arr_values = index_leg_values(
+        cls_leg=cls_leg, index=_path(1, 1, 1), day_base=252, is_linear=False
+    )
+    assert arr_values.tolist()[0] == pytest.approx([1000 * 1.1**2] * 3)
+
+
+def test_index_leg_on_business_days_refuses_a_falling_count() -> None:
+    """Days of saque never come back."""
+    with pytest.raises(ValueError, match="otc:"):
+        index_leg_values(
+            cls_leg=_leg(elapsed_days=(0, 2, 1)),
+            index=_path(1, 1, 1),
+            day_base=252,
+            is_linear=False,
+        )
+
+
 def test_accrual_leg_multiplies_by_the_pro_rata_index() -> None:
     """Formula 124, p. 49: no division by the accrual since the base date is printed."""
     cls_leg = _leg(contract_rate=0.1, days_to_base=-90, calendar_days_since_base=90)
@@ -502,6 +522,7 @@ def test_base_date_inside_the_closeout_raises(int_base: int) -> None:
     "dict_change",
     [
         {"elapsed_days": (0, 4, 1)},
+        {"elapsed_days": (0, 1, 1)},
         {"elapsed_days": (1, 2, 3)},
         {"elapsed_days": (0, 1)},
         {"days_to_maturity": 0},

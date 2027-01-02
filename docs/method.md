@@ -12,12 +12,16 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.
 | Nome curto | Documento | Versão |
 |------------|-----------|--------|
 | Manual | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), capítulo 7, "Cálculo de risco" | 06/07/2026 |
+| Manual 30/11/2026 | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), usado no empréstimo de renda fixa pública (seção 8.11) | 30/11/2026, a versão em vigor |
+| MPO | B3, [Manual de Procedimentos Operacionais da Câmara B3](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf), usado na taxa de empréstimo e no cupom | 10/11/2026 |
 | Fórmulas (ou Fórmulas 1.22) | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), capítulos 2, 3, 4, 5 e 6 | 1.22, dezembro de 2026 |
 | Nota técnica | B3, [Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf) | abril de 2024 |
 
-**Como conferir:** a página citada é a impressa no rodapé, que nos três arquivos é também a página do
+**Como conferir:** a página citada é a impressa no rodapé, que em todos os arquivos é também a página do
 PDF. Os links abrem nela. Os textos entre aspas são literais. A B3 troca os arquivos quando revisa o
 documento, então compare a data ou a versão com a da tabela.
+
+As outras seções ainda citam o Manual de 06/07/2026.
 
 **Versão das Fórmulas:** o pacote segue a 1.22. A exceção são as variáveis das opções com barreira, que seguem
 a 1.19: veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
@@ -656,6 +660,41 @@ Código: `measure_bond_trades`, `core0.PrivateBond` e `core0.BondTrade`. Testes:
 [`test_core0_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_bonds.py).
 Nenhum número foi comparado com o simulador da B3.
 
+### 8.11 Empréstimo de renda fixa pública
+
+> "O pior caso para as obrigações de entrega é, de forma geral, um pedido de antecipação da liquidação pelo doador em D+1, o que gera uma obrigação de entrega pelo tomador em D+5."
+>
+> [Manual 30/11/2026, seção 7.4.2.4, p. 322](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=322)
+
+> "envolve a hipótese de solicitação de antecipação da liquidação pelo doador em D+2 com recebimento do ativo em D+6."
+>
+> [Manual 30/11/2026, seção 7.4.2.4, p. 323](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=323)
+
+O recall leva 4 dias dos dois lados, e a operação à vista liquida em 1 dia. O encerramento é o das seções 8.1 a
+8.4: a compra parte de D+2, respeita o limite diário e, quando não chega a tempo, há falha de entrega, como na
+figura 7.59.
+
+Exemplo: tomador de 40 títulos, limite de 10 por dia, preços de R$ 1.000, 1.010, 1.020 e 1.030 de D+2 a D+5.
+Os fluxos são −10.000 em D+3, −10.100 em D+4, −20.400 em D+5 (a compra de D+4 e o débito da falha) e −100 em D+6
+(a compra de D+5, menos a devolução do débito). A margem é R$ 40.600,00.
+
+A taxa do empréstimo e o cupom entram em `Loan.payments`:
+
+> "No dia da liquidação, por vencimento ou por liquidação antecipada, os ativos, a remuneração do contrato de empréstimo de ativos e os emolumentos são liquidados pelo saldo líquido multilateral."
+>
+> [MPO 10/11/2026, seção 7.6.4, p. 191](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=191)
+
+> "Na data de pagamento, o comitente tomador do empréstimo e o comitente comprador da operação compromissada são debitados e o comitente doador e o comitente vendedor de operação compromissada são creditados na janela de liquidação multilateral."
+>
+> [MPO 10/11/2026, seção 7.9.7, p. 271](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=271)
+
+Deixar qualquer um de fora dá uma margem que pode ficar menor que a da B3: veja
+[Decisões](decisions.md#emprestimo-taxa-e-cupom-entram-por-quem-chama).
+
+Código: `core0.PublicBond`, aceito por `core0.Loan`. Testes:
+[`test_core0_public_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_public_bonds.py).
+Nenhum número foi comparado com o simulador da B3.
+
 ## 9. Posições colateralizadas pelo participante (`core2`)
 
 Código: [`core2/risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core2/risk.py).
@@ -1021,6 +1060,32 @@ O texto dos passos 4 e 6:
 > "A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"
 >
 > [Fórmulas 1.22, seção 6.1, passo 4.e, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
+
+### Onde o Manual de 30/11/2026 discorda
+
+O Manual de Administração de Risco da Câmara B3 de 30/11/2026 ([páginas com as versões em vigor](https://www.b3.com.br/pt_br/regulacao/estrutura-normativa/estrutura-normativa/pos-negociacao/)) agrupa por ativo-objeto, vencimento e tipo, e
+aplica a regra a todo conjunto liquidamente vendido:
+
+> "Agrupamento das posições em opções do portfólio do comitente por ativo-objeto, data de
+> vencimento e por tipo (opção de compra e opção e venda)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 1, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373)
+
+> "Seleção dos conjuntos em que a quantidade das posições lançadoras remanescentes é maior do que
+> a quantidade das posições titulares remanescentes (grupos com quantidade liquidamente vendida)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 3, p. 374](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=374)
+
+As Fórmulas pedem também uma lançada além do preço de exercício limite e um pior payoff negativo
+além de um limite:
+
+> "Caso as condições (ii.) e (iii.) não sejam simultaneamente satisfeitas, o processo de cálculo do
+> prêmio mínimo deve ser desconsiderado."
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
+
+O pacote segue as Fórmulas. Veja
+[Decisões](decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
 
 ### A margem mínima no cálculo
 

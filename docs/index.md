@@ -38,7 +38,7 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários, ou no último](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários, ou no último](decisions.md#o-contrato-diz-se-o-swap-ja-comecou-a-valorizar) |
 | Futuro da fórmula 4 (ouro), retirada da versão 1.22 | não coberto |
 | Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice, com preços e fatores positivos |
 | Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
@@ -56,10 +56,11 @@ se o investidor é pessoa física ou instituição.
 | Proventos em dinheiro do ativo tomado emprestado, informados em `Loan.payments` | coberto |
 | Recompra do devedor após falha de entrega, em ações e cotas de ETF de renda fixa | coberto |
 | Renda fixa privada: à vista a liquidar em D+1 (`BondTrade`) | coberto em `core0`, sem falha de entrega; [limites](decisions.md#renda-fixa-privada-o-que-a-secao-7423-nao-diz); não comparado com a B3 |
-| Renda fixa pública, compromissadas, empréstimo de renda fixa e falha de entrega de renda fixa | falta |
+| Renda fixa pública: empréstimo (`PublicBond` em `Loan`), com falha de entrega | coberto em `core0`; [limites](decisions.md#renda-fixa-publica-o-que-o-texto-nao-diz); a taxa e o cupom vêm em `Loan.payments`; não comparado com a B3 |
+| Compromissadas, renda fixa pública à vista, a termo e em garantia, e empréstimo e falha de entrega de renda fixa privada | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto; não é a margem da carteira |
-| Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` a `154` e opção flexível (lançada, só nas [condições da margem mínima](api/core0.md)); [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
+| Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` a `154` e opção flexível (a comprada sem condição nova; a lançada, só nas [condições da margem mínima](api/core0.md)); [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
 | `core2`: operações à vista colateralizadas pelo participante | coberto; [o que falta](api/core2.md) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja

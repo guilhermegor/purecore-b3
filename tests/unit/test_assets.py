@@ -294,7 +294,7 @@ def test_borrowed_asset_is_due_at_the_worst_date(
         Projected delivery.
     """
     int_result = find_borrowed_return_day(
-        maturity=int_maturity, grace=int_grace, lag=2, horizon=10
+        maturity=int_maturity, grace=int_grace, recall_days=2, horizon=10
     )
     assert int_result == int_day
 
@@ -325,7 +325,9 @@ def test_lent_asset_returns_when_it_can_be_recalled(
     int_day : int | None
         Projected receipt, or none when the contract is ignored.
     """
-    int_result = find_lent_return_day(maturity=int_maturity, grace=int_grace, lag=2, horizon=10)
+    int_result = find_lent_return_day(
+        maturity=int_maturity, grace=int_grace, recall_days=3, horizon=10
+    )
     assert int_result == int_day
 
 
