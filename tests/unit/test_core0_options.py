@@ -289,14 +289,16 @@ def _di_option(**kwargs: object) -> Option:
     return _option(**{**dict_option, **kwargs})
 
 
-def _di_margin_call(cls_option: Option, *, short_factor: float, future_factor: float) -> Decimal:
+def _di_margin_call(
+    cls_option: Option, *, short_factor: float, future_factor: float, volatility: float = 0.1
+) -> Decimal:
     """Hold three bought options beside three futures that pay 60,000 on D+3."""
     return calculate_balance(
         [Position(_future(multiplier=Decimal(1000)), 3)],
         option_positions=[OptionPosition(cls_option, 3)],
         scenarios=_scenarios(
             spot=_paths([100] * 5),
-            vol=np.full((1, 5), 0.1),
+            vol=np.full((1, 5), volatility),
             rate=np.full((1, 5), 1.0),
             short=np.full((1, 5), short_factor),
             future=np.full((1, 5), future_factor),
@@ -1181,3 +1183,44 @@ def test_margin_with_no_days_left_in_the_underlying_future() -> None:
     assert float(decimal_got) == pytest.approx(
         60000 - 3 * (100000 / 1.1 ** (2 / 252) - 80000), abs=0.01
     )
+
+
+@pytest.mark.parametrize(
+    ("strike", "is_call", "volatility", "premium"),
+    [
+        ("0.10", True, 0.1, 757.79),
+        ("0.10", False, 0.1, 0.01),
+        ("0.1375", True, 0.1231, 18.50),
+        ("0.1375", False, 0.1231, 35.48),
+        ("0.175", True, 0.1, 0.01),
+        ("0.175", False, 0.1, 760.77),
+    ],
+)
+def test_each_b3_di_premium_comes_out_of_the_closeout(
+    *, strike: str, is_call: bool, volatility: float, premium: float
+) -> None:
+    """Three options sold on D+2 take three premiums off the 60,000 the futures pay.
+
+    The premiums are those of ``D11`` for 2027-01-04 in B3's file ``RE261223``, which states no
+    volatility. The 0.1231 of the strike of 13.75% is implied from those premiums: the test shows
+    that one volatility explains both the call and the put, not that its level is right. The other
+    four are far from the money, where the volatility hardly counts.
+
+    Parameters
+    ----------
+    strike : str
+        Exercise rate.
+    is_call : bool
+        A call or a put on the rate.
+    volatility : float
+        Annual volatility.
+    premium : float
+        B3's premium per contract.
+    """
+    decimal_call = _di_margin_call(
+        _di_option(strike=Decimal(strike), is_call=is_call),
+        short_factor=100000 / 99695.73,
+        future_factor=100000 / 96701.03,
+        volatility=volatility,
+    )
+    assert (60000 - float(decimal_call)) / 3 == pytest.approx(premium, abs=0.011)
