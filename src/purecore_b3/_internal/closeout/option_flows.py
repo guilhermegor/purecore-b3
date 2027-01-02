@@ -70,6 +70,30 @@ def check_options(
     for cls_position in positions:
         _check_coverage(cls_position.option, set_fixed=set_fixed)
         _check_levels(cls_position.option, cls_scenarios=cls_scenarios)
+    _require_one_answer([cls_position.option for cls_position in positions])
+
+
+@type_checker
+def _require_one_answer(options: Sequence[Option]) -> None:
+    """Refuse two options that contradict each other about one underlying.
+
+    What an underlying is does not depend on the maturity. An option that says nothing
+    contradicts nothing.
+
+    Parameters
+    ----------
+    options : Sequence[Option]
+        Every option, its levels already checked.
+    """
+    dict_said: dict[str, bool] = {}
+    for cls_option in (said for said in options if said.underlying_traded_spot is not None):
+        str_underlying = cls_option.risk_factors[_INT_PRICE]
+        bool_spot = bool(cls_option.underlying_traded_spot)
+        require(
+            dict_said.setdefault(str_underlying, bool_spot) == bool_spot,
+            message=f"{cls_option.symbol}: options on {str_underlying} disagree on "
+            "underlying_traded_spot",
+        )
 
 
 @type_checker
@@ -561,24 +585,6 @@ def _drop_reductions(
 
 
 @type_checker
-def _require_one_answer(positions: Sequence[OptionPosition]) -> None:
-    """Refuse a set whose options contradict each other about the underlying.
-
-    One that says nothing contradicts nothing.
-
-    Parameters
-    ----------
-    positions : Sequence[OptionPosition]
-        Options of one underlying and maturity.
-    """
-    require(
-        len({p.option.underlying_traded_spot for p in positions} - {None}) <= 1,
-        message=f"{positions[0].option.symbol}: options of one underlying and maturity disagree "
-        "on underlying_traded_spot",
-    )
-
-
-@type_checker
 def _find_set_delay(
     positions: Sequence[OptionPosition], *, arr_added: NDArray[np.float64], int_horizon: int
 ) -> int:
@@ -604,7 +610,7 @@ def _find_set_delay(
         If the rule changes a set whose options are paid on different days.
     """
     set_delays = {_find_delay(p.option, int_horizon=int_horizon) for p in positions}
-    if len(set_delays) > 1 and arr_added.any():
+    if len(set_delays) > 1 and _drop_noise(arr_added, int_decimals=8).any():
         raise UncoveredPositionError(
             f"{positions[0].option.symbol}: minimum margin of a set whose options are paid on "
             "different days is not covered"
@@ -669,7 +675,6 @@ def _group_flows(
         arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
-    _require_one_answer(positions)
     int_delay = _find_set_delay(positions, arr_added=arr_added, int_horizon=int_horizon)
     return _settle(arr_flows, int_delay=int_delay)
 

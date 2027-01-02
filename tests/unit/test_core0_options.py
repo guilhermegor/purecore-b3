@@ -26,7 +26,7 @@ from purecore_b3 import (
     core1,
     core2,
 )
-from purecore_b3._internal.closeout import options
+from purecore_b3._internal.closeout import option_flows, options
 from purecore_b3.core0 import (
     Asset,
     Collateral,
@@ -823,3 +823,32 @@ def test_option_silent_about_its_underlying_joins_one_that_says(order: slice) ->
     positions = (OptionPosition(cls_said, -3), OptionPosition(_option(symbol="B"), -3))
     decimal_risk = _risk(*positions[order])
     assert decimal_risk == _risk(OptionPosition(_option(), -6))
+
+
+def test_two_answers_about_one_underlying_raise_whatever_the_maturity() -> None:
+    """What the underlying is does not depend on the maturity."""
+    cls_far = _option(symbol="FAR", underlying_traded_spot=False)
+    with pytest.raises(ValueError, match="options on spot disagree"):
+        _risk(
+            OptionPosition(_expiring(underlying_traded_spot=True), -3),
+            OptionPosition(cls_far, 1),
+        )
+
+
+@pytest.mark.parametrize(("on_stock", "margin_call"), [(True, 300), (False, 0)])
+def test_exercise_on_the_minimum_term_is_paid_by_the_underlying(
+    *, on_stock: bool, margin_call: int
+) -> None:
+    """A maturity on D+2 pays a stock on D+4, and the future debits on D+3."""
+    option = _expiring(maturity=2, underlying_traded_spot=on_stock)
+    idx = [100, 100, 90, 90, 90]
+    assert _margin_call(quantity=3, idx=idx, option=option) == margin_call
+
+
+@pytest.mark.parametrize("float_added", [0.0, 1e-12])
+def test_float_residue_does_not_refuse_a_set_paid_on_two_days(float_added: float) -> None:
+    """A change below the noise of the sums is no change."""
+    int_delay = option_flows._find_set_delay(
+        _two_delays(), arr_added=np.array([float_added]), int_horizon=_INT_HORIZON
+    )
+    assert int_delay == 1

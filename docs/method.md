@@ -593,8 +593,9 @@ exceção é a do empréstimo doado que volta direto para a carteira de garantia
 
 > "excluídas as posições a liquidar em D+1"
 >
-> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348) Combinada com a seção 4, há até quatro cálculos, e vale o pior,
-[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348)
+
+Combinada com a seção 4, há até quatro cálculos, e vale o pior. `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
 ### 8.8 Operações que o participante colateraliza ficam fora
 
