@@ -7,12 +7,13 @@ the futures pricing manual V59 to V65. The differences between the versions are 
 |------|------------|
 | `page-map.md` | first map, by shared text, for a person to read; the script aligns the words itself |
 | `apply.py` | moves links, pages, equation numbers and dates; lists what it cannot decide |
+| `choices.json` | the pages a person read, which the script follows |
 | `check_versions.py` | prototype: compares B3's listing pages with the links the docs use |
 
 `apply.py <repo>` is a dry run, `--write` changes the files. It downloads the PDFs into a temporary
 folder and needs `pdftotext` and `git`. It runs **once** (a second run would shift the equations
 again), after the open pull requests on the shared pages are on `main`. `apply.py` and `page-map.md`
-leave the repository in the commit that applies them.
+`choices.json` and `page-map.md` leave the repository in the commit that applies them.
 
 ## What the script decides, and what a person reads
 
@@ -40,6 +41,6 @@ off. The pages: 12, 13, 264, 265, 271, 279, 283, 285, 293, 294, 298, 300, 304, 3
 ## How to notice a new version
 
 A new version of a B3 document gets a new address. `check_versions.py` reads the three listing pages
-and reports the addresses that the docs do not use. Proposed: move it to `bin/` with #78 and run it
-by hand, or weekly in a workflow of its own. Never a required check: a B3 page that is down must not
+and reports the addresses that the docs do not use. Move it to `bin/` with #78 and run it by hand.
+No scheduled workflow, and never a required check: a B3 page that is down must not
 stop a merge.
