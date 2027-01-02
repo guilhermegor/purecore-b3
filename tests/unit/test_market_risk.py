@@ -123,7 +123,7 @@ def _adjust(
 def test_adjustment_follows_the_document(
     *, int_formula: int, dict_paths: _Paths, float_expected: float
 ) -> None:
-    """Each formula of v1.19, and 23 and 24 of v1.22, worked by hand.
+    """Each formula of v1.22, worked by hand.
 
     Parameters
     ----------
