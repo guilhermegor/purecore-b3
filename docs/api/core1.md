@@ -8,14 +8,14 @@ Módulo `purecore_b3.core1`: risco das operações ainda não alocadas, sob o pa
 
 ## `calculate_risk(positions, *, scenarios, master_count, masters={})`
 
-Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compensa perda. Só futuros são
+Calcula o risco sem garantias e devolve um `UnallocatedRisk`. Ganho não compensa perda. Só futuros e opções listadas são
 cobertos, e nenhum número foi comparado com o simulador da B3.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `positions` | sequência de `Position` | operações não indicadas para conta máster elegível: positivo é compra, negativo é venda. O contrato pode se repetir |
+| `positions` | sequência de `Position` e `OptionPosition` | operações não indicadas para conta máster elegível: positivo é compra, negativo é venda. O contrato pode se repetir |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
-| `masters` | `Mapping[str, sequência de Position]` | operações indicadas para cada conta máster elegível, por um rótulo dela |
+| `masters` | `Mapping[str, sequência de Position e OptionPosition]` | operações indicadas para cada conta máster elegível, por um rótulo dela |
 | `master_count` | `int` | o `Ni` da B3 para o participante, 2 ou mais. Sempre obrigatório |
 
 **Nunca passe a quantidade líquida.** Passe cada operação, ou a soma das compras e a soma das vendas de
@@ -28,7 +28,8 @@ liquidez diária inteiro, e o Manual não diz se o dividem. Veja
 Operações estruturadas não são modeladas: a B3 as avalia por estrutura, e passar as pernas como posições
 separadas também pode dar um risco menor que o dela.
 
-Uma opção (`OptionPosition`) ou um contrato de balcão (`OtcPosition`) levanta `UncoveredPositionError`.
+Um contrato de balcão (`OtcPosition`) levanta `UncoveredPositionError`, como uma opção com fator ou conjunto
+independente. A opção comprada é tomada como já paga, e a lançada é recomprada; a margem mínima não se aplica.
 
 Levanta `ValueError` se não há operação, se uma conta máster está vazia, se `master_count` é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e `UncoveredPositionError` para uma

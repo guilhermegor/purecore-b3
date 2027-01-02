@@ -1875,3 +1875,14 @@ saldo operacional intradiário. A equação citada como (7.33) na p. 357 é, pel
 
 **Desempenho:** a escolha dos N é feita cenário a cenário em Python. Com muitos comitentes, levar essa conta
 para `_internal/closeout/` em `numpy`.
+
+### Opções no `core1` sem margem mínima
+
+**Escolha:** não aplicar. As Fórmulas 1.22, seção 6.1, p. 85, limitam o processo ao CORE 0 e ao CORE M, e o
+Manual só o aplica na seção 7.7.4, do CORE0.
+
+**O texto contrário:** o [Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342) descreve a margem mínima para as
+posições em opções sem citar módulo. Lida assim, ela valeria no `core1`, e o número seria **maior** que o do
+pacote.
+
+**Como conferir:** com o risco de operações não alocadas que a B3 informar a um participante.

@@ -27,7 +27,7 @@ O manual da B3 define exatamente três.
 | Módulo | O que calcula | Regra própria | Manual | Estado |
 |--------|---------------|---------------|--------|--------|
 | `core0` | posições alocadas, com garantia depositada pelo comitente (um fundo é um) | as posições se compensam dentro da carteira | 7.7, p. 344 | futuros e opções listadas |
-| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | futuros listados, sem comparação com o simulador da B3 |
+| `core1` | operações ainda não alocadas, sob o participante | ganho não compensa perda | 7.8, p. 352 | futuros e opções listadas, sem comparação com o simulador da B3 |
 | `core2` | posições à vista alocadas, com garantia depositada pelo participante | em cada cenário, soma os N comitentes que juntos perdem mais; vale o pior cenário | 7.9, p. 355-357 | posições à vista |
 
 O participante é o participante de negociação pleno (PNP) ou o participante de liquidação. O que

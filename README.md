@@ -30,7 +30,7 @@ nem chama sistema algum.
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
 - **Opções listadas** das fórmulas 60, 61, 62, 64 e 65, com o encerramento e a margem mínima das
   lançadas.
-- **`core1` para operações não alocadas:** os mesmos futuros, sem compensar ganho com perda, com as
+- **`core1` para operações não alocadas:** os mesmos futuros e opções, sem compensar ganho com perda, com as
   contas máster. Não foi comparado com o simulador da B3, e o risco pode sair menor que o dela quando compra, venda ou contas
   máster disputam o limite de liquidez diária, ou em operações estruturadas, que não são modeladas.
 - **`core2` para operações à vista colateralizadas pelo participante:** em cada cenário, soma os `N`
