@@ -62,6 +62,15 @@ have the same text and images in V65, 6 pages later.
   sentence. The script turns its date into 30/11/2026, which makes no sense.
 - `docs/method.md`, document table: merge the rows "Manual" and "Manual 30/11/2026" into one.
 
+- Exercise of the DI1 option (`docs/method.md` and `docs/decisions.md`, "p. 258, figura 7.8"): the
+  rule is on new p. 282 and figure 7.8 on p. 283, so write "p. 282-283".
+- `docs/index.md` (the row of public fixed income) and `docs/method.md` ("A taxa do empréstimo e o
+  cupom entram em `Loan.payments`"): say that `Loan.payments` is what the borrower owes, and that
+  what a lender is to receive is not modelled (comment on #78, from the review of #80).
+
+Dry run on `main` f604d4c: 47 files, no page to choose, 3 places listed (the (7.33) sentence and two
+numbers of test data).
+
 ## How to notice a new version
 
 A new version of a B3 document gets a new address. `check_versions.py` reads the three listing pages

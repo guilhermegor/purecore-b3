@@ -46,9 +46,12 @@ SHORTEST_PART = 8
 HTTP_OK = 200
 
 NAMES = {
+    "other": (
+        r"Manual de Procedimentos|MPO\b|\bOC \d|"
+        r"Fórmulas|Formulas|[Nn]ota técnica|[Tt]echnical note|FAQ|Parâmetros|Circular"
+    ),
     "pricing": r"Manual de Apreçamento|Pricing Manual|[Pp]ricing manual",
     "risk": r"Manual|manual",
-    "other": r"Fórmulas|Formulas|[Nn]ota técnica|[Tt]echnical note|FAQ|Parâmetros|Circular",
 }
 NAME = re.compile("|".join(f"(?P<{key}>{value})" for key, value in NAMES.items()))
 GAP = r"(?:[\s>#]|\"\"\")"
