@@ -389,7 +389,8 @@ class Option(metaclass=TypeChecker):
         A call or a put. In ``63``, on the rate.
     risk_factors : Mapping[int, str]
         The scenario of each term, by B3's qualifier: ``0`` price of the underlying (of the
-        underlying future in ``62`` and ``65``), ``1`` interest rate factor and ``2`` carry factor
+        underlying future in ``62``, ``65`` and ``69``), ``1`` interest rate factor and ``2``
+        carry factor
         for the term left (``2`` only in ``60`` and ``64``), ``3`` reais per unit of the foreign
         currency (only ``69``), and ``4`` the volatility of this
         option, annual, as a fraction. Its matrix holds the volatility of this strike on each
@@ -573,6 +574,18 @@ def _check_di_option(cls_option: Option, *, cls_terms: DiTerms) -> None:
         tuple_option=cls_terms.calendar_days,
         tuple_future=cls_terms.underlying_calendar_days,
         str_name="calendar days",
+    )
+    require(
+        len(cls_terms.calendar_days) == len(cls_option.rate_business_days),
+        message=f"{cls_option.symbol}: calendar_days needs today and every day of the scenarios",
+    )
+    require(
+        all(
+            before > after or before == 0
+            for tuple_days in (cls_terms.calendar_days, cls_terms.underlying_calendar_days)
+            for before, after in zip(tuple_days, tuple_days[1:], strict=False)
+        ),
+        message=f"{cls_option.symbol}: calendar days fall on every day until zero",
     )
     require(
         all(

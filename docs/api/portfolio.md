@@ -163,7 +163,7 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 | `formula_id` | `60` a `65` ou `69`; da `63` e da `69`, no `core0`, só a opção comprada |
 | `strike` | preço de exercício, na escala do nível do ativo-objeto vezes `trading_unit` |
 | `is_call` | o tipo: `True` é opção de compra (*call*), `False` é opção de venda (*put*) |
-| `risk_factors` | `0` preço do ativo-objeto (ou do futuro, em `62` e `65`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`), `3` reais por unidade da moeda estrangeira (só `69`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
+| `risk_factors` | `0` preço do ativo-objeto (ou do futuro-objeto, em `62`, `65` e `69`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`), `3` reais por unidade da moeda estrangeira (só `69`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
 | `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` e da `63`, em que é o valor nocional do futuro de DI |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
 | `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |

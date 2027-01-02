@@ -44,7 +44,6 @@ _INT_PRICE = 0
 _INT_RATE = 1
 _INT_CARRY = 2
 _INT_EXCHANGE = 3
-_INT_DI_OPTION = 63
 _INT_VOLATILITY = 4
 _DICT_QUALIFIERS = {
     60: frozenset({0, 1, 2, 4}),
@@ -121,22 +120,20 @@ def _takes_minimum_margin(positions: Sequence[OptionPosition]) -> bool:
     UncoveredPositionError
         If the set has a written option and one of formula ``63`` or ``69``.
     """
-    return any(p.quantity < 0 for p in positions) and _require_rule(positions)
+    bool_written = any(p.quantity < 0 for p in positions)
+    if bool_written:
+        _require_rule(positions)
+    return bool_written
 
 
 @type_checker
-def _require_rule(positions: Sequence[OptionPosition]) -> bool:
+def _require_rule(positions: Sequence[OptionPosition]) -> None:
     """Refuse a set with a formula the minimum margin cannot be computed for.
 
     Parameters
     ----------
     positions : Sequence[OptionPosition]
         Options of one underlying and maturity, some written.
-
-    Returns
-    -------
-    bool
-        Always ``True``.
 
     Raises
     ------
@@ -146,10 +143,9 @@ def _require_rule(positions: Sequence[OptionPosition]) -> bool:
     list_found = [p.option for p in positions if p.option.formula_id in _SET_NO_MINIMUM]
     if list_found:
         raise UncoveredPositionError(
-            f"{list_found[0].symbol}: the minimum margin of a written option of formula "
-            f"{list_found[0].formula_id} is not covered"
+            f"{list_found[0].symbol}: the minimum margin of a set with written options and one "
+            f"of formula {list_found[0].formula_id} is not covered"
         )
-    return True
 
 
 @type_checker

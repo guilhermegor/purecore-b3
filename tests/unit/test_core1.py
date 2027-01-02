@@ -393,3 +393,21 @@ def test_expiring_option_on_a_future_need_not_say_its_underlying(formula_id: int
         rate_business_days=(1, 0, 0, 0, 0),
     )
     assert _option_risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
+
+
+def test_written_option_in_a_foreign_currency_costs_its_closeout() -> None:
+    """CORE1 applies no minimum margin, so formula 69 needs no rate for it."""
+    cls_option = _call(
+        formula_id=69,
+        risk_factors={0: "spot", 1: "rate", 3: "fx", 4: "vol"},
+        days_to_maturity=1,
+        near_maturity_days=0,
+        rate_business_days=(1, 0, 0, 0, 0),
+    )
+    cls_scenarios = Scenarios(
+        {**_OPTION_SCENARIOS.levels, "fx": np.full((1, 5), 5.0)},
+    )
+    cls_result = calculate_risk(
+        [OptionPosition(cls_option, -3)], scenarios=cls_scenarios, master_count=2
+    )
+    assert cls_result.risk == Decimal("1500.00")
