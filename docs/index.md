@@ -52,6 +52,7 @@ se o investidor é pessoa física ou instituição.
 | Futuros da fórmula 13 (SCC) antes de começar a valorizar, 19 (termo de metais) e 14 | [falta](https://github.com/guilhermegor/purecore-b3/issues/39) |
 | Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima, e 63 e 69 compradas | coberto; [limites](decisions.md#leituras-do-encerramento-das-opcoes); em 0.2.3 e 0.2.4, opção sobre ação perto do vencimento liquida um dia antes |
 | Opção comprada da fórmula 71 (binária) | coberta, com fluxo zero |
+| Prêmio ainda a pagar de opção comprada (`unpaid_premium`) | coberto, [leitura nossa](decisions.md#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium) |
 | Opções das fórmulas 67, 68 e 70, lançada da 71, e com fator ou conjunto independente | levanta erro |
 | Ações e cotas de ETF de renda fixa: à vista, termo e empréstimo, com falha de entrega | coberto; [o que falta](decisions.md#o-que-falta-nas-posicoes-em-ativos) |
 | Proventos em dinheiro do ativo tomado emprestado, informados em `Loan.payments` | coberto |

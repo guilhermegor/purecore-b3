@@ -171,8 +171,7 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
 um dos fatores da opção independente ou em um conjunto.
 
-Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo. Nesse caso a margem pode sair
-**menor** que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
+O prêmio ainda a pagar de uma opção comprada vai em [`OptionPosition.unpaid_premium`](#optionposition).
 
 As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.
 
@@ -207,6 +206,16 @@ simulador ([#66](https://github.com/guilhermegor/purecore-b3/issues/66)) e, sem 
 
 `option` e `quantity`. O `quantity` é o lado da posição: positivo na comprada (titular), negativo na
 lançada. O tipo, de compra ou de venda, é o `is_call` da opção.
+
+`unpaid_premium` é opcional: o total em reais que ainda falta pagar de prêmio, e não o preço de um contrato. Só
+na posição comprada. É uma [leitura nossa](../decisions.md#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium) do Manual.
+
+```python
+OptionPosition(option, 10, unpaid_premium=Decimal("3000.00"))  # 10 compradas hoje, prêmio de 300 cada
+```
+
+Uma opção comprada por R$ 300,00, que vale R$ 300,00 em todos os cenários, tem margem de R$ 300,00: o prêmio é
+pago em D+1 e a venda do encerramento entra depois. Com o prêmio já pago, a margem é 0.
 
 ## `MinimumMargin`
 

@@ -29,7 +29,8 @@ Operações estruturadas não são modeladas: a B3 as avalia por estrutura, e pa
 separadas também pode dar um risco menor que o dela.
 
 Um contrato de balcão (`OtcPosition`) levanta `UncoveredPositionError`, como uma opção com fator ou conjunto
-independente. A opção comprada é tomada como já paga, e a lançada é recomprada; a margem mínima não se aplica.
+independente. Na comprada, o prêmio ainda a pagar vai em [`unpaid_premium`](portfolio.md#optionposition); a lançada é
+recomprada; a margem mínima não se aplica.
 
 Levanta `ValueError` se não há operação, se uma conta máster está vazia, se `master_count` é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e `UncoveredPositionError` para uma

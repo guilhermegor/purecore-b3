@@ -22,7 +22,7 @@ Calcula a margem de uma carteira antes de qualquer garantia e devolve um `RiskRe
 |-----------|------|-----------|
 | `positions` | sequência de `Position` | os futuros, com cada contrato no máximo uma vez; pode ser vazia |
 | `asset_positions` | sequência de `SpotTrade`, `Forward`, `Loan`, `Repurchase` e `BondTrade` | as [posições em ativos](#posicoes-em-ativos) |
-| `option_positions` | sequência de `OptionPosition` | [opções listadas](portfolio.md#option) com o prêmio pago na operação |
+| `option_positions` | sequência de `OptionPosition` | [opções listadas](portfolio.md#option); prêmio ainda a pagar vai em [`unpaid_premium`](portfolio.md#optionposition) |
 | `minimum_margins` | sequência de `MinimumMargin` | uma por ativo-objeto com opção lançada |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
 
@@ -213,6 +213,7 @@ ETFs de fator independente foram
 |-------------|----------------|
 | operações compromissadas, empréstimo de renda fixa privada, renda fixa pública à vista, a termo ou em garantia | não há como informar; não descreva um título como `Asset` |
 | taxa de empréstimo ou cupom não informados em `Loan.payments` | o pacote não tem como notar, e a margem pode sair **menor** que a da B3 |
+| prêmio de opção comprada hoje não informado em `OptionPosition.unpaid_premium` | o pacote não tem como notar, e a margem pode sair **menor** que a da B3 ([leitura nossa](../decisions.md#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium)) |
 | multas por falha de entrega | não são modeladas |
 | título público com fator ou conjunto independente, ou em `eligible` | levanta `UncoveredPositionError` |
 | falha de entrega de renda fixa privada | não é coberta; não a passe como `BondTrade` |

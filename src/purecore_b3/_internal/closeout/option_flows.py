@@ -27,6 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
+from decimal import Decimal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -649,6 +650,39 @@ def _premium_flows(
         )
     int_delay = _find_delay(cls_position.option, int_horizon=cls_scenarios.horizon)
     return _settle(arr_flows, int_delay=int_delay)
+
+
+@type_checker
+def unpaid_flows(
+    positions: Sequence[OptionPosition], *, cls_scenarios: Scenarios
+) -> list[NDArray[np.float64]]:
+    """Return the payment of the premiums still owed, on D+1 and in every scenario.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        The options.
+    cls_scenarios : Scenarios
+        The scenarios.
+
+    Returns
+    -------
+    list[NDArray[np.float64]]
+        One flow, in reais: a row per scenario, and a column per day. None when nothing is owed.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 30/11/2026, section 7.4.1,
+       p. 275. A reading of this package, see ``docs/decisions.md``.
+       https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=275
+    """
+    decimal_owed = sum((p.unpaid_premium for p in positions), Decimal(0))
+    if not decimal_owed:
+        return []
+    int_scenarios = len(next(iter(cls_scenarios.levels.values())))
+    arr_flows = np.zeros((int_scenarios, cls_scenarios.horizon))
+    arr_flows[:, 0] = -float(decimal_owed)
+    return [arr_flows]
 
 
 @type_checker

@@ -1327,3 +1327,92 @@ def test_core2_refuses_a_binary_option() -> None:
             scenarios=_scenarios(),
             defaulting_customers=2,
         )
+
+
+def _deep(**kwargs: object) -> Option:
+    """Return a call deep enough to be worth 300 on every day of a flat underlying."""
+    return _option(**{"symbol": "CALL70", "strike": Decimal(70), **kwargs})
+
+
+def _flat() -> Scenarios:
+    return _scenarios(
+        spot=np.full((2, 5), 100.0), vol=np.full((2, 5), 0.01), idx=np.full((2, 5), 100.0)
+    )
+
+
+def _bought(option: Option, *, unpaid: int = 300, quantity: int = 1) -> OptionPosition:
+    return OptionPosition(option, quantity, unpaid_premium=Decimal(unpaid))
+
+
+@pytest.mark.parametrize(("unpaid", "margin"), [(0, "0.00"), (300, "300.00")])
+def test_an_unpaid_premium_is_paid_before_the_option_is_sold(*, unpaid: int, margin: str) -> None:
+    """Paid on D+1, and the 300 of the sale come later."""
+    position = _bought(_deep(), unpaid=unpaid)
+    assert _risk(position, scenarios=_flat()) == Decimal(margin)
+
+
+def test_the_unpaid_premium_of_a_left_out_option_stays_in_every_portfolio() -> None:
+    """The future loses 600, and without the near option the 300 owed add to it."""
+    near = _deep(
+        days_to_maturity=1,
+        near_maturity_days=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        underlying_traded_spot=False,
+    )
+    scenarios = _scenarios(
+        spot=np.full((2, 5), 100.0),
+        vol=np.full((2, 5), 0.01),
+        idx=_paths([100, 100, 80, 80, 80], [100, 100, 100, 100, 100]),
+    )
+    result = calculate_risk(
+        [Position(_future(), 3)], option_positions=[_bought(near)], scenarios=scenarios
+    )
+    assert (result.risk, result.left_out) == (Decimal("900.00"), ("CALL70",))
+
+
+def test_an_unpaid_premium_takes_no_liquidity_resource() -> None:
+    """Even with the option eligible, the debt is not among the eligible flows."""
+    result = calculate_balance(
+        [],
+        option_positions=[_bought(_deep())],
+        scenarios=_flat(),
+        collateral=Decimal(0),
+        liquidity=LiquidityResource(limit=Decimal(1000), eligible=frozenset({"CALL70"})),
+    )
+    assert result.margin_call == Decimal("300.00")
+
+
+def test_a_bought_binary_option_may_have_an_unpaid_premium() -> None:
+    """Its closeout pays nothing, and the premium is still owed."""
+    assert _risk(_bought(_unread_binary()), scenarios=_flat()) == Decimal("300.00")
+
+
+def test_core1_adds_the_unpaid_premiums_of_two_purchases() -> None:
+    """Each trade has its own premium, and the sum of a side keeps both."""
+    trades = [_bought(_deep()), _bought(_deep(), unpaid=200)]
+    result = core1.calculate_risk(trades, scenarios=_flat(), master_count=2)
+    assert result.risk == Decimal("500.00")
+
+
+def test_an_unpaid_premium_does_not_change_the_minimum_margin() -> None:
+    """The risk grows by the debt and nothing else."""
+    written = OptionPosition(_option(), -3)
+    dict_margin = {"minimum_margins": [_margin_data(minimum_delta=Decimal("0.5"))]}
+    bought = _bought(_deep())
+    paid = _bought(_deep(), unpaid=0)
+    assert _risk(written, bought, **dict_margin) - _risk(written, paid, **dict_margin) == Decimal(
+        "300.00"
+    )
+
+
+def test_a_written_option_cannot_have_an_unpaid_premium() -> None:
+    """A premium to receive would lower the margin, and no text covers it."""
+    with pytest.raises(ValueError, match="unpaid_premium"):
+        OptionPosition(_option(), -1, unpaid_premium=Decimal(1))
+
+
+@pytest.mark.parametrize("amount", ["-1", "NaN", "Infinity"])
+def test_an_unpaid_premium_must_be_zero_or_more_and_finite(amount: str) -> None:
+    """As every amount that goes in."""
+    with pytest.raises(ValueError, match="unpaid_premium"):
+        OptionPosition(_option(), 1, unpaid_premium=Decimal(amount))

@@ -373,7 +373,7 @@ class DiTerms(metaclass=TypeChecker):
 
 @dataclass(frozen=True, kw_only=True)
 class Option(metaclass=TypeChecker):
-    """A listed option whose premium is paid on the trade, with the parameters B3 publishes.
+    """A listed option with a premium, and the parameters B3 publishes for it.
 
     Attributes
     ----------
@@ -708,16 +708,28 @@ class OptionPosition(metaclass=TypeChecker):
         The option.
     quantity : int
         Contracts, positive when bought and negative when written.
+    unpaid_premium : Decimal
+        Reais still to pay for the premium of the position, in total, not per contract. Zero or
+        more, and zero in a written position. It is paid on D+1. A reading of this package of B3's
+        risk manual of 30/11/2026, section 7.4.1, p. 275, which does not name the premium: see
+        ``docs/decisions.md``. Left at zero for an option bought today, the margin can be below
+        B3's, with no error.
     """
 
     option: Option
     quantity: int
+    unpaid_premium: Decimal = Decimal(0)
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or a position with no contracts."""
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.option.symbol}: quantity cannot be zero")
+        require_amount(self.unpaid_premium, name=f"{self.option.symbol}: unpaid_premium")
+        require(
+            self.quantity > 0 or self.unpaid_premium == 0,
+            message=f"{self.option.symbol}: unpaid_premium is only of a bought position",
+        )
 
     @property
     def contract(self) -> Option:

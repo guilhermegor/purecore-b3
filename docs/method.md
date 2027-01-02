@@ -1280,3 +1280,12 @@ O limite diário é um só, e a posição usa o que sobra em cada dia.
 > risco, definidas na seção 7.10.1.1."
 >
 > [Manual de 30/11/2026, seção 7.6.8, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373)
+
+## Prêmio ainda a pagar de uma opção comprada
+
+> "O devido encerramento de um portfólio deve cumprir todas as obrigações pendentes e eliminar todas
+> as obrigações potenciais do portfólio"
+>
+> [Manual de 30/11/2026, seção 7.4.1, p. 275](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=275)
+
+A aplicação ao prêmio é [leitura nossa](decisions.md#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium).
