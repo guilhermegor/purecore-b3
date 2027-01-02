@@ -52,6 +52,7 @@ from purecore_b3._internal.closeout.market_risk import (
 )
 from purecore_b3._internal.closeout.option_flows import (
     check_options,
+    check_written,
     find_minimum_flows,
     find_tied,
     option_cash_flows,
@@ -350,7 +351,8 @@ def _find_worst_portfolio(
         The losses, not truncated yet.
     """
     tuple_otc = tuple(otc_positions)
-    tuple_options, tuple_positions = tuple(option_positions), tuple(positions)
+    tuple_options = tuple(option_positions)
+    tuple_positions = tuple(positions)
     tuple_assets, tuple_bonds = _split_bonds(asset_positions)
     tuple_live = tuple(p for p in tuple_assets if not (isinstance(p, SpotTrade) and p.settled))
     set_all = _check_portfolio(
@@ -369,7 +371,6 @@ def _find_worst_portfolio(
         + [p.asset.independent_set for p in tuple_live],
         set_held=set_all,
     )
-    dict_deposits = _plan_deposits(cls_collateral.assets, int_horizon=cls_scenarios.horizon)
     check_otc(
         tuple_otc,
         cls_scenarios=cls_scenarios,
@@ -387,7 +388,7 @@ def _find_worst_portfolio(
         set_eligible,
         decimal_limit,
         tuple(minimum_margins),
-        dict_deposits,
+        _plan_deposits(cls_collateral.assets, int_horizon=cls_scenarios.horizon),
     )
     list_measures = _list_measures(
         tuple_positions,
@@ -592,6 +593,7 @@ def _check_portfolio(
             positions, asset_positions=live_positions, deposited=tuple_deposited
         ),
     )
+    check_written(option_positions)
     return set_assets | set_symbols | set_bonds
 
 

@@ -678,6 +678,19 @@ Exemplo: tomador de 40 títulos, limite de 10 por dia, preços de R$ 1.000, 1.01
 Os fluxos são −10.000 em D+3, −10.100 em D+4, −20.400 em D+5 (a compra de D+4 e o débito da falha) e −100 em D+6
 (a compra de D+5, menos a devolução do débito). A margem é R$ 40.600,00.
 
+A taxa do empréstimo e o cupom entram em `Loan.payments`:
+
+> "No dia da liquidação, por vencimento ou por liquidação antecipada, os ativos, a remuneração do contrato de empréstimo de ativos e os emolumentos são liquidados pelo saldo líquido multilateral."
+>
+> [MPO 10/11/2026, seção 7.6.4, p. 191](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=191)
+
+> "Na data de pagamento, o comitente tomador do empréstimo e o comitente comprador da operação compromissada são debitados e o comitente doador e o comitente vendedor de operação compromissada são creditados na janela de liquidação multilateral."
+>
+> [MPO 10/11/2026, seção 7.9.7, p. 271](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=271)
+
+Deixar qualquer um de fora dá uma margem que pode ficar menor que a da B3: veja
+[Decisões](decisions.md#emprestimo-taxa-e-cupom-entram-por-quem-chama).
+
 Código: `core0.PublicBond`, aceito por `core0.Loan`. Testes:
 [`test_core0_public_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_public_bonds.py).
 Nenhum número foi comparado com o simulador da B3.
@@ -932,9 +945,19 @@ A página não prevê um preço médio que junte compras de datas de liquidaçã
 Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/options.py).
 
 `calculate_risk` e `calculate_balance` recebem as opções em `option_positions`, com as fórmulas `60`, `61`,
-`62`, `64` e `65`. O prêmio vem desta seção, e o encerramento está em
+`62`, `63`, `64`, `65` e `69`. O prêmio vem desta seção, e o encerramento está em
 [`option_flows.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/option_flows.py).
 As demais fórmulas, e opções com fator ou conjunto independente, levantam `UncoveredPositionError`.
+
+Na `63`, o PU de cada futuro é `N` dividido pelo fator de juro do seu prazo. A opção que vence antes do prazo
+mínimo vale só o intrínseco, nunca negativo: na compra de taxa, o PU do exercício menos o do futuro, e na venda o
+contrário. A comprada o recebe um dia depois
+([Manual, seção 7.4.2.1 (b), p. 258](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258), figura 7.8). No `core0`, a lançada levanta `UncoveredPositionError`: a margem
+mínima compara o preço do ativo-objeto com os exercícios, e aqui o exercício é uma taxa.
+
+Na `69`, o prêmio em moeda estrangeira é convertido pela taxa `H` do próprio dia, o qualificador `3`
+([Fórmulas 1.22, seção 2.3 i, p. 19](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=19)). No `core0`, a lançada levanta
+`UncoveredPositionError`: a margem mínima da seção 6.1 compara payoffs e prêmios e não diz a que taxa de câmbio.
 
 ### Encerramento de uma opção listada
 
@@ -958,7 +981,8 @@ A opção que vence antes do primeiro dia em que pode ser negociada não é ence
 O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
 vencimento tem de ser zero.
 
-Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
+Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, o campo `underlying_traded_spot` não precisa ser
+informado: o pacote o toma como `False` e recusa `True`.
 
 Nas opções sobre ações, units e cotas de ETF (`underlying_traded_spot=True`), o exercício até o prazo mínimo,
 inclusive, é pago **dois** dias depois, sem limite diário:
@@ -1036,6 +1060,32 @@ O texto dos passos 4 e 6:
 > "A quantidade liquidamente vendida para cada posição lançadora é obtida por meio da proporção entre a quantidade total das posições lançadoras e titulares"
 >
 > [Fórmulas 1.22, seção 6.1, passo 4.e, p. 89](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=89)
+
+### Onde o Manual de 30/11/2026 discorda
+
+O Manual de Administração de Risco da Câmara B3 de 30/11/2026 ([páginas com as versões em vigor](https://www.b3.com.br/pt_br/regulacao/estrutura-normativa/estrutura-normativa/pos-negociacao/)) agrupa por ativo-objeto, vencimento e tipo, e
+aplica a regra a todo conjunto liquidamente vendido:
+
+> "Agrupamento das posições em opções do portfólio do comitente por ativo-objeto, data de
+> vencimento e por tipo (opção de compra e opção e venda)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 1, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373)
+
+> "Seleção dos conjuntos em que a quantidade das posições lançadoras remanescentes é maior do que
+> a quantidade das posições titulares remanescentes (grupos com quantidade liquidamente vendida)."
+>
+> [Manual de 30/11/2026, seção 7.6.9, passo 3, p. 374](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=374)
+
+As Fórmulas pedem também uma lançada além do preço de exercício limite e um pior payoff negativo
+além de um limite:
+
+> "Caso as condições (ii.) e (iii.) não sejam simultaneamente satisfeitas, o processo de cálculo do
+> prêmio mínimo deve ser desconsiderado."
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
+
+O pacote segue as Fórmulas. Veja
+[Decisões](decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
 
 ### A margem mínima no cálculo
 

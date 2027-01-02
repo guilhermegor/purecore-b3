@@ -1439,7 +1439,9 @@ def test_resource_goes_to_its_contract_when_an_independent_one_comes_first() -> 
     assert cls_result.balance == 0
 
 
-@pytest.mark.xfail(strict=True, reason="docs/decisions.md: float64 near R$ 1 billion")
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError, reason="docs/decisions.md: float64 near R$ 1 billion"
+)
 @pytest.mark.parametrize(
     ("int_day", "str_limit", "list_paths"),
     [
