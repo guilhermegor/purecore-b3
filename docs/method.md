@@ -12,8 +12,8 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.
 | Nome curto | Documento | Versão |
 |------------|-----------|--------|
 | Manual | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), capítulo 7, "Cálculo de risco" | 06/07/2026 |
-| Manual 30/11/2026 | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), usado no empréstimo de renda fixa pública (seção 8.11) | 30/11/2026, a versão em vigor |
-| MPO | B3, [Manual de Procedimentos Operacionais da Câmara B3](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf), usado na taxa de empréstimo e no cupom | 10/11/2026 |
+| Manual 30/11/2026 | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), usado no empréstimo e nas compromissadas de renda fixa pública (seções 8.11 e 8.12) | 30/11/2026, a versão em vigor |
+| MPO | B3, [Manual de Procedimentos Operacionais da Câmara B3](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf), usado na taxa de empréstimo, no cupom e no valor da compromissada | 10/11/2026 |
 | Fórmulas (ou Fórmulas 1.22) | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), capítulos 2, 3, 4, 5 e 6 | 1.22, dezembro de 2026 |
 | Nota técnica | B3, [Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf) | abril de 2024 |
 
@@ -694,6 +694,35 @@ Deixar qualquer um de fora dá uma margem que pode ficar menor que a da B3: veja
 Código: `core0.PublicBond`, aceito por `core0.Loan`. Testes:
 [`test_core0_public_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_public_bonds.py).
 Nenhum número foi comparado com o simulador da B3.
+
+### 8.12 Compromissadas pré-fixadas de título público
+
+> "O encerramento de posição em operação compromissada de renda fixa pública implica na liquidação antecipada do contrato referente a operação compromissada a ser encerrada, independentemente dos parâmetros definidos na contratação da operação."
+>
+> [Manual 30/11/2026, seção 7.4.2.4, p. 324](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324)
+
+> "Pressupõe-se liquidação antecipada em 4 dias do pedido de antecipação e que os pedidos de antecipação ocorrem em D+2, de modo que a liquidação ocorre em D+6."
+>
+> [Manual 30/11/2026, seção 7.4.2.6, p. 337](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337)
+
+Quem vendeu o título (recompra) o recebe e paga `Q × P` em D+6, ou no vencimento se ele vier antes, e o vende a
+partir daí. Quem comprou (revenda) o entrega e recebe `Q × P`, e o compra a partir de D+2.
+
+> "As posições de revenda com cobertura são desconsideradas na metodologia CORE."
+>
+> [Manual 30/11/2026, seção 7.4.2.4, p. 325](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=325)
+
+O `P` das figuras 7.61 e 7.62 é o valor da operação corrigido até o dia da liquidação, uma
+[leitura do pacote](decisions.md#compromissadas-o-que-o-pacote-le-e-o-que-recusa):
+
+> "Na data da liquidação, por vencimento ou por liquidação antecipada, os ativos, o valor corrigido da operação e os emolumentos são liquidados pelo saldo líquido multilateral."
+>
+> [MPO 10/11/2026, seção 7.7.4, p. 206](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=206)
+
+Exemplo: revenda de 10 títulos, P = R$ 1.000, preço de R$ 1.010 em D+2. Os fluxos são −10.100 em D+3 e +10.000 em
+D+6, e a margem é R$ 10.100,00.
+
+Código: `core0.Repo`. Testes: [`test_core0_repos.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repos.py). Nenhum número foi comparado com o simulador da B3.
 
 ## 9. Posições colateralizadas pelo participante (`core2`)
 

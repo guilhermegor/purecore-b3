@@ -746,11 +746,31 @@ margem não fica menor por isso.
 
 **Como conferir:** [`test_core0_public_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_public_bonds.py).
 
+### Compromissadas: o que o pacote lê e o que recusa
+
+**Leitura:** o Manual de Administração de Risco não define o `P` das figuras 7.61 e 7.62 nem aponta para outro
+documento. O pacote o lê como o "valor corrigido da operação" do Manual de Procedimentos Operacionais de
+10/11/2026 ([seção 7.7.4, p. 206](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=206); a taxa do contrato corrige o valor inicial,
+[p. 95](https://www.b3.com.br/data/files/23/04/ED/06/335C1A108E6A2C1AAC094EA8/MPO%20da%20Camara%20B3.pdf#page=95)). Quem chama informa o valor por unidade, corrigido até D+6 ou até o vencimento.
+
+**Recusado, ou não coberto:**
+
+- falha de entrega do título na revenda levanta erro: o texto só tem regra própria para o empréstimo;
+- compromissada pós-fixada não é coberta: nada diz como projetar o indexador. O pacote não a distingue de uma
+  pré-fixada, então **não a passe**;
+- compromissada de título privado ou de ação não tem seção de encerramento;
+- os emolumentos que liquidam com o valor não são modelados: para quem paga, a margem pode sair **menor**;
+- um cupom não informado em `Repo.payments`, na revenda, deixa a margem **menor**;
+- o Manual de Procedimentos conta os dias "em que há reserva bancária", e o pacote conta os dias dos cenários.
+
+**Como conferir:** [`test_core0_repos.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repos.py).
+
 ### O que falta nas posições em ativos
 
 | Não coberto | O que acontece |
 |-------------|----------------|
-| operações compromissadas, empréstimo de renda fixa privada, renda fixa pública à vista, a termo ou em garantia | não há como informar; não descreva um título como `Asset` |
+| compromissada pós-fixada ou de ativo que não é título público, empréstimo de renda fixa privada, renda fixa pública à vista, a termo ou em garantia | não há como informar; não descreva um título como `Asset` nem passe uma pós-fixada como `Repo` |
+| falha de entrega em uma compromissada | levanta `UncoveredPositionError` |
 | taxa de empréstimo ou cupom não informados em `Loan.payments` | o pacote não tem como notar, e a margem pode sair **menor** que a da B3 |
 | multas por falha de entrega | não são modeladas |
 | título público com fator ou conjunto independente, ou em `eligible` | levanta `UncoveredPositionError` |
