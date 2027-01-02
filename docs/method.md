@@ -885,7 +885,8 @@ Código: [`options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/sr
 As demais fórmulas, e opções com fator ou conjunto independente, levantam `UncoveredPositionError`.
 
 Na `63`, o PU de cada futuro é `N` dividido pelo fator de juro do seu prazo. A opção que vence antes do prazo
-mínimo recebe ou paga a diferença entre o PU do exercício e o PU do futuro, um dia depois
+mínimo vale só o intrínseco, nunca negativo: na compra de taxa, o PU do exercício menos o do futuro, e na venda o
+contrário. A comprada o recebe um dia depois
 ([Manual, seção 7.4.2.1 (b), p. 258](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258), figura 7.8). A lançada levanta `UncoveredPositionError`: a margem
 mínima compara o preço do ativo-objeto com os exercícios, e aqui o exercício é uma taxa.
 
@@ -915,7 +916,8 @@ A opção que vence antes do primeiro dia em que pode ser negociada não é ence
 O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
 vencimento tem de ser zero.
 
-Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
+Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, o campo `underlying_traded_spot` não precisa ser
+informado: o pacote o toma como `False` e recusa `True`.
 
 Nas opções sobre ações, units e cotas de ETF (`underlying_traded_spot=True`), o exercício até o prazo mínimo,
 inclusive, é pago **dois** dias depois, sem limite diário:

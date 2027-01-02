@@ -589,6 +589,27 @@ def _check_di_option(cls_option: Option, *, cls_terms: DiTerms) -> None:
 
 
 @type_checker
+def _counts_down(tuple_days: tuple[int, ...]) -> bool:
+    """Return whether the days left never grow and never go below zero.
+
+    Parameters
+    ----------
+    tuple_days : tuple[int, ...]
+        Days left, today first.
+
+    Returns
+    -------
+    bool
+        Whether they count down.
+    """
+    return (
+        len(tuple_days) > 0
+        and tuple_days[-1] >= 0
+        and all(before >= after for before, after in zip(tuple_days, tuple_days[1:], strict=False))
+    )
+
+
+@type_checker
 def _check_di_days(
     str_symbol: str,
     *,
@@ -611,11 +632,21 @@ def _check_di_days(
     """
     require(
         len(tuple_future) == len(tuple_option)
-        and all(left > near for near, left in zip(tuple_option, tuple_future, strict=True)),
-        message=f"{str_symbol}: the underlying future must mature after the option, in {str_name} "
-        "of every day",
+        and _counts_down(tuple_option)
+        and _counts_down(tuple_future),
+        message=f"{str_symbol}: {str_name} of the option and of the future count down to zero, "
+        "one per day",
     )
     int_end = next((day for day, left in enumerate(tuple_option) if left == 0), len(tuple_option))
+    require(
+        all(
+            left > near
+            for near, left in zip(
+                tuple_option[: int_end + 1], tuple_future[: int_end + 1], strict=False
+            )
+        ),
+        message=f"{str_symbol}: the underlying future must mature after the option, in {str_name}",
+    )
     set_gaps = {
         tuple_future[day] - tuple_option[day] for day in range(min(int_end + 1, len(tuple_option)))
     }

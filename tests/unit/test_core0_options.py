@@ -1073,3 +1073,49 @@ def test_di_option_with_wrong_terms_raises(*, kwargs: dict[str, object], match: 
     """Refused when it is built."""
     with pytest.raises(ValueError, match=match):
         _di_option(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {
+            "calendar_days": (10, 11, 12, 13, 14),
+            "underlying_calendar_days": (97, 98, 99, 100, 101),
+        },
+        {
+            "underlying_calendar_days": (101, 100, 99, 98, 99),
+            "calendar_days": (14, 13, 12, 11, 12),
+        },
+    ],
+)
+def test_calendar_days_that_grow_raise(kwargs: dict[str, object]) -> None:
+    """A constant gap does not make them count down."""
+    with pytest.raises(ValueError, match="calendar days .* count down"):
+        _di_option(di_terms=_di_terms(**kwargs))
+
+
+def test_underlying_future_may_mature_inside_the_closeout_after_the_option() -> None:
+    """The option matures on D+1 and its future on D+3."""
+    cls_terms = _di_terms(
+        underlying_rate_business_days=(3, 2, 1, 0, 0),
+        calendar_days=(1, 0, 0, 0, 0),
+        underlying_calendar_days=(3, 2, 1, 0, 0),
+    )
+    cls_option = _di_option(
+        days_to_maturity=1, rate_business_days=(1, 0, 0, 0, 0), di_terms=cls_terms
+    )
+    assert cls_option.di_terms == cls_terms
+
+
+def test_underlying_future_that_matures_with_the_option_raises() -> None:
+    """It has to be live on the maturity day of the option."""
+    with pytest.raises(ValueError, match="mature after the option"):
+        _di_option(
+            days_to_maturity=1,
+            rate_business_days=(1, 0, 0, 0, 0),
+            di_terms=_di_terms(
+                underlying_rate_business_days=(1, 0, 0, 0, 0),
+                calendar_days=(1, 0, 0, 0, 0),
+                underlying_calendar_days=(1, 0, 0, 0, 0),
+            ),
+        )
