@@ -1287,7 +1287,7 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
-para cada motivo. A transição de liquidez sem o novo limite é conferida por
+para cada motivo, menos a transição de liquidez. A transição de liquidez sem o novo limite é conferida por
 `test_first_ddi_inside_the_liquidity_transition_raises`, no mesmo arquivo.
 
 ### Garantia e recurso de liquidez com fatores e conjuntos independentes

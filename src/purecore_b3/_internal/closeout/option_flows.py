@@ -80,6 +80,79 @@ def check_options(
 
 
 @type_checker
+def _find_underlying(cls_option: Option) -> str:
+    """Return the name that groups the options of one underlying.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+
+    Returns
+    -------
+    str
+        The scenario of the underlying price or, on a DI1 future, of its rate factor.
+    """
+    if cls_option.di_terms is not None:
+        return cls_option.di_terms.underlying_rate_factor
+    return cls_option.risk_factors[_INT_PRICE]
+
+
+@type_checker
+def _takes_minimum_margin(positions: Sequence[OptionPosition]) -> bool:
+    """Return whether a set has written options, refusing a rule that cannot be computed.
+
+    Section 6.1 of the formulas compares the price of the underlying and payoffs with premiums:
+    the strike of formula ``63`` is a rate, and formula ``69`` needs an exchange rate that it does
+    not name.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Options of one underlying and maturity.
+
+    Returns
+    -------
+    bool
+        Whether some option is written.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the set has a written option and one of formula ``63`` or ``69``.
+    """
+    return any(p.quantity < 0 for p in positions) and _require_rule(positions)
+
+
+@type_checker
+def _require_rule(positions: Sequence[OptionPosition]) -> bool:
+    """Refuse a set with a formula the minimum margin cannot be computed for.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Options of one underlying and maturity, some written.
+
+    Returns
+    -------
+    bool
+        Always ``True``.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If one of them is of formula ``63`` or ``69``.
+    """
+    list_found = [p.option for p in positions if p.option.formula_id in _SET_NO_MINIMUM]
+    if list_found:
+        raise UncoveredPositionError(
+            f"{list_found[0].symbol}: the minimum margin of a written option of formula "
+            f"{list_found[0].formula_id} is not covered"
+        )
+    return True
+
+
+@type_checker
 def _require_one_answer(options: Sequence[Option]) -> None:
     """Refuse two options that contradict each other about one underlying.
 
@@ -562,68 +635,17 @@ def find_minimum_flows(
             _group_flows(
                 list_positions,
                 cls_scenarios=cls_scenarios,
-                cls_data=_find_data(
-                    dict_data, str_underlying=str_underlying, positions=list_positions
-                ),
+                cls_data=_find_data(dict_data, str_underlying=str_underlying),
                 int_rows=int_rows,
             ),
         )
         for (str_underlying, _), list_positions in dict_groups.items()
-        if any(p.quantity < 0 for p in list_positions)
+        if _takes_minimum_margin(list_positions)
     ]
 
 
 @type_checker
-def _find_underlying(cls_option: Option) -> str:
-    """Return the name that groups the options of one underlying.
-
-    Parameters
-    ----------
-    cls_option : Option
-        The option.
-
-    Returns
-    -------
-    str
-        The scenario of the underlying price or, on a DI1 future, of its rate factor.
-    """
-    if cls_option.di_terms is not None:
-        return cls_option.di_terms.underlying_rate_factor
-    return cls_option.risk_factors[_INT_PRICE]
-
-
-@type_checker
-def _require_rule(positions: Sequence[OptionPosition]) -> None:
-    """Refuse a minimum margin that section 6.1 of the formulas does not say how to compute.
-
-    It compares the price of the underlying and payoffs with premiums: the strike of formula
-    ``63`` is a rate, and formula ``69`` needs an exchange rate it does not name.
-
-    Parameters
-    ----------
-    positions : Sequence[OptionPosition]
-        A set with at least one written option.
-
-    Raises
-    ------
-    UncoveredPositionError
-        If one of them is of formula ``63`` or ``69``.
-    """
-    list_found = [p.option for p in positions if p.option.formula_id in _SET_NO_MINIMUM]
-    if list_found:
-        raise UncoveredPositionError(
-            f"{list_found[0].symbol}: the minimum margin of a written option of formula "
-            f"{list_found[0].formula_id} is not covered"
-        )
-
-
-@type_checker
-def _find_data(
-    dict_data: dict[str, MinimumMargin],
-    *,
-    str_underlying: str,
-    positions: Sequence[OptionPosition],
-) -> MinimumMargin:
+def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> MinimumMargin:
     """Return the minimum margin data of an underlying with written options.
 
     Parameters
@@ -632,8 +654,6 @@ def _find_data(
         By underlying.
     str_underlying : str
         The underlying.
-    positions : Sequence[OptionPosition]
-        The options of the set.
 
     Returns
     -------
@@ -645,7 +665,6 @@ def _find_data(
     UncoveredPositionError
         If it was not given: the margin could be understated.
     """
-    _require_rule(positions)
     if str_underlying not in dict_data:
         raise UncoveredPositionError(
             f"{str_underlying}: written options need the MinimumMargin of their underlying"
