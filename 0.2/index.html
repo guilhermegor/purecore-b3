@@ -1389,7 +1389,7 @@ consulta o simulador pelo <a href="https://guilhermegor.github.io/integrations-b
 <td>operações ainda não alocadas, sob o participante</td>
 <td>ganho não compensa perda</td>
 <td>7.8, p. 352</td>
-<td>futuros listados, sem comparação com o simulador da B3</td>
+<td>futuros e opções listadas, sem comparação com o simulador da B3</td>
 </tr>
 <tr>
 <td><code>core2</code></td>
@@ -1414,7 +1414,7 @@ se o investidor é pessoa física ou instituição.</p>
 <tbody>
 <tr>
 <td>Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando</td>
-<td>coberto; a 18 antes de começar a valorizar, só se o <a href="decisions/#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19">início vem depois dos dias dos cenários</a></td>
+<td>coberto; a 18 antes de começar a valorizar, só se o <a href="decisions/#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19">início vem depois dos dias dos cenários, ou no último</a></td>
 </tr>
 <tr>
 <td>Futuro da fórmula 4 (ouro), retirada da versão 1.22</td>
@@ -1422,7 +1422,7 @@ se o investidor é pessoa física ou instituição.</p>
 </tr>
 <tr>
 <td>Fator ou preço no prazo do contrato, a partir de uma curva por vértice</td>
-<td>coberto, entre o primeiro e o último vértice</td>
+<td>coberto, entre o primeiro e o último vértice, com preços e fatores positivos</td>
 </tr>
 <tr>
 <td>Fator de risco independente, em termo que multiplica o preço</td>
@@ -1461,11 +1461,11 @@ se o investidor é pessoa física ou instituição.</p>
 <td><a href="https://github.com/guilhermegor/purecore-b3/issues/39">falta</a></td>
 </tr>
 <tr>
-<td>Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima</td>
+<td>Opções listadas com liquidação financeira, fórmulas 60, 61, 62, 64 e 65, com margem mínima, e 63 e 69 compradas</td>
 <td>coberto; <a href="decisions/#leituras-do-encerramento-das-opcoes">limites</a>; em 0.2.3 e 0.2.4, opção sobre ação perto do vencimento liquida um dia antes</td>
 </tr>
 <tr>
-<td>Opções das fórmulas 63, 67 a 71, e com fator ou conjunto independente</td>
+<td>Opções das fórmulas 67, 68, 70 e 71, e com fator ou conjunto independente</td>
 <td>levanta erro</td>
 </tr>
 <tr>
@@ -1481,7 +1481,11 @@ se o investidor é pessoa física ou instituição.</p>
 <td>coberto</td>
 </tr>
 <tr>
-<td>Renda fixa e compromissadas</td>
+<td>Renda fixa privada: à vista a liquidar em D+1 (<code>BondTrade</code>)</td>
+<td>coberto em <code>core0</code>, sem falha de entrega; <a href="decisions/#renda-fixa-privada-o-que-a-secao-7423-nao-diz">limites</a>; não comparado com a B3</td>
+</tr>
+<tr>
+<td>Renda fixa pública, compromissadas, empréstimo de renda fixa e falha de entrega de renda fixa</td>
 <td>falta</td>
 </tr>
 <tr>
@@ -1494,7 +1498,7 @@ se o investidor é pessoa física ou instituição.</p>
 </tr>
 <tr>
 <td>Balcão: swap, termo e opção flexível</td>
-<td>coberto em <code>core0</code>: swap, termos <code>151</code> a <code>154</code> e opção flexível; <a href="https://github.com/guilhermegor/purecore-b3/issues/10">o que falta</a>; não comparado com a B3</td>
+<td>coberto em <code>core0</code>: swap, termos <code>151</code> a <code>154</code> e opção flexível (lançada, só nas <a href="api/core0/">condições da margem mínima</a>); <a href="https://github.com/guilhermegor/purecore-b3/issues/10">o que falta</a>; não comparado com a B3</td>
 </tr>
 <tr>
 <td><code>core2</code>: operações à vista colateralizadas pelo participante</td>
@@ -1504,7 +1508,7 @@ se o investidor é pessoa física ou instituição.</p>
 </table>
 <p>A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
 <a href="validation/#formulas-2-3-5-e-7-um-contrato-de-cada">Validação</a>.</p>
-<p>As fórmulas 13 e 18 pedem <code>Future.start</code>, e seguem a versão 1.22. As 23 e 24 seguem a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7">versão 1.22</a>, de dezembro de 2026, e as outras, a 1.19. Veja <a href="decisions/#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19">Decisões</a> para as
+<p>As fórmulas 13 e 18 pedem <code>Future.start</code>. Todas as fórmulas seguem a <a href="https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7">versão 1.22</a>, de dezembro de 2026, salvo as <a href="method/#documentos">variáveis das opções com barreira</a>, que seguem a 1.19. Veja <a href="decisions/#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19">Decisões</a> para as
 que faltam.</p>
 <p>Uma posição fora dessa lista levanta <code>UncoveredPositionError</code>. Ela nunca conta como zero.</p>
 <div class="admonition warning">

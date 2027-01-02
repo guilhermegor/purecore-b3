@@ -971,6 +971,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Option">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#opcao-sobre-futuro-de-di-formula-63" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opção sobre futuro de DI (fórmula 63)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1428,6 +1445,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Option">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#opcao-sobre-futuro-de-di-formula-63" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Opção sobre futuro de DI (fórmula 63)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1825,7 +1859,7 @@ falta até o vencimento, como <code>1.0133</code>, e não taxas anuais. O prazo 
 vencimentos diferentes precisam de nomes diferentes</strong>, ou um usa o fator do outro e a margem sai errada sem
 aviso. Por exemplo, <code>"juro DOLG27"</code> e <code>"juro DOLH27"</code>; o preço à vista <code>"dólar"</code> é um só para os dois.</p>
 <p>Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
-carregamento zero ou negativo levanta <code>ValueError</code>. No dia do vencimento o fator é <code>1</code>, porque não resta prazo, e essa coluna entra na conta. Depois do
+carregamento zero ou negativo levanta <code>ValueError</code>. No dia do vencimento o fator de juro e o de custo de carregamento são <code>1</code>, porque não resta prazo, e essa coluna entra na conta. Um preço forward não tem valor definido nesse dia, e quem chama o informa (<a href="../curves/#prazo-fora-da-curva">Curvas</a>). Depois do
 vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
 <h2 id="option"><code>Option</code><a class="headerlink" href="#option" title="Permanent link">&para;</a></h2>
 <p>Uma opção listada com o prêmio pago na operação. Os campos de liquidez, prazo e independência são os de
@@ -1840,7 +1874,7 @@ vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
 <tbody>
 <tr>
 <td><code>formula_id</code></td>
-<td><code>60</code>, <code>61</code>, <code>62</code>, <code>64</code> ou <code>65</code></td>
+<td><code>60</code> a <code>65</code> ou <code>69</code>; da <code>63</code> e da <code>69</code>, no <code>core0</code>, só a opção comprada</td>
 </tr>
 <tr>
 <td><code>strike</code></td>
@@ -1852,11 +1886,11 @@ vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
 </tr>
 <tr>
 <td><code>risk_factors</code></td>
-<td><code>0</code> preço do ativo-objeto (ou do futuro, em <code>62</code> e <code>65</code>), <code>1</code> fator de juro, <code>2</code> fator de carregamento (só <code>60</code> e <code>64</code>) e <code>4</code> a volatilidade anual da opção, como fração: 20% ao ano é <code>0.20</code>, e não <code>20</code>, que dá uma margem errada sem aviso</td>
+<td><code>0</code> preço do ativo-objeto (ou do futuro-objeto, em <code>62</code>, <code>65</code> e <code>69</code>), <code>1</code> fator de juro, <code>2</code> fator de carregamento (só <code>60</code> e <code>64</code>), <code>3</code> reais por unidade da moeda estrangeira (só <code>69</code>) e <code>4</code> a volatilidade anual da opção, como fração: 20% ao ano é <code>0.20</code>, e não <code>20</code>, que dá uma margem errada sem aviso</td>
 </tr>
 <tr>
 <td><code>multiplier</code> e <code>trading_unit</code></td>
-<td>o <code>M</code> e o <code>N</code> da fórmula; <code>N</code> é <code>1</code> fora da <code>60</code></td>
+<td>o <code>M</code> e o <code>N</code> da fórmula; <code>N</code> é <code>1</code> fora da <code>60</code> e da <code>63</code>, em que é o valor nocional do futuro de DI</td>
 </tr>
 <tr>
 <td><code>rate_business_days</code></td>
@@ -1864,12 +1898,50 @@ vencimento, repita o último valor, que é lido mas não soma ao risco.</p>
 </tr>
 <tr>
 <td><code>underlying_traded_spot</code></td>
-<td>opcional: <code>True</code> se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; <code>False</code> se não. Obrigatório na opção das fórmulas <code>60</code>, <code>61</code> e <code>64</code> (à vista, índice e moeda) que vence até o <code>minimum_closeout_day</code>. Nas fórmulas <code>62</code> e <code>65</code>, que são sobre futuro, não precisa: o pacote assume <code>False</code> e recusa <code>True</code>.</td>
+<td>opcional: <code>True</code> se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; <code>False</code> se não. Obrigatório na opção das fórmulas <code>60</code>, <code>61</code> e <code>64</code> (à vista, índice e moeda) que vence até o <code>minimum_closeout_day</code>. Nas fórmulas <code>62</code>, <code>63</code>, <code>65</code> e <code>69</code>, que são sobre futuro, não precisa: o pacote assume <code>False</code> e recusa <code>True</code>.</td>
 </tr>
 </tbody>
 </table>
-<p>Toda opção é tomada como <strong>já paga</strong>: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.</p>
+<p>Um fator ou conjunto independente levanta <code>UncoveredPositionError</code>, também quando é outra posição que declara
+um dos fatores da opção independente ou em um conjunto.</p>
+<p>Toda opção é tomada como <strong>já paga</strong>: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo. Nesse caso a margem pode sair
+<strong>menor</strong> que a da B3, sem erro (<a href="https://github.com/guilhermegor/purecore-b3/issues/76">#76</a>).</p>
 <p>As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.</p>
+<h3 id="opcao-sobre-futuro-de-di-formula-63">Opção sobre futuro de DI (fórmula <code>63</code>)<a class="headerlink" href="#opcao-sobre-futuro-de-di-formula-63" title="Permanent link">&para;</a></h3>
+<p><code>risk_factors</code> tem só <code>1</code>, o fator de juro para o prazo da opção, e <code>4</code>. <code>strike</code> é a <strong>taxa</strong> de exercício como
+fração abaixo de 1: 12,5% é <code>0.125</code>, e <code>12.5</code> levanta <code>ValueError</code>. <code>trading_unit</code> é o valor nocional <code>N</code> e
+<code>multiplier</code> é <code>1</code>.</p>
+<p><strong>A posição em DI1 que o exercício gera não é projetada:</strong> a opção paga só o valor intrínseco. A margem pode
+sair menor que a da B3, sem erro (<a href="https://github.com/guilhermegor/purecore-b3/issues/76">#76</a>).</p>
+<p><code>is_call=True</code> é uma compra de <strong>taxa</strong>. Com <code>strike=0.125</code>, a comprada recebe se a taxa no vencimento for 14%
+(o PU do futuro cai abaixo do PU do exercício) e não recebe nada se for 11%. <code>is_call=False</code> é o contrário.</p>
+<p><code>di_terms</code> é um <code>DiTerms</code>, com hoje e cada dia de D+1 a D+T em cada sequência:</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>underlying_rate_factor</code></td>
+<td>nome, em <code>Scenarios.levels</code>, do fator de juro para o prazo do futuro-objeto</td>
+</tr>
+<tr>
+<td><code>underlying_rate_business_days</code></td>
+<td>dias de saque que restam para o vencimento do futuro</td>
+</tr>
+<tr>
+<td><code>calendar_days</code></td>
+<td>dias corridos que restam para o vencimento da opção</td>
+</tr>
+<tr>
+<td><code>underlying_calendar_days</code></td>
+<td>dias corridos que restam para o vencimento do futuro</td>
+</tr>
+</tbody>
+</table>
 <h2 id="optionposition"><code>OptionPosition</code><a class="headerlink" href="#optionposition" title="Permanent link">&para;</a></h2>
 <p><code>option</code> e <code>quantity</code>. O <code>quantity</code> é o lado da posição: positivo na comprada (titular), negativo na
 lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</p>
@@ -1996,6 +2068,10 @@ Com os fatores iguais a 1, câmbio auxiliar 5, preço combinado 1,08 e o euro em
 </tr>
 </tbody>
 </table>
+<p>Duas opções sobre o mesmo ativo-objeto, listadas ou flexíveis, têm de usar o mesmo nome de
+fator (o <code>spot_factor</code> da flexível e o fator <code>0</code> da listada). Com nomes diferentes o pacote não
+vê que elas compartilham o ativo-objeto e calcula um caso que deveria recusar, com uma margem
+que pode ficar abaixo da B3.</p>
 <p>Os campos sem valor (<code>None</code>) precisam ser informados: não há padrão. A exceção são <code>rate_factor</code> e
 <code>spread_factor</code> de <code>OtcForward</code>, que valem <code>None</code> quando não informados; a fórmula que os usa levanta
 <code>ValueError</code> sem eles.</p>

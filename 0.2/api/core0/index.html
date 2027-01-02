@@ -734,10 +734,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins-otc_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())
+        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=(), otc_positions=())
       
     </span>
   </a>
@@ -1365,10 +1365,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" class="md-nav__link">
+  <a href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins-otc_positions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())
+        calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=(), otc_positions=())
       
     </span>
   </a>
@@ -1524,7 +1524,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins"><code>calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())</code><a class="headerlink" href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins" title="Permanent link">&para;</a></h2>
+<h2 id="calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins-otc_positions"><code>calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=(), otc_positions=())</code><a class="headerlink" href="#calculate_riskpositions-scenarios-asset_positions-option_positions-minimum_margins-otc_positions" title="Permanent link">&para;</a></h2>
 <p>Calcula a margem de uma carteira antes de qualquer garantia e devolve um <code>RiskResult</code>.</p>
 <table>
 <thead>
@@ -1542,7 +1542,7 @@
 </tr>
 <tr>
 <td><code>asset_positions</code></td>
-<td>sequência de <code>SpotTrade</code>, <code>Forward</code> e <code>Loan</code></td>
+<td>sequência de <code>SpotTrade</code>, <code>Forward</code>, <code>Loan</code>, <code>Repurchase</code> e <code>BondTrade</code></td>
 <td>as <a href="#posicoes-em-ativos">posições em ativos</a></td>
 </tr>
 <tr>
@@ -1617,8 +1617,14 @@ estão em <a href="../portfolio/#otcposition">Tipos</a>.</p>
 transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
 encerramento; os casos de rebate listados em <a href="../../decisions/#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro">Decisões</a>;
 a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um
-conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (<code>quantity</code> negativo); e qualquer contrato de balcão em
+conjunto; um contrato informado como elegível ao recurso de liquidez; um contrato sem garantia total; uma opção flexível lançada (<code>quantity</code> negativo) fora das condições abaixo; e qualquer contrato de balcão em
 <code>core1</code>, <code>core2</code> e <code>estimate_risk</code>.</p>
+<p>A opção flexível lançada é calculada, com a
+<a href="../../method/#margem-minima-das-opcoes-lancadas">margem mínima</a>, quando é das fórmulas <code>181</code> a
+<code>183</code>, não tem barreira ainda ativa (uma knock-in já atingida não conta) nem rebate, e é a única
+opção da carteira, listada ou flexível, com o mesmo <code>spot_factor</code> e o mesmo <code>days_to_maturity</code>.
+Ela precisa de um <code>MinimumMargin</code> em <code>minimum_margins</code>, com <code>underlying</code> igual ao <code>spot_factor</code>.
+Os ativos-objeto são comparados pelo nome do fator: use o mesmo nome nas opções listadas.</p>
 <h2 id="calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions"><code>calculate_balance(positions, *, scenarios, collateral, liquidity=None, asset_positions=(), ...)</code><a class="headerlink" href="#calculate_balancepositions-scenarios-collateral-liquiditynone-asset_positions" title="Permanent link">&para;</a></h2>
 <p>Calcula o saldo de garantias e a chamada de margem, com o dinheiro depositado, e devolve um
 <code>CollateralBalance</code>. <code>collateral</code> é um <code>Decimal</code> em reais, zero ou mais, ou um <code>Collateral</code> com dinheiro e
@@ -1782,6 +1788,14 @@ participante colateraliza. O preço do ativo vem de <code>scenarios</code>, na c
 <td><code>Repurchase</code></td>
 <td>do devedor que falhou: <code>asset</code>, <code>quantity</code> (positiva), <code>debtor_price</code>, <code>creditor_price</code> (preços médios da ordem de recompra), <code>settlement_day</code> (liquidação da reversão, <code>1</code> é D+1)</td>
 </tr>
+<tr>
+<td><code>PrivateBond</code></td>
+<td><code>symbol</code>, <code>risk_factor</code> (preço em reais por unidade), <code>daily_liquidity_limit</code>, <code>independent</code>, <code>independent_set</code></td>
+</tr>
+<tr>
+<td><code>BondTrade</code></td>
+<td><code>bond</code>, <code>quantity</code> (positiva na compra), <code>price</code> (reais por unidade, não percentual do valor de face); liquida em D+1. Falha de entrega não é coberta e não deve ser passada como operação</td>
+</tr>
 </tbody>
 </table>
 <p>Os prazos são dias úteis contados de hoje: D+1 é <code>1</code>. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
@@ -1796,8 +1810,24 @@ ETFs de fator independente foram
 </thead>
 <tbody>
 <tr>
-<td>renda fixa privada e pública, operações compromissadas</td>
+<td>renda fixa pública, operações compromissadas, empréstimo de renda fixa</td>
 <td>não há como informar; não descreva um título como <code>Asset</code></td>
+</tr>
+<tr>
+<td>falha de entrega de renda fixa privada</td>
+<td>não é coberta; não a passe como <code>BondTrade</code></td>
+</tr>
+<tr>
+<td>renda fixa privada com quantidade acima do limite diário, ou fator ou conjunto independente</td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>renda fixa privada em <code>core1</code>, <code>core2</code> ou <code>estimate_risk</code></td>
+<td>levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>símbolo de um título privado em <code>LiquidityResource.eligible</code></td>
+<td>levanta <code>UncoveredPositionError</code></td>
 </tr>
 <tr>
 <td>evento corporativo não informado em <code>Loan.payments</code></td>

@@ -1314,7 +1314,7 @@
 </blockquote>
 <hr />
 <h2 id="calculate_riskpositions-scenarios-master_count-masters"><code>calculate_risk(positions, *, scenarios, master_count, masters={})</code><a class="headerlink" href="#calculate_riskpositions-scenarios-master_count-masters" title="Permanent link">&para;</a></h2>
-<p>Calcula o risco sem garantias e devolve um <code>UnallocatedRisk</code>. Ganho não compensa perda. Só futuros são
+<p>Calcula o risco sem garantias e devolve um <code>UnallocatedRisk</code>. Ganho não compensa perda. Só futuros e opções listadas são
 cobertos, e nenhum número foi comparado com o simulador da B3.</p>
 <table>
 <thead>
@@ -1327,7 +1327,7 @@ cobertos, e nenhum número foi comparado com o simulador da B3.</p>
 <tbody>
 <tr>
 <td><code>positions</code></td>
-<td>sequência de <code>Position</code></td>
+<td>sequência de <code>Position</code> e <code>OptionPosition</code></td>
 <td>operações não indicadas para conta máster elegível: positivo é compra, negativo é venda. O contrato pode se repetir</td>
 </tr>
 <tr>
@@ -1337,7 +1337,7 @@ cobertos, e nenhum número foi comparado com o simulador da B3.</p>
 </tr>
 <tr>
 <td><code>masters</code></td>
-<td><code>Mapping[str, sequência de Position]</code></td>
+<td><code>Mapping[str, sequência de Position e OptionPosition]</code></td>
 <td>operações indicadas para cada conta máster elegível, por um rótulo dela</td>
 </tr>
 <tr>
@@ -1354,7 +1354,8 @@ liquidez diária inteiro, e o Manual não diz se o dividem. Veja
 <a href="../../decisions/#no-core1-a-compra-e-a-venda-de-um-contrato-nao-dividem-o-limite-diario">Decisões</a>.</p>
 <p>Operações estruturadas não são modeladas: a B3 as avalia por estrutura, e passar as pernas como posições
 separadas também pode dar um risco menor que o dela.</p>
-<p>Uma opção (<code>OptionPosition</code>) ou um contrato de balcão (<code>OtcPosition</code>) levanta <code>UncoveredPositionError</code>.</p>
+<p>Um contrato de balcão (<code>OtcPosition</code>) levanta <code>UncoveredPositionError</code>, como uma opção com fator ou conjunto
+independente. A opção comprada é tomada como já paga, e a lançada é recomprada; a margem mínima não se aplica.</p>
 <p>Levanta <code>ValueError</code> se não há operação, se uma conta máster está vazia, se <code>master_count</code> é menor que 2, se um
 mesmo símbolo vem descrito de duas formas ou falta um fator de risco, e <code>UncoveredPositionError</code> para uma
 posição que precisa de uma regra que esta versão não tem.</p>

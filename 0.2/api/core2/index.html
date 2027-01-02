@@ -1293,6 +1293,7 @@ negociação pleno ou de liquidação.</p>
 </blockquote>
 <hr />
 <h2 id="calculate_riskcustomers-scenarios-defaulting_customers-liquiditynone"><code>calculate_risk(customers, *, scenarios, defaulting_customers, liquidity=None)</code><a class="headerlink" href="#calculate_riskcustomers-scenarios-defaulting_customers-liquiditynone" title="Permanent link">&para;</a></h2>
+<p>Os ativos são ações e cotas de ETF de renda fixa; títulos públicos e privados não são cobertos.</p>
 <p>Em cada cenário, soma as perdas dos <code>N</code> comitentes que juntos mais perdem, e devolve um <code>RiskResult</code> com o
 pior cenário. É o risco antes de qualquer garantia: com dinheiro em reais, o saldo é <code>garantia - risk</code>.</p>
 <table>

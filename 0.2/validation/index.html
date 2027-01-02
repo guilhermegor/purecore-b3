@@ -3832,8 +3832,8 @@ dos cenários de risco, que são públicas e a <code>opendata-b3</code> lê (<co
 </tbody>
 </table>
 <p><strong>O que conferiu:</strong> um futuro não usa o recurso, e a compra a liquidar usa o menor entre o <code>VRL</code> e o que a venda
-recupera. O teste <code>test_resource_on_an_unsettled_purchase_matches_the_simulator</code> faz a mesma conta. O pacote
-ainda não calcula ações, então a comparação é só da regra do recurso, com o preço de venda da B3.</p>
+recupera. O teste <code>test_resource_on_an_unsettled_purchase_matches_the_simulator</code> faz a mesma conta. Essa comparação é só da regra
+do recurso, com o preço de venda da B3.</p>
 <p><strong>O nome muda:</strong> o <code>riskWithoutCollateral</code> da B3 é o valor antes do recurso e da garantia, e o
 <code>totalDeficitSurplus</code>, o saldo depois dos dois:</p>
 <table>
@@ -3973,7 +3973,8 @@ usado. A coluna é o déficit depois do recurso de liquidez, informado em R$ 1 b
 <code>BITH11</code>: 89,835 e 13,1758), o preço do dia 35,00 e 59,89, liquidação em D+2 e os limites de liquidez
 diária do arquivo (313.100 e 103.600 cotas). O déficit (<code>calculate_balance</code>) e o risco antes do recurso
 (<code>calculate_risk</code>, igual ao <code>riskWithoutCollateral</code>) dão os mesmos centavos do simulador nas sete
-carteiras da tabela. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
+carteiras da tabela. Na compra, o risco antes do recurso é o
+pagamento inteiro: para o <code>HASH11</code>, R$ 100.000,00, contra o déficit de R$ 98.635,00 depois do recurso. O pacote calcula um fator independente só pelo envelope, então os 10 mil cenários
 não entram na conta.</p>
 <p>Uma diferença: o simulador informa o cenário 9997 nas carteiras só de fatores independentes, e o pacote,
 a linha 0, porque todas as linhas perdem o mesmo.</p>
