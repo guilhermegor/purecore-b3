@@ -171,7 +171,8 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
 um dos fatores da opção independente ou em um conjunto.
 
-Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.
+Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo. Nesse caso a margem pode sair
+**menor** que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
 
 As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.
 
@@ -180,6 +181,9 @@ As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre 
 `risk_factors` tem só `1`, o fator de juro para o prazo da opção, e `4`. `strike` é a **taxa** de exercício como
 fração abaixo de 1: 12,5% é `0.125`, e `12.5` levanta `ValueError`. `trading_unit` é o valor nocional `N` e
 `multiplier` é `1`.
+
+**A posição em DI1 que o exercício gera não é projetada:** a opção paga só o valor intrínseco. A margem pode
+sair menor que a da B3, sem erro ([#76](https://github.com/guilhermegor/purecore-b3/issues/76)).
 
 `is_call=True` é uma compra de **taxa**. Com `strike=0.125`, a comprada recebe se a taxa no vencimento for 14%
 (o PU do futuro cai abaixo do PU do exercício) e não recebe nada se for 11%. `is_call=False` é o contrário.
