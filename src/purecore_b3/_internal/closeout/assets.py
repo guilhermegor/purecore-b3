@@ -695,3 +695,32 @@ def measure_repurchases(
         arr_higher = np.maximum(prices[:, int_day - 1], float_creditor)
         arr_flows[:, int_day - 1] -= int_quantity * np.maximum(arr_higher - float_debtor, 0.0)
     return arr_flows
+
+
+@type_checker
+def delivers_late(
+    movements: Sequence[Movement], *, horizon: int, lag: int, daily_limit: int
+) -> bool:
+    """Return whether some delivery comes before the asset is there.
+
+    Parameters
+    ----------
+    movements : Sequence[Movement]
+        The settlements the positions of one asset already have.
+    horizon : int
+        Last day of the closeout, ``T``.
+    lag : int
+        Settlement days of a spot trade.
+    daily_limit : int
+        Units that can be traded on one day.
+
+    Returns
+    -------
+    bool
+        It does.
+    """
+    arr_trades = find_trades(movements, horizon=horizon, lag=lag, daily_limit=daily_limit)
+    arr_balance = np.concatenate([np.zeros(lag, dtype=np.int64), arr_trades[:-lag]])
+    for cls_movement in movements:
+        arr_balance[cls_movement.day - 1] += cls_movement.quantity
+    return bool(np.any(np.cumsum(arr_balance) < 0))

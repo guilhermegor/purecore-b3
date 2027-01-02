@@ -27,6 +27,7 @@ from numpy.typing import NDArray
 from purecore_b3._internal.closeout.assets import (
     Movement,
     close_asset,
+    delivers_late,
     find_borrowed_return_day,
     find_forward_purchase_day,
     find_lent_return_day,
@@ -47,6 +48,7 @@ from purecore_b3.portfolio import Scenarios
 
 
 _INT_LARGEST_QUANTITY = 10**15
+_INT_REPO_DAY = 6
 
 
 @type_checker
@@ -167,8 +169,8 @@ class _Projection(metaclass=TypeChecker):
 class PublicBond(metaclass=TypeChecker):
     """A federal government bond that a securities lending contract lends.
 
-    Only a :class:`Loan` takes it: spot trades, forwards, repos and collateral in public bonds are
-    not covered.
+    Only a :class:`Loan` and a :class:`Repo` take it: spot trades, forwards and collateral in
+    public bonds are not covered.
 
     Attributes
     ----------
@@ -717,20 +719,20 @@ class Loan(metaclass=TypeChecker):
 
 
 @type_checker
-def _require_plain_bond(cls_loan: Loan) -> None:
+def _require_plain_bond(cls_position: Loan | Repo) -> None:
     """Refuse a public bond with an independent factor or set.
 
     Parameters
     ----------
-    cls_loan : Loan
-        The loan.
+    cls_position : Loan | Repo
+        The position.
 
     Raises
     ------
     UncoveredPositionError
-        If it lends such a bond.
+        If it is in such a bond.
     """
-    cls_asset = cls_loan.asset
+    cls_asset = cls_position.asset
     if isinstance(cls_asset, PublicBond) and (
         cls_asset.independent or cls_asset.independent_set is not None
     ):
@@ -948,7 +950,113 @@ def _require_price_day(cls_position: Repurchase, *, int_horizon: int) -> None:
         )
 
 
-AssetPosition = SpotTrade | Forward | Loan | Repurchase
+@dataclass(frozen=True, kw_only=True)
+class Repo(metaclass=TypeChecker):
+    """A pre-fixed repo of a public bond, which the closeout settles early.
+
+    A post-fixed repo is not covered, and nothing here can tell: it must not be passed. The fees
+    that settle with the amount are not modelled.
+
+    Attributes
+    ----------
+    asset : PublicBond
+        The bond.
+    quantity : int
+        Units, positive for the repurchase side (the original seller, who takes the bond back
+        and pays) and negative for the resale side (who delivers it and receives).
+    price : Decimal
+        Value of the operation per unit corrected up to the day it settles, in reais: D+6, or
+        the maturity if it comes first.
+    maturity : int
+        Days to maturity.
+    covered : bool
+        Whether the resale side has the bond set aside, which the methodology disregards.
+    payments : Sequence[CorporatePayment]
+        Coupons the resale side owes, kept as a tuple. Leaving one out gives a margin that may
+        be below B3's.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 30/11/2026, section 7.4.2.4 (f),
+       p. 324-325, and section 7.4.2.6, p. 337.
+       https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=324
+    """
+
+    asset: PublicBond
+    quantity: int
+    price: Decimal
+    maturity: int
+    covered: bool = False
+    payments: Sequence[CorporatePayment] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        _check_fields(self, "quantity", "maturity")
+        _require_quantity(self.quantity, str_symbol=self.asset.symbol)
+        require_amount(self.price, name=f"{self.asset.symbol}: price")
+        require(self.price > 0, message=f"{self.asset.symbol}: price must be positive")
+        require(self.maturity > 0, message=f"{self.asset.symbol}: maturity must be positive")
+        require(
+            not self.covered or self.quantity < 0,
+            message=f"{self.asset.symbol}: only the resale side can be covered",
+        )
+        tuple_payments = tuple(self.payments)
+        for cls_payment in tuple_payments:
+            validate_type(cls_payment, expected_type=CorporatePayment, param_name="payments")
+        require(
+            self.quantity < 0 or not tuple_payments,
+            message=f"{self.asset.symbol}: only the resale side owes a coupon",
+        )
+        store_fields(self, dict_values={"payments": tuple_payments})
+
+    @property
+    def settles_first_day(self) -> bool:
+        """Whether it settles on D+1.
+
+        Returns
+        -------
+        bool
+            It does.
+        """
+        return self.maturity == 1
+
+    def project(self, *, horizon: int) -> _Projection:
+        """Return what the repo brings to the closeout.
+
+        Parameters
+        ----------
+        horizon : int
+            Last day of the closeout.
+
+        Returns
+        -------
+        _Projection
+            The bond against its value on D+6 or at maturity, and the coupons.
+
+        Raises
+        ------
+        UncoveredPositionError
+            If the bond has an independent factor or set.
+        """
+        _require_plain_bond(self)
+        tuple_cash = tuple(
+            (
+                min(cls_payment.days_to_payment, horizon),
+                self.quantity * float(cls_payment.amount),
+            )
+            for cls_payment in self.payments
+        )
+        if self.covered:
+            return _Projection(cash=tuple_cash)
+        cls_movement = Movement(
+            day=min(self.maturity, _INT_REPO_DAY),
+            quantity=self.quantity,
+            price=float(self.price),
+        )
+        return _Projection(movements=(cls_movement,), cash=tuple_cash)
+
+
+AssetPosition = SpotTrade | Forward | Loan | Repurchase | Repo
 
 
 @type_checker
@@ -1017,6 +1125,7 @@ def _close_positions(
     ]
     int_limit = int(cls_asset.daily_liquidity_limit)
     _require_no_delivery(list_projections, sold=sold, str_symbol=cls_asset.symbol)
+    _require_repos_on_time(positions, projections=list_projections, horizon=scenarios.horizon)
     arr_flows = close_asset(
         [cls_item for cls_group in list_projections for cls_item in cls_group.movements],
         prices=arr_prices,
@@ -1591,4 +1700,40 @@ def _require_no_eligible_bond(
         raise UncoveredPositionError(
             f"{', '.join(list_listed)}: a public bond is not eligible for the liquidity resource, "
             "remove it from eligible"
+        )
+
+
+@type_checker
+def _require_repos_on_time(
+    positions: Sequence[AssetPosition], *, projections: Sequence[_Projection], horizon: int
+) -> None:
+    """Refuse a bond with a repo to deliver that the closeout would not deliver on time.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        Positions of one asset.
+    projections : Sequence[_Projection]
+        What they bring.
+    horizon : int
+        Last day of the closeout.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If some delivery of the asset is late.
+    """
+    cls_asset = positions[0].asset
+    bool_delivers = any(
+        isinstance(cls_item, Repo) and cls_item.quantity < 0 and not cls_item.covered
+        for cls_item in positions
+    )
+    if bool_delivers and delivers_late(
+        [cls_item for cls_group in projections for cls_item in cls_group.movements],
+        horizon=horizon,
+        lag=cls_asset.settlement_days,
+        daily_limit=int(cls_asset.daily_liquidity_limit),
+    ):
+        raise UncoveredPositionError(
+            f"{cls_asset.symbol}: a delivery failure of a repo is not covered"
         )
