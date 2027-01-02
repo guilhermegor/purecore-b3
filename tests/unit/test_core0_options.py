@@ -24,6 +24,7 @@ from purecore_b3 import (
     Scenarios,
     UncoveredPositionError,
     UnitMargin,
+    core1,
     core2,
 )
 from purecore_b3._internal.closeout import option_flows, options
@@ -289,14 +290,16 @@ def _di_option(**kwargs: object) -> Option:
     return _option(**{**dict_option, **kwargs})
 
 
-def _di_margin_call(cls_option: Option, *, short_factor: float, future_factor: float) -> Decimal:
+def _di_margin_call(
+    cls_option: Option, *, short_factor: float, future_factor: float, volatility: float = 0.1
+) -> Decimal:
     """Hold three bought options beside three futures that pay 60,000 on D+3."""
     return calculate_balance(
         [Position(_future(multiplier=Decimal(1000)), 3)],
         option_positions=[OptionPosition(cls_option, 3)],
         scenarios=_scenarios(
             spot=_paths([100] * 5),
-            vol=np.full((1, 5), 0.1),
+            vol=np.full((1, 5), volatility),
             rate=np.full((1, 5), 1.0),
             short=np.full((1, 5), short_factor),
             future=np.full((1, 5), future_factor),
@@ -1153,4 +1156,174 @@ def test_written_option_left_out_of_the_worst_sub_portfolio_still_raises() -> No
             ],
             option_positions=[OptionPosition(cls_option, -1)],
             scenarios=cls_scenarios,
+        )
+
+
+def test_di_option_without_its_rate_factor_names_the_qualifier() -> None:
+    """The package's error with the symbol, and not a ``KeyError``."""
+    with pytest.raises(ValueError, match="CALL130: formula 63 needs risk factor qualifier 1"):
+        _di_option(risk_factors={4: "vol"})
+
+
+def test_margin_with_no_days_left_in_the_underlying_future() -> None:
+    """The option is exercised on D+1 and its future matures on D+3, inside the closeout.
+
+    The strike is 10% over the 2 days left on D+1, and a factor of 1.25 puts the future at
+    80,000: three contracts receive 3 x (99,924.385 - 80,000) of the 60,000 the futures pay.
+    """
+    cls_option = _di_option(
+        days_to_maturity=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        di_terms=_di_terms(
+            underlying_rate_business_days=(3, 2, 1, 0, 0),
+            calendar_days=(1, 0, 0, 0, 0),
+            underlying_calendar_days=(3, 2, 1, 0, 0),
+        ),
+    )
+    decimal_got = _di_margin_call(cls_option, short_factor=1.0, future_factor=1.25)
+    assert float(decimal_got) == pytest.approx(
+        60000 - 3 * (100000 / 1.1 ** (2 / 252) - 80000), abs=0.01
+    )
+
+
+@pytest.mark.parametrize(
+    ("strike", "is_call", "volatility", "premium"),
+    [
+        ("0.10", True, 0.1, 757.79),
+        ("0.10", False, 0.1, 0.01),
+        ("0.1375", True, 0.1231, 18.50),
+        ("0.1375", False, 0.1231, 35.48),
+        ("0.175", True, 0.1, 0.01),
+        ("0.175", False, 0.1, 760.77),
+    ],
+)
+def test_each_b3_di_premium_comes_out_of_the_closeout(
+    *, strike: str, is_call: bool, volatility: float, premium: float
+) -> None:
+    """Three options sold on D+2 take three premiums off the 60,000 the futures pay.
+
+    The premiums are those of ``D11`` for 2027-01-04 in B3's file ``RE261223``, which states no
+    volatility. The 0.1231 of the strike of 13.75% is implied from those premiums: the test shows
+    that one volatility explains both the call and the put, not that its level is right. The other
+    four are far from the money, where the volatility hardly counts.
+
+    Parameters
+    ----------
+    strike : str
+        Exercise rate.
+    is_call : bool
+        A call or a put on the rate.
+    volatility : float
+        Annual volatility.
+    premium : float
+        B3's premium per contract.
+    """
+    decimal_call = _di_margin_call(
+        _di_option(strike=Decimal(strike), is_call=is_call),
+        short_factor=100000 / 99695.73,
+        future_factor=100000 / 96701.03,
+        volatility=volatility,
+    )
+    assert (60000 - float(decimal_call)) / 3 == pytest.approx(premium, abs=0.011)
+
+
+def _binary(**kwargs: object) -> Option:
+    return _option(**{"symbol": "CPM", "formula_id": 71, "risk_factors": {1: "rate"}, **kwargs})
+
+
+def test_a_bought_binary_option_adds_no_flow() -> None:
+    """The manual gives a bought one a flow of zero, whatever the scenarios."""
+    result = calculate_risk(
+        [],
+        option_positions=[OptionPosition(_binary(), 500)],
+        scenarios=_scenarios(),
+    )
+    assert result.risk == Decimal("0.00")
+
+
+def test_a_near_binary_option_stays_in_the_second_portfolio() -> None:
+    """The manual of 30/11/2026 does not leave it out, section 7.6.8, p. 373."""
+    near = _binary(days_to_maturity=1, near_maturity_days=1, rate_business_days=(1, 0, 0, 0, 0))
+    result = calculate_risk(
+        [],
+        option_positions=[OptionPosition(near, 1), OptionPosition(_option(), 1)],
+        scenarios=_scenarios(),
+    )
+    assert result.left_out == ()
+
+
+def test_a_written_binary_option_raises() -> None:
+    """Its minimum margin is not settled."""
+    with pytest.raises(UncoveredPositionError, match="formula 71"):
+        calculate_risk(
+            [], option_positions=[OptionPosition(_binary(), -1)], scenarios=_scenarios()
+        )
+
+
+def _unread_binary(**kwargs: object) -> Option:
+    return _binary(risk_factors={1: "copom"}, **kwargs)
+
+
+def _falling() -> Scenarios:
+    return _scenarios(idx=_paths([100, 100, 80, 80, 80], [100, 100, 100, 100, 100]))
+
+
+def test_a_bought_binary_option_offsets_no_loss_and_needs_no_scenario() -> None:
+    """The margin is the future's alone, and no matrix of the binary's factor is given."""
+    alone = calculate_risk([Position(_future(), 3)], scenarios=_falling()).risk
+    beside = calculate_risk(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(_unread_binary(), 1000)],
+        scenarios=_falling(),
+    ).risk
+    assert (beside, alone > 0) == (alone, True)
+
+
+def test_a_bought_binary_option_stays_out_of_the_minimum_margin_set() -> None:
+    """Named as the underlying of a written call of the same maturity, it offsets none of it."""
+    dict_margin = {"minimum_margins": [_margin_data(minimum_delta=Decimal("0.5"))]}
+    written = OptionPosition(_option(), -3)
+    binary = OptionPosition(_binary(risk_factors={1: "spot"}), 3)
+    assert _risk(written, binary, **dict_margin) == _risk(written, **dict_margin)
+
+
+def test_a_near_written_binary_option_is_refused_before_the_sub_portfolios() -> None:
+    """A second portfolio that left it out would pass it."""
+    near = _binary(days_to_maturity=1, near_maturity_days=1, rate_business_days=(1, 0, 0, 0, 0))
+    with pytest.raises(UncoveredPositionError, match="formula 71"):
+        calculate_risk(
+            [Position(_future(), 3)],
+            option_positions=[OptionPosition(near, -1)],
+            scenarios=_falling(),
+        )
+
+
+def test_core1_adds_nothing_for_a_bought_binary_option() -> None:
+    """The risk of the unallocated trades is the future's alone."""
+    alone = core1.calculate_risk(
+        [Position(_future(), 3)], scenarios=_falling(), master_count=2
+    ).risk
+    beside = core1.calculate_risk(
+        [Position(_future(), 3), OptionPosition(_unread_binary(), 1000)],
+        scenarios=_falling(),
+        master_count=2,
+    ).risk
+    assert (beside, alone > 0) == (alone, True)
+
+
+def test_core1_refuses_a_written_binary_option() -> None:
+    """The same refusal as CORE0."""
+    with pytest.raises(UncoveredPositionError, match="formula 71"):
+        core1.calculate_risk(
+            [OptionPosition(_binary(), -1)], scenarios=_scenarios(), master_count=2
+        )
+
+
+def test_core2_refuses_a_binary_option() -> None:
+    """A derivative is the customer's collateral."""
+    with pytest.raises(UncoveredPositionError, match="OptionPosition"):
+        core2.calculate_risk(
+            {"a": [OptionPosition(_binary(), 1)]},
+            scenarios=_scenarios(),
+            defaulting_customers=2,
         )

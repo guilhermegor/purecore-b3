@@ -28,7 +28,7 @@ nem chama sistema algum.
 
 - **`core0` para futuros listados:** fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24 da B3, e a 13 já valorizando, como
   câmbio, DI1, DDI, índice, cupom de inflação e curva forward.
-- **Opções listadas** das fórmulas 60, 61, 62, 64 e 65, e 63 e 69 compradas, com o encerramento e a margem mínima das
+- **Opções listadas** das fórmulas 60, 61, 62, 64 e 65, e 63, 69 e 71 compradas, com o encerramento e a margem mínima das
   lançadas.
 - **`core1` para operações não alocadas:** os mesmos futuros e opções, sem compensar ganho com perda, com as
   contas máster. Não foi comparado com o simulador da B3, e o risco pode sair menor que o dela quando compra, venda ou contas

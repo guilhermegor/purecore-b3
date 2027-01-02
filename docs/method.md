@@ -1294,3 +1294,18 @@ O limite diário é um só, e a posição usa o que sobra em cada dia.
 | fator independente do ativo depositado em uma opção | `UncoveredPositionError`, como para um ativo da carteira |
 | ativo depositado em um conjunto independente | `UncoveredPositionError` |
 | subcarteiras | a garantia entra inteira em cada uma (seção 7.7.3, p. 348) |
+
+## Opção binária comprada (fórmula 71)
+
+> "O fluxo de caixa associado a posições titulares em opção com exercício discreto é sempre nulo."
+>
+> [Manual de 30/11/2026, seção 7.10.1.1.1, p. 395](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=395)
+
+> "O fluxo de caixa associado às posições titulares em opções com exercício contínuo é sempre nulo."
+>
+> [Manual de 30/11/2026, seção 7.10.1.1.2, p. 396](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=396)
+
+> "não são excluídas as posições em contratos de opções com fluxos de caixa independentes dos cenários de
+> risco, definidas na seção 7.10.1.1."
+>
+> [Manual de 30/11/2026, seção 7.6.8, p. 373](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373)
