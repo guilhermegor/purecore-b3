@@ -845,10 +845,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#so-dinheiro-em-reais-conta-como-garantia" class="md-nav__link">
+  <a href="#garantia-em-dinheiro-acoes-ou-cotas-de-etf-de-renda-fixa" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Só dinheiro em reais conta como garantia
+        Garantia em dinheiro, ações ou cotas de ETF de renda fixa
       
     </span>
   </a>
@@ -992,6 +992,17 @@
     <span class="md-ellipsis">
       
         Compra já liquidada não participa de nada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#proventos-do-ativo-tomado-emprestado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proventos do ativo tomado emprestado
       
     </span>
   </a>
@@ -2595,10 +2606,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#so-dinheiro-em-reais-conta-como-garantia" class="md-nav__link">
+  <a href="#garantia-em-dinheiro-acoes-ou-cotas-de-etf-de-renda-fixa" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Só dinheiro em reais conta como garantia
+        Garantia em dinheiro, ações ou cotas de ETF de renda fixa
       
     </span>
   </a>
@@ -2742,6 +2753,17 @@
     <span class="md-ellipsis">
       
         Compra já liquidada não participa de nada
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#proventos-do-ativo-tomado-emprestado" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Proventos do ativo tomado emprestado
       
     </span>
   </a>
@@ -3899,14 +3921,31 @@ pacote tinha sido publicada, então ninguém depende dela. A conferência, com o
 <p><strong>Como conferir:</strong> <code>test_formula_without_coverage_raises</code>, em
 <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_market_risk.py"><code>test_market_risk.py</code></a>,
 e a coluna da fórmula do arquivo <a href="https://www.b3.com.br/pesquisapregao/download?filelist=MP261223.zip"><code>MP</code></a>.</p>
-<h3 id="so-dinheiro-em-reais-conta-como-garantia">Só dinheiro em reais conta como garantia<a class="headerlink" href="#so-dinheiro-em-reais-conta-como-garantia" title="Permanent link">&para;</a></h3>
-<p><strong>Por quê:</strong> um título ou uma ação em garantia precisa de encerramento próprio, com preço nos cenários,
-limite de liquidez e teto para ativos ilíquidos, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=337">Manual, equações 7.5 a 7.7, p. 337</a>. Nada disso está
-implementado, então a função só aceita um valor em reais. Com dinheiro, o excesso de garantias ilíquidas e
-o recurso gasto com elas (<code>ExGarIliq</code> e <code>RLGarIliq</code>) são zero.</p>
-<p><strong>Descartado:</strong> aceitar o valor de mercado de um título como se fosse dinheiro. Ele não muda com o cenário, e
-a margem sairia menor que a devida.</p>
-<p><strong>Como conferir:</strong> <code>test_balance_is_the_collateral_less_the_loss</code>.</p>
+<h3 id="garantia-em-dinheiro-acoes-ou-cotas-de-etf-de-renda-fixa">Garantia em dinheiro, ações ou cotas de ETF de renda fixa<a class="headerlink" href="#garantia-em-dinheiro-acoes-ou-cotas-de-etf-de-renda-fixa" title="Permanent link">&para;</a></h3>
+<p><strong>Por quê:</strong> um valor de mercado não pode passar como dinheiro. Um <code>Decimal</code> em <code>collateral</code> é só dinheiro em
+reais, e um ativo entra pela quantidade em <code>Collateral.assets</code>, com o preço dos cenários. Não há campo para o
+valor de um ativo.</p>
+<p><strong>Ilíquida sem <code>liquidity</code>:</strong> o <code>VRL</code> é zero, então o valor todo é excesso e o valor contado da garantia é
+zero. <code>LiquidityLimit</code> informa o <code>VRL</code> quando nenhuma posição é elegível.</p>
+<p><strong>Fator independente:</strong> mesmo com valor contado zero, a venda da garantia entra na exposição do fator, e por
+isso pode mudar o preço das posições e reduzir a margem. O Manual conta a "exposição do conjunto de garantias e
+posições nos demais instrumentos", pela quantidade que a estratégia compra ou vende,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=363">Manual, seção 7.10.2.1, p. 363</a>. Medido: 100 ações ilíquidas depositadas e 50 vendidas de outro ativo do mesmo fator, com
+envelope de 8 a 12 e venda a 1, dão chamada de 350, contra 550 sem o depósito. Com as mesmas 100 ações líquidas, o saldo passa de −550 a 450: 800
+da venda da garantia e mais 200 porque as 50 passam a ser compradas a 8, e não a 12. Teste:
+<code>test_liquid_collateral_can_move_the_balance_by_more_than_its_sale</code>.</p>
+<p><strong>Venda coberta e empréstimo coberto:</strong> o ativo separado como cobertura não é garantia. Não o conte de novo em
+<code>Collateral.assets</code>, ou ele reduz a margem duas vezes, sem aviso.</p>
+<p><strong>Qual ativo é ilíquido:</strong> <code>liquid</code> não tem valor padrão. A B3 divulga a lista das garantias líquidas e
+ilíquidas, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200">Manual, seção 6.3.5, p. 200</a>.</p>
+<p><strong>Mesmo ativo com entrega:</strong> se alguma posição no ativo depositado tem que entregá-lo (venda, empréstimo
+tomado, termo vendido), o pacote levanta <code>UncoveredPositionError</code>. O trecho sobre o limite comum só fala de
+vendas, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299">Manual, seção 7.4.2.5, p. 299</a>, e nenhuma página diz se a garantia entrega o ativo ou se é vendida e o
+ativo recomprado.</p>
+<p><strong>Limites de depósito:</strong> a B3 dá valor nulo ao que excede os limites da seção 6.3, que não estão nos arquivos
+públicos. Informe só a quantidade aceita: informar mais reduz a margem sem aviso.</p>
+<p><strong>Não coberto:</strong> títulos, moedas e os demais ativos aceitos em garantia.</p>
+<p><strong>Como conferir:</strong> <a href="https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_collateral.py"><code>test_core0_collateral.py</code></a>.</p>
 <h3 id="pt_semgar-e-a-perda-transitoria-das-posicoes-sozinhas"><code>PT_SemGar</code> é a perda transitória das posições sozinhas<a class="headerlink" href="#pt_semgar-e-a-perda-transitoria-das-posicoes-sozinhas" title="Permanent link">&para;</a></h3>
 <p><strong>O documento:</strong> define <code>PT_SemGar</code> como a perda transitória "de todas as posições, excluindo-se as
 garantias", <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=345">Manual, seção 7.7.1, p. 345</a>. No exemplo da <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=346">p. 346</a> imprime −207.974 para ela.
@@ -3920,9 +3959,14 @@ menor por causa dessa dúvida. No exemplo as duas dão RL de 30.000.</p>
 grupo por conjunto de posições, sem compensação entre grupos, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339">Manual, seção 7.6.5.1, p. 339</a>. A equação 7.14
 mostra um grupo, e não diz como somar o recurso de vários. A
 <a href="https://www.b3.com.br/data/files/D8/42/26/36/88C76910B57CA369AC094EA8/Parametros_PT.pdf">tabela publicada</a>,
-conferida em 27/12/2026, não traz a lista de grupos.</p>
-<p><strong>Escolha:</strong> <code>LiquidityResource</code> descreve um grupo. Sem ela, nenhum recurso é usado, que é a leitura que
-pode aumentar a margem.</p>
+criada em 25/04/2025 e conferida em 27 e 28/12/2026, não traz a lista de grupos. O Manual diz que ela está nessa tabela
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=318">Manual, seção 7.4.2.7, p. 318</a> e <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=339">Manual, seção 7.6.5.1, p. 339</a>). O documento de fórmulas 1.22, de dezembro de 2026, também não a traz.
+Foram lidos o Manual de 06/07/2026 e esses dois documentos.</p>
+<p>A equação 7.14 é escrita para um grupo <code>GN</code>, e nenhuma página procurada diz como repartir o <code>VRL</code> entre
+vários, ou se os recursos se somam.</p>
+<p><strong>Escolha:</strong> <code>LiquidityResource</code> descreve um grupo, e não há como informar outro. Com <code>liquidity=None</code>, nenhum recurso é usado,
+que é a leitura que pode aumentar a margem. Não ter posição elegível é outra coisa: um <code>LiquidityLimit</code> informa
+o <code>VRL</code> sem grupo, a garantia ilíquida conta até ele, e as posições não usam nada.</p>
 <p><strong>Cuidado:</strong> o pacote não confere se o contrato é mesmo elegível. Marcar um contrato que não é reduz a
 margem sem aviso. Para futuros de moeda, a B3 escreve que "Posições em futuros de moedas e dinheiro não
 geram recurso de liquidez" (<a href="https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf#page=11">Nota técnica, seção 3, p. 11</a>). O Manual, por outro lado, diz
@@ -4042,6 +4086,31 @@ continua exigido, e o envelope, se o fator for independente. Uma operação liqu
 que nenhuma margem zero apareça por omissão.</p>
 <p><strong>Cuidado:</strong> a margem <code>preço pago − pior preço de venda</code> só vale quando o recurso de liquidez cobre a venda
 inteira. Sem <code>LiquidityResource</code>, a margem é o valor todo da compra.</p>
+<h3 id="proventos-do-ativo-tomado-emprestado">Proventos do ativo tomado emprestado<a class="headerlink" href="#proventos-do-ativo-tomado-emprestado" title="Permanent link">&para;</a></h3>
+<p><strong>O documento:</strong> o fluxo em dinheiro do evento é um débito da posição tomadora, na data do pagamento ou em D+T,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=294">Manual, seção 7.4.2.4, p. 294</a>.</p>
+<p><strong>Leitura:</strong> o tomador coberto também deve o provento: a cobertura separa o ativo, não o dinheiro. O valor por
+unidade é o que o tomador deve, informado por quem chama; o pacote não calcula imposto. Um evento em ativo
+(desdobramento, grupamento) só pode ser informado depois de concluído: veja abaixo.</p>
+<p><strong>Subcarteira 1:</strong> o segundo cálculo desconsidera "as posições a liquidar em D+1",
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a>, e não fala dos proventos. <strong>Leitura:</strong> um empréstimo que vence depois continua nos dois cálculos
+com todos os proventos, inclusive o de D+1. Um empréstimo que vence em D+1 sai do segundo cálculo, e com ele o
+provento de D+1; um provento posterior continua, porque a devolução do ativo não o paga. <strong>Descartado:</strong> tirar o
+provento posterior junto com o empréstimo, que pode deixar a margem menor que a da B3. Teste:
+<code>test_payment_in_the_calculation_without_what_settles_on_the_first_day</code>.</p>
+<p><strong>Evento em ativo (desdobramento, grupamento, bonificação em ações):</strong> um evento com data futura não é modelado.
+Informe <code>quantity</code> só de um evento já concluído, com preços e cenários na mesma base. A B3 reflete o ajuste das
+garantias em D+3 do evento, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=247">Manual, seção 6.7.2, p. 247</a>. Ajustar antes multiplica a quantidade com o preço antigo: numa compra, o
+encerramento conta um dinheiro que não vai receber, e a margem sai <strong>menor</strong> que a da B3; num ativo tomado, sai
+maior.</p>
+<p><strong>Datas:</strong> o débito fica no dia do pagamento, ou em D+T, mesmo que o encerramento devolva o ativo antes, e mesmo
+que o pagamento seja depois do vencimento do empréstimo. Um pagamento em D+0 (<code>days_to_payment=0</code>) levanta
+<code>ValueError</code>: o trecho projeta o débito no processo de encerramento, que começa em D+1, e um provento de hoje já
+está no saldo do dia.</p>
+<p><strong>Descartado:</strong> exigir que todo empréstimo declare os proventos. Quebraria quem já usa <code>Loan</code>, e o pacote não
+teria como conferir uma lista vazia.</p>
+<p><strong>Doador:</strong> o trecho fala da posição tomadora. <code>payments</code> em um empréstimo doado levanta <code>ValueError</code>.</p>
+<p><strong>Como conferir:</strong> <code>test_covered_borrower_still_owes_the_payment</code>.</p>
 <h3 id="o-que-falta-nas-posicoes-em-ativos">O que falta nas posições em ativos<a class="headerlink" href="#o-que-falta-nas-posicoes-em-ativos" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -4056,16 +4125,20 @@ inteira. Sem <code>LiquidityResource</code>, a margem é o valor todo da compra.
 <td>não há como informar; não descreva um título como <code>Asset</code></td>
 </tr>
 <tr>
-<td>eventos corporativos do ativo tomado emprestado</td>
-<td>não há como informar, e a margem sai <strong>menor</strong> que a da B3</td>
+<td>evento corporativo não informado em <code>Loan.payments</code></td>
+<td>o pacote não tem como notar, e a margem sai <strong>menor</strong> que a da B3</td>
+</tr>
+<tr>
+<td>provento recebido pelo doador</td>
+<td>não há como informar; o crédito não entra, e a margem não fica menor por isso</td>
 </tr>
 <tr>
 <td>posição de recompra do devedor</td>
 <td>não há como informar</td>
 </tr>
 <tr>
-<td>garantia no próprio ativo, que tem prioridade no limite diário</td>
-<td>só dinheiro é aceito como garantia</td>
+<td>entrega de um ativo que também está em garantia</td>
+<td>levanta <code>UncoveredPositionError</code></td>
 </tr>
 <tr>
 <td>empréstimo doado que volta direto para uma carteira de garantias</td>
@@ -4392,12 +4465,12 @@ e a ponderação pela quantidade é o sentido usual, não uma fórmula impressa 
 reduz a margem de uma compra cara de outra. A soma nunca fica abaixo da conta com um preço médio só.</p>
 <h3 id="balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro">Balcão: o que as fórmulas e o Manual definem por inteiro<a class="headerlink" href="#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro" title="Permanent link">&para;</a></h3>
 <p><strong>Escolha:</strong> os termos 151 e 152, as pontas de swap 121 a 126 e a opção flexível 181 a 185, com as barreiras
-da seção 3.5, como funções que ainda não entram em <code>calculate_risk</code>.</p>
+da seção 3.5, em <code>calculate_risk</code> e <code>calculate_balance</code>, por <code>otc_positions</code>.</p>
 <p><strong>Leituras que nenhum documento diz:</strong></p>
 <ul>
 <li>o valor de um termo é o de quem ganha quando o ativo-objeto sobe;</li>
-<li>a data de referência do valor base de um swap é D+0, então o prazo decorrido no dia <code>t</code> é <code>t</code>, e o índice
-  de referência é o nível de hoje;</li>
+<li>a data de referência do valor base de um swap é D+0: o índice de referência é o nível de hoje, e o prazo
+  decorrido no dia <code>t</code> é contado nos dias da ponta, e não em <code>t</code> (veja a última leitura desta lista);</li>
 <li>numa opção flexível, a knock-out vista no cenário vale até o dia em que o contrato seria apreçado, inclusive
   o da transferência: ela vence a transferência, e o rebate é pago no dia seguinte. Depois desse dia não muda
   nada (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260">Manual, seção 7.4.2.1 (c), p. 260</a>);</li>
@@ -4410,8 +4483,36 @@ da seção 3.5, como funções que ainda não entram em <code>calculate_risk</co
   informa <code>rate_business_days</code>, os dias de saque que restam em cada coluna (o mesmo de
   <code>CloseoutTerms</code>); <code>days_to_maturity</code>, em pregões, só coloca o vencimento de uma opção na coluna. O
   fator vale 1 quando não resta dia de saque. <strong>Descartado:</strong> um padrão igual à contagem de pregões, que apreça
-  com um prazo menor perto de um feriado só da bolsa.</li>
+  com um prazo menor perto de um feriado só da bolsa;</li>
+<li>o prazo decorrido das pontas 123 a 126 é derivado de <code>rate_business_days</code> (base 252) ou de <code>calendar_days</code>
+  (base 360), para as duas contagens não poderem divergir.</li>
 </ul>
+<p><strong>Compensação com o resto da carteira.</strong> O texto mais próximo:</p>
+<blockquote>
+<p>"Incorporar ao cálculo de risco, de forma robusta, os hedges naturais existentes entre os diversos
+instrumentos e ativos, incluindo aqueles que constituem garantias"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=249">Manual, seção 7.1, p. 249</a></p>
+</blockquote>
+<p>A CORE também se aplica ao balcão "com garantia" (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=8">p. 8</a>), e a perda permanente soma os fluxos
+de todas as posições (equação 7.8, <a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=338">p. 338</a>). <strong>Nenhuma página diz com essas palavras</strong> que um
+contrato de balcão compensa um listado: o pacote compensa, e a leitura é dele. Se a B3 não compensasse, o erro
+seria para <strong>menos</strong> margem que a dela.</p>
+<p>Um contrato <strong>sem garantia total</strong> é recusado (<code>full_guarantee=False</code>). A B3 não responde pela liquidação do que
+é "sem garantia", nem de um lado do "com garantia parcial" (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=39">p. 39</a>), e compensar um ganho que
+ela não garante daria uma margem menor que a real.</p>
+<p><strong>Sub-carteira de vencimento próximo.</strong> O contrato de balcão nunca é retirado:</p>
+<blockquote>
+<p>"As garantias e as posições originais, excluídas as posições em derivativos listados financeiros e de
+commodities a X dias dos respectivos vencimentos."</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.8, p. 342</a></p>
+</blockquote>
+<p>O documento cita só os listados e não fala do balcão. Se a B3 também retirasse o balcão, o erro poderia ser para
+qualquer lado, porque a margem é o pior conjunto que se calcula; com o texto, o pacote calcula os dois conjuntos
+que ele descreve.</p>
+<p><strong>Sub-carteira 1.</strong> São "desconsideradas as posições a liquidar em D+1"
+(<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341">Manual, seção 7.6.7, p. 341</a>). O pacote lê assim o contrato de balcão que se liquida em D+1
+pelos próprios termos: o swap ou termo que vence em D+1, e a opção cuja knock-out é atingida pelo preço de hoje,
+que paga o rebate no dia seguinte. A transferência do encerramento não conta.</p>
 <p><strong>Fica fora, levantando erro ou sem função:</strong></p>
 <table>
 <thead>
@@ -4464,6 +4565,26 @@ da seção 3.5, como funções que ainda não entram em <code>calculate_risk</co
 <tr>
 <td>rebate com juro tão negativo que <code>λ</code> não existe</td>
 <td>a p. 58 não define o caso</td>
+</tr>
+<tr>
+<td>opção flexível lançada</td>
+<td>a margem mínima vale também para as opções de balcão (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342">Manual, seção 7.6.9, p. 342</a>), e o pacote não a calcula para elas. A comprada não entra na contagem das titulares de um conjunto listado, o que só pode aumentar a margem</td>
+</tr>
+<tr>
+<td>contrato de balcão sem garantia total</td>
+<td>veja a leitura da compensação, acima</td>
+</tr>
+<tr>
+<td>contrato de balcão elegível ao recurso de liquidez</td>
+<td>nenhuma página lida diz que um contrato de balcão usa o recurso</td>
+</tr>
+<tr>
+<td>fator de balcão que outro contrato declara independente ou em um conjunto</td>
+<td>o encerramento desses fatores é calculado à parte, e nenhum documento diz como o balcão entra</td>
+</tr>
+<tr>
+<td>contrato de balcão em <code>core1</code>, <code>core2</code> e <code>estimate_risk</code></td>
+<td>não foi definido como entram</td>
 </tr>
 </tbody>
 </table>
@@ -4780,8 +4901,14 @@ os documentos não dizem levanta <code>UncoveredPositionError</code>:</p>
 <td>recurso de liquidez com um ativo em conjunto</td>
 <td>o mesmo caso dos contratos, acima</td>
 </tr>
+<tr>
+<td>garantia em um ativo de um conjunto</td>
+<td>nenhuma página diz em qual medida do conjunto a venda da garantia entra</td>
+</tr>
 </tbody>
 </table>
+<p>A venda de um ativo depositado em garantia entra na exposição do fator, junto com o que as
+posições negociam, e a garantia é avaliada em cada subcarteira.</p>
 <p>No simulador da B3, dois ETFs de fator independente não se compensam: veja
 <a href="../validation/#etfs-com-fator-independente">Validação</a>.</p>
 <p><strong>Como conferir:</strong> <code>test_two_independent_assets_do_not_net</code>,

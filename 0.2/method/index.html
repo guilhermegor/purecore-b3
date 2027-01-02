@@ -1321,6 +1321,67 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#11-garantias-em-ativos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Garantias em ativos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11. Garantias em ativos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#111-a-venda-da-garantia-e-o-dia-em-que-o-dinheiro-entra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.1 A venda da garantia e o dia em que o dinheiro entra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#112-garantia-iliquida-vale-ate-o-recurso-de-liquidez" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.2 Garantia ilíquida vale até o recurso de liquidez
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#113-o-mesmo-ativo-em-garantia-e-em-posicao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.3 O mesmo ativo em garantia e em posição
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#114-o-que-a-garantia-encontra-na-carteira" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.4 O que a garantia encontra na carteira
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2783,6 +2844,67 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#11-garantias-em-ativos" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11. Garantias em ativos
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="11. Garantias em ativos">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#111-a-venda-da-garantia-e-o-dia-em-que-o-dinheiro-entra" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.1 A venda da garantia e o dia em que o dinheiro entra
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#112-garantia-iliquida-vale-ate-o-recurso-de-liquidez" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.2 Garantia ilíquida vale até o recurso de liquidez
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#113-o-mesmo-ativo-em-garantia-e-em-posicao" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.3 O mesmo ativo em garantia e em posição
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#114-o-que-a-garantia-encontra-na-carteira" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        11.4 O que a garantia encontra na carteira
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3317,8 +3439,10 @@ medidas independentes daquelas calculadas para outros FPRs do portfólio."</p>
 <h2 id="7-garantias-recurso-de-liquidez-e-saldo">7. Garantias, recurso de liquidez e saldo<a class="headerlink" href="#7-garantias-recurso-de-liquidez-e-saldo" title="Permanent link">&para;</a></h2>
 <p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py"><code>losses.py</code></a>, <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core0/risk.py"><code>risk.py</code></a> e <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/portfolio.py"><code>portfolio.py</code></a>.</p>
 <h3 id="71-garantia-em-dinheiro-entra-no-primeiro-dia">7.1 Garantia em dinheiro entra no primeiro dia<a class="headerlink" href="#71-garantia-em-dinheiro-entra-no-primeiro-dia" title="Permanent link">&para;</a></h3>
-<p><code>calculate_balance</code> recebe em <code>collateral</code> o dinheiro em reais depositado, e o soma como fluxo positivo no
-primeiro dia do encerramento. Outros ativos em garantia não são cobertos.</p>
+<p><code>calculate_balance</code> recebe em <code>collateral</code> o dinheiro em reais depositado, ou um <code>Collateral</code> com o dinheiro
+e os ativos. O dinheiro é um fluxo positivo no primeiro dia do encerramento. Ações e cotas de ETF de renda
+fixa são vendidas ao longo dele (<a href="#11-garantias-em-ativos">seção 11</a>); os demais ativos em garantia não são
+cobertos.</p>
 <blockquote>
 <p>"seus fluxos de caixa positivos são lançados no primeiro dia do período de encerramento"</p>
 <p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299">Manual, seção 7.4.2.5, p. 299</a></p>
@@ -3331,7 +3455,8 @@ primeiro dia do encerramento. Outros ativos em garantia não são cobertos.</p>
 </blockquote>
 <h3 id="73-quanto-do-recurso-e-usado">7.3 Quanto do recurso é usado<a class="headerlink" href="#73-quanto-do-recurso-e-usado" title="Permanent link">&para;</a></h3>
 <p>Equação 7.14: o menor entre a perda transitória das posições elegíveis, a perda transitória de todas as
-posições sem as garantias, e o <code>VRL</code> do comitente (<code>LiquidityResource.limit</code>). Só se antecipa o que o
+posições sem as garantias, e o que resta do <code>VRL</code> do comitente (<code>LiquidityResource.limit</code>) depois que a
+garantia ilíquida o usou, <code>VRL − RLGarIliq</code>. Só se antecipa o que o
 encerramento recupera:</p>
 <blockquote>
 <p>"a utilização do recurso de liquidez deve estar limitada a esse valor recuperável"</p>
@@ -3455,6 +3580,15 @@ de fechamento do dia anterior à falha)"</p>
 </blockquote>
 <p>O valor volta no dia da entrega, pelo mesmo preço, como nas figuras 7.50a e 7.50b
 (<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=289">Manual, seção 7.4.2.4, p. 289</a>).</p>
+<p><strong>Proventos em dinheiro</strong> do ativo tomado (<code>Loan.payments</code>):</p>
+<blockquote>
+<p>"o correspondente fluxo financeiro será representado no processo de encerramento por um débito, na data mais
+próxima dentre a data de pagamento do evento corporativo pelo emissor e D+T"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=294">Manual, seção 7.4.2.4, p. 294</a></p>
+</blockquote>
+<p>Cada <code>CorporatePayment</code> é um débito de <code>quantidade × amount</code> no dia <code>min(days_to_payment, T)</code>. Testes:
+<code>test_payment_of_a_borrowed_asset_is_debited_on_its_day_or_on_the_last</code> e
+<code>test_payments_of_one_loan_add_to_the_margin</code>. Nenhum número foi comparado com o simulador da B3.</p>
 <h3 id="85-termo-vendido-sem-cobertura-que-vence-depois-de-dt">8.5 Termo vendido sem cobertura que vence depois de D+T<a class="headerlink" href="#85-termo-vendido-sem-cobertura-que-vence-depois-de-dt" title="Permanent link">&para;</a></h3>
 <blockquote>
 <p>"A diferença entre os dois fluxos no vencimento, quando negativa, é provisionada e lançada em D+"</p>
@@ -3823,7 +3957,7 @@ analisado."</p>
 <p>A mesma página limita o valor interpolado ao menor e ao maior valor dos vértices.</p>
 <h2 id="balcao-valor-de-mercado-e-encerramento">Balcão: valor de mercado e encerramento<a class="headerlink" href="#balcao-valor-de-mercado-e-encerramento" title="Permanent link">&para;</a></h2>
 <p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py"><code>otc.py</code></a>.
-Ainda não é usado por <code>calculate_risk</code>.</p>
+<code>calculate_risk</code> e <code>calculate_balance</code> recebem esses contratos em <code>otc_positions</code>.</p>
 <table>
 <thead>
 <tr>
@@ -3893,6 +4027,78 @@ valor do rebate (no exemplo, R) definido no contrato, para liquidação em um di
 para liquidação em um dia, no valor do rebate (no exemplo, R) definido no contrato."</p>
 <p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=261">Manual, seção 7.4.2.1 (c), p. 261</a></p>
 </blockquote>
+<h2 id="11-garantias-em-ativos">11. Garantias em ativos<a class="headerlink" href="#11-garantias-em-ativos" title="Permanent link">&para;</a></h2>
+<p>Código: <a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/assets.py"><code>assets.py</code></a> e
+<a href="https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/losses.py"><code>losses.py</code></a>. Ações e cotas de ETF de renda
+fixa, em <code>Collateral.assets</code>, só em <code>core0.calculate_balance</code>. <code>calculate_risk</code>, <code>estimate_risk</code>, <code>core1</code> e
+<code>core2</code> não recebem garantia. Nenhum número foi comparado com o simulador da B3.</p>
+<h3 id="111-a-venda-da-garantia-e-o-dia-em-que-o-dinheiro-entra">11.1 A venda da garantia e o dia em que o dinheiro entra<a class="headerlink" href="#111-a-venda-da-garantia-e-o-dia-em-que-o-dinheiro-entra" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"Assim, tais operações também são submetidas aos parâmetros de prazo mínimo para execução e limite de
+liquidez diária"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=298">Manual, seção 7.4.2.5, p. 298</a></p>
+</blockquote>
+<p>As vendas começam em D+2 ao preço do cenário do dia, e o valor todo entra em D+1,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299">Manual, seção 7.4.2.5, p. 299</a>. O que não é vendido até D+T levanta <code>UncoveredPositionError</code>.</p>
+<h3 id="112-garantia-iliquida-vale-ate-o-recurso-de-liquidez">11.2 Garantia ilíquida vale até o recurso de liquidez<a class="headerlink" href="#112-garantia-iliquida-vale-ate-o-recurso-de-liquidez" title="Permanent link">&para;</a></h3>
+<p>Equações 7.6 e 7.7: o valor ilíquido até o <code>VRL</code> usa o recurso, e o excesso é debitado em D+1. As posições
+ficam com <code>VRL − RLGarIliq</code> (equação 7.14).</p>
+<blockquote>
+<p>"A representação deste limite no fluxo de caixa proveniente do encerramento de garantias ilíquidas é um
+fluxo de caixa negativo"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299">Manual, seção 7.4.2.5, p. 299</a></p>
+</blockquote>
+<p>Quem chama diz se o ativo é líquido (<code>liquid</code>, sem valor padrão): a B3 divulga a lista,
+<a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=200">Manual, seção 6.3.5, p. 200</a>.</p>
+<h3 id="113-o-mesmo-ativo-em-garantia-e-em-posicao">11.3 O mesmo ativo em garantia e em posição<a class="headerlink" href="#113-o-mesmo-ativo-em-garantia-e-em-posicao" title="Permanent link">&para;</a></h3>
+<blockquote>
+<p>"Neste caso prioriza-se o encerramento das garantias"</p>
+<p><a href="https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=299">Manual, seção 7.4.2.5, p. 299</a></p>
+</blockquote>
+<p>O limite diário é um só, e a posição usa o que sobra em cada dia.</p>
+<h3 id="114-o-que-a-garantia-encontra-na-carteira">11.4 O que a garantia encontra na carteira<a class="headerlink" href="#114-o-que-a-garantia-encontra-na-carteira" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Na carteira</th>
+<th>O que o pacote faz</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>opção listada, mesmo no ativo objeto depositado</td>
+<td>a opção é revertida e a garantia é vendida; os fluxos se somam. Cada um tem o seu limite diário, porque o limite é por instrumento (seção 7.4.1, p. 253)</td>
+</tr>
+<tr>
+<td>margem mínima de opções</td>
+<td>calculada depois, com a garantia nos cenários (seção 7.7.4, p. 349)</td>
+</tr>
+<tr>
+<td>recurso de liquidez</td>
+<td>a garantia ilíquida usa o <code>VRL</code> primeiro, e posições e opções elegíveis ficam com o resto (equação 7.14)</td>
+</tr>
+<tr>
+<td>posição comprada no mesmo ativo</td>
+<td>o limite diário é um só, com prioridade da garantia (p. 299)</td>
+</tr>
+<tr>
+<td>entrega do mesmo ativo</td>
+<td><code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>fator independente do ativo depositado em uma opção</td>
+<td><code>UncoveredPositionError</code>, como para um ativo da carteira</td>
+</tr>
+<tr>
+<td>ativo depositado em um conjunto independente</td>
+<td><code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td>subcarteiras</td>
+<td>a garantia entra inteira em cada uma (seção 7.7.3, p. 348)</td>
+</tr>
+</tbody>
+</table>
 
 
 

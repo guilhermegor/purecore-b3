@@ -1445,6 +1445,10 @@ se o investidor é pessoa física ou instituição.</p>
 <td>coberto</td>
 </tr>
 <tr>
+<td>Garantia em ações e cotas de ETF de renda fixa</td>
+<td>coberto</td>
+</tr>
+<tr>
 <td>Recurso de liquidez com conjunto independente de fatores</td>
 <td>levanta erro</td>
 </tr>
@@ -1469,7 +1473,11 @@ se o investidor é pessoa física ou instituição.</p>
 <td>coberto; <a href="decisions/#o-que-falta-nas-posicoes-em-ativos">o que falta</a></td>
 </tr>
 <tr>
-<td>Renda fixa, compromissadas, eventos corporativos, recompra e garantia no próprio ativo</td>
+<td>Proventos em dinheiro do ativo tomado emprestado, informados em <code>Loan.payments</code></td>
+<td>coberto</td>
+</tr>
+<tr>
+<td>Renda fixa, compromissadas e recompra</td>
 <td>falta</td>
 </tr>
 <tr>
@@ -1482,7 +1490,7 @@ se o investidor é pessoa física ou instituição.</p>
 </tr>
 <tr>
 <td>Balcão: swap, termo e opção flexível</td>
-<td>preços e fluxo de encerramento prontos; <a href="https://github.com/guilhermegor/purecore-b3/issues/10">falta</a> ligar ao <code>calculate_risk</code></td>
+<td>coberto em <code>core0</code>: swap, termos <code>151</code> e <code>152</code> e opção flexível; <a href="https://github.com/guilhermegor/purecore-b3/issues/10">o que falta</a>; não comparado com a B3</td>
 </tr>
 <tr>
 <td><code>core2</code>: operações à vista colateralizadas pelo participante</td>
@@ -1503,9 +1511,10 @@ errada sem aviso: o futuro <code>XFI</code> (como <code>XFIG27</code>) tem fator
 <a href="usage/#fatores-e-conjuntos-independentes">onde ler cada campo</a>.</p>
 </div>
 <div class="admonition warning">
-<p class="admonition-title">Evento corporativo de um ativo tomado emprestado não é visto</p>
-<p>O tomador paga o provento, e não há como informá-lo: a margem sai <strong>menor</strong> que a da B3. Veja
-<a href="decisions/#o-que-falta-nas-posicoes-em-ativos">Decisões</a>.</p>
+<p class="admonition-title">O pacote não sabe se falta um provento do ativo tomado emprestado</p>
+<p>Proventos em dinheiro são calculados quando informados em <code>Loan.payments</code>, que começa vazio. Se um faltar,
+não há erro, e a margem sai <strong>menor</strong> que a da B3. Veja
+<a href="decisions/#proventos-do-ativo-tomado-emprestado">Decisões</a>.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">As posições elegíveis ao recurso de liquidez também são informadas por quem chama</p>

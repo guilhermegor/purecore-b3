@@ -996,6 +996,50 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#otcposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OtcPosition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#otcforward-flexibleoption-e-swap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OtcForward, FlexibleOption e Swap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fixedleg-floatingleg-indexleg-e-exchangeleg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FixedLeg, FloatingLeg, IndexLeg e ExchangeLeg
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#knockbarrier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KnockBarrier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#riskresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1409,6 +1453,50 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#otcposition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OtcPosition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#otcforward-flexibleoption-e-swap" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OtcForward, FlexibleOption e Swap
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fixedleg-floatingleg-indexleg-e-exchangeleg" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        FixedLeg, FloatingLeg, IndexLeg e ExchangeLeg
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#knockbarrier" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        KnockBarrier
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#riskresult" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1806,6 +1894,128 @@ lançada. O tipo, de compra ou de venda, é o <code>is_call</code> da opção.</
 </tr>
 </tbody>
 </table>
+<h2 id="otcposition"><code>OtcPosition</code><a class="headerlink" href="#otcposition" title="Permanent link">&para;</a></h2>
+<p><code>contract</code> e <code>quantity</code>. O <code>quantity</code> positivo tem o contrato como descrito; o negativo, o outro lado:</p>
+<table>
+<thead>
+<tr>
+<th>Contrato</th>
+<th><code>quantity</code> positivo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>termo</td>
+<td>ganha com a alta do ativo-objeto</td>
+</tr>
+<tr>
+<td>opção de compra (<code>is_call=True</code>)</td>
+<td>é o titular, e ganha com a alta do ativo-objeto</td>
+</tr>
+<tr>
+<td>opção de venda (<code>is_call=False</code>)</td>
+<td>é o titular, e ganha com a queda do ativo-objeto</td>
+</tr>
+<tr>
+<td>swap</td>
+<td>recebe a ponta <code>active</code> e paga a <code>passive</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="otcforward-flexibleoption-e-swap"><code>OtcForward</code>, <code>FlexibleOption</code> e <code>Swap</code><a class="headerlink" href="#otcforward-flexibleoption-e-swap" title="Permanent link">&para;</a></h2>
+<p>Os contratos de balcão com liquidação financeira. Os campos terminados em <code>_factor</code> são nomes em
+<code>Scenarios.levels</code>, com o valor que a fórmula da B3 usa, sem conversão.</p>
+<table>
+<thead>
+<tr>
+<th>Campo dos três</th>
+<th>Descrição</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>symbol</code></td>
+<td>rótulo do contrato, de quem chama</td>
+</tr>
+<tr>
+<td><code>days_to_maturity</code></td>
+<td>pregões de hoje até o vencimento</td>
+</tr>
+<tr>
+<td><code>rate_business_days</code></td>
+<td>dias de saque que restam hoje e em cada dia de D+1 a D+T; vem de <a href="../calendar/"><code>count_closeout_terms</code></a></td>
+</tr>
+<tr>
+<td><code>full_guarantee</code></td>
+<td>registrado com garantia dos dois lados; <code>False</code> levanta <code>UncoveredPositionError</code></td>
+</tr>
+<tr>
+<td><code>minimum_closeout_day</code></td>
+<td>primeiro dia do encerramento em que o contrato pode ser transferido</td>
+</tr>
+<tr>
+<td><code>settlement_days</code></td>
+<td>dias entre a transferência e o pagamento (<code>PRAZO_DE_LIQUIDACAO</code> do arquivo <code>PG</code>)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Contrato</th>
+<th>Campos próprios</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OtcForward</code></td>
+<td><code>formula_id</code> (<code>151</code> metais, <code>152</code> câmbio), <code>spot_factor</code>, <code>rate_factor</code> (fator ao período), <code>helper_factor</code> (só <code>151</code>), <code>carry_factor</code> (só <code>152</code>), <code>notional</code>, <code>start_price</code></td>
+</tr>
+<tr>
+<td><code>FlexibleOption</code></td>
+<td><code>formula_id</code> (<code>181</code> a <code>185</code>), <code>strike</code>, <code>is_call</code>, <code>notional</code>, <code>spot_factor</code>, <code>rate_factor</code> e <code>carry_factor</code> (taxas ao ano, capitalização contínua; carrego só em <code>181</code> e <code>185</code>), <code>volatility_factor</code> (anual, como fração), <code>exchange_factor</code> (<code>184</code> e <code>185</code>), <code>spread_factor</code> (<code>185</code>), <code>limit_barrier</code>, <code>knock_in</code>, <code>knock_out</code>, <code>rebate</code></td>
+</tr>
+<tr>
+<td><code>Swap</code></td>
+<td><code>active</code> e <code>passive</code>, cada uma uma ponta, e <code>calendar_days</code>: dias corridos que restam em cada coluna, para pontas na base 360, ou <code>None</code></td>
+</tr>
+</tbody>
+</table>
+<p>Os campos sem valor (<code>None</code>) precisam ser informados: não há padrão.</p>
+<h2 id="fixedleg-floatingleg-indexleg-e-exchangeleg"><code>FixedLeg</code>, <code>FloatingLeg</code>, <code>IndexLeg</code> e <code>ExchangeLeg</code><a class="headerlink" href="#fixedleg-floatingleg-indexleg-e-exchangeleg" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Ponta</th>
+<th>Fórmula</th>
+<th>Campos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FixedLeg</code></td>
+<td><code>121</code>, prefixada</td>
+<td><code>value</code>, <code>contract_rate</code>, <code>rate_factor</code>, <code>days_to_base</code></td>
+</tr>
+<tr>
+<td><code>FloatingLeg</code></td>
+<td><code>122</code>, taxa de juros</td>
+<td>os de cima, mais <code>percentage</code>, <code>index_factor</code> e <code>base_rate_factor</code></td>
+</tr>
+<tr>
+<td><code>IndexLeg</code></td>
+<td><code>123</code>, e <code>124</code> com <code>accrual_factor</code></td>
+<td><code>value</code>, <code>contract_rate</code>, <code>start_level</code>, <code>index_factor</code>, <code>carry_factor</code>, <code>base_carry_factor</code>, <code>base_rate_factor</code>, <code>accrual_factor</code>, <code>day_base</code>, <code>is_linear</code>, <code>days_to_base</code>, <code>calendar_days_since_base</code></td>
+</tr>
+<tr>
+<td><code>ExchangeLeg</code></td>
+<td><code>125</code>, e <code>126</code> com <code>is_inverse</code></td>
+<td><code>value</code>, <code>contract_rate</code>, <code>start_level</code>, <code>spot_factor</code>, <code>helper_factor</code>, os três fatores de carrego e juro, <code>spread_factor</code>, <code>base_spread_factor</code>, <code>days_to_base</code>, <code>calendar_days_since_base</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="knockbarrier"><code>KnockBarrier</code><a class="headerlink" href="#knockbarrier" title="Permanent link">&para;</a></h2>
+<p><code>level</code>, <code>is_down</code> (atingida por preço igual ou abaixo) e <code>was_breached</code> (atingida antes de hoje).</p>
 <h2 id="riskresult"><code>RiskResult</code><a class="headerlink" href="#riskresult" title="Permanent link">&para;</a></h2>
 <p>Valores em reais, positivos ou zero, truncados em centavos.</p>
 <table>
