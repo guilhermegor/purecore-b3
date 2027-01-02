@@ -1594,6 +1594,37 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 **Escolha:** seguir o documento mais novo. **Descartado:** o procedimento por delta, e o maior dos dois.
 
+O Manual de Administração de Risco da Câmara B3 de 30/11/2026, seção 7.6.9, p. 373 a 377, já
+abandona o delta, mas **discorda das Fórmulas** sobre quando a regra vale. No Manual, ela vale para
+todo conjunto liquidamente vendido depois dos passos 2.2 e 2.3, agrupado por ativo-objeto,
+vencimento e tipo (passos 1 e 3, p. 373 e 374):
+
+> "Seleção dos conjuntos em que a quantidade das posições lançadoras remanescentes é maior do que
+> a quantidade das posições titulares remanescentes (grupos com quantidade liquidamente vendida)."
+
+As Fórmulas pedem também uma lançada além do preço de exercício limite (passo 2.b) e um pior
+payoff negativo além de um limite (passo 3.e), somando compras e vendas:
+
+> "Caso as condições (ii.) e (iii.) não sejam simultaneamente satisfeitas, o processo de cálculo do
+> prêmio mínimo deve ser desconsiderado."
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
+
+**Escolha:** continuar nas Fórmulas, mais novas e mais precisas, até o simulador da B3 responder
+([#66](https://github.com/guilhermegor/purecore-b3/issues/66)). O mesmo vale para a opção flexível
+lançada. **A margem do pacote pode ficar abaixo da da B3.** Medido com um script à parte, com os
+cenários públicos de 23/12/2026 do dólar, 10 calls `DOLG27` lançadas no dinheiro e 10 futuros
+comprados, em que o pior cenário é uma queda:
+
+| `minimum_delta` | pacote (Fórmulas) | regra do Manual | diferença |
+|-----------------|-------------------|-----------------|-----------|
+| 0,05 | R$ 406.156 | R$ 500.217 | +23,2% |
+| 0,25 | R$ 406.156 | R$ 618.817 | +52,4% |
+
+Uma call e uma put lançadas no dinheiro, 10 de cada, dão +11,5% e +25,9% com os mesmos deltas.
+São hipóteses do script, e não dados da B3: volatilidade de 15%, taxas constantes, os dois deltas e,
+para o pior payoff de cada tipo, os preços simulados das Fórmulas, que o Manual não define.
+
 ### Leituras da margem mínima
 
 | Ponto | O que está impresso | O que o pacote faz, e por quê |
