@@ -755,11 +755,15 @@ documento. O pacote o lê como o "valor corrigido da operação" do Manual de Pr
 
 **Recusado, ou não coberto:**
 
-- falha de entrega do título na revenda levanta erro: o texto só tem regra própria para o empréstimo;
+- falha de entrega do título na revenda levanta erro: o texto só tem regra própria para o empréstimo. Vale para
+  a carteira inteira e para cada subcarteira calculada, e alcança também a devolução atrasada de um empréstimo
+  do mesmo título;
 - compromissada pós-fixada não é coberta: nada diz como projetar o indexador. O pacote não a distingue de uma
   pré-fixada, então **não a passe**;
 - compromissada de título privado ou de ação não tem seção de encerramento;
-- os emolumentos que liquidam com o valor não são modelados: para quem paga, a margem pode sair **menor**;
+- os emolumentos liquidam com o valor e o pacote não os calcula: a recompra pode somá-los a `price`, e a revenda
+  informá-los em `payments`. Se faltarem, a margem pode sair **menor**;
+- a revenda coberta não gera fluxo, nem dos `payments`, porque o Manual a desconsidera;
 - um cupom não informado em `Repo.payments`, na revenda, deixa a margem **menor**;
 - o Manual de Procedimentos conta os dias "em que há reserva bancária", e o pacote conta os dias dos cenários.
 

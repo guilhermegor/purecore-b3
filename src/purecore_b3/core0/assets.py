@@ -954,26 +954,34 @@ def _require_price_day(cls_position: Repurchase, *, int_horizon: int) -> None:
 class Repo(metaclass=TypeChecker):
     """A pre-fixed repo of a public bond, which the closeout settles early.
 
-    A post-fixed repo is not covered, and nothing here can tell: it must not be passed. The fees
-    that settle with the amount are not modelled.
+    The sign of ``quantity`` is the side, as in :class:`Loan`. The repurchase side (*recompra*,
+    the original seller) receives the bond at the end. The resale side (*revenda*, the original
+    buyer) delivers it at the end.
+
+    A post-fixed repo is not covered, and nothing here can tell: passed as a pre-fixed one, it
+    gets a margin with no error. It must not be passed.
+
+    The fees (*emolumentos*) settle with the amount and are not computed: the repurchase side
+    may add them to ``price``, and the resale side may give them in ``payments``.
 
     Attributes
     ----------
     asset : PublicBond
         The bond.
     quantity : int
-        Units, positive for the repurchase side (the original seller, who takes the bond back
-        and pays) and negative for the resale side (who delivers it and receives).
+        Units, positive for the repurchase side (*recompra*, receives the bond and pays) and
+        negative for the resale side (*revenda*, delivers it and receives).
     price : Decimal
-        Value of the operation per unit corrected up to the day it settles, in reais: D+6, or
-        the maturity if it comes first.
+        Value of the operation per unit, in reais, corrected up to the day it settles: D+6, or
+        the maturity if it comes first. Today's value is not it.
     maturity : int
         Days to maturity.
     covered : bool
-        Whether the resale side has the bond set aside, which the methodology disregards.
+        Whether the resale side has the bond set aside. The methodology disregards the position,
+        so it brings no flow, its ``payments`` included.
     payments : Sequence[CorporatePayment]
-        Coupons the resale side owes, kept as a tuple. Leaving one out gives a margin that may
-        be below B3's.
+        What the resale side owes: coupons, and fees if given. Kept as a tuple. Leaving a coupon
+        out gives a margin that may be below B3's.
 
     References
     ----------
@@ -1031,7 +1039,8 @@ class Repo(metaclass=TypeChecker):
         Returns
         -------
         _Projection
-            The bond against its value on D+6 or at maturity, and the coupons.
+            The bond against its value on D+6 or at maturity, and what is owed; nothing when
+            covered.
 
         Raises
         ------
@@ -1039,6 +1048,8 @@ class Repo(metaclass=TypeChecker):
             If the bond has an independent factor or set.
         """
         _require_plain_bond(self)
+        if self.covered:
+            return _Projection()
         tuple_cash = tuple(
             (
                 min(cls_payment.days_to_payment, horizon),
@@ -1046,8 +1057,6 @@ class Repo(metaclass=TypeChecker):
             )
             for cls_payment in self.payments
         )
-        if self.covered:
-            return _Projection(cash=tuple_cash)
         cls_movement = Movement(
             day=min(self.maturity, _INT_REPO_DAY),
             quantity=self.quantity,

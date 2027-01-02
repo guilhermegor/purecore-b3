@@ -9,6 +9,7 @@ from purecore_b3 import Scenarios, UncoveredPositionError
 from purecore_b3.core0 import (
     CorporatePayment,
     LiquidityResource,
+    Loan,
     PublicBond,
     Repo,
     calculate_balance,
@@ -132,13 +133,28 @@ def test_flows_of_repos(*, list_repos: list, scenarios: Scenarios, list_flows: l
         (
             {
                 "quantity": -10,
+                "covered": True,
+                "payments": [CorporatePayment(amount=Decimal(5), days_to_payment=4)],
+            },
+            RISING,
+            "0",
+        ),
+        (
+            {
+                "quantity": -10,
                 "payments": [CorporatePayment(amount=Decimal(5), days_to_payment=4)],
             },
             RISING,
             "10150.00",
         ),
     ],
-    ids=["repurchase_side", "resale_side", "covered_resale", "coupon_of_the_resale_side"],
+    ids=[
+        "repurchase_side",
+        "resale_side",
+        "covered_resale",
+        "covered_with_coupon",
+        "coupon_of_the_resale_side",
+    ],
 )
 def test_margin_of_one_repo(*, dict_change: dict, scenarios: Scenarios, str_risk: str) -> None:
     """The margin through the public call.
@@ -175,6 +191,23 @@ def test_resale_that_would_fail_to_deliver_raises(*, dict_change: dict) -> None:
     """
     with pytest.raises(UncoveredPositionError, match="LTN27: a delivery failure of a repo"):
         calculate_risk([], scenarios=_prices(*[1000] * 9), asset_positions=[_repo(**dict_change)])
+
+
+def test_repurchase_returns_the_bond_a_loan_owes() -> None:
+    """Received on D+4 and returned on D+5: nothing is bought, and 10,000 are paid."""
+    cls_loan = Loan(asset=_bond(), quantity=-10, maturity=100, grace=0)
+
+    dict_flows, _ = _close_assets([_repo(maturity=4), cls_loan], scenarios=RISING, deposits={})
+
+    np.testing.assert_array_equal(dict_flows["LTN27"], [[0, 0, 0, -10000, 0, 0]])
+
+
+def test_late_resale_raises_even_if_a_smaller_portfolio_would_not_have_it() -> None:
+    """The portfolio without what settles on D+1 leaves the resale out; the whole one raises."""
+    list_repos = [_repo(quantity=-10, maturity=1), _repo(asset=_bond(symbol="LTN29"))]
+
+    with pytest.raises(UncoveredPositionError, match="LTN27: a delivery failure of a repo"):
+        calculate_risk([], scenarios=RISING, asset_positions=list_repos)
 
 
 @pytest.mark.parametrize(
