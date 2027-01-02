@@ -99,6 +99,43 @@ def _closeout_cost() -> Decimal:
     ).risk
 
 
+def _di_risk(
+    *, is_call: bool, future_factor: float, rate_business_days: tuple[int, ...], expires: bool
+) -> Decimal:
+    """Return the risk of one written option of formula ``63`` with no master account."""
+    cls_terms = DiTerms(
+        underlying_rate_factor="future",
+        underlying_rate_business_days=(253, 252, 251, 250, 249)
+        if expires
+        else (68, 67, 66, 65, 64),
+        calendar_days=(1, 0, 0, 0, 0) if expires else (14, 13, 12, 11, 10),
+        underlying_calendar_days=(366, 365, 364, 363, 362) if expires else (101, 100, 99, 98, 97),
+    )
+    cls_option = _call(
+        formula_id=63,
+        strike=Decimal("0.10"),
+        is_call=is_call,
+        risk_factors={1: "short", 4: "vol"},
+        multiplier=Decimal(1),
+        trading_unit=Decimal(100000),
+        days_to_maturity=1 if expires else 25,
+        near_maturity_days=0,
+        rate_business_days=rate_business_days,
+        underlying_traded_spot=False,
+        di_terms=cls_terms,
+    )
+    cls_scenarios = Scenarios(
+        {
+            "short": np.full((1, 5), 1.0 if expires else 100000 / 99695.73),
+            "future": np.full((1, 5), future_factor),
+            "vol": np.full((1, 5), 0.1),
+        }
+    )
+    return calculate_risk(
+        [OptionPosition(cls_option, -1)], scenarios=cls_scenarios, master_count=2
+    ).risk
+
+
 def test_one_position_loses_what_core0_says() -> None:
     """With nothing to offset, the two modules agree."""
     positions = [Position(CORN, 3)]
@@ -412,43 +449,6 @@ def test_written_option_in_a_foreign_currency_costs_its_closeout() -> None:
         [OptionPosition(cls_option, -3)], scenarios=cls_scenarios, master_count=2
     )
     assert cls_result.risk == Decimal("1500.00")
-
-
-def _di_risk(
-    *, is_call: bool, future_factor: float, rate_business_days: tuple[int, ...], expires: bool
-) -> Decimal:
-    """Return the risk of one written option of formula ``63`` with no master account."""
-    cls_terms = DiTerms(
-        underlying_rate_factor="future",
-        underlying_rate_business_days=(253, 252, 251, 250, 249)
-        if expires
-        else (68, 67, 66, 65, 64),
-        calendar_days=(1, 0, 0, 0, 0) if expires else (14, 13, 12, 11, 10),
-        underlying_calendar_days=(366, 365, 364, 363, 362) if expires else (101, 100, 99, 98, 97),
-    )
-    cls_option = _call(
-        formula_id=63,
-        strike=Decimal("0.10"),
-        is_call=is_call,
-        risk_factors={1: "short", 4: "vol"},
-        multiplier=Decimal(1),
-        trading_unit=Decimal(100000),
-        days_to_maturity=1 if expires else 25,
-        near_maturity_days=0,
-        rate_business_days=rate_business_days,
-        underlying_traded_spot=False,
-        di_terms=cls_terms,
-    )
-    cls_scenarios = Scenarios(
-        {
-            "short": np.full((1, 5), 1.0 if expires else 100000 / 99695.73),
-            "future": np.full((1, 5), future_factor),
-            "vol": np.full((1, 5), 0.1),
-        }
-    )
-    return calculate_risk(
-        [OptionPosition(cls_option, -1)], scenarios=cls_scenarios, master_count=2
-    ).risk
 
 
 def test_written_di_option_costs_the_premium_of_its_traded_closeout() -> None:

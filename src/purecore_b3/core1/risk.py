@@ -38,7 +38,11 @@ from numpy.typing import NDArray
 
 from purecore_b3._internal.closeout.losses import measure_losses
 from purecore_b3._internal.closeout.market_risk import check_coverage, check_source_levels
-from purecore_b3._internal.closeout.option_flows import check_options, option_cash_flows
+from purecore_b3._internal.closeout.option_flows import (
+    check_options,
+    option_cash_flows,
+    unpaid_flows,
+)
 from purecore_b3._internal.closeout.unallocated import find_worst_sum, repeat_worst
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, validate_fields
@@ -127,7 +131,8 @@ def calculate_risk(
     ----------
     positions : Sequence[_AssetOrBond | Position | OptionPosition | OtcPosition]
         Trades not indicated for an eligible master account: positive bought, negative sold. A
-        contract may repeat. Only futures and options are covered. A bought option is taken as
+        contract may repeat. A premium still to pay goes in ``unpaid_premium``. Only futures and
+        options are covered. A bought option is taken as
         paid.
     scenarios : Scenarios
         The path of every risk factor the contracts use.
@@ -278,7 +283,10 @@ def _measure_group(
     list_losses = []
     for cls_position in _sum_sides(positions):
         list_flows = (
-            [option_cash_flows(cls_position, cls_scenarios=cls_scenarios)]
+            [
+                option_cash_flows(cls_position, cls_scenarios=cls_scenarios),
+                *unpaid_flows([cls_position], cls_scenarios=cls_scenarios),
+            ]
             if isinstance(cls_position, OptionPosition)
             else _portfolio_flows([cls_position], cls_scenarios=cls_scenarios)
         )
@@ -304,12 +312,34 @@ def _sum_sides(
     list[Position | OptionPosition]
         The sums, with no netting between the two sides.
     """
-    dict_firsts = {p.contract.symbol: p for p in positions}
-    dict_sums: dict[tuple[str, bool], int] = {}
+    dict_trades: dict[tuple[str, bool], list[Position | OptionPosition]] = {}
     for cls_position in positions:
         tuple_key = (cls_position.contract.symbol, cls_position.quantity > 0)
-        dict_sums[tuple_key] = dict_sums.get(tuple_key, 0) + cls_position.quantity
-    return [
-        replace(dict_firsts[str_symbol], quantity=int_quantity)
-        for (str_symbol, _), int_quantity in dict_sums.items()
-    ]
+        dict_trades.setdefault(tuple_key, []).append(cls_position)
+    return [_merge_trades(list_trades) for list_trades in dict_trades.values()]
+
+
+@type_checker
+def _merge_trades(
+    list_trades: list[Position | OptionPosition],
+) -> Position | OptionPosition:
+    """Return the trades of one side of a contract as one position.
+
+    Parameters
+    ----------
+    list_trades : list[Position | OptionPosition]
+        The trades, all bought or all written.
+
+    Returns
+    -------
+    Position | OptionPosition
+        The sum of the quantities and, in an option, of the premiums still to pay.
+    """
+    cls_first = list_trades[0]
+    int_quantity = sum(cls_trade.quantity for cls_trade in list_trades)
+    if isinstance(cls_first, Position):
+        return replace(cls_first, quantity=int_quantity)
+    decimal_owed = sum(
+        (p.unpaid_premium for p in list_trades if isinstance(p, OptionPosition)), Decimal(0)
+    )
+    return replace(cls_first, quantity=int_quantity, unpaid_premium=decimal_owed)

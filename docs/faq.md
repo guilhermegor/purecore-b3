@@ -18,6 +18,11 @@ pip install purecore-b3
 Não. É uma estimativa, de uma implementação independente. A B3 usa os próprios cenários e considera a
 carteira inteira e as garantias. Veja o que já foi conferido em [Validação](validation.md).
 
+## Comprei a opção hoje. O que informo?
+
+Em `OptionPosition.unpaid_premium`, o total em reais que falta pagar de prêmio. Sem isso a margem pode sair menor
+que a da B3, sem erro. Veja [Decisões](decisions.md#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium).
+
 ## De onde vêm os cenários?
 
 De quem chama. O pacote não baixa nada. A B3 publica os cenários de cada sessão em arquivos, e eles

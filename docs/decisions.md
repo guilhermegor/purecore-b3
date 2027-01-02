@@ -1748,7 +1748,7 @@ para o pior payoff de cada tipo, os preços simulados das Fórmulas, que o Manua
 | exercício de opção sobre DI1 antes do prazo mínimo, Manual p. 258, figura 7.8 | "valor intrínseco da opção na data de vencimento", também na opção sobre futuro | fluxo em dinheiro um dia depois. A página não trata a posição em DI1 que o exercício gera, e o pacote não a projeta |
 | opção lançada da fórmula 63, Fórmulas seção 6.1 | compara o preço do ativo-objeto com os exercícios | levanta `UncoveredPositionError`: o exercício é uma taxa, e o documento não diz como compará-los |
 | opção lançada da fórmula 69, Fórmulas seção 6.1 | não trata moeda estrangeira | levanta `UncoveredPositionError`. Descartado: converter o payoff pela taxa do dia ou do cenário, que o documento não diz e pode dar margem menor. |
-| opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
+| opção comprada ainda não liquidada | o Manual não cita o prêmio | [`unpaid_premium`](#premio-ainda-a-pagar-de-uma-opcao-comprada-unpaid_premium), leitura nossa |
 
 **Como conferir:** os testes de `test_core0_options.py`. Nenhum número do encerramento foi comparado com o
 simulador através de `calculate_risk`, ver [Validação](validation.md).
@@ -2084,3 +2084,36 @@ posições em opções sem citar módulo. Lida assim, ela valeria no `core1`, e 
 pacote.
 
 **Como conferir:** com o risco de operações não alocadas que a B3 informar a um participante.
+
+## Prêmio ainda a pagar de uma opção comprada (`unpaid_premium`)
+
+**Esta é uma leitura nossa.** O Manual não cita o prêmio da operação original.
+
+**Escolha:** `OptionPosition.unpaid_premium` é opcional, o total em reais ainda a pagar pela posição, 0 por
+padrão. É um pagamento em D+1, igual em todos os cenários, somado aos fluxos do encerramento.
+
+**Por quê:** o prêmio é pago na sessão seguinte à operação, e o encerramento "deve cumprir todas as obrigações
+pendentes", com "a liquidação de obrigações pendentes" entre os procedimentos,
+[Manual de 30/11/2026, seção 7.4.1, p. 275](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=275). Na compra à vista ainda não liquidada o Manual conta
+o pagamento de `Q × P` como fluxo, [seção 7.4.2.2 (a), p. 288](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=288).
+
+**Como entra na conta:**
+
+- é dívida já assumida, então fica em todas as subcarteiras, também naquela que deixa a opção de fora por estar
+  perto do vencimento;
+- fica fora dos fluxos elegíveis ao recurso de liquidez, o que dá a margem maior. Nenhum texto trata disso;
+- não muda os conjuntos da margem mínima;
+- no `core1`, os prêmios das compras do mesmo contrato são somados;
+- só vale para posição comprada. Na lançada seria um valor a receber, que diminuiria a margem, e nenhum texto o
+  cobre: levanta `ValueError`.
+
+**O que foi rejeitado:** um preço por contrato (só parte da quantidade pode ser de hoje); um argumento geral de
+pagamentos pendentes em `calculate_risk` (nenhum outro caso pede); um campo obrigatório.
+
+**Limites:** com o campo em zero numa opção comprada hoje, a margem pode sair **menor** que a da B3, sem erro. Uma
+opção comprada e vendida no mesmo dia não tem posição, então o prêmio líquido não pode ser informado aqui. O
+simulador da B3 não tem campo de "não liquidada": nele a margem de opções compradas deu 0 com qualquer preço
+([acima](#premio-de-opcao-comprada-e-ainda-nao-liquidada), sobre a margem por unidade), o que não mostra o que a
+câmara faz com o prêmio pendente.
+
+**Como conferir:** os testes com `unpaid` no nome, em [`test_core0_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_options.py).

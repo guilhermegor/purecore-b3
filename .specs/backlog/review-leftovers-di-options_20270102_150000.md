@@ -7,3 +7,5 @@ Issue #76, part 1.
       at the money, as B3's file states no volatility
 - [x] A written 63 in `core1`, and 63 and 69 in `core2`
 - [x] A margin with zero days left in the underlying future
+
+Completed — kept as a record.

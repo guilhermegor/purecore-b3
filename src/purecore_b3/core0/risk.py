@@ -57,6 +57,7 @@ from purecore_b3._internal.closeout.option_flows import (
     find_minimum_flows,
     find_tied,
     option_cash_flows,
+    unpaid_flows,
 )
 from purecore_b3._internal.closeout.otc_flows import (
     check_otc,
@@ -157,6 +158,8 @@ class _Shared(metaclass=TypeChecker):
         The data of the minimum margin.
     deposits : dict[str, tuple[Asset, bool, NDArray[np.int64]]]
         By symbol, each asset deposited, whether it is liquid and the units sold on each day.
+    owed : list[NDArray[np.float64]]
+        The premiums still to pay, which every portfolio owes, also without the option.
     """
 
     scenarios: Scenarios
@@ -165,6 +168,7 @@ class _Shared(metaclass=TypeChecker):
     limit: Decimal
     minimum_margins: tuple[MinimumMargin, ...]
     deposits: dict[str, tuple[Asset, bool, NDArray[np.int64]]]
+    owed: list[NDArray[np.float64]]
 
 
 @type_checker
@@ -199,7 +203,8 @@ def calculate_risk(
         posts. A ``BondTrade`` settles on D+1; a failed delivery of a bond is not covered and
         must not be passed as one.
     option_positions : Sequence[OptionPosition]
-        Listed options whose premium is paid on the trade.
+        Listed options. A premium still to pay goes in ``unpaid_premium``, or the margin can be
+        below B3's.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
     otc_positions : Sequence[OtcPosition]
@@ -270,7 +275,8 @@ def calculate_balance(
     asset_positions : Sequence[AssetPosition | BondTrade]
         Spot trades, forwards and loans.
     option_positions : Sequence[OptionPosition]
-        Listed options whose premium is paid on the trade.
+        Listed options. A premium still to pay goes in ``unpaid_premium``, or the margin can be
+        below B3's.
     minimum_margins : Sequence[MinimumMargin]
         One per underlying with written options.
     otc_positions : Sequence[OtcPosition]
@@ -352,8 +358,7 @@ def _find_worst_portfolio(
     _WorstCase
         The losses, not truncated yet.
     """
-    tuple_otc = tuple(otc_positions)
-    tuple_options = tuple(option_positions)
+    tuple_otc, tuple_options = tuple(otc_positions), tuple(option_positions)
     tuple_positions = tuple(positions)
     tuple_assets, tuple_bonds = _split_bonds(asset_positions)
     tuple_live = tuple(p for p in tuple_assets if not (isinstance(p, SpotTrade) and p.settled))
@@ -391,6 +396,7 @@ def _find_worst_portfolio(
         decimal_limit,
         tuple(minimum_margins),
         _plan_deposits(cls_collateral.assets, int_horizon=cls_scenarios.horizon),
+        unpaid_flows(tuple_options, cls_scenarios=cls_scenarios),
     )
     list_measures = _list_measures(
         tuple_positions,
@@ -1224,6 +1230,7 @@ def _find_worst_case(
     }
     list_extra = [*dict_options.values(), *(arr_flows for _, arr_flows in list_minimum)]
     list_extra += [otc_cash_flows(p, cls_scenarios=cls_shared.scenarios) for p in otc_positions]
+    list_extra += cls_shared.owed
     list_extra += _close_bonds(
         bond_trades, scenarios=cls_shared.scenarios, eligible=cls_shared.eligible
     )
