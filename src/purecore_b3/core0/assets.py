@@ -8,7 +8,8 @@ A spot trade whose collateral the broker posts is left out of the customer's por
 References
 ----------
 .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, sections 1.2.1,
-   p. 12-13, 7.4.2.2, p. 263-279, 7.4.2.4, p. 281-294, 7.4.2.6, p. 300-312, and 7.6.7, p. 341.
+   p. 12-13, 3.4, p. 82, 7.4.2.2, p. 263-280, 7.4.2.4, p. 281-294, 7.4.2.6, p. 300-312, and
+   7.6.7, p. 341.
    https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=305
 
    ``docs/method.md`` has the literal quote and the link of each rule.
@@ -31,6 +32,7 @@ from purecore_b3._internal.closeout.assets import (
     find_lent_return_day,
     find_trades,
     measure_forward_shortfall,
+    measure_repurchases,
 )
 from purecore_b3._internal.closeout.independent import fix_levels, measure_exposure
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker, validate_type
@@ -129,11 +131,14 @@ class _Projection(metaclass=TypeChecker):
         Day and amount of what settles in money only.
     forwards : tuple[tuple[int, float, str], ...]
         Quantity, price and interest factor of each sale that a forward purchase closes.
+    repurchases : tuple[tuple[int, int, float, float], ...]
+        Day, quantity and both average prices of each repurchase to be reversed.
     """
 
     movements: tuple[Movement, ...] = ()
     cash: tuple[tuple[int, float], ...] = ()
     forwards: tuple[tuple[int, float, str], ...] = ()
+    repurchases: tuple[tuple[int, int, float, float], ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -693,7 +698,123 @@ def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
     )
 
 
-AssetPosition = SpotTrade | Forward | Loan
+@dataclass(frozen=True, kw_only=True)
+class Repurchase(metaclass=TypeChecker):
+    """A repurchase position of a customer who failed to deliver an asset.
+
+    Only the debtor's position enters the risk; B3 disregards the creditor's (Manual, section
+    7.4.2.2, p. 279). It trades nothing: the debtor pays a difference when B3 reverses it.
+
+    The margin can be below B3's in three cases: an order that the creditor executes before the
+    reversal is not computed; the principal debited when the repurchase is registered is taken
+    as already in the balance of that day; and page 279 of the manual also names the price of
+    the settlement day (``P4``), which is higher when the price rises on that day.
+
+    Attributes
+    ----------
+    asset : Asset
+        The asset that was not delivered.
+    quantity : int
+        Units not delivered, positive.
+    debtor_price : Decimal
+        Average price of the debtor, printed on the repurchase order, in reais per unit.
+    creditor_price : Decimal
+        Average price of the creditor, printed on the repurchase order, in reais per unit.
+    settlement_day : int
+        Day the reversal settles, counted like a settlement: ``1`` is D+1.
+    """
+
+    asset: Asset
+    quantity: int
+    debtor_price: Decimal
+    creditor_price: Decimal
+    settlement_day: int
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        _check_fields(self, "quantity", "settlement_day")
+        _require_quantity(self.quantity, str_symbol=self.asset.symbol)
+        require(
+            self.quantity > 0,
+            message=f"{self.asset.symbol}: quantity of a repurchase must be positive",
+        )
+        require_amount(self.debtor_price, name=f"{self.asset.symbol}: debtor_price")
+        require_amount(self.creditor_price, name=f"{self.asset.symbol}: creditor_price")
+        require(
+            self.debtor_price > 0 and self.creditor_price > 0,
+            message=f"{self.asset.symbol}: the average prices of a repurchase must be positive",
+        )
+        require(
+            self.settlement_day > 0,
+            message=f"{self.asset.symbol}: settlement_day must be positive",
+        )
+
+    @property
+    def settles_first_day(self) -> bool:
+        """Whether it settles on D+1.
+
+        Returns
+        -------
+        bool
+            It does.
+        """
+        return self.settlement_day == 1
+
+    def project(self, *, horizon: int) -> _Projection:
+        """Return what the repurchase brings to the closeout.
+
+        Parameters
+        ----------
+        horizon : int
+            Last day of the closeout.
+
+        Returns
+        -------
+        _Projection
+            The difference to be paid when it is reversed.
+
+        Raises
+        ------
+        UncoveredPositionError
+            If it settles after the last day, or the asset has an independent factor.
+        """
+        _require_price_day(self, int_horizon=horizon)
+        if self.asset.independent:
+            raise UncoveredPositionError(
+                f"{self.asset.symbol}: a repurchase of an independent asset is not covered"
+            )
+        tuple_terms = (
+            self.settlement_day,
+            self.quantity,
+            float(self.debtor_price),
+            float(self.creditor_price),
+        )
+        return _Projection(repurchases=(tuple_terms,))
+
+
+@type_checker
+def _require_price_day(cls_position: Repurchase, *, int_horizon: int) -> None:
+    """Refuse a repurchase whose settlement day has no column of cash flows.
+
+    Parameters
+    ----------
+    cls_position : Repurchase
+        The position.
+    int_horizon : int
+        Last day of the closeout.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it settles after the last day.
+    """
+    if cls_position.settlement_day > int_horizon:
+        raise UncoveredPositionError(
+            f"{cls_position.asset.symbol}: the repurchase settles after the last day"
+        )
+
+
+AssetPosition = SpotTrade | Forward | Loan | Repurchase
 
 
 @type_checker
@@ -781,7 +902,10 @@ def _close_positions(
             daily_limit=int_limit,
         )
         int_limit -= int_quantity
-    return arr_flows
+    return arr_flows + measure_repurchases(
+        [tuple_item for cls_group in list_projections for tuple_item in cls_group.repurchases],
+        prices=arr_prices,
+    )
 
 
 @type_checker

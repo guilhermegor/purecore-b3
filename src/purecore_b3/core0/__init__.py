@@ -6,6 +6,7 @@ from purecore_b3.core0.assets import (
     CorporatePayment,
     Forward,
     Loan,
+    Repurchase,
     SpotTrade,
 )
 from purecore_b3.core0.collateral import Collateral, CollateralAsset
@@ -30,6 +31,7 @@ __all__ = [
     "LiquidityResource",
     "Loan",
     "OptimisedCloseout",
+    "Repurchase",
     "RiskEstimate",
     "Rolling",
     "SpotTrade",
