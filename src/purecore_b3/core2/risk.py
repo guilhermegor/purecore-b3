@@ -37,6 +37,7 @@ from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.portfolio import (
     LiquidityResource,
     OptionPosition,
+    OtcPosition,
     Position,
     RiskResult,
     Scenarios,
@@ -73,7 +74,7 @@ class _WorstCase(metaclass=TypeChecker):
 
 @type_checker
 def calculate_risk(
-    customers: Mapping[str, Sequence[AssetPosition | Position | OptionPosition]],
+    customers: Mapping[str, Sequence[AssetPosition | Position | OptionPosition | OtcPosition]],
     *,
     scenarios: Scenarios,
     defaulting_customers: int,
@@ -85,7 +86,7 @@ def calculate_risk(
 
     Parameters
     ----------
-    customers : Mapping[str, Sequence[AssetPosition | Position | OptionPosition]]
+    customers : Mapping[str, Sequence[AssetPosition | Position | OptionPosition | OtcPosition]]
         For each customer, the spot trades whose collateral this participant posts. Leave out
         trades from option exercise, delivery failure positions and buy-ins: the customer
         collateralises them.
@@ -164,7 +165,7 @@ def calculate_risk(
 
 @type_checker
 def _read_trade(
-    cls_position: AssetPosition | Position | OptionPosition,
+    cls_position: AssetPosition | Position | OptionPosition | OtcPosition,
     *,
     cls_liquidity: LiquidityResource | None,
 ) -> SpotTrade:
@@ -175,7 +176,7 @@ def _read_trade(
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position | OptionPosition
+    cls_position : AssetPosition | Position | OptionPosition | OtcPosition
         One position of a customer.
     cls_liquidity : LiquidityResource | None
         The liquidity resource.
@@ -193,12 +194,14 @@ def _read_trade(
 
 
 @type_checker
-def _require_spot(cls_position: AssetPosition | Position | OptionPosition) -> SpotTrade:
+def _require_spot(
+    cls_position: AssetPosition | Position | OptionPosition | OtcPosition,
+) -> SpotTrade:
     """Refuse what only the customer can collateralise.
 
     Parameters
     ----------
-    cls_position : AssetPosition | Position | OptionPosition
+    cls_position : AssetPosition | Position | OptionPosition | OtcPosition
         The position.
 
     Returns

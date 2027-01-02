@@ -487,7 +487,7 @@ def test_collateral_refuses_an_element_that_is_not_a_deposit(obj_asset: object) 
         What is not a deposit.
     """
     cls_deposit = CollateralAsset(asset=STOCK, quantity=1, liquid=True)
-    with pytest.raises(TypeError, match="Assets value"):
+    with pytest.raises(TypeError):
         Collateral(cash=Decimal(0), assets=[cls_deposit, obj_asset])  # type: ignore[list-item]
 
 

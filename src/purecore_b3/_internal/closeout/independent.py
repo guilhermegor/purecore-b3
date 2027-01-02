@@ -21,7 +21,7 @@ from fractions import Fraction
 import numpy as np
 from numpy.typing import NDArray
 
-from purecore_b3._internal.closeout.losses import measure_losses
+from purecore_b3._internal.closeout.losses import _accumulate, measure_losses
 from purecore_b3._internal.closeout.strategy import open_quantities
 from purecore_b3._internal.utils.typing import type_checker
 from purecore_b3._internal.validation import require
@@ -365,8 +365,6 @@ def _worst_path(list_flows: Sequence[NDArray[np.float64]]) -> NDArray[np.float64
     cls_losses = measure_losses(list_flows)
     arr_total = cls_losses.permanent + cls_losses.transitory
     float_worst = float(np.min(arr_total))
-    arr_tied = np.cumsum(np.sum(list_flows, axis=0), axis=1)[
-        arr_total <= float_worst + _FLOAT_CENT
-    ]
+    arr_tied = _accumulate(list_flows)[arr_total <= float_worst + _FLOAT_CENT]
     arr_path = np.where(round(float_worst, 8) <= -_FLOAT_CENT, np.min(arr_tied, axis=0), 0.0)
     return np.tile(np.diff(arr_path, prepend=0.0), (len(arr_total), 1))

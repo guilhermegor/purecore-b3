@@ -408,8 +408,10 @@ Código: [`losses.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src
 
 ### 7.1 Garantia em dinheiro entra no primeiro dia
 
-`calculate_balance` recebe em `collateral` o dinheiro em reais depositado, e o soma como fluxo positivo no
-primeiro dia do encerramento. Outros ativos em garantia não são cobertos.
+`calculate_balance` recebe em `collateral` o dinheiro em reais depositado, ou um `Collateral` com o dinheiro
+e os ativos. O dinheiro é um fluxo positivo no primeiro dia do encerramento. Ações e cotas de ETF de renda
+fixa são vendidas ao longo dele ([seção 11](#11-garantias-em-ativos)); os demais ativos em garantia não são
+cobertos.
 
 > "seus fluxos de caixa positivos são lançados no primeiro dia do período de encerramento"
 >
@@ -426,7 +428,8 @@ Equação 7.10: `PT* = min(PT + RL, 0)`.
 ### 7.3 Quanto do recurso é usado
 
 Equação 7.14: o menor entre a perda transitória das posições elegíveis, a perda transitória de todas as
-posições sem as garantias, e o `VRL` do comitente (`LiquidityResource.limit`). Só se antecipa o que o
+posições sem as garantias, e o que resta do `VRL` do comitente (`LiquidityResource.limit`) depois que a
+garantia ilíquida o usou, `VRL − RLGarIliq`. Só se antecipa o que o
 encerramento recupera:
 
 > "a utilização do recurso de liquidez deve estar limitada a esse valor recuperável"
@@ -585,13 +588,51 @@ ETFs: [Validação](validation.md#etfs-com-fator-independente).
 > [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
 
 Saem as operações à vista, os termos e os empréstimos que liquidam em D+1, e o encerramento de cada ativo é
-refeito com o que sobra. Combinada com a seção 4, há até quatro cálculos, e vale o pior,
+refeito com o que sobra. A regra vale para toda posição que liquida em D+1, inclusive a recompra, e a única
+exceção é a do empréstimo doado que volta direto para a carteira de garantias:
+
+> "são desconsideradas as posições a liquidar em D+1, exceto as posições de empréstimo doadoras a liquidar em D+1
+> com a entrega do ativo diretamente na carteira de garantias B3"
+>
+> [Manual, seção 7.6.7, p. 341](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=341)
+
+> "excluídas as posições a liquidar em D+1"
+>
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348) Combinada com a seção 4, há até quatro cálculos, e vale o pior,
 [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
 ### 8.8 Operações que o participante colateraliza ficam fora
 
 As operações à vista cuja garantia é depositada pelo participante não entram na margem do comitente,
 [Manual, seção 1.2.1, p. 13](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=13). Quem chama não as inclui em `asset_positions`.
+
+### 8.9 Recompra registrada para quem falhou a entrega
+
+> "a posição é considerada para fins de cálculo de risco, prevendo-se a ocorrência do fluxo financeiro devedor"
+>
+> [Manual, seção 7.4.2.2, p. 279](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=279)
+
+Só a posição do devedor entra: a do credor é desconsiderada, na mesma página. No dia em que a reversão liquida,
+o devedor paga (equação 3.4):
+
+`Q × max(P − P_devedor, P_credor − P_devedor, 0)`
+
+`P` é o preço de fechamento do cenário no dia anterior, como nas figuras 7.37a e 7.37b
+([Manual, seção 7.4.2.2, p. 280](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=280)). Sobre o preço da reversão:
+
+> "PFechamento : cotação de fechamento do ativo ao final de D_Última falha + 3"
+>
+> [Manual, seção 3.4, p. 82](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82)
+
+`P_devedor` e `P_credor` são os preços médios que constam na ordem de recompra:
+
+> "preço médio do ativo, constante na ordem de recompra objeto da reversão"
+>
+> [Manual, seção 3.4, p. 82](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=82)
+
+Nada é comprado nem vendido. Código: `measure_repurchases` e `core0.Repurchase`. Testes:
+[`test_core0_repurchase.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repurchase.py).
+Nenhum número foi comparado com o simulador da B3.
 
 ## 9. Posições colateralizadas pelo participante (`core2`)
 
@@ -969,7 +1010,7 @@ A mesma página limita o valor interpolado ao menor e ao maior valor dos vértic
 ## Balcão: valor de mercado e encerramento
 
 Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/_internal/closeout/otc.py).
-Ainda não é usado por `calculate_risk`.
+`calculate_risk` e `calculate_balance` recebem esses contratos em `otc_positions`.
 
 | Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
 |------------------|----------|------------------------|

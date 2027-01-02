@@ -798,3 +798,55 @@ def test_numpy_integers_are_accepted_and_stored_as_int() -> None:
     )
 
     assert (type(cls_margin.holding_day), type(cls_margin.price_factor)) == (int, int)
+
+
+@pytest.mark.parametrize(
+    ("dict_change", "str_message"),
+    [
+        ({"instrument_id": ""}, "instrument_id cannot be empty"),
+        ({"holding_day": -1}, "negative holding_day"),
+    ],
+    ids=["empty_id", "negative_day"],
+)
+def test_record_with_an_unusable_identification_raises(
+    *, dict_change: dict[str, object], str_message: str
+) -> None:
+    """A record that names no instrument or no day is refused.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The broken field.
+    str_message : str
+        Part of the error.
+    """
+    with pytest.raises(ValueError, match=str_message):
+        replace(_row_of(_BOVA11), **dict_change)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("str_amount", ["-1", "NaN", "Infinity"])
+def test_unit_margin_that_is_not_zero_or_more_raises(str_amount: str) -> None:
+    """A margin per unit is never negative or missing.
+
+    Parameters
+    ----------
+    str_amount : str
+        The amount.
+    """
+    with pytest.raises(ValueError, match="amount must be zero or more"):
+        UnitMargin(
+            instrument_id="X",
+            holding="settled",
+            holding_day=2,
+            measure="required_margin",
+            amount=Decimal(str_amount),
+        )
+
+
+def test_price_factor_with_an_endless_quotient_is_truncated() -> None:
+    """1 over 3 has no end, and the loss of the borrowed unit is what is left of 1."""
+    cls_margin = replace(_row_of(("equity", "1", "0.1", "1")), price_factor=3)
+
+    result = calculate_worst_scenario_loss(cls_margin, holding="borrowed")
+
+    assert str(result.amount).startswith("0." + "6" * 100)
