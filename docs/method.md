@@ -12,13 +12,21 @@ se apoia, o link que abre o PDF na página citada e o código que a aplica.
 | Nome curto | Documento | Versão |
 |------------|-----------|--------|
 | Manual | B3, [Manual de Administração de Risco da Câmara B3](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf), capítulo 7, "Cálculo de risco" | 06/07/2026 |
-| Fórmulas | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf), capítulos 2 e 3 | 1.19, março de 2025 |
-| Fórmulas 1.22 | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), usado nas fórmulas 13, 18, 23 e 24, nas opções e na volatilidade | 1.22, dezembro de 2026 |
+| Fórmulas (ou Fórmulas 1.22) | B3, [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf), capítulos 2, 3, 4, 5 e 6 | 1.22, dezembro de 2026 |
 | Nota técnica | B3, [Nova métrica de margem potencial considerando-se risco de mercado de fundos de investimento](https://www.b3.com.br/data/files/8B/77/54/7D/60A4C810DC9DE3C8AC094EA8/NotaTecnica_AlavancagemFI.pdf) | abril de 2024 |
 
-**Como conferir:** a página citada é a impressa no rodapé, que nos quatro arquivos é também a página do
+**Como conferir:** a página citada é a impressa no rodapé, que nos três arquivos é também a página do
 PDF. Os links abrem nela. Os textos entre aspas são literais. A B3 troca os arquivos quando revisa o
 documento, então compare a data ou a versão com a da tabela.
+
+**Versão das Fórmulas:** o pacote segue a 1.22. A exceção são as variáveis das opções com barreira, que seguem
+a 1.19: veja [Decisões](decisions.md#barreiras-o-custo-de-carregamento-das-formulas-35-c).
+A fórmula 4 (ouro) só existe na 1.19 e não é coberta.
+
+**Como notar uma versão nova:** a B3 publica o documento na página
+[Parâmetros de risco](https://www.b3.com.br/pt_br/produtos-e-servicos/compensacao-e-liquidacao/clearing/administracao-de-riscos/modelo-de-risco/parametros-de-risco/), no link "CORE: fórmulas e mapeamentos".
+Cada versão tem um endereço próprio, e o link antigo continua abrindo a anterior, então um link que funciona não
+quer dizer que está em dia. Compare a versão no cabeçalho do PDF publicado na página com a da tabela.
 
 ## Módulos
 
@@ -217,23 +225,23 @@ taxa `H` que está dentro do preço é a de cada dia.
 
 | Fórmula da B3 | Preço | Vezes | Risco | Apreçamento |
 |---------------|-------|-------|-------|-------------|
-| "Risco de contratos futuros de taxa de câmbio (1)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=4) | [Fórmulas, seção 3.1 a e b, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
-| "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)" | `H × S × i / c / s` | `M × N` | [Fórmulas, seção 2.2 d, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 c, p. 32](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=32) |
-| "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)" | `H × (1 / S) × i / c / s` | `M × N` | [Fórmulas, seção 2.2 e, p. 5](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=5) | [Fórmulas, seção 3.1 d, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
-| "Risco de contratos futuros de dívida externa (5)" | `S × c`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 f, p. 33](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
-| "Risco de contratos futuros de taxa de juro – DI1 (6)" | `1 / i`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) | [Fórmulas, seção 3.1 g e h, p. 33-34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=33) |
-| "Risco de contratos futuros de cupom cambial – DDI (7)" | `H / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 j, p. 7-8](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7) | [Fórmulas, seção 3.1 j, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
-| "Risco de contratos futuros de índice (8)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 n, p. 10](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=10) | [Fórmulas, seção 3.1 n, p. 35](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35) |
-| "Risco de contratos futuros de cupom de inflação (9)" | `I / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 o, p. 11](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11) | [Fórmulas, seção 3.1 o, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
-| "Risco de contratos futuros com base em curvas Forward (10)" | `v` | `M` | [Fórmulas, seção 2.2 p, p. 11](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=11) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
-| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)" | `v`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 r, p. 12](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
-| "Risco de contratos futuros com base em curvas Forward com spread (12)" | `v × s` | `M` | [Fórmulas, seção 2.2 q, p. 12](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=12) | [Fórmulas, seção 3.1 s, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37) |
-| "Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)" | `v × s`; a variação é vezes `H[t]` | `M` | [Fórmulas, seção 2.2 t, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | [Fórmulas, seção 3.1 s, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37) |
-| "Risco de contratos futuros de taxa de juro – OC1 (16)" | `1 / (i × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 i, p. 7](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=7) | [Fórmulas, seção 3.1 i, p. 34](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=34) |
-| "Risco de contratos futuros de cupom cambial – DCO (17)" | `H / (c × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=8) | [Fórmulas, seção 3.1 l, p. 35](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=35) |
-| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)" | `v`; a variação é vezes `H_BRL[t] / H_M1[t]` | `M × N` | [Fórmulas, seção 2.2 s, p. 13](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=13) | [Fórmulas, seção 3.1 p, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
-| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)" | `v × S × i / c` | `M × N` | [Fórmulas, seção 2.2 v, p. 14](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 q, p. 36](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
-| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)" | `S × i / c / v` | `M × N` | [Fórmulas, seção 2.2 w, p. 14-15](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=14) | [Fórmulas, seção 3.1 r, p. 36-37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=36) |
+| "Risco de contratos futuros de taxa de câmbio (1)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 c, p. 4](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=4) | [Fórmulas, seção 3.1 a e b, p. 33](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=33) |
+| "Risco de contratos futuros de taxa de câmbio composta (relação direta) (2)" | `H × S × i / c / s` | `M × N` | [Fórmulas, seção 2.2 d, p. 5](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=5) | [Fórmulas, seção 3.1 c, p. 33](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=33) |
+| "Risco de contratos futuros de taxa de câmbio composta (relação inversa) (3)" | `H × (1 / S) × i / c / s` | `M × N` | [Fórmulas, seção 2.2 e, p. 5](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=5) | [Fórmulas, seção 3.1 d, p. 34](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=34) |
+| "Risco de contratos futuros de dívida externa (5)" | `S × c`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 f, p. 5](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=5) | [Fórmulas, seção 3.1 e, p. 34](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=34) |
+| "Risco de contratos futuros de taxa de juros – DI1 (6)" | `1 / i`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6) | [Fórmulas, seção 3.1 f e g, p. 34-35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=34) |
+| "Risco de contratos futuros de cupom cambial – DDI (7)" | `H / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 k, p. 8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | [Fórmulas, seção 3.1 j, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
+| "Risco de contratos futuros de índice (8)" | `S × i / c` | `M × N` | [Fórmulas, seção 2.2 o, p. 11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=11) | [Fórmulas, seção 3.1 n, p. 36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=36) |
+| "Risco de contratos futuros de cupom de inflação (9)" | `I / c`, com o índice `S` | `M × N` | [Fórmulas, seção 2.2 p, p. 11](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=11) | [Fórmulas, seção 3.1 o, p. 37](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
+| "Risco de contratos futuros com base em curvas Forward (10)" | `v` | `M` | [Fórmulas, seção 2.2 q, p. 12](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=12) | [Fórmulas, seção 3.1 p, p. 37](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
+| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (11)" | `v`; a variação é vezes `H[t]` | `M × N` | [Fórmulas, seção 2.2 s, p. 13](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=13) | [Fórmulas, seção 3.1 p, p. 37](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
+| "Risco de contratos futuros com base em curvas Forward com spread (12)" | `v × s` | `M` | [Fórmulas, seção 2.2 r, p. 12](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=12) | [Fórmulas, seção 3.1 s, p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38) |
+| "Risco de contratos futuros com base em curvas Forward com spread em moeda estrangeira (15)" | `v × s`; a variação é vezes `H[t]` | `M` | [Fórmulas, seção 2.2 u, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14) | [Fórmulas, seção 3.1 s, p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38) |
+| "Risco de contratos futuros de taxa de juros – OC1 (16)" | `1 / (i × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6) | [Fórmulas, seção 3.1 h, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
+| "Risco de contratos futuros de cupom cambial – DCO (17)" | `H / (c × s)`, com os índices `I` e `S` | `M × N` | [Fórmulas, seção 2.2 m, p. 9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=9) | [Fórmulas, seção 3.1 l, p. 36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=36) |
+| "Risco de contratos futuros com base em curvas Forward em moeda estrangeira (20)" | `v`; a variação é vezes `H_BRL[t] / H_M1[t]` | `M × N` | [Fórmulas, seção 2.2 t, p. 13](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=13) | [Fórmulas, seção 3.1 p, p. 37](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
+| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação direta) (21)" | `v × S × i / c` | `M × N` | [Fórmulas, seção 2.2 w, p. 14](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=14) | [Fórmulas, seção 3.1 q, p. 37](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
+| "Risco de contratos futuros de taxa de câmbio composta com base em curvas Forward (relação inversa) (22)" | `S × i / c / v` | `M × N` | [Fórmulas, seção 2.2 x, p. 15](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=15) | [Fórmulas, seção 3.1 r, p. 37-38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=37) |
 | "Risco de contratos futuros de taxa de juros internacionais (relação direta) (23)" | `1 / i`, com o fator de um dia | `M × N`, e `H1 × H2` | [Fórmulas 1.22, seção 2.2 i, p. 7](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) | [Fórmulas 1.22, seção 3.1 i, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
 | "Risco de contratos futuros de taxa de juros internacionais (relação inversa) (24)" | `1 / i`, com o fator de um dia | `M × N`, e `H1 / H3` | [Fórmulas 1.22, seção 2.2 j, p. 7-8](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7) | [Fórmulas 1.22, seção 3.1 i, p. 35](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
 | "Risco de contratos futuros de swap de cupom cambial – SCC (13)", `T0 < 0` | `−H / c`, com o índice `S`, e a variação vezes `S[t] / S[t−1]` | `M × N` | [Fórmulas 1.22, seção 2.2 l, p. 8-9](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=8) | [Fórmulas 1.22, seção 3.1 k, p. 35-36](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=35) |
@@ -246,7 +254,7 @@ levanta `ValueError`: veja [Decisões](decisions.md#zero-e-sinal-trocado-sao-rec
 
 > "valor_mínimo = (10)−7"
 >
-> [Fórmulas, seção 2.2 h, p. 6](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=6) e [Fórmulas, seção 3.1 r, p. 37](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=37)
+> [Fórmulas, seção 2.2 g, p. 6](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=6) e [Fórmulas, seção 3.1 r, p. 38](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=38)
 
 Nas fórmulas 10, 12 e 15 o documento não tem `N`: um `trading_unit` diferente de `1` levanta
 `ValueError` nessas três.
@@ -311,9 +319,6 @@ O "X" é o campo `near_maturity_days`, que a B3 publica por grupo de instrumento
 ## 5. Fator e preço no prazo do contrato
 
 Código: [`curves.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/curves.py).
-
-Esta seção cita a versão 1.22, de dezembro de 2026, do documento de fórmulas. As outras seções ainda citam a
-1.19 ([#27](https://github.com/guilhermegor/purecore-b3/issues/27)).
 
 A B3 publica os cenários de taxa e de preço por vértice de curva. A fórmula de risco pede o valor no prazo
 do contrato:
@@ -628,6 +633,27 @@ o devedor paga (equação 3.4):
 
 Nada é comprado nem vendido. Código: `measure_repurchases` e `core0.Repurchase`. Testes:
 [`test_core0_repurchase.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repurchase.py).
+Nenhum número foi comparado com o simulador da B3.
+
+### 8.10 Renda fixa privada à vista
+
+> "Suponha uma posição no mercado à vista de renda fixa privada a liquidar em D+1. O modelo de risco adota a hipótese de que esta operação é encerrada por meio da execução de outra operação no mercado à vista, de natureza contrária, ao preço do dia obtido no cenário de risco, e na mesma quantidade."
+>
+> [Manual, seção 7.4.2.3, p. 280](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=280)
+
+A figura 7.38 mostra um único fluxo, em D+1
+([Manual, seção 7.4.2.3, p. 281](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=281)):
+
+`Q × (P1 − PN)`
+
+`Q` é a quantidade, positiva na compra, `P1` o preço do cenário em D+1 e `PN` o preço negociado, os dois em reais
+por unidade. Como a operação liquida em D+1, o segundo cálculo da seção 7.6.7 a deixa de fora (seção 8.7).
+
+Exemplo: compra de 10 unidades a R$ 100,00, com preço de R$ 90,00 em D+1. O fluxo é `10 × (90 − 100) = −100`, e
+a margem é R$ 100,00.
+
+Código: `measure_bond_trades`, `core0.PrivateBond` e `core0.BondTrade`. Testes:
+[`test_core0_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_bonds.py).
 Nenhum número foi comparado com o simulador da B3.
 
 ## 9. Posições colateralizadas pelo participante (`core2`)
@@ -971,6 +997,20 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
 5. Prêmio mínimo: `S × δ_min × |Env| + P_p` ([p. 90](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=90)).
 6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
    ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
+
+A regra vale também para as opções de balcão:
+
+> "é aplicado sobre as posições em contrato de opção (dos mercados de bolsa e de balcão) o
+> procedimento de margem mínima."
+>
+> [Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)
+
+O payoff do passo 3 é o valor intrínseco, sem barreira, rebate ou câmbio. Por isso a única opção
+flexível lançada calculada é a das fórmulas `181` a `183` sem barreira ainda ativa:
+
+> "Calcule o payoff por meio do valor intrínseco para cada opção"
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.c, p. 87](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=87)
 
 O texto dos passos 4 e 6:
 
