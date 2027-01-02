@@ -92,7 +92,9 @@ def check_options(
 def _require_bought_binary(cls_position: OptionPosition) -> None:
     """Refuse a written binary option.
 
-    The manual gives its amount, but not the day of the payment nor its minimum margin.
+    The manual gives its amount, and the Copom contract (B3, Ofício Circular 034/2025-VPC, annex
+    7, p. 42) the day of the payment, the session after maturity. No document says whether the
+    minimum margin applies to it, nor where ``dp`` of formula ``71`` is published.
 
     Parameters
     ----------

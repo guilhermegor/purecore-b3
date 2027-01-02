@@ -1183,7 +1183,7 @@ def test_a_near_binary_option_stays_in_the_second_portfolio() -> None:
 
 
 def test_a_written_binary_option_raises() -> None:
-    """Neither the day of its payment nor its minimum margin is settled."""
+    """Its minimum margin is not settled."""
     with pytest.raises(UncoveredPositionError, match="formula 71"):
         calculate_risk(
             [], option_positions=[OptionPosition(_binary(), -1)], scenarios=_scenarios()
@@ -1239,6 +1239,14 @@ def test_core1_adds_nothing_for_a_bought_binary_option() -> None:
         master_count=2,
     ).risk
     assert (beside, alone > 0) == (alone, True)
+
+
+def test_core1_refuses_a_written_binary_option() -> None:
+    """The same refusal as CORE0."""
+    with pytest.raises(UncoveredPositionError, match="formula 71"):
+        core1.calculate_risk(
+            [OptionPosition(_binary(), -1)], scenarios=_scenarios(), master_count=2
+        )
 
 
 def test_core2_refuses_a_binary_option() -> None:

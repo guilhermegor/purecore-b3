@@ -1685,21 +1685,27 @@ Fica fora dos conjuntos da margem mínima, que só existe com opção lançada. 
 qualificador `1`, o que o arquivo `MP` de 23/12/2026 traz nos seus quatro grupos.
 
 **Opção lançada da fórmula 71:** levanta `UncoveredPositionError`. O valor está definido (a maior quantidade
-lançada do vencimento paga 100 pontos), mas falta:
+lançada do vencimento paga 100 pontos), e o dia do pagamento também, no contrato da opção de Copom: a
+liquidação "ocorrerá no dia de sessão de negociação subsequente ao vencimento",
+[Ofício Circular 034/2025-VPC, Anexo 7, p. 42](https://www.b3.com.br/data/files/BB/B1/68/03/49818910A3717F79AC094EA8/OC%20034-2025-VPC%20ALTERACAO%20DO%20CONTRATO%20FUTURO%20DE%20DI%20E%20REPUBLICACAO%20DOS%20CONTRATOS%20DE%20JUROS_PT.pdf#page=42). Não conferimos se uma circular posterior o revogou.
+Falta:
 
-- o dia do pagamento: "payoff da opção encerrada no dia anterior", p. 396, sem dizer se o encerramento é o
-  vencimento ou a operação de recompra;
 - a margem mínima: a seção 7.6.9 do Manual usa o valor intrínseco e o prêmio, que a opção binária não tem, e
-  nenhum texto a exclui;
+  nenhum texto a inclui ou exclui;
 - a seção 2.3 k tem um caso de resultado já conhecido (`du ≤ dp` e `K = S`) que o Manual não tem, e não
-  achamos nos arquivos da B3 de onde vem o `dp`.
+  achamos onde a B3 publica o `dp`.
 
-**Rejeitado:** lançar o pagamento em D+1, o dia mais desfavorável. Não é o que algum documento diz.
+**Rejeitado:** calcular a lançada só com o pagamento, sem margem mínima, que nenhum documento dispensa.
 
 **Fórmula 67:** levanta `UncoveredPositionError`. A [seção 2.3 b, p. 16](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=16) define o ajuste
 diário, mas a seção 7.4.2.1 do Manual só descreve o encerramento de futuro, (a), e de opção com prêmio, (b):
 faltam o encerramento de uma opção com ajuste, o dia de cada pagamento e do exercício, e a margem mínima. O
 arquivo `MP` de 23/12/2026 não traz grupo nessa fórmula.
+
+Sobre a margem mínima há um indício antigo: as Fórmulas [1.8, p. 72](https://www.b3.com.br/data/files/06/D0/66/A2/F1E62610D290A226790D8AA8/CORE%20-%20F%C3%B3rmulas%20e%20Mapeamentos%20-%20V1.8.pdf#page=72), [1.12, p. 78](https://www.b3.com.br/data/files/D9/F4/BF/BE/844148101E311E28AC094EA8/CORE%20-%20F%C3%B3rmulas%20e%20Mapeamentos%20-%20V1.12.pdf#page=78) e
+[1.19, p. 84](https://www.b3.com.br/data/files/7B/80/71/20/014A591029BEEC39AC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.19.pdf#page=84) a calculavam só sobre "a carteira de opções sem ajuste". A [1.22, seção 6.1,
+p. 85](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=85) não diz mais "sem ajuste", e nenhum texto em vigor diz se a opção com ajuste lançada
+entra.
 
 **Nos outros módulos:** o `core1` usa os mesmos fluxos, zero na comprada, e recusa a lançada. O `core2`
 recusa toda opção, porque derivativo é garantia do comitente. O `estimate_risk` continua sem aceitar opções. No
