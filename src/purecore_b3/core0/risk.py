@@ -350,8 +350,7 @@ def _find_worst_portfolio(
         The losses, not truncated yet.
     """
     tuple_otc = tuple(otc_positions)
-    tuple_options = tuple(option_positions)
-    tuple_positions = tuple(positions)
+    tuple_options, tuple_positions = tuple(option_positions), tuple(positions)
     tuple_assets, tuple_bonds = _split_bonds(asset_positions)
     tuple_live = tuple(p for p in tuple_assets if not (isinstance(p, SpotTrade) and p.settled))
     set_all = _check_portfolio(
