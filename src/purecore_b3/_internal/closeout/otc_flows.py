@@ -21,6 +21,7 @@ from purecore_b3._internal.closeout import otc
 from purecore_b3._internal.closeout.option_flows import (
     added_payment,
     find_data,
+    find_underlying,
     index_margins,
     make_underlying,
     naming,
@@ -124,7 +125,7 @@ def _require_coverable_written(
         (p.contract.spot_factor, p.contract.days_to_maturity)
         for p in positions
         if isinstance(p.contract, FlexibleOption)
-    ] + [(cls_option.risk_factors[0], cls_option.days_to_maturity) for cls_option in listed]
+    ] + [(find_underlying(cls_option), cls_option.days_to_maturity) for cls_option in listed]
     dict_count = Counter(list_keys)
     for cls_option, _ in _list_written(positions):
         _require_plain(cls_option)
