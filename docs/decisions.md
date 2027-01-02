@@ -1151,6 +1151,10 @@ para outra, e nada pede que `H` cresça a cada uma
 então o pacote aceita a contagem repetida. Na base 360 os dias são corridos e têm de crescer:
 uma contagem repetida é um erro de entrada.
 
+**Como conferir:** `test_index_leg_on_business_days_takes_a_flat_count` e
+`test_index_leg_on_business_days_refuses_a_falling_count`, em
+[`test_otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_otc.py).
+
 ### Barreiras: o custo de carregamento das fórmulas 3.5 c
 
 Isto é uma **leitura do pacote**, não uma afirmação da B3.

@@ -193,7 +193,9 @@ A regra aplicada é a das [Fórmulas 1.22, seção 6.1, p. 85 a 91](https://www.
 O [Manual de 30/11/2026, seção 7.6.9, p. 373 a 377](https://www.b3.com.br/data/files/40/F5/17/4E/25C22A100E75222AAC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=373),
 discorda delas e a aplica a mais carteiras. **A margem do pacote pode ficar abaixo da da B3:** com calls no
 dinheiro lançadas e o futuro comprado, a diferença medida foi de 15,9% com `minimum_delta` 0, e
-de 23,2% a 52,4% com deltas supostos de 0,05 e 0,25. Veja
+de 23,2% a 52,4% com deltas supostos de 0,05 e 0,25. Esses percentuais comparam a margem do
+pacote com um cálculo nosso da regra do Manual, com volatilidade, taxa e preços supostos: nada foi
+comparado com a B3. Veja
 [Decisões](../decisions.md#a-margem-minima-e-a-da-versao-122-nao-a-do-manual).
 
 ## `OtcPosition`
