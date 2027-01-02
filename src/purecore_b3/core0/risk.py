@@ -1,7 +1,8 @@
 """Margin of a customer's portfolio by CORE0.
 
 Covers listed futures of risk formulas 1 to 12, 15 to 17 and 20 to 22, with independent risk
-factors and sets, listed options of formulas 60, 61, 62, 64 and 65 with their minimum margin,
+factors and sets, listed options of formulas 60, 61, 62, 64 and 65 with their minimum margin and
+bought options of formula 71,
 and stocks and fixed income ETF shares in the spot and forward markets and in
 securities lending, and private bonds traded to settle on D+1,
 with cash collateral and one group of positions eligible for the liquidity
@@ -97,6 +98,7 @@ from purecore_b3.portfolio import (
 )
 
 
+_INT_BINARY_OPTION = 71
 _DECIMAL_CENT = Decimal("0.01")
 _DECIMAL_ZERO = Decimal(0)
 _DECIMAL_NOISE = Decimal("0.00000001")
@@ -1033,10 +1035,12 @@ def _is_near_maturity(cls_position: Position | OptionPosition | OtcPosition) -> 
     -------
     bool
         Whether it is near maturity. Never for a contract over the counter: only listed
-        derivatives are left out, section 7.6.8, p. 342.
+        derivatives are left out, section 7.6.8, p. 342. Never for an option whose flows do not
+        depend on the scenarios, manual of 30/11/2026, section 7.6.8, p. 373.
     """
     return (
         not isinstance(cls_position, OtcPosition)
+        and getattr(cls_position.contract, "formula_id", None) != _INT_BINARY_OPTION
         and cls_position.contract.days_to_maturity <= cls_position.contract.near_maturity_days
     )
 
