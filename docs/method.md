@@ -635,6 +635,27 @@ Nada é comprado nem vendido. Código: `measure_repurchases` e `core0.Repurchase
 [`test_core0_repurchase.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_repurchase.py).
 Nenhum número foi comparado com o simulador da B3.
 
+### 8.10 Renda fixa privada à vista
+
+> "Suponha uma posição no mercado à vista de renda fixa privada a liquidar em D+1. O modelo de risco adota a hipótese de que esta operação é encerrada por meio da execução de outra operação no mercado à vista, de natureza contrária, ao preço do dia obtido no cenário de risco, e na mesma quantidade."
+>
+> [Manual, seção 7.4.2.3, p. 280](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=280)
+
+A figura 7.38 mostra um único fluxo, em D+1
+([Manual, seção 7.4.2.3, p. 281](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=281)):
+
+`Q × (P1 − PN)`
+
+`Q` é a quantidade, positiva na compra, `P1` o preço do cenário em D+1 e `PN` o preço negociado, os dois em reais
+por unidade. Como a operação liquida em D+1, o segundo cálculo da seção 7.6.7 a deixa de fora (seção 8.7).
+
+Exemplo: compra de 10 unidades a R$ 100,00, com preço de R$ 90,00 em D+1. O fluxo é `10 × (90 − 100) = −100`, e
+a margem é R$ 100,00.
+
+Código: `measure_bond_trades`, `core0.PrivateBond` e `core0.BondTrade`. Testes:
+[`test_core0_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_bonds.py).
+Nenhum número foi comparado com o simulador da B3.
+
 ## 9. Posições colateralizadas pelo participante (`core2`)
 
 Código: [`core2/risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core2/risk.py).

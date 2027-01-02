@@ -56,10 +56,10 @@ nem chama sistema algum.
 O encerramento otimizado é recusado por `calculate_risk`. `core0.estimate_risk` o **estima**, sem ser a
 margem da B3 ([#46](https://github.com/guilhermegor/purecore-b3/issues/46)).
 
-No cálculo de carteira (`core0`), garantias em outros ativos que não dinheiro, ações e cotas de ETF de renda fixa, renda fixa
-e compromissadas ainda não são cobertos (a margem por unidade, acima,
-é à parte), e o resultado só foi
-comparado com a B3 em parte:
+No cálculo de carteira (`core0`), ainda não são cobertas as garantias em outros ativos que não
+dinheiro, ações e cotas de ETF de renda fixa. Da renda fixa, só a operação à vista privada a
+liquidar em D+1 é coberta (a margem por unidade, acima, é à parte). O resultado só foi comparado
+com a B3 em parte:
 
 - **comparadas com o simulador:** as fórmulas 6 (DI1), 8 (índice) e 10 (`XFI` e `BIT`), e as 2, 3, 5,
   7, 9, 11, 15, 16, 18, 20, 22, 23 e 24 em um ou dois contratos de cada;
