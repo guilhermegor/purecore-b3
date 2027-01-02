@@ -309,6 +309,18 @@ def _di_margin_call(
     ).margin_call
 
 
+def _binary(**kwargs: object) -> Option:
+    return _option(**{"symbol": "CPM", "formula_id": 71, "risk_factors": {1: "rate"}, **kwargs})
+
+
+def _unread_binary(**kwargs: object) -> Option:
+    return _binary(risk_factors={1: "copom"}, **kwargs)
+
+
+def _falling() -> Scenarios:
+    return _scenarios(idx=_paths([100, 100, 80, 80, 80], [100, 100, 100, 100, 100]))
+
+
 def test_written_option_pays_the_premium_of_the_closeout_day() -> None:
     """Three contracts bought back on D+2, in the scenario where the price rose."""
     decimal_risk = _risk(OptionPosition(_option(), -3))
@@ -1227,10 +1239,6 @@ def test_each_b3_di_premium_comes_out_of_the_closeout(
     assert (60000 - float(decimal_call)) / 3 == pytest.approx(premium, abs=0.011)
 
 
-def _binary(**kwargs: object) -> Option:
-    return _option(**{"symbol": "CPM", "formula_id": 71, "risk_factors": {1: "rate"}, **kwargs})
-
-
 def test_a_bought_binary_option_adds_no_flow() -> None:
     """The manual gives a bought one a flow of zero, whatever the scenarios."""
     result = calculate_risk(
@@ -1252,20 +1260,24 @@ def test_a_near_binary_option_stays_in_the_second_portfolio() -> None:
     assert result.left_out == ()
 
 
+def test_a_near_binary_option_is_not_left_out_with_only_the_hedge() -> None:
+    """The near future that gains is left out, and the near bought 71 is not."""
+    near = _binary(days_to_maturity=1, near_maturity_days=1, rate_business_days=(1, 0, 0, 0, 0))
+    hedge = _future(symbol="HEDGE", days_to_maturity=3, near_maturity_days=3)
+    result = calculate_risk(
+        [Position(_future(), 3), Position(hedge, -3)],
+        option_positions=[OptionPosition(near, 1)],
+        scenarios=_falling(),
+    )
+    assert (result.left_out, result.risk > 0) == (("HEDGE",), True)
+
+
 def test_a_written_binary_option_raises() -> None:
     """Its minimum margin is not settled."""
     with pytest.raises(UncoveredPositionError, match="formula 71"):
         calculate_risk(
             [], option_positions=[OptionPosition(_binary(), -1)], scenarios=_scenarios()
         )
-
-
-def _unread_binary(**kwargs: object) -> Option:
-    return _binary(risk_factors={1: "copom"}, **kwargs)
-
-
-def _falling() -> Scenarios:
-    return _scenarios(idx=_paths([100, 100, 80, 80, 80], [100, 100, 100, 100, 100]))
 
 
 def test_a_bought_binary_option_offsets_no_loss_and_needs_no_scenario() -> None:
