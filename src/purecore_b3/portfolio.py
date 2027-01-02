@@ -564,6 +564,10 @@ def _check_di_option(cls_option: Option, *, cls_terms: DiTerms) -> None:
         message=f"{cls_option.symbol}: multiplier must be 1 in formula 63",
     )
     require(
+        1 in cls_option.risk_factors,
+        message=f"{cls_option.symbol}: formula 63 needs risk factor qualifier 1",
+    )
+    require(
         cls_terms.underlying_rate_factor != cls_option.risk_factors[1],
         message=f"{cls_option.symbol}: the option and its future need different rate factors",
     )

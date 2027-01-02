@@ -11,7 +11,13 @@ from itertools import combinations
 import numpy as np
 import pytest
 
-from purecore_b3 import Scenarios, UncoveredPositionError
+from purecore_b3 import (
+    DiTerms,
+    Option,
+    OptionPosition,
+    Scenarios,
+    UncoveredPositionError,
+)
 from purecore_b3.core0 import calculate_risk as calculate_customer_risk
 from purecore_b3.core2 import (
     Asset,
@@ -267,3 +273,44 @@ def test_n_has_no_default() -> None:
     """N is B3's parameter and is never guessed."""
     with pytest.raises(TypeError):
         calculate_risk({"a": [_trade(1)]}, scenarios=FLAT)  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("formula_id", [63, 69])
+def test_option_of_a_new_formula_raises(formula_id: int) -> None:
+    """Section 1.2.1: an option is the customer's to collateralise, whatever its formula.
+
+    Parameters
+    ----------
+    formula_id : int
+        B3's risk formula.
+    """
+    cls_terms = DiTerms(
+        underlying_rate_factor="future",
+        underlying_rate_business_days=(68, 67, 66, 65, 64),
+        calendar_days=(14, 13, 12, 11, 10),
+        underlying_calendar_days=(101, 100, 99, 98, 97),
+    )
+    cls_option = Option(
+        symbol="OPTION",
+        formula_id=formula_id,
+        strike=Decimal("0.10"),
+        is_call=True,
+        risk_factors={1: "rate", 4: "vol"},
+        multiplier=Decimal(1),
+        trading_unit=Decimal(1),
+        daily_liquidity_limit=Decimal(1000),
+        minimum_closeout_day=2,
+        days_to_maturity=25,
+        near_maturity_days=0,
+        rate_business_days=(8, 7, 6, 5, 4),
+        optimized_closeout=False,
+        liquidity_transition_day=None,
+        independent_factors=frozenset(),
+        independent_set=None,
+        underlying_traded_spot=False,
+        di_terms=cls_terms if formula_id == 63 else None,
+    )
+    with pytest.raises(UncoveredPositionError, match="OptionPosition: only spot trades"):
+        calculate_risk(
+            {"a": [OptionPosition(cls_option, -1)]}, scenarios=FLAT, defaulting_customers=2
+        )

@@ -1154,3 +1154,30 @@ def test_written_option_left_out_of_the_worst_sub_portfolio_still_raises() -> No
             option_positions=[OptionPosition(cls_option, -1)],
             scenarios=cls_scenarios,
         )
+
+
+def test_di_option_without_its_rate_factor_names_the_qualifier() -> None:
+    """The package's error with the symbol, and not a ``KeyError``."""
+    with pytest.raises(ValueError, match="CALL130: formula 63 needs risk factor qualifier 1"):
+        _di_option(risk_factors={4: "vol"})
+
+
+def test_margin_with_no_days_left_in_the_underlying_future() -> None:
+    """The option is exercised on D+1 and its future matures on D+3, inside the closeout.
+
+    The strike is 10% over the 2 days left on D+1, and a factor of 1.25 puts the future at
+    80,000: three contracts receive 3 x (99,924.385 - 80,000) of the 60,000 the futures pay.
+    """
+    cls_option = _di_option(
+        days_to_maturity=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        di_terms=_di_terms(
+            underlying_rate_business_days=(3, 2, 1, 0, 0),
+            calendar_days=(1, 0, 0, 0, 0),
+            underlying_calendar_days=(3, 2, 1, 0, 0),
+        ),
+    )
+    decimal_got = _di_margin_call(cls_option, short_factor=1.0, future_factor=1.25)
+    assert float(decimal_got) == pytest.approx(
+        60000 - 3 * (100000 / 1.1 ** (2 / 252) - 80000), abs=0.01
+    )
