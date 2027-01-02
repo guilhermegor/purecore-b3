@@ -1595,3 +1595,92 @@ def test_composed_forward_with_no_agreed_price_raises() -> None:
     """The document puts 1e-7 in its place, which would invent a price."""
     with pytest.raises(ValueError, match="otc:"):
         _composed(spot=1.1, start_price=0.0, is_inverse=False)
+
+
+@pytest.mark.parametrize("str_field", ["exchange_rate", "spread"])
+@pytest.mark.parametrize("int_formula", [181, 182, 183, 184, 185])
+def test_flexible_formula_takes_exactly_its_optional_factors(
+    *, int_formula: int, str_field: str
+) -> None:
+    """One the formula lacks is not ignored, and one it needs is not left out.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    str_field : str
+        The factor added when the formula lacks it, and removed when it needs it.
+    """
+    dict_terms = {
+        "exchange_rate": _path(5, 5) if int_formula in {184, 185} else None,
+        "spread": _path(0.01, 0.01) if int_formula == 185 else None,
+    }
+    dict_terms[str_field] = _path(1, 1) if dict_terms[str_field] is None else None
+    with pytest.raises(ValueError, match="goes with formula"):
+        flexible_option_values(int_formula, cls_option=_option(**dict_terms))
+
+
+@pytest.mark.parametrize(
+    "fn_price",
+    [
+        lambda: prefixed_leg_values(
+            rate=_path(1, np.inf),
+            value=1.0,
+            contract_rate=0.1,
+            rate_business_days=_left(9, columns=2),
+        ),
+        lambda: rate_leg_values(
+            rate=_path(1, np.inf),
+            index=_path(1, 1),
+            value=1.0,
+            contract_rate=0.0,
+            percentage=1.0,
+            rate_business_days=_left(9, columns=2),
+        ),
+        lambda: index_leg_values(
+            cls_leg=_leg(base_rate=_path(1, np.inf, 1)),
+            index=_path(1, 1, 1),
+            day_base=360,
+            is_linear=True,
+        ),
+        lambda: fx_leg_values(
+            cls_leg=_leg(),
+            spot=_path(1, 1, 1),
+            helper=_path(1, 1, 1),
+            spread=_path(1, np.inf, 1),
+            base_spread=_path(1, 1, 1),
+            is_inverse=False,
+        ),
+        lambda: prefixed_leg_values(
+            rate=_path(1, 1), value=1.0, contract_rate=0.1, rate_business_days=(9,)
+        ),
+        lambda: rate_leg_values(
+            rate=_path(1, 1),
+            index=_path(1, 1),
+            value=1.0,
+            contract_rate=0.0,
+            percentage=1.0,
+            rate_business_days=(9, 8, 7),
+        ),
+        lambda: fx_leg_values(
+            cls_leg=_leg(elapsed_days=(0, 1)),
+            spot=_path(1, 1, 1),
+            helper=_path(1, 1, 1),
+            spread=_path(1, 1, 1),
+            base_spread=_path(1, 1, 1),
+            is_inverse=False,
+        ),
+    ],
+)
+def test_each_leg_kind_refuses_an_infinite_rate_and_days_of_another_shape(
+    fn_price: Callable[[], object],
+) -> None:
+    """Review of #60: no leg prices from a rate or a day count that does not fit.
+
+    Parameters
+    ----------
+    fn_price : Callable[[], object]
+        A call with one broken input.
+    """
+    with pytest.raises(ValueError, match="otc:"):
+        fn_price()

@@ -955,6 +955,20 @@ Exercício zero e volatilidade zero ou negativa são trocados pelo valor mínimo
 6. O valor das lançadas do conjunto passa a ser `max(Σ min(M_p; (Q − Q_liq) × P_cen + Q_liq × P_min); Pay_min)`
    ([p. 91](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=91)).
 
+A regra vale também para as opções de balcão:
+
+> "é aplicado sobre as posições em contrato de opção (dos mercados de bolsa e de balcão) o
+> procedimento de margem mínima."
+>
+> [Manual, seção 7.6.9, p. 342](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=342)
+
+O payoff do passo 3 é o valor intrínseco, sem barreira, rebate ou câmbio. Por isso a única opção
+flexível lançada calculada é a das fórmulas `181` a `183` sem barreira ainda ativa:
+
+> "Calcule o payoff por meio do valor intrínseco para cada opção"
+>
+> [Fórmulas 1.22, seção 6.1, passo 3.c, p. 87](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=87)
+
 O texto dos passos 4 e 6:
 
 > "Exclusão das quantidades referentes a posições lançadoras com preços de exercício acima (para opção de compra) ou abaixo (para opção de venda) dos preços de exercício das posições titulares excluídas na etapa 4.b, até o limite da quantidade das posições de opções titulares desconsideradas."
