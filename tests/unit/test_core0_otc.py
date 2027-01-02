@@ -16,6 +16,9 @@ from purecore_b3 import (
     IndexLeg,
     KnockBarrier,
     LiquidityResource,
+    MinimumMargin,
+    Option,
+    OptionPosition,
     OtcForward,
     OtcPosition,
     Position,
@@ -111,6 +114,31 @@ def _risk(*tuple_positions: OtcPosition) -> Decimal:
         Reais.
     """
     return calculate_risk([], scenarios=_SCENARIOS, otc_positions=tuple_positions).risk
+
+
+def _deposit(*, independent: bool) -> Collateral:
+    """Return 200 units deposited whose price is the factor the forward is on.
+
+    Parameters
+    ----------
+    independent : bool
+        Whether B3 marks the factor of the price as independent.
+
+    Returns
+    -------
+    Collateral
+        No cash and one asset.
+    """
+    cls_asset = Asset(
+        symbol="STOCK",
+        risk_factor="spot",
+        settlement_days=1,
+        daily_liquidity_limit=Decimal(1000),
+        independent=independent,
+        independent_set=None,
+    )
+    cls_deposit = CollateralAsset(asset=cls_asset, quantity=200, liquid=True)
+    return Collateral(cash=Decimal(0), assets=(cls_deposit,))
 
 
 @pytest.mark.parametrize(
@@ -357,31 +385,6 @@ def test_other_margins_refuse_a_contract(
     """
     with pytest.raises(UncoveredPositionError):
         fn_calculate(OtcPosition(_FORWARD, 1))
-
-
-def _deposit(*, independent: bool) -> Collateral:
-    """Return 200 units deposited whose price is the factor the forward is on.
-
-    Parameters
-    ----------
-    independent : bool
-        Whether B3 marks the factor of the price as independent.
-
-    Returns
-    -------
-    Collateral
-        No cash and one asset.
-    """
-    cls_asset = Asset(
-        symbol="STOCK",
-        risk_factor="spot",
-        settlement_days=1,
-        daily_liquidity_limit=Decimal(1000),
-        independent=independent,
-        independent_set=None,
-    )
-    cls_deposit = CollateralAsset(asset=cls_asset, quantity=200, liquid=True)
-    return Collateral(cash=Decimal(0), assets=(cls_deposit,))
 
 
 def test_deposit_and_contract_on_one_factor_net_in_each_scenario() -> None:
@@ -668,3 +671,201 @@ def test_forward_with_the_wrong_factors_raises(dict_change: dict[str, object]) -
     """
     with pytest.raises(ValueError, match="NDF1"):
         replace(_COMPOSED, **dict_change)
+
+
+_MARGIN = MinimumMargin(
+    underlying="spot",
+    envelope_down=Decimal("-0.2"),
+    envelope_up=Decimal("0.2"),
+    neutral_price=Decimal(5),
+    minimum_delta=Decimal("0.1"),
+)
+_WRITTEN = replace(_OPTION, strike=Decimal(8), volatility_factor="tiny")
+_LISTED = Option(
+    symbol="LST1",
+    formula_id=61,
+    strike=Decimal(8),
+    is_call=True,
+    risk_factors={0: "spot", 1: "one", 4: "vol"},
+    multiplier=Decimal(1),
+    trading_unit=Decimal(1),
+    daily_liquidity_limit=Decimal(1000),
+    minimum_closeout_day=2,
+    near_maturity_days=25,
+    optimized_closeout=False,
+    liquidity_transition_day=None,
+    days_to_maturity=100,
+    rate_business_days=_DAYS,
+    underlying_traded_spot=False,
+    independent_factors=frozenset(),
+    independent_set=None,
+)
+
+
+def _written_risk(
+    *tuple_positions: OtcPosition,
+    float_spot: float = 4.0,
+    tuple_margins: tuple[MinimumMargin, ...] = (_MARGIN,),
+) -> Decimal:
+    """Return the margin with the data of the minimum margin.
+
+    Parameters
+    ----------
+    *tuple_positions : OtcPosition
+        The positions.
+    float_spot : float
+        Price of the first scenario on D+2, the transfer day.
+    tuple_margins : tuple[MinimumMargin, ...]
+        The data of the minimum margin.
+
+    Returns
+    -------
+    Decimal
+        Reais.
+    """
+    arr_spot = np.array([[5.0, 5.0, float_spot, 5.0], [5.0, 5.0, 6.0, 5.0]])
+    cls_scenarios = Scenarios(
+        {**_SCENARIOS.levels, "spot": arr_spot, "tiny": np.full((2, 4), 1e-7)}
+    )
+    return calculate_risk(
+        [], scenarios=cls_scenarios, otc_positions=tuple_positions, minimum_margins=tuple_margins
+    ).risk
+
+
+@pytest.mark.parametrize(
+    ("cls_option", "str_delta", "float_spot", "str_risk"),
+    [
+        (_WRITTEN, "0.1", 4.0, "10.00"),
+        (replace(_WRITTEN, strike=Decimal(2), is_call=False), "0.1", 4.0, "10.00"),
+        (replace(_WRITTEN, strike=Decimal(2), is_call=False), "1", 4.0, "40.00"),
+        (_WRITTEN, "0.1", 9.0, "100.00"),
+        (replace(_WRITTEN, strike=Decimal(6)), "0.1", 4.0, "0.00"),
+        (
+            replace(_WRITTEN, days_to_maturity=2, rate_business_days=(2, 1, 0, 0)),
+            "0.1",
+            4.0,
+            "10.00",
+        ),
+        (
+            replace(
+                _WRITTEN,
+                knock_in=KnockBarrier(level=Decimal(3), is_down=True, was_breached=True),
+            ),
+            "0.1",
+            4.0,
+            "10.00",
+        ),
+    ],
+)
+def test_written_flexible_option_pays_the_minimum_margin(
+    *, cls_option: FlexibleOption, str_delta: str, float_spot: float, str_risk: str
+) -> None:
+    """Formulas 1.22, section 6.1, by hand, for 100 units of an underlying at 5.
+
+    Beyond the limit strike the set pays ``5 x delta x 0.2`` per unit, at most the worst payoff
+    (``Pay_min``, 40 for the put struck at 2), and never less than its premium of the scenario
+    (100 with the spot at 9). Inside the limit the rule does not apply.
+
+    Parameters
+    ----------
+    cls_option : FlexibleOption
+        The option written.
+    str_delta : str
+        Minimum delta.
+    float_spot : float
+        Spot of the first scenario on the transfer day.
+    str_risk : str
+        The margin.
+    """
+    tuple_margins = (replace(_MARGIN, minimum_delta=Decimal(str_delta)),)
+    decimal_risk = _written_risk(
+        OtcPosition(cls_option, -1), float_spot=float_spot, tuple_margins=tuple_margins
+    )
+    assert decimal_risk == Decimal(str_risk)
+
+
+@pytest.mark.parametrize("int_step", [1, -1])
+def test_written_flexible_options_of_two_maturities_add_in_any_order(int_step: int) -> None:
+    """Each is a set of its own: 10 for one contract and 20 for two.
+
+    Parameters
+    ----------
+    int_step : int
+        Order of the positions.
+    """
+    cls_later = replace(
+        _WRITTEN, symbol="FLX2", days_to_maturity=101, rate_business_days=(101, 100, 99, 98)
+    )
+    tuple_positions = (OtcPosition(_WRITTEN, -1), OtcPosition(cls_later, -2))
+    assert _written_risk(*tuple_positions[::int_step]) == Decimal("30.00")
+
+
+@pytest.mark.parametrize("int_step", [1, -1])
+@pytest.mark.parametrize("int_quantity", [1, -1])
+def test_written_flexible_option_that_shares_its_maturity_raises(
+    *, int_quantity: int, int_step: int
+) -> None:
+    """Pages 86 to 89 do not say how options over the counter of one set are grouped.
+
+    Parameters
+    ----------
+    int_quantity : int
+        Side of the other flexible option.
+    int_step : int
+        Order of the positions.
+    """
+    tuple_positions = (
+        OtcPosition(_WRITTEN, -1),
+        OtcPosition(replace(_WRITTEN, symbol="FLX2"), int_quantity),
+    )
+    with pytest.raises(UncoveredPositionError, match="FLX.: .*shares"):
+        _written_risk(*tuple_positions[::int_step])
+
+
+@pytest.mark.parametrize("int_quantity", [1, -1])
+def test_listed_option_beside_a_written_flexible_one_raises(int_quantity: int) -> None:
+    """A listed option of the same underlying and maturity is the same set on p. 88.
+
+    Parameters
+    ----------
+    int_quantity : int
+        Side of the listed option.
+    """
+    with pytest.raises(UncoveredPositionError, match="FLX1: .*shares"):
+        calculate_risk(
+            [],
+            scenarios=_SCENARIOS,
+            option_positions=[OptionPosition(_LISTED, int_quantity)],
+            otc_positions=[OtcPosition(replace(_WRITTEN, volatility_factor="vol"), -1)],
+            minimum_margins=[_MARGIN],
+        )
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"limit_barrier": Decimal(9)},
+        {"knock_in": KnockBarrier(level=Decimal(3), is_down=True, was_breached=False)},
+        {"knock_out": KnockBarrier(level=Decimal(3), is_down=True, was_breached=False)},
+        {"notional": Decimal(1), "rebate": Decimal(1)},
+        {"formula_id": 184, "exchange_factor": "one"},
+        {
+            "formula_id": 185,
+            "exchange_factor": "one",
+            "spread_factor": "zero",
+            "carry_factor": "zero",
+        },
+    ],
+)
+def test_written_flexible_option_with_another_payoff_raises(
+    dict_change: dict[str, object],
+) -> None:
+    """Step 3c is the plain intrinsic value, with no barrier, rebate or currency.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        What makes the payoff another one.
+    """
+    with pytest.raises(UncoveredPositionError, match="FLX1: .*181 to 183"):
+        _written_risk(OtcPosition(replace(_WRITTEN, **dict_change), -1))

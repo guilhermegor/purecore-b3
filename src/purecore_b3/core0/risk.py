@@ -57,6 +57,7 @@ from purecore_b3._internal.closeout.option_flows import (
 )
 from purecore_b3._internal.closeout.otc_flows import (
     check_otc,
+    find_otc_minimum_flows,
     find_paid_first_day,
     otc_cash_flows,
 )
@@ -121,6 +122,9 @@ class _WorstCase(metaclass=TypeChecker):
     balance: Decimal
     loss: Decimal
     tied: tuple[int, ...]
+
+
+_Measure = tuple[partial[_WorstCase], list[OptionPosition], list[OtcPosition]]
 
 
 @dataclass(frozen=True, eq=False)
@@ -366,6 +370,7 @@ def _find_worst_portfolio(
             deposited=tuple(cls_deposit.asset for cls_deposit in collateral_assets),
         ),
         set_eligible=set_eligible,
+        listed=[p.option for p in tuple_options],
     )
     cls_shared = _Shared(
         cls_scenarios,
@@ -393,7 +398,7 @@ def _list_measures(
     asset_positions: tuple[AssetPosition, ...],
     otc_positions: tuple[OtcPosition, ...],
     cls_shared: _Shared,
-) -> list[tuple[partial[_WorstCase], list[OptionPosition]]]:
+) -> list[_Measure]:
     """Return how to measure each portfolio, equations 7.18 and 7.19.
 
     Parameters
@@ -411,8 +416,8 @@ def _list_measures(
 
     Returns
     -------
-    list[tuple[partial[_WorstCase], list[OptionPosition]]]
-        How to measure each portfolio, and its options.
+    list[_Measure]
+        How to measure each portfolio, its options and its contracts over the counter.
     """
     return [
         (
@@ -431,6 +436,7 @@ def _list_measures(
                 cls_shared=cls_shared,
             ),
             [p for p in option_positions if p.option.symbol not in tuple_out],
+            [p for p in otc_positions if p.contract.symbol not in tuple_out],
         )
         for tuple_out, tuple_dropped in _portfolios_to_measure(
             (*positions, *option_positions, *otc_positions),
@@ -442,7 +448,7 @@ def _list_measures(
 
 @type_checker
 def _apply_minimum(
-    list_measures: list[tuple[partial[_WorstCase], list[OptionPosition]]],
+    list_measures: list[_Measure],
     *,
     cls_shared: _Shared,
 ) -> _WorstCase:
@@ -453,8 +459,8 @@ def _apply_minimum(
 
     Parameters
     ----------
-    list_measures : list[tuple[partial[_WorstCase], list[OptionPosition]]]
-        How to measure each portfolio, and its options.
+    list_measures : list[_Measure]
+        How to measure each portfolio, its options and its contracts over the counter.
     cls_shared : _Shared
         What every portfolio shares.
 
@@ -463,15 +469,23 @@ def _apply_minimum(
     _WorstCase
         The losses, not truncated yet.
     """
-    list_cases = [fn_measure() for fn_measure, _ in list_measures]
+    list_cases = [fn_measure() for fn_measure, _, _ in list_measures]
     cls_worst = max(list_cases, key=_rank_case)
     list_with_minimum = [
         fn_measure(list_minimum=list_flows)
-        for (fn_measure, list_options), cls_case in zip(list_measures, list_cases, strict=True)
+        for (fn_measure, list_options, list_otc), cls_case in zip(
+            list_measures, list_cases, strict=True
+        )
         if _rank_case(cls_case) == _rank_case(cls_worst)
         for list_flows in [
             find_minimum_flows(
                 list_options,
+                cls_scenarios=cls_shared.scenarios,
+                minimum_margins=cls_shared.minimum_margins,
+                int_rows=cls_case.tied,
+            )
+            + find_otc_minimum_flows(
+                list_otc,
                 cls_scenarios=cls_shared.scenarios,
                 minimum_margins=cls_shared.minimum_margins,
                 int_rows=cls_case.tied,

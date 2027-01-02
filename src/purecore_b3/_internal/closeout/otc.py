@@ -1052,10 +1052,31 @@ def _breached(
     """
     if cls_barrier is None:
         return np.full(arr_spot.shape, is_absent)
-    arr_beyond = (
-        arr_spot <= cls_barrier.level if cls_barrier.is_down else arr_spot >= cls_barrier.level
-    )
+    arr_beyond = reaches_barrier(arr_spot, level=cls_barrier.level, is_down=cls_barrier.is_down)
     return np.logical_or.accumulate(arr_beyond, axis=1) | cls_barrier.was_breached
+
+
+@type_checker
+def reaches_barrier(
+    arr_price: NDArray[np.float64], *, level: float, is_down: bool
+) -> NDArray[np.bool_]:
+    """Return where a price is at or beyond a barrier, p. 57.
+
+    Parameters
+    ----------
+    arr_price : NDArray[np.float64]
+        Price the barrier is on.
+    level : float
+        The barrier.
+    is_down : bool
+        At or below it, otherwise at or above.
+
+    Returns
+    -------
+    NDArray[np.bool_]
+        The shape of the prices.
+    """
+    return arr_price <= level if is_down else arr_price >= level
 
 
 @type_checker
@@ -1407,7 +1428,12 @@ def transfer_flows(
         message="otc: days must be positive, and the settlement lag cannot be negative",
     )
     int_horizon = values.shape[1] - 1
-    bool_matures = days_to_maturity <= (int_horizon if is_option else minimum_closeout_day)
+    bool_matures = _is_paid_at_maturity(
+        days_to_maturity,
+        horizon=int_horizon,
+        minimum_closeout_day=minimum_closeout_day,
+        is_option=is_option,
+    )
     _refuse_uncovered(
         dict_problems={
             "the contract can only be transferred after the last day": (
@@ -1427,11 +1453,81 @@ def transfer_flows(
             and bool(arr_left[days_to_maturity] > 0)
         }
     )
+    int_priced, int_paid = find_closing_days(
+        days_to_maturity,
+        horizon=int_horizon,
+        minimum_closeout_day=minimum_closeout_day,
+        settlement_days=settlement_days,
+        is_option=is_option,
+    )
+    arr_flows = np.zeros((values.shape[0], int_horizon))
+    arr_flows[:, int_paid - 1] = values[:, int_priced]
+    return arr_flows
+
+
+@type_checker
+def _is_paid_at_maturity(
+    days_to_maturity: int, *, horizon: int, minimum_closeout_day: int, is_option: bool
+) -> bool:
+    """Return whether the maturity comes before the contract is transferred.
+
+    Parameters
+    ----------
+    days_to_maturity : int
+        Business days from today to maturity.
+    horizon : int
+        Last day of the closeout.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    is_option : bool
+        A flexible option, which matures first whenever it matures by D+T.
+
+    Returns
+    -------
+    bool
+        It does.
+    """
+    return days_to_maturity <= (horizon if is_option else minimum_closeout_day)
+
+
+@type_checker
+def find_closing_days(
+    days_to_maturity: int,
+    *,
+    horizon: int,
+    minimum_closeout_day: int,
+    settlement_days: int,
+    is_option: bool,
+) -> tuple[int, int]:
+    """Return the day a contract is priced to be closed, and the day that is paid.
+
+    Parameters
+    ----------
+    days_to_maturity : int
+        Business days from today to maturity.
+    horizon : int
+        Last day of the closeout.
+    minimum_closeout_day : int
+        First day of the closeout on which it can be transferred.
+    settlement_days : int
+        Days between the transfer and its payment.
+    is_option : bool
+        A flexible option.
+
+    Returns
+    -------
+    tuple[int, int]
+        The column of the value, and the day of the payment. One after D+T stays on D+T.
+    """
+    bool_matures = _is_paid_at_maturity(
+        days_to_maturity,
+        horizon=horizon,
+        minimum_closeout_day=minimum_closeout_day,
+        is_option=is_option,
+    )
     int_priced = days_to_maturity if bool_matures else minimum_closeout_day
     int_lag = _INT_OPTION_MATURITY_LAG * is_option if bool_matures else settlement_days
-    arr_flows = np.zeros((values.shape[0], int_horizon))
-    arr_flows[:, min(int_priced + int_lag, int_horizon) - 1] = values[:, int_priced]
-    return arr_flows
+    return int_priced, min(int_priced + int_lag, horizon)
 
 
 @type_checker

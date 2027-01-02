@@ -170,7 +170,7 @@ def _check_levels(cls_option: Option, *, cls_scenarios: Scenarios) -> None:
 
 @contextmanager
 @type_checker
-def _naming(str_name: str) -> Generator[None]:
+def naming(str_name: str) -> Generator[None]:
     """Put the name of an option or underlying in the errors of the pricing and the rule.
 
     Parameters
@@ -221,7 +221,7 @@ def _premiums(
         for int_qualifier, str_factor in cls_option.risk_factors.items()
     }
     int_days = cls_option.rate_business_days[int_day]
-    with _naming(cls_option.symbol):
+    with naming(cls_option.symbol):
         return option_premiums(
             cls_option.formula_id,
             cls_terms=OptionTerms(
@@ -471,8 +471,7 @@ def find_minimum_flows(
         For each set, the symbols of its written options, and reais: zero in every other
         scenario.
     """
-    dict_data = {cls_data.underlying: cls_data for cls_data in minimum_margins}
-    require(len(dict_data) == len(minimum_margins), message="one MinimumMargin per underlying")
+    dict_data = index_margins(minimum_margins)
     dict_groups: dict[tuple[str, int], list[OptionPosition]] = {}
     for cls_position in positions:
         str_underlying = cls_position.option.risk_factors[_INT_PRICE]
@@ -484,7 +483,7 @@ def find_minimum_flows(
             _group_flows(
                 list_positions,
                 cls_scenarios=cls_scenarios,
-                cls_data=_find_data(dict_data, str_underlying=str_underlying),
+                cls_data=find_data(dict_data, str_underlying=str_underlying),
                 int_rows=int_rows,
             ),
         )
@@ -494,7 +493,26 @@ def find_minimum_flows(
 
 
 @type_checker
-def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> MinimumMargin:
+def index_margins(minimum_margins: Sequence[MinimumMargin]) -> dict[str, MinimumMargin]:
+    """Return the minimum margin data by underlying.
+
+    Parameters
+    ----------
+    minimum_margins : Sequence[MinimumMargin]
+        What was supplied.
+
+    Returns
+    -------
+    dict[str, MinimumMargin]
+        By underlying.
+    """
+    dict_data = {cls_data.underlying: cls_data for cls_data in minimum_margins}
+    require(len(dict_data) == len(minimum_margins), message="one MinimumMargin per underlying")
+    return dict_data
+
+
+@type_checker
+def find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> MinimumMargin:
     """Return the minimum margin data of an underlying with written options.
 
     Parameters
@@ -516,7 +534,8 @@ def _find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> M
     """
     if str_underlying not in dict_data:
         raise UncoveredPositionError(
-            f"{str_underlying}: written options need the MinimumMargin of their underlying"
+            f"{str_underlying}: a written option needs the minimum margin data (MinimumMargin) "
+            "of its underlying"
         )
     return dict_data[str_underlying]
 
@@ -664,7 +683,7 @@ def _group_flows(
     float_unit = _find_unit(positions, str_underlying=cls_data.underlying)
     arr_closed = np.array([_closed_each_day(p, int_horizon=int_horizon) != 0 for p in positions])
     list_columns = np.flatnonzero(arr_closed.any(axis=0))
-    with _naming(cls_data.underlying):
+    with naming(cls_data.underlying):
         arr_added = np.max(
             [
                 _added_on_day(
@@ -728,17 +747,18 @@ def _added_on_day(
     arr_prices = cls_scenarios.levels[cls_data.underlying][:, 0]
     return np.array(
         [
-            _added_payment(
-                positions,
-                cls_underlying=Underlying(
-                    price=float(arr_prices[int_row]) * float_unit,
-                    neutral_price=float(cls_data.neutral_price),
-                    envelope_down=float(cls_data.envelope_down),
-                    envelope_up=float(cls_data.envelope_up),
-                    minimum_delta=float(cls_data.minimum_delta),
+            added_payment(
+                [
+                    _make_leg(
+                        p,
+                        float_premium=float(arr_day[int_row]),
+                        float_today=float(arr_today[int_row]),
+                    )
+                    for p, arr_day, arr_today in zip(positions, list_day, list_today, strict=True)
+                ],
+                cls_underlying=make_underlying(
+                    cls_data, float_price=float(arr_prices[int_row]) * float_unit
                 ),
-                list_day=[float(arr_premium[int_row]) for arr_premium in list_day],
-                list_today=[float(arr_premium[int_row]) for arr_premium in list_today],
             )
             for int_row in int_rows
         ]
@@ -746,13 +766,32 @@ def _added_on_day(
 
 
 @type_checker
-def _added_payment(
-    positions: Sequence[OptionPosition],
-    *,
-    cls_underlying: Underlying,
-    list_day: list[float],
-    list_today: list[float],
-) -> float:
+def make_underlying(cls_data: MinimumMargin, *, float_price: float) -> Underlying:
+    """Return one underlying as the minimum margin reads it.
+
+    Parameters
+    ----------
+    cls_data : MinimumMargin
+        The underlying's data.
+    float_price : float
+        Its price today, on the scale of the strikes.
+
+    Returns
+    -------
+    Underlying
+        The same numbers in float.
+    """
+    return Underlying(
+        price=float_price,
+        neutral_price=float(cls_data.neutral_price),
+        envelope_down=float(cls_data.envelope_down),
+        envelope_up=float(cls_data.envelope_up),
+        minimum_delta=float(cls_data.minimum_delta),
+    )
+
+
+@type_checker
+def added_payment(legs: Sequence[OptionLeg], *, cls_underlying: Underlying) -> float:
     """Return what B3's ``M*`` adds to the premiums of the written options, in one scenario.
 
     ``M*`` takes the place of the value of the written options of a set in the worst scenario, so
@@ -762,30 +801,20 @@ def _added_payment(
 
     Parameters
     ----------
-    positions : Sequence[OptionPosition]
-        The options of the group.
+    legs : Sequence[OptionLeg]
+        The options of one underlying and maturity.
     cls_underlying : Underlying
         The underlying in this scenario.
-    list_day : list[float]
-        Premium of each option on the day it closes.
-    list_today : list[float]
-        Premium of each option today.
 
     Returns
     -------
     float
         Reais, negative when the sets pay less.
     """
-    dict_values = minimum_margin_values(
-        [
-            _make_leg(p, float_premium=float_day, float_today=float_today)
-            for p, float_day, float_today in zip(positions, list_day, list_today, strict=True)
-        ],
-        cls_underlying=cls_underlying,
-    )
+    dict_values = minimum_margin_values(legs, cls_underlying=cls_underlying)
     return float(
         sum(
-            _value_written(positions, is_call=is_call, list_day=list_day) - float_value
+            _value_written(legs, is_call=is_call) - float_value
             for is_call, float_value in dict_values.items()
         )
     )
@@ -823,19 +852,15 @@ def _make_leg(
 
 
 @type_checker
-def _value_written(
-    positions: Sequence[OptionPosition], *, is_call: bool, list_day: list[float]
-) -> float:
+def _value_written(legs: Sequence[OptionLeg], *, is_call: bool) -> float:
     """Return what the written calls, or puts, of a group are worth in one scenario.
 
     Parameters
     ----------
-    positions : Sequence[OptionPosition]
+    legs : Sequence[OptionLeg]
         The group.
     is_call : bool
         Calls or puts.
-    list_day : list[float]
-        Premium of each option.
 
     Returns
     -------
@@ -844,9 +869,9 @@ def _value_written(
     """
     return float(
         sum(
-            p.quantity * float_premium
-            for p, float_premium in zip(positions, list_day, strict=True)
-            if p.quantity < 0 and p.option.is_call == is_call
+            cls_leg.quantity * cls_leg.scenario_premium
+            for cls_leg in legs
+            if cls_leg.quantity < 0 and cls_leg.is_call == is_call
         )
     )
 

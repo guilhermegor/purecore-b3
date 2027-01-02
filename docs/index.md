@@ -58,13 +58,13 @@ se o investidor é pessoa física ou instituição.
 | Renda fixa e compromissadas | falta |
 | Margem por unidade e deságio, do arquivo `MT` ([`unit_margin`](api/unit_margin.md)) | coberto; no simulador, a [compra de ação](validation.md#compra-nao-liquidada) e a [margem de opções](validation.md#opcao-comprada), com limites |
 | Soma da margem de cada posição sozinha ([`theoretical_margin`](api/theoretical_margin.md)) | coberto; não é a margem da carteira |
-| Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` a `154` e opção flexível; [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
+| Balcão: swap, termo e opção flexível | coberto em `core0`: swap, termos `151` a `154` e opção flexível (lançada, só nas [condições da margem mínima](api/core0.md)); [o que falta](https://github.com/guilhermegor/purecore-b3/issues/10); não comparado com a B3 |
 | `core2`: operações à vista colateralizadas pelo participante | coberto; [o que falta](api/core2.md) |
 
 A margem das fórmulas 2, 3, 5 e 7 confere com a da B3 em um contrato de cada: veja
 [Validação](validation.md#formulas-2-3-5-e-7-um-contrato-de-cada).
 
-As fórmulas 13 e 18 pedem `Future.start`, e seguem a versão 1.22. As 23 e 24 seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, e as outras, a 1.19. Veja [Decisões](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) para as
+As fórmulas 13 e 18 pedem `Future.start`. Todas as fórmulas seguem a [versão 1.22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=7), de dezembro de 2026, salvo as [variáveis das opções com barreira](method.md#documentos), que seguem a 1.19. Veja [Decisões](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) para as
 que faltam.
 
 Uma posição fora dessa lista levanta `UncoveredPositionError`. Ela nunca conta como zero.
