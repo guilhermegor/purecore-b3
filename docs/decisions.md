@@ -763,7 +763,9 @@ documento. O pacote o lê como o "valor corrigido da operação" do Manual de Pr
 - compromissada de título privado ou de ação não tem seção de encerramento;
 - os emolumentos liquidam com o valor e o pacote não os calcula: a recompra pode somá-los a `price`, e a revenda
   informá-los em `payments`. Se faltarem, a margem pode sair **menor**;
-- a revenda coberta não gera fluxo, nem dos `payments`, porque o Manual a desconsidera;
+- a revenda coberta não gera fluxo do título nem de `price`, porque o Manual a desconsidera (p. 325). Os
+  `payments` dela continuam debitados: **leitura do pacote**. O texto nada diz do cupom, que o Manual de
+  Procedimentos cobra do comprador, e o débito dá a margem maior;
 - um cupom não informado em `Repo.payments`, na revenda, deixa a margem **menor**;
 - o Manual de Procedimentos conta os dias "em que há reserva bancária", e o pacote conta os dias dos cenários.
 

@@ -137,7 +137,7 @@ def test_flows_of_repos(*, list_repos: list, scenarios: Scenarios, list_flows: l
                 "payments": [CorporatePayment(amount=Decimal(5), days_to_payment=4)],
             },
             RISING,
-            "0",
+            "50.00",
         ),
         (
             {

@@ -978,7 +978,8 @@ class Repo(metaclass=TypeChecker):
         Days to maturity.
     covered : bool
         Whether the resale side has the bond set aside. The methodology disregards the position,
-        so it brings no flow, its ``payments`` included.
+        so neither the bond nor ``price`` flows. Its ``payments`` are still charged: a reading
+        of the package, since the text says nothing of the coupon.
     payments : Sequence[CorporatePayment]
         What the resale side owes: coupons, and fees if given. Kept as a tuple. Leaving a coupon
         out gives a margin that may be below B3's.
@@ -1039,8 +1040,8 @@ class Repo(metaclass=TypeChecker):
         Returns
         -------
         _Projection
-            The bond against its value on D+6 or at maturity, and what is owed; nothing when
-            covered.
+            The bond against its value on D+6 or at maturity, and what is owed; only what is
+            owed when covered.
 
         Raises
         ------
@@ -1048,8 +1049,6 @@ class Repo(metaclass=TypeChecker):
             If the bond has an independent factor or set.
         """
         _require_plain_bond(self)
-        if self.covered:
-            return _Projection()
         tuple_cash = tuple(
             (
                 min(cls_payment.days_to_payment, horizon),
@@ -1057,6 +1056,8 @@ class Repo(metaclass=TypeChecker):
             )
             for cls_payment in self.payments
         )
+        if self.covered:
+            return _Projection(cash=tuple_cash)
         cls_movement = Movement(
             day=min(self.maturity, _INT_REPO_DAY),
             quantity=self.quantity,
