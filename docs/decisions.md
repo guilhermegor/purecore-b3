@@ -1611,7 +1611,9 @@ payoff negativo além de um limite (passo 3.e), somando compras e vendas:
 > [Fórmulas 1.22, seção 6.1, passo 3.e.iv, p. 88](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=88)
 
 **Escolha:** continuar nas Fórmulas, mais novas e mais precisas, até o simulador da B3 responder
-([#66](https://github.com/guilhermegor/purecore-b3/issues/66)). O mesmo vale para a opção flexível
+([#66](https://github.com/guilhermegor/purecore-b3/issues/66)). Se ele responder, segue-se o
+simulador. Se não responder na semana de 04/01/2027, o pacote passa a usar a maior das duas
+leituras: na dúvida, ele não fica abaixo da B3. O mesmo vale para a opção flexível
 lançada. **A margem do pacote pode ficar abaixo da da B3.** Medido com um script à parte, com os
 cenários públicos de 23/12/2026 do dólar, 10 calls `DOLG27` lançadas no dinheiro e 10 futuros
 comprados, em que o pior cenário é uma queda:
