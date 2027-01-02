@@ -534,7 +534,8 @@ def find_data(dict_data: dict[str, MinimumMargin], *, str_underlying: str) -> Mi
     """
     if str_underlying not in dict_data:
         raise UncoveredPositionError(
-            f"{str_underlying}: written options need the MinimumMargin of their underlying"
+            f"{str_underlying}: a written option needs the minimum margin data (MinimumMargin) "
+            "of its underlying"
         )
     return dict_data[str_underlying]
 

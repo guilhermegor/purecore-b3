@@ -463,8 +463,8 @@ def test_factor_with_an_empty_name_is_not_read_for_an_absent_one(
 
 
 def test_written_flexible_option_raises() -> None:
-    """Section 7.6.9, p. 342: the minimum margin applies, and needs the underlying's data."""
-    with pytest.raises(UncoveredPositionError, match="MinimumMargin"):
+    """Section 7.6.9, p. 342: its minimum margin applies, and this version does not have it."""
+    with pytest.raises(UncoveredPositionError, match="minimum margin"):
         _risk(OtcPosition(_OPTION, -1))
 
 

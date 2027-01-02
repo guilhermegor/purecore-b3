@@ -1098,7 +1098,7 @@ Nas duas, quem tem o valor recebe o nocional na moeda auxiliar (cupom `c`) e pag
 | knock-out atingida antes da knock-in, do mesmo lado | a fórmula da p. 60 daria um preço negativo |
 | rebate com juro tão negativo que `λ` não existe | a p. 58 não define o caso |
 | opção flexível lançada com barreira ainda ativa, rebate, ou das fórmulas `184` e `185` | o payoff do passo 3.c é o valor intrínseco simples ([Fórmulas 1.22, p. 87](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=87)): nenhum documento diz como a barreira, o rebate ou o câmbio entram |
-| opção flexível lançada com outra opção no mesmo ativo-objeto e vencimento | as p. 86 e 89 agrupam também por mercado, e o passo 3.a da p. 86 e a p. 88 não: nenhum documento diz se o balcão se soma ao conjunto listado, nem a outro contrato de balcão |
+| opção flexível lançada com outra opção no mesmo ativo-objeto e vencimento | as p. 86 e 89 agrupam também por mercado, e o passo 3.a da p. 86 e a p. 88 não: nenhum documento diz se o balcão se soma ao conjunto listado, nem a outro contrato de balcão. O ativo-objeto é comparado pelo nome do fator, então duas opções sobre o mesmo ativo têm de usar o mesmo nome: com nomes diferentes o pacote não vê o compartilhamento e calcula um caso que deveria recusar, com uma margem que pode ficar abaixo da B3 |
 | opção flexível comprada ao lado de listadas | ela não entra na contagem das titulares de um conjunto listado, o que só pode aumentar a margem |
 | contrato de balcão sem garantia total | veja a leitura da compensação, acima |
 | contrato de balcão elegível ao recurso de liquidez | nenhuma página lida diz que um contrato de balcão usa o recurso |
