@@ -211,6 +211,26 @@ class Future(metaclass=TypeChecker):
         _check_ranges(self)
 
 
+_SET_ON_FUTURES = frozenset({62, 65})
+
+
+@type_checker
+def _as_float(amount: Decimal) -> float:
+    """Return an amount as a float, and a signalling NaN as NaN.
+
+    Parameters
+    ----------
+    amount : Decimal
+        A field of a contract.
+
+    Returns
+    -------
+    float
+        The same number. ``float`` alone raises on a signalling NaN, without naming the field.
+    """
+    return float("nan") if amount.is_snan() else float(amount)
+
+
 @type_checker
 def _check_ranges(cls_future: Future | Option) -> None:
     """Refuse a field of a future outside its range.
@@ -221,10 +241,11 @@ def _check_ranges(cls_future: Future | Option) -> None:
         The contract, with its fields already stored.
     """
     dict_valid = {
-        "multiplier must be positive and finite": 0 < float(cls_future.multiplier) < inf,
-        "trading_unit must be positive and finite": 0 < float(cls_future.trading_unit) < inf,
+        "multiplier must be positive and finite": 0 < _as_float(cls_future.multiplier) < inf,
+        "trading_unit must be positive and finite": 0 < _as_float(cls_future.trading_unit) < inf,
         "daily_liquidity_limit must be zero or more, and finite": (
-            float(cls_future.daily_liquidity_limit) < inf and cls_future.daily_liquidity_limit >= 0
+            _as_float(cls_future.daily_liquidity_limit) < inf
+            and cls_future.daily_liquidity_limit >= 0
         ),
         "minimum_closeout_day must be positive": cls_future.minimum_closeout_day > 0,
         "days_to_maturity must be positive": cls_future.days_to_maturity > 0,
@@ -247,7 +268,7 @@ def _check_ranges(cls_future: Future | Option) -> None:
             or cls_future.liquidity_transition_day is not None
         ),
         "daily_liquidity_limit_after_transition must be zero or more, and finite": (
-            0 <= float(cls_future.daily_liquidity_limit_after_transition or 0) < inf
+            0 <= _as_float(cls_future.daily_liquidity_limit_after_transition or Decimal(0)) < inf
             and (cls_future.daily_liquidity_limit_after_transition or 0) >= 0
         ),
         "independent_factors must be qualifiers of risk_factors": (
@@ -357,6 +378,12 @@ class Option(metaclass=TypeChecker):
         As in :attr:`Future.closeout_group`.
     daily_liquidity_limit_after_transition : Decimal | None
         As in :attr:`Future.daily_liquidity_limit_after_transition`.
+    underlying_traded_spot : bool | None
+        Whether the underlying is a stock, a unit or an ETF share, traded in the spot equity
+        market. Needed only by an option that matures up to its ``minimum_closeout_day``: its
+        exercise is paid two days after the maturity, and that of the others one day after. An
+        option of formula ``62`` or ``65`` is on a future: ``None`` is stored as ``False``, and
+        ``True`` is refused.
     """
 
     symbol: str
@@ -377,6 +404,7 @@ class Option(metaclass=TypeChecker):
     independent_set: str | None
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
+    underlying_traded_spot: bool | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -413,7 +441,7 @@ def _check_option_ranges(cls_option: Option) -> None:
         The option, with its fields already stored.
     """
     require(
-        0 <= float(cls_option.strike) < inf,
+        0 <= _as_float(cls_option.strike) < inf,
         message=f"{cls_option.symbol}: strike must be zero or more, and finite",
     )
     tuple_days = cls_option.rate_business_days
@@ -426,6 +454,25 @@ def _check_option_ranges(cls_option: Option) -> None:
         message=f"{cls_option.symbol}: rate_business_days counts down to zero, today first",
     )
     _check_maturity_day(cls_option)
+    if cls_option.formula_id in _SET_ON_FUTURES:
+        _set_on_future(cls_option)
+
+
+@type_checker
+def _set_on_future(cls_option: Option) -> None:
+    """Answer that the underlying of an option on a future is not traded in the spot market.
+
+    Parameters
+    ----------
+    cls_option : Option
+        An option of formula ``62`` or ``65``, with its fields already stored.
+    """
+    require(
+        not cls_option.underlying_traded_spot,
+        message=f"{cls_option.symbol}: formula {cls_option.formula_id} is an option on a future, "
+        "so underlying_traded_spot cannot be True",
+    )
+    store_fields(cls_option, dict_values={"underlying_traded_spot": False})
 
 
 @type_checker
@@ -921,9 +968,12 @@ class ExchangeLeg(metaclass=TypeChecker):
 
 @dataclass(frozen=True, kw_only=True)
 class OtcForward(metaclass=TypeChecker):
-    """A forward with financial settlement: on metals, ``151``, or on an exchange rate, ``152``.
+    """A forward with financial settlement: metals ``151``, exchange rate ``152`` to ``154``.
 
-    Values are to the side that gains with the underlying.
+    In ``151`` and ``152`` a positive quantity gains when the underlying rises. In ``153`` and
+    ``154`` it receives the notional, in the helper currency, and pays the foreign one, so it
+    gains when the foreign currency weakens: when the rate falls in ``153``, quoted as helper
+    currency per foreign unit, and when it rises in ``154``, quoted the other way.
 
     Attributes
     ----------
@@ -933,14 +983,15 @@ class OtcForward(metaclass=TypeChecker):
         B3's risk formula.
     spot_factor : str
         Price of the underlying, or the exchange rate.
-    rate_factor : str
-        Interest factor for the term left.
+    rate_factor : str | None
+        Interest factor for the term left, of ``151`` and ``152``; ``None`` in the others.
     helper_factor : str | None
-        Exchange rate into reais, of formula ``151`` only.
+        Exchange rate into reais, of ``151``, ``153`` and ``154``.
     carry_factor : str | None
-        Carry factor for the term left, of formula ``152`` only.
+        Carry factor for the term left, of ``152``, ``153`` and ``154``; in the last two, that
+        of the helper currency.
     notional : Decimal
-        Notional.
+        Notional; in ``153`` and ``154``, in the helper currency.
     start_price : Decimal
         Price agreed by the parties.
     days_to_maturity : int
@@ -955,12 +1006,14 @@ class OtcForward(metaclass=TypeChecker):
         First day of the closeout on which it can be transferred.
     settlement_days : int
         Days from the transfer to its payment, B3's ``PRAZO_DE_LIQUIDACAO``.
+    spread_factor : str | None
+        Spread factor of the foreign currency over the helper one, of ``153`` and ``154``.
     """
 
     symbol: str
     formula_id: int
     spot_factor: str
-    rate_factor: str
+    rate_factor: str | None = None
     helper_factor: str | None
     carry_factor: str | None
     notional: Decimal
@@ -970,6 +1023,7 @@ class OtcForward(metaclass=TypeChecker):
     full_guarantee: bool
     minimum_closeout_day: int
     settlement_days: int
+    spread_factor: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a wrong field, or a factor the formula does not take."""
@@ -977,12 +1031,7 @@ class OtcForward(metaclass=TypeChecker):
         _store_terms(self)
         _require_positive(self.notional, name=f"{self.symbol}: notional")
         require_amount(self.start_price, name=f"{self.symbol}: start_price")
-        tuple_given = (self.helper_factor is not None, self.carry_factor is not None)
-        dict_wanted = {151: (True, False), 152: (False, True)}
-        require(
-            dict_wanted.get(self.formula_id, tuple_given) == tuple_given,
-            message=f"{self.symbol}: 151 takes helper_factor, and 152 takes carry_factor",
-        )
+        _check_forward_factors(self)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1146,6 +1195,37 @@ class OtcPosition(metaclass=TypeChecker):
         validate_fields(self)
         store_fields(self, dict_values={"quantity": int(self.quantity)})
         require(self.quantity != 0, message=f"{self.contract.symbol}: quantity cannot be zero")
+
+
+@type_checker
+def _check_forward_factors(cls_forward: OtcForward) -> None:
+    """Refuse a factor the formula does not take, and the lack of one it does.
+
+    A formula this version does not know is only asked for its interest factor.
+
+    Parameters
+    ----------
+    cls_forward : OtcForward
+        The contract.
+    """
+    tuple_given = (
+        cls_forward.rate_factor is not None,
+        cls_forward.helper_factor is not None,
+        cls_forward.carry_factor is not None,
+        cls_forward.spread_factor is not None,
+    )
+    dict_wanted = {
+        151: (True, True, False, False),
+        152: (True, False, True, False),
+        153: (False, True, True, True),
+        154: (False, True, True, True),
+    }
+    require(
+        dict_wanted.get(cls_forward.formula_id, (True, *tuple_given[1:])) == tuple_given,
+        message=f"{cls_forward.symbol}: 151 takes rate_factor and helper_factor; 152 takes "
+        "rate_factor and carry_factor; 153 and 154 take helper_factor, carry_factor and "
+        "spread_factor, and no rate_factor",
+    )
 
 
 @type_checker

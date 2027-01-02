@@ -85,7 +85,7 @@ result = calculate_risk([], scenarios=scenarios, otc_positions=[OtcPosition(forw
 result.risk  # Decimal("1000.00")
 ```
 
-Levantam `UncoveredPositionError`: os termos `153` a `156`; o swap ou termo que vence depois do dia da
+Levantam `UncoveredPositionError`: os termos `155` e `156`; o swap ou termo que vence depois do dia da
 transferência e até D+T; o vencimento em dia de saque sem pregão; a ponta com data-base dentro do
 encerramento; os casos de rebate listados em [Decisões](../decisions.md#balcao-o-que-as-formulas-e-o-manual-definem-por-inteiro);
 a opção com knock-out atingida antes de hoje; um fator que outro contrato declara independente ou em um

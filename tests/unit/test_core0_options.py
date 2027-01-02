@@ -26,7 +26,7 @@ from purecore_b3 import (
     core1,
     core2,
 )
-from purecore_b3._internal.closeout import options
+from purecore_b3._internal.closeout import option_flows, options
 from purecore_b3.core0 import (
     Asset,
     Collateral,
@@ -301,6 +301,7 @@ def test_two_data_for_one_underlying_raise() -> None:
                 "days_to_maturity": 2,
                 "daily_liquidity_limit": Decimal(1),
                 "rate_business_days": (2, 1, 0, 0, 0),
+                "underlying_traded_spot": False,
             },
             "matures",
         ),
@@ -368,7 +369,10 @@ def test_a_symbol_held_twice_raises() -> None:
 def test_option_that_expires_before_the_closeout_pays_the_intrinsic_value() -> None:
     """Section 7.4.2.1 (b), p. 258: three calls struck at 100, exercised at 110 on D+1."""
     cls_option = _option(
-        strike=Decimal(100), days_to_maturity=1, rate_business_days=(1, 0, 0, 0, 0)
+        strike=Decimal(100),
+        days_to_maturity=1,
+        rate_business_days=(1, 0, 0, 0, 0),
+        underlying_traded_spot=False,
     )
     assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
 
@@ -675,3 +679,202 @@ def test_volatility_at_or_below_zero_is_the_minimum_value(float_volatility: floa
         for float_level in (float_volatility, 1e-7)
     ]
     assert list_risks[0] == list_risks[1]
+
+
+def _expiring(*, maturity: int = 1, **kwargs: object) -> Option:
+    days = tuple(max(maturity - day, 0) for day in range(5))
+    return _option(
+        strike=Decimal(100),
+        days_to_maturity=maturity,
+        near_maturity_days=0,
+        rate_business_days=days,
+        **kwargs,
+    )
+
+
+def _margin_call(*, quantity: int, idx: list[float], option: Option) -> Decimal:
+    """Three calls struck at 100, with the underlying at 110, beside three futures."""
+    return calculate_balance(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(option, quantity)],
+        scenarios=_scenarios(
+            spot=_paths([100, 110, 110, 110, 110]),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths(idx),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data()],
+    ).margin_call
+
+
+@pytest.mark.parametrize(
+    ("quantity", "idx", "on_stock", "margin_call"),
+    [
+        (3, [100, 90, 90, 90, 90], True, 300),
+        (3, [100, 90, 90, 90, 90], False, 0),
+        (-3, [100, 100, 110, 110, 110], True, 0),
+        (-3, [100, 100, 110, 110, 110], False, 300),
+    ],
+)
+def test_exercise_of_a_stock_option_is_paid_a_day_later(
+    *, quantity: int, idx: list[float], on_stock: bool, margin_call: int
+) -> None:
+    """Section 7.4.2.4 (a), p. 282-283: D+3 for a maturity on D+1, and D+2 for the others."""
+    option = _expiring(underlying_traded_spot=on_stock)
+    assert _margin_call(quantity=quantity, idx=idx, option=option) == margin_call
+
+
+def test_stock_option_maturing_on_the_minimum_term_is_exercised_whole() -> None:
+    """Up to the minimum term inclusive, whatever the daily limit."""
+    cls_option = _expiring(
+        maturity=2, daily_liquidity_limit=Decimal(1), underlying_traded_spot=True
+    )
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("900.00")
+
+
+def test_payment_after_the_last_day_stays_on_it() -> None:
+    """A maturity on D+3 of four days pays on D+4 instead of D+5."""
+    cls_option = _expiring(maturity=3, minimum_closeout_day=4, underlying_traded_spot=True)
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("900.00")
+
+
+@pytest.mark.parametrize("maturity", [1, 2])
+def test_option_expiring_by_the_minimum_term_must_say_its_underlying(maturity: int) -> None:
+    """No silent default: the payment day depends on it."""
+    with pytest.raises(UncoveredPositionError, match="CALL130: underlying_traded_spot"):
+        _risk(OptionPosition(_expiring(maturity=maturity), -3))
+
+
+def test_disagreement_about_one_underlying_raises() -> None:
+    """One set of the minimum margin has one payment day."""
+    cls_other = _expiring(symbol="B", underlying_traded_spot=False)
+    with pytest.raises(ValueError, match="disagree on underlying_traded_spot"):
+        _risk(
+            OptionPosition(_expiring(underlying_traded_spot=True), -3),
+            OptionPosition(cls_other, -1),
+        )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "strike",
+        "multiplier",
+        "trading_unit",
+        "daily_liquidity_limit",
+        "daily_liquidity_limit_after_transition",
+    ],
+)
+def test_signalling_nan_names_the_field(field: str) -> None:
+    """``float`` of it would raise without saying which one."""
+    kwargs = {"liquidity_transition_day": 3, field: Decimal("sNaN")}
+    with pytest.raises(ValueError, match=f"{field} must be"):
+        _option(**kwargs)
+
+
+def _two_delays(day: int = 2) -> tuple[OptionPosition, OptionPosition]:
+    """Written calls far from the money: ``A`` is exercised on ``day``, ``B`` is traded on it."""
+    dict_terms = {
+        "days_to_maturity": day,
+        "near_maturity_days": 0,
+        "rate_business_days": tuple(max(day - done, 0) for done in range(5)),
+        "underlying_traded_spot": True,
+    }
+    cls_exercised = _option(symbol="A", minimum_closeout_day=day, **dict_terms)
+    cls_traded = _option(
+        symbol="B",
+        minimum_closeout_day=1,
+        daily_liquidity_limit=Decimal(0),
+        liquidity_transition_day=day,
+        daily_liquidity_limit_after_transition=Decimal(1000),
+        **dict_terms,
+    )
+    return OptionPosition(cls_exercised, -1), OptionPosition(cls_traded, -1)
+
+
+def _margin_of_the_set(*positions: OptionPosition) -> Decimal:
+    """Hold them beside a future that credits on D+4."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 40)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 101, 101]),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
+    ).margin_call
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_minimum_margin_of_a_set_paid_on_two_days_raises(order: slice) -> None:
+    """No page says how the correction is split, and the order must not choose."""
+    with pytest.raises(UncoveredPositionError, match="paid on different days"):
+        _margin_of_the_set(*_two_delays()[order])
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_option_silent_about_its_underlying_joins_one_that_says(order: slice) -> None:
+    """Neither matures inside the window, so nothing depends on the field."""
+    cls_said = _option(symbol="A", underlying_traded_spot=True)
+    positions = (OptionPosition(cls_said, -3), OptionPosition(_option(symbol="B"), -3))
+    decimal_risk = _risk(*positions[order])
+    assert decimal_risk == _risk(OptionPosition(_option(), -6))
+
+
+def test_two_answers_about_one_underlying_raise_whatever_the_maturity() -> None:
+    """What the underlying is does not depend on the maturity."""
+    cls_far = _option(symbol="FAR", underlying_traded_spot=False)
+    with pytest.raises(ValueError, match="options on spot disagree"):
+        _risk(
+            OptionPosition(_expiring(underlying_traded_spot=True), -3),
+            OptionPosition(cls_far, 1),
+        )
+
+
+@pytest.mark.parametrize(("on_stock", "margin_call"), [(True, 300), (False, 0)])
+def test_exercise_on_the_minimum_term_is_paid_by_the_underlying(
+    *, on_stock: bool, margin_call: int
+) -> None:
+    """A maturity on D+2 pays a stock on D+4, and the future debits on D+3."""
+    option = _expiring(maturity=2, underlying_traded_spot=on_stock)
+    idx = [100, 100, 90, 90, 90]
+    assert _margin_call(quantity=3, idx=idx, option=option) == margin_call
+
+
+@pytest.mark.parametrize("float_added", [0.0, 1e-12])
+def test_float_residue_does_not_refuse_a_set_paid_on_two_days(float_added: float) -> None:
+    """A change below the noise of the sums is no change."""
+    int_delay = option_flows._find_set_delay(
+        _two_delays(),
+        arr_added=np.array([float_added]),
+        int_day=2,
+        int_horizon=_INT_HORIZON,
+    )
+    assert int_delay == 1
+
+
+@pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
+def test_set_paid_on_the_last_day_by_both_delays_is_not_refused(order: slice) -> None:
+    """Closing on D+3 of four, one day later and two days later are both D+4."""
+    decimal_risk = _risk(
+        *_two_delays(day=3)[order], minimum_margins=[_margin_data(minimum_delta=Decimal(1))]
+    )
+    assert float(decimal_risk) == pytest.approx(2 * 200, abs=0.01)
+
+
+@pytest.mark.parametrize("formula_id", [62, 65])
+def test_option_on_a_future_need_not_say_its_underlying(formula_id: int) -> None:
+    """The formula says it: exercised on D+1 and paid on D+2."""
+    cls_option = _expiring(formula_id=formula_id, risk_factors={0: "spot", 1: "rate", 4: "vol"})
+    assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
+
+
+@pytest.mark.parametrize("formula_id", [62, 65])
+def test_option_on_a_future_cannot_be_on_a_spot_asset(formula_id: int) -> None:
+    """True would pay its exercise a day late."""
+    with pytest.raises(ValueError, match="CALL130: formula .* is an option on a future"):
+        _option(formula_id=formula_id, underlying_traded_spot=True)

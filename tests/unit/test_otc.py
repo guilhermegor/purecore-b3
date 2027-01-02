@@ -1,6 +1,7 @@
 """Over-the-counter prices and closeout, against identities and the manual's figures."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 import math
 
@@ -16,6 +17,7 @@ from purecore_b3._internal.closeout.otc import (
     KnockMarket,
     SwapLeg,
     adjust_barrier,
+    composed_forward_values,
     flexible_option_flows,
     flexible_option_values,
     fx_forward_values,
@@ -1480,3 +1482,116 @@ def test_knocked_out_option_needs_no_session_at_maturity() -> None:
         181, cls_option=cls_option, minimum_closeout_day=10, settlement_days=0
     )
     assert np.flatnonzero(arr_flows[0]).tolist() == [3]
+
+
+def _composed(
+    *, spot: float, start_price: float, is_inverse: bool, carry: float = 1.0, spread: float = 1.0
+) -> float:
+    """Return one contract of 1000 in the helper currency, at a helper rate of 5, on D+0.
+
+    Parameters
+    ----------
+    spot : float
+        The exchange rate.
+    start_price : float
+        The agreed one.
+    is_inverse : bool
+        Formula 154.
+    carry : float
+        Carry factor.
+    spread : float
+        Spread factor.
+
+    Returns
+    -------
+    float
+        Reais.
+    """
+    arr_values = composed_forward_values(
+        spot=_path(spot, spot),
+        helper=_path(5, 5),
+        carry=_path(carry, carry),
+        spread=_path(spread, spread),
+        notional=1000.0,
+        start_price=start_price,
+        rate_business_days=(126, 125),
+        is_inverse=is_inverse,
+    )
+    return float(arr_values[0, 0])
+
+
+@pytest.mark.parametrize(("is_inverse", "start_price"), [(False, 1.10 / 1.02), (True, 150 * 1.02)])
+def test_composed_forward_is_worth_zero_at_covered_parity(
+    *, is_inverse: bool, start_price: float
+) -> None:
+    """The fair price is S / s when direct, and S x s when inverse.
+
+    Parameters
+    ----------
+    is_inverse : bool
+        Formula 154.
+    start_price : float
+        The fair price.
+    """
+    float_spot = 150.0 if is_inverse else 1.10
+    float_value = _composed(
+        spot=float_spot, start_price=start_price, is_inverse=is_inverse, carry=1.03, spread=1.02
+    )
+    assert float_value == pytest.approx(0, abs=1e-9)
+
+
+def test_composed_relations_are_one_position_quoted_two_ways() -> None:
+    """Formulas 3.4 c and d, p. 54: 154 at 1/S and 1/K is 153 at S and K."""
+    float_direct = _composed(
+        spot=1.10, start_price=1.08, is_inverse=False, carry=1.02, spread=0.99
+    )
+    float_inverse = _composed(
+        spot=1 / 1.10, start_price=1 / 1.08, is_inverse=True, carry=1.02, spread=0.99
+    )
+    assert float_inverse == pytest.approx(float_direct)
+
+
+@pytest.mark.parametrize(("is_inverse", "float_value"), [(False, -500.0), (True, 5000 / 11)])
+def test_composed_forward_sign_when_the_rate_rises(
+    *, is_inverse: bool, float_value: float
+) -> None:
+    """A rate 10% up: 153 loses, as the foreign currency gained, and 154 gains.
+
+    Parameters
+    ----------
+    is_inverse : bool
+        Formula 154.
+    float_value : float
+        H x N x (1 - 1.1), or H x N x (1 - 1 / 1.1).
+    """
+    assert _composed(spot=1.1, start_price=1.0, is_inverse=is_inverse) == pytest.approx(
+        float_value
+    )
+
+
+def test_composed_forward_is_the_helper_leg_less_the_composed_swap_leg() -> None:
+    """Page 54 against p. 45 and 51: H x N / c less the leg 125 of H x N."""
+    cls_leg = _leg(
+        value=5000.0,
+        start_level=1.08,
+        days_to_base=1,
+        carry=_path(1.02, 1.02, 1.02),
+    )
+    arr_ones = np.ones_like(cls_leg.carry)
+    with_spread = fx_leg_values(
+        cls_leg=replace(cls_leg, days_to_base=0),
+        spot=_path(1.10, 1.10, 1.10),
+        helper=arr_ones,
+        spread=_path(0.99, 0.99, 0.99),
+        base_spread=arr_ones,
+        is_inverse=False,
+    )
+    float_foreign = float(with_spread[0, 0]) * 1.10 / 1.08
+    float_value = _composed(spot=1.10, start_price=1.08, is_inverse=False, carry=1.02, spread=0.99)
+    assert float_value == pytest.approx(5000 / 1.02 - float_foreign)
+
+
+def test_composed_forward_with_no_agreed_price_raises() -> None:
+    """The document puts 1e-7 in its place, which would invent a price."""
+    with pytest.raises(ValueError, match="otc:"):
+        _composed(spot=1.1, start_price=0.0, is_inverse=False)

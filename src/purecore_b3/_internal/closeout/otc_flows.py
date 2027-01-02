@@ -36,6 +36,8 @@ from purecore_b3.portfolio import (
 
 _INT_CALENDAR_BASE = 360
 _INT_EXCHANGE_FORWARD = 152
+_INT_INVERSE_FORWARD = 154
+_SET_COMPOSED_FORWARDS = frozenset({153, 154})
 
 
 @type_checker
@@ -412,7 +414,7 @@ def _forward_values(
     if cls_forward.formula_id == _INT_EXCHANGE_FORWARD:
         return otc.fx_forward_values(
             spot=arr_spot,
-            rate=levels[cls_forward.rate_factor],
+            rate=levels[str(cls_forward.rate_factor)],
             carry=levels[str(cls_forward.carry_factor)],
             notional=float(cls_forward.notional),
             start_price=float(cls_forward.start_price),
@@ -420,11 +422,41 @@ def _forward_values(
         )
     return otc.metal_forward_values(
         spot=arr_spot,
-        rate=levels[cls_forward.rate_factor],
+        rate=levels[str(cls_forward.rate_factor)],
         helper=levels[str(cls_forward.helper_factor)],
         notional=float(cls_forward.notional),
         start_price=float(cls_forward.start_price),
         rate_business_days=cls_forward.rate_business_days,
+    )
+
+
+@type_checker
+def _composed_values(
+    cls_forward: OtcForward, *, levels: Mapping[str, NDArray[np.float64]]
+) -> NDArray[np.float64]:
+    """Return the value of a forward of formula 153 or 154.
+
+    Parameters
+    ----------
+    cls_forward : OtcForward
+        The contract.
+    levels : Mapping[str, NDArray[np.float64]]
+        The scenarios.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        A row per scenario and a column per day.
+    """
+    return otc.composed_forward_values(
+        spot=levels[cls_forward.spot_factor],
+        helper=levels[str(cls_forward.helper_factor)],
+        carry=levels[str(cls_forward.carry_factor)],
+        spread=levels[str(cls_forward.spread_factor)],
+        notional=float(cls_forward.notional),
+        start_price=float(cls_forward.start_price),
+        rate_business_days=cls_forward.rate_business_days,
+        is_inverse=cls_forward.formula_id == _INT_INVERSE_FORWARD,
     )
 
 
@@ -450,11 +482,14 @@ def _forward_flows(
     Raises
     ------
     UncoveredPositionError
-        If the formula is not 151 or 152.
+        If the formula is not 151 to 154.
     """
-    if cls_forward.formula_id not in {151, 152}:
+    if cls_forward.formula_id not in {151, 152, *_SET_COMPOSED_FORWARDS}:
         raise UncoveredPositionError(f"forward formula {cls_forward.formula_id} is not covered")
-    arr_values = _forward_values(cls_forward, levels=levels)
+    fn_values = (
+        _composed_values if cls_forward.formula_id in _SET_COMPOSED_FORWARDS else _forward_values
+    )
+    arr_values = fn_values(cls_forward, levels=levels)
     return _transfer(cls_forward, values=arr_values)
 
 

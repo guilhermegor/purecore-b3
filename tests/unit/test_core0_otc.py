@@ -277,7 +277,7 @@ def test_knock_out_in_a_scenario_pays_the_rebate() -> None:
 @pytest.mark.parametrize(
     ("cls_contract", "str_match"),
     [
-        (replace(_FORWARD, formula_id=153), "NDF1: .*153 is not covered"),
+        (replace(_FORWARD, formula_id=155), "NDF1: .*155 is not covered"),
         (replace(_OPTION, formula_id=186), "FLX1: .*186 is not covered"),
         (replace(_FORWARD, days_to_maturity=3, rate_business_days=(3, 2, 1, 0)), "NDF1: "),
         (replace(_FORWARD, minimum_closeout_day=9), "NDF1: .*after the last day"),
@@ -598,3 +598,73 @@ def test_each_factor_enters_its_own_term(
         [], scenarios=_DISTINCT, otc_positions=[OtcPosition(cls_contract, int_side)]
     )
     assert float(cls_result.risk) == pytest.approx(abs(float_value), abs=0.01)
+
+
+_COMPOSED = replace(
+    _FORWARD,
+    formula_id=153,
+    rate_factor=None,
+    helper_factor="helper",
+    carry_factor="carry",
+    spread_factor="spread",
+    start_price=Decimal("1.08"),
+)
+_FOUR = Scenarios(
+    {
+        "spot": np.array([[1.10, 1.11, 1.15, 1.16]]),
+        "helper": np.array([[5.0, 5.1, 5.2, 5.3]]),
+        "carry": np.array([[1.02, 1.03, 1.04, 1.05]]),
+        "spread": np.array([[0.97, 0.98, 0.99, 1.00]]),
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("int_formula", "float_value"),
+    [
+        (153, 5.2 * 1000 * (1 / 1.04 - 1.15 / (1.08 * 1.04 * 0.99))),
+        (154, 5.2 * 1000 * (1 / 1.04 - 1.08 / (1.15 * 1.04 * 0.99))),
+    ],
+)
+def test_each_factor_of_a_composed_forward_enters_its_own_term(
+    *, int_formula: int, float_value: float
+) -> None:
+    """Formulas 153 and 154 by hand on D+2, with a different scenario for every term.
+
+    Parameters
+    ----------
+    int_formula : int
+        B3's risk formula.
+    float_value : float
+        The value on D+2, by hand. The side that owes it is held.
+    """
+    int_side = -1 if float_value > 0 else 1
+    cls_result = calculate_risk(
+        [],
+        scenarios=_FOUR,
+        otc_positions=[OtcPosition(replace(_COMPOSED, formula_id=int_formula), int_side)],
+    )
+    assert float(cls_result.risk) == pytest.approx(abs(float_value), abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "dict_change",
+    [
+        {"formula_id": 152, "helper_factor": None, "spread_factor": None, "rate_factor": None},
+        {"formula_id": 152, "helper_factor": None, "rate_factor": "one"},
+        {"rate_factor": "one"},
+        {"spread_factor": None},
+        {"helper_factor": None},
+        {"carry_factor": None},
+    ],
+)
+def test_forward_with_the_wrong_factors_raises(dict_change: dict[str, object]) -> None:
+    """A factor the formula lacks is not ignored, and one it needs is not left out.
+
+    Parameters
+    ----------
+    dict_change : dict[str, object]
+        The wrong fields.
+    """
+    with pytest.raises(ValueError, match="NDF1"):
+        replace(_COMPOSED, **dict_change)

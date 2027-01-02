@@ -1065,6 +1065,24 @@ que ele descreve.
 pelos próprios termos: o swap ou termo que vence em D+1, e a opção cuja knock-out é atingida pelo preço de hoje,
 que paga o rebate no dia seguinte. A transferência do encerramento não conta.
 
+**Termos em câmbio composto, 153 e 154.** As duas fórmulas impressas estão certas: são **uma só posição cotada
+de dois jeitos** ([p. 54](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=54)). A 153 cota `S` em moeda auxiliar por unidade da moeda estrangeira, e a
+154 o inverso, como as pontas de swap da [p. 45](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=45). O segundo termo da 153 é a ponta composta,
+**subtraída**: por isso ela cai quando a taxa sobe. Uma versão anterior desta página dizia que uma das fórmulas
+estava trocada; era engano, por comparar o termo inteiro com uma ponta só.
+
+Nas duas, quem tem o valor recebe o nocional na moeda auxiliar (cupom `c`) e paga a moeda estrangeira (cupom
+`c × s`), e o valor é zero na paridade coberta: `S_start = S / s` na 153 e `S x s` na 154.
+
+**Duas leituras que a B3 não escreve, e que não foram comparadas com ela:**
+
+- o nocional `N` está na moeda auxiliar: é o único jeito de `H × N` ser em reais;
+- `quantity` positivo é o lado que a fórmula avalia, que ganha quando a moeda estrangeira perde valor. O
+  [Manual, seção 5, p. 126](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=126)
+  só diz que a posição comprada é a ativa no ativo-objeto de referência, sem dizer qual é nestes contratos.
+
+`S_start` zero é recusado, em vez de trocado pelo valor mínimo de `10^-7`, que inventaria um preço.
+
 **Fica fora, levantando erro ou sem função:**
 
 | O que | Por quê |
@@ -1072,7 +1090,6 @@ que paga o rebate no dia seguinte. A transferência do encerramento não conta.
 | swap ou termo que vence depois do dia da transferência e até D+T | o Manual só mostra a transferência em D+T. No `PG` de 23/12/2026, grupos de balcão permitem D+5 |
 | vencimento pago no encerramento em um dia de saque sem pregão | o último pregão ainda tem um dia de saque pela frente, e o valor dele não é o que o contrato paga. Nenhum documento diz qual preço fixa o pagamento |
 | opção com knock-out atingida antes de hoje | o rebate venceu no máximo hoje ([Manual, p. 260](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=260)), então não há o que encerrar: deixe o contrato fora da carteira |
-| termos 153 e 154 | a fórmula impressa da relação direta (p. 54) cai quando a taxa sobe, e a do swap de câmbio composto direto (p. 45) sobe: uma das duas está trocada |
 | termos 155 e empréstimo 156 | são contratos sobre ações ([#9](https://github.com/guilhermegor/purecore-b3/issues/9)) |
 | pontas 121 e 122 com data-base dentro do encerramento | depois dela `H` passaria a contar de D+0, antes da data-base |
 | pontas 123 a 126 com data-base dentro do encerramento | depois dela o expoente impresso passa a contar de D+0, antes da data-base |
@@ -1582,6 +1599,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 
 | Ponto | O que o documento diz | O que o pacote faz, e por quê |
 |-------|----------------------|-------------------------------|
+| opção sobre ação que vence até o prazo mínimo, Manual p. 282-283 | "liquidação financeira para dois dias" | paga em vencimento + 2, e o chamador informa `underlying_traded_spot`; sem ele, levanta `UncoveredPositionError` nas fórmulas `60`, `61` e `64`; nas `62` e `65`, sobre futuro, a resposta é `False` pela própria fórmula. Dois `True` e `False` para o mesmo ativo-objeto levantam `ValueError`. O que cair depois de D+T fica em D+T, como todo fluxo ([Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253)). Descartado: um valor padrão, que paga no dia errado sem aviso. As versões 0.2.3 e 0.2.4 pagam um dia antes. No dia do prazo mínimo, a opção financeira é encerrada por operação, que liquida no mesmo dia que o exercício dela. Num conjunto cujas opções são pagas em dias diferentes, a margem mínima que o muda levanta `UncoveredPositionError`: nenhuma página diz como reparti-la |
 | liquidação no vencimento, Manual p. 258 | "data de liquidação esperada" | o dia seguinte ao vencimento, como o prêmio de uma operação. Descartado: o próprio dia, que adianta o pagamento sem documento |
 | vence depois do primeiro dia possível e antes do fim do encerramento | o Manual só descreve o vencimento anterior ao prazo mínimo | levanta `UncoveredPositionError` |
 | `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |

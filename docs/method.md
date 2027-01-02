@@ -598,8 +598,9 @@ exceção é a do empréstimo doado que volta direto para a carteira de garantia
 
 > "excluídas as posições a liquidar em D+1"
 >
-> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348) Combinada com a seção 4, há até quatro cálculos, e vale o pior,
-[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348)
+
+Combinada com a seção 4, há até quatro cálculos, e vale o pior. `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
 ### 8.8 Operações que o participante colateraliza ficam fora
 
@@ -904,6 +905,17 @@ A opção que vence antes do primeiro dia em que pode ser negociada não é ence
 O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
 vencimento tem de ser zero.
 
+Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
+
+Nas opções sobre ações, units e cotas de ETF (`underlying_traded_spot=True`), o exercício até o prazo mínimo,
+inclusive, é pago **dois** dias depois, sem limite diário:
+
+> "o exercício gera somente uma liquidação financeira para dois dias referente ao valor intrínseco"
+>
+> [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283), com as figuras 7.42 e 7.43
+
+As versões 0.2.3 e 0.2.4 do pacote pagam essas opções um dia antes.
+
 Esta seção cita a versão **1.22** das Fórmulas, de dezembro de 2026:
 [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf).
 
@@ -1015,12 +1027,38 @@ Código: [`otc.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/pu
 | Fórmula de risco | Contrato | Apreçamento (B3, CORE – Fórmulas e Mapeamentos, versão 1.22) |
 |------------------|----------|------------------------|
 | 151 e 152 | termo de metais e de câmbio | seção 3.4 a e b, p. 53 |
+| 153 e 154 | termo de câmbio composto, direta e inversa | seção 2.5 c e d, p. 22-23, e 3.4 c e d, p. 54 |
 | 121 e 122 | pontas de swap prefixada e em taxa de juros | seção 3.3 a, f e g, p. 44-47 |
 | 123 e 124 | pontas de swap em índice, sem e com correção | seção 3.3 b, c, h e i, p. 44 e 47-49 |
 | 125 e 126 | pontas de swap em câmbio composto, direta e inversa | seção 3.3 d, e, j e k, p. 45 e 50-52 |
 | 181 a 185 | opção flexível, com barreira simples, knock-in e knock-out | seção 3.5 a a h, p. 55-62, e 6.5 a, p. 99-100 |
 
 O risco de um swap é a ponta ativa menos a passiva (seção 2.4, p. 22).
+
+O risco de um termo em câmbio composto é o câmbio auxiliar vezes o valor do contrato, `RM = H × P`, na direta
+(`153`) e na inversa (`154`):
+
+> "c) Risco de contratos a termo em taxa de câmbio composta – relação direta (153)"
+>
+> [Fórmulas 1.22, seção 2.5 c, p. 22](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=22)
+
+> "d) Risco de contratos a termo em taxa de câmbio composta – relação inversa (154)"
+>
+> "Spread entre o custo de carregamento da taxa de câmbio com a taxa auxiliar no dia t, ao período e em fator,
+> para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 2.5 d, p. 23](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=23)
+
+O valor do contrato é `P = N × (1/c − S / (S_start × c × s))` na direta e `P = N × (1/c − S_start / (S × c × s))`
+na inversa:
+
+> "Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação direta"
+>
+> "Fórmula para cálculo do MtM de um contrato a termo em taxa de câmbio composta – relação inversa"
+>
+> "Spread de cupom cambial, ao período e em fator, para o prazo do contrato"
+>
+> [Fórmulas 1.22, seção 3.4 c e d, p. 54](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=54)
 
 A posição é transferida a valor de mercado no prazo mínimo de execução:
 
