@@ -4,6 +4,7 @@ Usage: apply.py <repo> [--write]. Without --write it changes nothing and only re
 """
 
 from http.client import HTTPSConnection
+import json
 from pathlib import Path
 import re
 import shutil
@@ -53,12 +54,15 @@ NAME = re.compile("|".join(f"(?P<{key}>{value})" for key, value in NAMES.items()
 GAP = r"(?:[\s>#]|\"\"\")"
 LINK = re.compile(r"\[(?P<label>[^\[\]]*)\]\((?P<url>https://[^)\s#]+)(?:#page=(?P<page>\d+))?\)")
 PAGE = re.compile(rf"\bpp?\.{GAP}*(?P<first>\d+)(?:(?P<dash>-| a | to )(?P<last>\d+))?")
-NUMBER = r"\(?7\.\d+[ab]?\)?"
+NUMBER = r"\(?\d\.\d+(?:\.[AB])?[ab]?\)?"
 EQUATIONS = re.compile(
     rf"(?i:equaç(?:ão|ões)|equations?|eq\.){GAP}+{NUMBER}"
     rf"(?:{GAP}*(?:,|e|and|a|to|-){GAP}+{NUMBER})*"
 )
 LOOSE = re.compile(r"(?<![\d.§])7\.(1[2-9]|[2-9]\d)(?![\d.])")
+MANUAL_HINT = re.compile(
+    r"(?:[Ss]ections?|seção|[Ii]tems?|[Ff]igures?|(?i:equations?))\s+(?:[1-7]\.\d|II\b|B\.)[^\n]{0,70}$"
+)
 NOT_AN_EQUATION = re.compile(
     rf"(?:seção|seções|[Ss]ections?|[Tt]abelas?|[Tt]ables?|[Ff]iguras?|[Ff]igures?){GAP}+"
     rf"(?:{NUMBER}{GAP}*(?:,|e|and|a|to){GAP}+)*\(?$"
@@ -174,6 +178,8 @@ class Move:
         self.map = align("risk")
         self.review: list[str] = []
         self.split: dict[str, list[str]] = {}
+        choices = Path(__file__).with_name("choices.json").read_text(encoding="utf-8")
+        self.choices: list[dict[str, str]] = json.loads(choices)
         self.quotes: list[str] = []
 
     def new_page(self, kind: str, *, page: int) -> tuple[int, str]:
@@ -190,6 +196,14 @@ class Move:
     def doubt(self, old: int, *, reason: str, where: str) -> None:
         """Keep a page a person has to choose, grouped by the old page."""
         self.split.setdefault(f"old p. {old}: {reason}", []).append(where)
+
+    def choice(self, *, name: str, old: str, near: str) -> str:
+        """Return what a person chose for this citation, or an empty string."""
+        for row in self.choices:
+            applies = row["file"] == "*" or name.endswith("/" + row["file"])
+            if applies and old == row["old"] and row["near"] in near:
+                return row["new"]
+        return ""
 
     def page_by_quote(self, kind: str, *, before: str, where: str, cited: int) -> int | None:
         """Return the page of the quote that a citation follows, when there is one."""
@@ -214,6 +228,17 @@ class Move:
         return None
 
 
+def token(match: re.Match) -> str:
+    """Return a page or a range as the choices write it: ``253`` or ``263-280``."""
+    return f"{match['first']}-{match['last']}" if match["last"] else match["first"]
+
+
+def around(text: str, *, start: int, end: int) -> str:
+    """Return the words around a citation, without addresses or quote marks."""
+    near = text[max(start - 500, 0) : start] + text[start : end + 200]
+    return " ".join(re.sub(r"https://[^)\s]+|^>", "", near, flags=re.M).split())
+
+
 def kind_of(url: str) -> str | None:
     """Return which manual a link opens, if it is one of the two."""
     return next((kind for kind, data in MANUALS.items() if data["old"] == url), None)
@@ -231,21 +256,29 @@ def document_before(text: str) -> str:
     return kind
 
 
-def set_pages(chunk: str, *, move: Move, kind: str, first: int | None, where: str) -> str:
+def set_pages(
+    chunk: str, *, move: Move, kind: str, first: int | None, where: str, near: str
+) -> str:
     """Rewrite the page numbers of one citation."""
 
     def swap(match: re.Match) -> str:
+        prefix = match[0][: match.start("first") - match.start()]
+        chosen = move.choice(name=where.rsplit(":", 1)[0], old=token(match), near=near)
+        if chosen == "keep":
+            return match[0]
+        if chosen:
+            new, _, end = chosen.partition("-")
+            return f"{prefix}{new}{match['dash']}{end}" if match["last"] else f"{prefix}{new}"
         old = int(match["first"])
-        new, doubt = (first, "") if first else move.new_page(kind, page=old)
+        new_page, doubt = (first, "") if first else move.new_page(kind, page=old)
         if doubt:
             move.doubt(old, reason=doubt, where=where)
             return match[0]
-        prefix = match[0][: match.start("first") - match.start()]
         if not match["last"]:
-            return f"{prefix}{new}"
-        end = new + int(match["last"]) - old
-        move.review.append(f"{where}  range {old}-{match['last']} -> {new}-{end}, check the end")
-        return f"{prefix}{new}{match['dash']}{end}"
+            return f"{prefix}{new_page}"
+        last = new_page + int(match["last"]) - old
+        move.review.append(f"{where}  range {token(match)} -> {new_page}-{last}, check the end")
+        return f"{prefix}{new_page}{match['dash']}{last}"
 
     return PAGE.sub(swap, chunk)
 
@@ -266,11 +299,18 @@ def move_links(text: str, *, move: Move, name: str) -> str:
         if not match["page"]:
             return f"[{label}]({url})"
         old = int(match["page"])
-        new, doubt = (quoted, "") if quoted else move.new_page(kind, page=old)
+        near = around(text, start=match.start(), end=match.end())
+        chosen = move.choice(name=name, old=match["page"], near=near)
+        if quoted:
+            new, doubt = quoted, ""
+        elif chosen:
+            new, doubt = int(chosen.partition("-")[0]), ""
+        else:
+            new, doubt = move.new_page(kind, page=old)
         if doubt:
             move.doubt(old, reason=doubt, where=where)
             return match[0]
-        label = set_pages(label, move=move, kind=kind, first=new, where=where)
+        label = set_pages(label, move=move, kind=kind, first=new, where=where, near=near)
         return f"[{label}]({url}#page={new})"
 
     return LINK.sub(swap, text)
@@ -288,17 +328,32 @@ def move_plain(text: str, *, move: Move, name: str) -> str:
         if any(start <= match.start() < end for start, end in links):
             return match[0]
         kind = document_before(text[: match.start()])
+        near = around(text, start=match.start(), end=match.end())
+        chosen = move.choice(name=name, old=token(match), near=near)
+        if chosen == "keep":
+            return match[0]
+        if chosen and not kind:
+            kind = "risk"
+        if not kind and MANUAL_HINT.search(text[max(match.start() - 90, 0) : match.start()]):
+            kind = "risk"
         if kind == "other":
             return match[0]
         if not kind:
             move.review.append(f"{line(match.start())}  {match[0]!r}: which document?")
             return match[0]
-        return set_pages(match[0], move=move, kind=kind, first=None, where=line(match.start()))
+        where = line(match.start())
+        return set_pages(match[0], move=move, kind=kind, first=None, where=where, near=near)
 
     text = PAGE.sub(swap_page, text)
     for kind, data in MANUALS.items():
 
-        def swap_url(match: re.Match, *, kind: str = kind, url: str = data["new"]) -> str:
+        def swap_url(
+            match: re.Match, *, kind: str = kind, url: str = data["new"], full: str = text
+        ) -> str:
+            near = around(full, start=match.start(), end=match.end())
+            chosen = move.choice(name=name, old=match[1], near=near)
+            if chosen and chosen != "keep":
+                return f"{url}#page={chosen.partition('-')[0]}"
             new, doubt = move.new_page(kind, page=int(match[1]))
             if doubt:
                 move.doubt(int(match[1]), reason=doubt, where=f"{line(match.start())} (address)")

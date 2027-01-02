@@ -17,29 +17,25 @@ leave the repository in the commit that applies them.
 ## What the script decides, and what a person reads
 
 - A quote found in the new PDF sets the page of its citation.
-- Without a quote, the alignment sets it, when at least 80% of the old page's words are on one page.
-- Other pages are listed by old page, with the two candidates: read each once.
-- A page number with no document named in its section is listed.
+- Without a quote, `choices.json` sets it: the pages a person read. A row is keyed by the file and
+  words of the sentence around the citation, never by a line number. `keep` marks a page of another
+  document.
+- Otherwise the alignment sets it, when at least 80% of the old page's words are on one new page.
 - Equation numbers of chapter 7 from the old 7.12 on go up by 5.
 - The minimum margin of options (7.6.9) is a changed rule, not a moved citation: it waits for #66.
 
-## Dry run on `main` 9926ba6
+## Open after the readings
 
-39 files change. 118 quotes were searched. 44 old pages (195 places) need a page chosen, and 130
-other places need a reading: mostly page numbers with no document name, which in the tables of
-`docs/decisions.md` are usually the formulas document. A copy with `--write` built with
-`mkdocs build --strict` and passed `test_core0.py` and `test_market_risk.py`.
+| Place | What a person does |
+|-------|--------------------|
+| `docs/decisions.md`, "A equação citada como (7.33)" | rewrite by hand: B3 fixed that reference, the new p. 391 and 392 cite 7.41 |
+| `docs/method.md`, "continua na p. 353" | rewrite by hand: the quote no longer runs into a second page (new p. 386) |
+| `tests/unit/test_core0.py` "7.58", `test_options.py` 7.74 | nothing: test data, not equations |
 
-Quotes the script reports as not found, checked by hand:
-
-| Quote | Where it is |
-|-------|-------------|
-| `docs/method.md`, "cujo valor é dado pela quantidade a ser liquidamente" | new risk manual p. 398 (symbols break the search) |
-| `docs/method.md`, "uma posição comprada de tamanho" | new risk manual p. 387 (same) |
-| `docs/validation.md`, "custo de carregamento implícito" | pricing manual V65, p. 76 and 79 |
-| `docs/decisions.md`, "não geram recurso de liquidez" | a quote of the technical note, not of the manual |
-
-The other quotes not set are found on more than one page; the run lists them.
+**A limit of the alignment.** A citation with no quote and no row, on an old page that has 80% to 96%
+of its words on one new page, takes that page. A sentence from the smaller part would be one page
+off. The pages: 12, 13, 264, 265, 271, 279, 283, 285, 293, 294, 298, 300, 304, 305, 311, 312, 313,
+316, 317, 324, 325, 326, 334, 336, 341, 344, 354, 355, 356, 357 and 363. Not checked one by one.
 
 ## How to notice a new version
 
