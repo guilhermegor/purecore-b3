@@ -151,7 +151,9 @@ def interpolate_forward(
     arr_day = np.arange(len(arr_target))
     arr_low = arr_copy[:, arr_day, arr_before]
     arr_high = arr_copy[:, arr_day, arr_before + 1]
-    arr_between = (arr_weight != 0) & (arr_weight != 1)
+    arr_between = (arr_target != arr_vertex[arr_before]) & (
+        arr_target != arr_vertex[arr_before + 1]
+    )
     arr_ratio = _divide_vertices(arr_high, arr_low=arr_low, arr_between=arr_between)
     with np.errstate(over="ignore", under="ignore"):
         arr_result = arr_low * arr_ratio**arr_weight

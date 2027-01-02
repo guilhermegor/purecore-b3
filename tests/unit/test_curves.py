@@ -7,6 +7,7 @@ from numpy.typing import NDArray
 import pytest
 
 from purecore_b3 import UncoveredPositionError
+from purecore_b3._internal.closeout.interpolation import interpolate_forward
 from purecore_b3.curves import convert_rates, interpolate_curve
 
 
@@ -415,3 +416,11 @@ def test_conversion_refuses_a_huge_vertex(int_days: int) -> None:
     """
     with pytest.raises(ValueError, match="too large"):
         convert_rates(np.array([0.1]), days=[int_days], year_base=252, compounding="simple")
+
+
+def test_a_day_next_to_a_huge_vertex_is_not_taken_for_a_vertex() -> None:
+    """The weight rounds to 1, and the days are still compared as integers."""
+    arr_result = interpolate_forward(
+        np.array([[[100.0, 121.0]]]), list_vertex_days=[1, 2**60], list_target_days=[2**60 - 1]
+    )
+    assert arr_result.item() == pytest.approx(121.0)
