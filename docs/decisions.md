@@ -1701,8 +1701,11 @@ diário, mas a seção 7.4.2.1 do Manual só descreve o encerramento de futuro, 
 faltam o encerramento de uma opção com ajuste, o dia de cada pagamento e do exercício, e a margem mínima. O
 arquivo `MP` de 23/12/2026 não traz grupo nessa fórmula.
 
-**Como conferir:** `test_a_bought_binary_option_adds_no_flow`,
-`test_a_near_binary_option_stays_in_the_second_portfolio` e `test_a_written_binary_option_raises`.
+**Nos outros módulos:** o `core1` usa os mesmos fluxos, zero na comprada, e recusa a lançada. O `core2`
+recusa toda opção, porque derivativo é garantia do comitente. O `estimate_risk` continua sem aceitar opções. No
+`core0`, a lançada é recusada na entrada, antes das subcarteiras. A comprada não pede cenário.
+
+**Como conferir:** os testes com `binary` no nome, em [`test_core0_options.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_options.py).
 
 ### Conferência com os prêmios de referência da B3
 

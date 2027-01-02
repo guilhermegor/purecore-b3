@@ -287,6 +287,8 @@ def _check_levels(cls_option: Option, *, cls_scenarios: Scenarios) -> None:
         message=f"{str_symbol}: formula {cls_option.formula_id} needs qualifiers "
         f"{sorted(set_needed)}",
     )
+    if cls_option.formula_id == _INT_BINARY:
+        return
     set_missing = _factors(cls_option) - set(cls_scenarios.levels)
     require(not set_missing, message=f"{str_symbol}: no scenario for {sorted(set_missing)}")
     require(
