@@ -1611,10 +1611,13 @@ comprados, em que o pior cenário é uma queda:
 
 | `minimum_delta` | pacote (Fórmulas) | regra do Manual | diferença |
 |-----------------|-------------------|-----------------|-----------|
+| 0 | R$ 406.156 | R$ 470.567 | +15,9% |
 | 0,05 | R$ 406.156 | R$ 500.217 | +23,2% |
 | 0,25 | R$ 406.156 | R$ 618.817 | +52,4% |
 
-Uma call e uma put lançadas no dinheiro, 10 de cada, dão +11,5% e +25,9% com os mesmos deltas.
+Uma call e uma put lançadas no dinheiro, 10 de cada, dão +7,8%, +11,5% e +25,9% com os mesmos
+deltas. A linha de delta 0 é o piso: não depende de nenhum valor suposto para o `minimum_delta`,
+que a B3 não publica. Os números maiores valem só com o delta de cada linha.
 São hipóteses do script, e não dados da B3: volatilidade de 15%, taxas constantes, os dois deltas e,
 para o pior payoff de cada tipo, os preços simulados das Fórmulas, que o Manual não define.
 
