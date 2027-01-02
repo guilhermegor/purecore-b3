@@ -563,7 +563,7 @@ vista.
 
 ### 8.6 Compra à vista ainda não liquidada, e ação já liquidada
 
-Os dois casos saem do mesmo encerramento, sem regra própria. Na compra não liquidada, `Q × P` é pago em D+2
+Os dois casos saem do mesmo encerramento, sem regra própria. Na compra não liquidada de uma ação que liquida em D+2, `Q × P` é pago em D+2
 e a venda volta `Q × P2` em D+4. Com recurso de liquidez suficiente, sobra `Q × max(P − P2, 0)`:
 
 > "o risco remanescente"

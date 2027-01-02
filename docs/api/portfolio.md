@@ -150,7 +150,7 @@ vencimentos diferentes precisam de nomes diferentes**, ou um usa o fator do outr
 aviso. Por exemplo, `"juro DOLG27"` e `"juro DOLH27"`; o preço à vista `"dólar"` é um só para os dois.
 
 Preencha todas as colunas, mesmo as que ficam depois do vencimento de um contrato: um fator de juro ou de
-carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator é `1`, porque não resta prazo, e essa coluna entra na conta. Depois do
+carregamento zero ou negativo levanta `ValueError`. No dia do vencimento o fator de juro e o de custo de carregamento são `1`, porque não resta prazo, e essa coluna entra na conta. Um preço forward não tem valor definido nesse dia, e quem chama o informa ([Curvas](curves.md#prazo-fora-da-curva)). Depois do
 vencimento, repita o último valor, que é lido mas não soma ao risco.
 
 ## `Option`
