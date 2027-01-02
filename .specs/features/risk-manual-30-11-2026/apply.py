@@ -264,6 +264,8 @@ def set_pages(
     def swap(match: re.Match) -> str:
         prefix = match[0][: match.start("first") - match.start()]
         chosen = move.choice(name=where.rsplit(":", 1)[0], old=token(match), near=near)
+        if first and not match["last"]:
+            chosen = ""
         if chosen == "keep":
             return match[0]
         if chosen:

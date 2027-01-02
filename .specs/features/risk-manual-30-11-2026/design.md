@@ -27,16 +27,37 @@ again), after the open pull requests on the shared pages are on `main`.
 
 ## Open after the readings
 
-| Place | What a person does |
-|-------|--------------------|
-| `docs/decisions.md`, "A equação citada como (7.33)" | rewrite by hand: B3 fixed that reference, the new p. 391 and 392 cite 7.41 |
-| `docs/method.md`, "continua na p. 353" | rewrite by hand: the quote no longer runs into a second page (new p. 386) |
-| `tests/unit/test_core0.py` "7.58", `test_options.py` 7.74 | nothing: test data, not equations |
+No page is left to choose. `tests/unit/test_core0.py` "7.58" and `test_options.py` 7.74 are listed
+by the script and are test data, not equations.
 
-**A limit of the alignment.** A citation with no quote and no row, on an old page that has 80% to 96%
-of its words on one new page, takes that page. A sentence from the smaller part would be one page
-off. The pages: 12, 13, 264, 265, 271, 279, 283, 285, 293, 294, 298, 300, 304, 305, 311, 312, 313,
-316, 317, 324, 325, 326, 334, 336, 341, 344, 354, 355, 356, 357 and 363. Not checked one by one.
+**Pages taken by alignment.** Every claim cited on a page that the new manual splits was looked
+up by its own words in the new PDF and recorded in `choices.json`; the figures 7.63 and 7.65 were
+also rendered. Two claims now run over a page break, and one page number cannot hold both halves:
+`docs/method.md` cites old p. 354 for equations 7.33, 7.34 (new p. 387) and 7.39 (new p. 388), so
+write "p. 387-388" by hand; the sentence "Na indisponibilidade de recursos de liquidez" of old p.
+304 starts on p. 331 and ends on p. 332.
+
+## Rules that changed, apart from 7.6.9
+
+None can put our margin below B3's.
+
+| Where (old / new page) | Change | The package |
+|---|---|---|
+| 7.6.8, subportfolio 2 (342 / 373) | keeps the options of 7.10.1.1, whose cash flows do not depend on the scenarios | leaves out every listed derivative near maturity; those options raise today (noted on #76) |
+| 6, eligibility of collateral (155-162 / 170-178) | liquidity windows of closed months become business days | the caller says what is eligible |
+| 6, publication of one list (188 / 206) | second business day becomes first Monday | not used |
+| 6, one fund's name (154 / 169) | new name | not used |
+| 2, declaring a customer's default (43-47 / 46-50) | by B3's list instead of a letter | not used |
+
+Futures pricing manual: **only the cited sections were compared** (3.1.1, 3.1.3 and 3.1.4). They
+have the same text and images in V65, 6 pages later.
+
+## By hand on the day of the apply
+
+- `docs/decisions.md`, "A equação citada como (7.33)": B3 fixed that reference to 7.41.
+- `docs/validation.md`, "mais novo que a versão V59": V65 of 03/12/2026 exists.
+- `docs/method.md`, "continua na p. 353": the quote fits on p. 386.
+- `docs/method.md`, equations 7.33, 7.34 and 7.39: "p. 387-388".
 
 ## How to notice a new version
 
