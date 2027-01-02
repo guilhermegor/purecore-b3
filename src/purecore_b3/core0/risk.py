@@ -52,6 +52,7 @@ from purecore_b3._internal.closeout.market_risk import (
 )
 from purecore_b3._internal.closeout.option_flows import (
     check_options,
+    check_written,
     find_minimum_flows,
     find_tied,
     option_cash_flows,
@@ -591,6 +592,7 @@ def _check_portfolio(
             positions, asset_positions=live_positions, deposited=tuple_deposited
         ),
     )
+    check_written(option_positions)
     return set_assets | set_symbols | set_bonds
 
 

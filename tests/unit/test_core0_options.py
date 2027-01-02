@@ -1131,3 +1131,26 @@ def test_underlying_future_that_matures_with_the_option_raises() -> None:
                 underlying_calendar_days=(1, 0, 0, 0, 0),
             ),
         )
+
+
+def test_written_option_left_out_of_the_worst_sub_portfolio_still_raises() -> None:
+    """Without the option and the near hedge the loss is larger than with both."""
+    cls_option = _option(
+        formula_id=69,
+        risk_factors={0: "spot", 1: "rate", 3: "fx", 4: "vol"},
+        near_maturity_days=30,
+    )
+    cls_scenarios = _scenarios(
+        idx=_paths([100, 90, 90, 90, 90], [100, 90, 90, 90, 90]),
+        spot=_paths([100, 90, 90, 90, 90], [100, 90, 90, 90, 90]),
+        fx=np.full((2, 5), 5.0),
+    )
+    with pytest.raises(UncoveredPositionError, match="minimum margin"):
+        calculate_risk(
+            [
+                Position(_future(), 100),
+                Position(_future(symbol="HEDGE", near_maturity_days=30), -100),
+            ],
+            option_positions=[OptionPosition(cls_option, -1)],
+            scenarios=cls_scenarios,
+        )

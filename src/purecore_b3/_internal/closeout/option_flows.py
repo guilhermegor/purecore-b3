@@ -590,6 +590,42 @@ def option_cash_flows(
 
 
 @type_checker
+def check_written(positions: Sequence[OptionPosition]) -> None:
+    """Refuse a set whose minimum margin rule is missing, whichever portfolio loses the most.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Every option, before the sub-portfolios.
+    """
+    for list_positions in _group_sets(positions).values():
+        _takes_minimum_margin(list_positions)
+
+
+@type_checker
+def _group_sets(
+    positions: Sequence[OptionPosition],
+) -> dict[tuple[str, int], list[OptionPosition]]:
+    """Group options by underlying and maturity, B3's sets.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        The options.
+
+    Returns
+    -------
+    dict[tuple[str, int], list[OptionPosition]]
+        The positions of each set.
+    """
+    dict_groups: dict[tuple[str, int], list[OptionPosition]] = {}
+    for cls_position in positions:
+        tuple_key = (find_underlying(cls_position.option), cls_position.option.days_to_maturity)
+        dict_groups.setdefault(tuple_key, []).append(cls_position)
+    return dict_groups
+
+
+@type_checker
 def find_minimum_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -619,11 +655,6 @@ def find_minimum_flows(
         scenario.
     """
     dict_data = index_margins(minimum_margins)
-    dict_groups: dict[tuple[str, int], list[OptionPosition]] = {}
-    for cls_position in positions:
-        str_underlying = find_underlying(cls_position.option)
-        tuple_key = (str_underlying, cls_position.option.days_to_maturity)
-        dict_groups.setdefault(tuple_key, []).append(cls_position)
     return [
         (
             frozenset(p.option.symbol for p in list_positions if p.quantity < 0),
@@ -634,7 +665,7 @@ def find_minimum_flows(
                 int_rows=int_rows,
             ),
         )
-        for (str_underlying, _), list_positions in dict_groups.items()
+        for (str_underlying, _), list_positions in _group_sets(positions).items()
         if _takes_minimum_margin(list_positions)
     ]
 
