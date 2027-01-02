@@ -1068,6 +1068,10 @@ def test_di_option_without_the_scenario_of_its_future_raises() -> None:
             "calendar_days needs today",
         ),
         (
+            {"di_terms": _di_terms(underlying_rate_factor="short")},
+            "need different rate factors",
+        ),
+        (
             {"di_terms": _di_terms(calendar_days=(6, 5, 4, 3, 2))},
             "calendar days are at least the business days",
         ),

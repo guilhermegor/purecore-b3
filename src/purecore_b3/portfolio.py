@@ -563,6 +563,10 @@ def _check_di_option(cls_option: Option, *, cls_terms: DiTerms) -> None:
         cls_option.multiplier == 1,
         message=f"{cls_option.symbol}: multiplier must be 1 in formula 63",
     )
+    require(
+        cls_terms.underlying_rate_factor != cls_option.risk_factors[1],
+        message=f"{cls_option.symbol}: the option and its future need different rate factors",
+    )
     _check_di_days(
         cls_option.symbol,
         tuple_option=cls_option.rate_business_days,
