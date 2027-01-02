@@ -1,4 +1,8 @@
 [
+ {"file": "*", "near": "7.4.2.4", "old": "322-324", "new": "keep"},
+ {"file": "test_core0_options.py", "near": "", "old": "19", "new": "keep"},
+ {"file": "test_otc.py", "near": "", "old": "47-49", "new": "keep"},
+ {"file": "*", "near": "", "old": "280-281", "new": "306-307"},
  {"file": "decisions.md", "near": "imprime −131.114", "old": "341", "new": "371"},
  {"file": "unit_margin.py", "near": "(no liquidity resource)", "old": "304", "new": "331"},
  {"file": "decisions.md", "near": "", "old": "58", "new": "keep"},

@@ -58,6 +58,9 @@ have the same text and images in V65, 6 pages later.
 - `docs/validation.md`, "mais novo que a versão V59": V65 of 03/12/2026 exists.
 - `docs/method.md`, "continua na p. 353": the quote fits on p. 386.
 - `docs/method.md`, equations 7.33, 7.34 and 7.39: "p. 387-388".
+- `docs/method.md`, "As outras seções ainda citam o Manual de 06/07/2026": delete the
+  sentence. The script turns its date into 30/11/2026, which makes no sense.
+- `docs/method.md`, document table: merge the rows "Manual" and "Manual 30/11/2026" into one.
 
 ## How to notice a new version
 
@@ -65,3 +68,10 @@ A new version of a B3 document gets a new address. `check_versions.py` reads the
 and reports the addresses that the docs do not use. Move it to `bin/` with #78 and run it by hand.
 No scheduled workflow, and never a required check: a B3 page that is down must not
 stop a merge.
+
+## Rehearsal
+
+Run on `main` aaed12d (with #77) merged with #79 (cab7c14) and #80 (1f99eb5), with `--write`. The
+script moved no page that was already of the new manual. A range of the new manual is kept only by a
+row in `choices.json`: before the real run, read the dry run for "Pages to choose" and "range" lines
+that come from a citation dated 30/11/2026, and for pull requests merged after these.
