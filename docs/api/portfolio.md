@@ -168,6 +168,9 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
 | `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
 
+Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
+um dos fatores da opção independente ou em um conjunto.
+
 Toda opção é tomada como **já paga**: o prêmio de uma compra ainda a liquidar não entra, e não há como informá-lo.
 
 As versões 0.2.3 e 0.2.4 liquidam um dia antes o exercício das opções sobre ação que vencem até o prazo mínimo.
