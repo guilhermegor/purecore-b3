@@ -266,6 +266,7 @@ def plan_sales(*, horizon: int, quantity: int, lag: int, daily_limit: int) -> ND
     arr_sold = np.zeros(horizon, dtype=np.int64)
     int_days = max(horizon - lag - _INT_FIRST_DAY + 1, 0)
     int_daily = min(daily_limit, quantity)
+    int_days = min(int_days, -(-quantity // max(int_daily, 1)))
     arr_sold[_INT_FIRST_DAY - 1 : _INT_FIRST_DAY - 1 + int_days] = np.clip(
         quantity - int_daily * np.arange(int_days), 0, int_daily
     )

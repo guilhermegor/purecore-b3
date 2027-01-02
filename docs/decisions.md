@@ -1271,10 +1271,12 @@ posição protege outra da carteira. `UncoveredPositionError` diz o motivo.
 | fórmula de risco 14, ou outra fora da lista de futuros | nem a versão 1.19 nem a 1.22 a definem como futuro |
 | não encerra e liquida dentro dos dias dos cenários | o Manual prevê "tratamentos específicos" depois de D+T, [Manual, seção 7.4.1, p. 253](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=253), ainda não implementados |
 | vence antes do fim do encerramento | o fator de juro do contrato deixa de existir no meio da conta |
+| chega à transição de liquidez sem o novo limite | o limite dado deixa de valer e o novo não se deduz |
 | precisa do encerramento otimizado, ou mistura primeiros dias diferentes num grupo dele | ainda não implementado ([#5](https://github.com/guilhermegor/purecore-b3/issues/5)) |
 
 **Como conferir:** `test_position_outside_the_scope_raises`, em [`test_core0.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0.py), tem um caso
-para cada motivo.
+para cada motivo. A transição de liquidez sem o novo limite é conferida por
+`test_first_ddi_inside_the_liquidity_transition_raises`, no mesmo arquivo.
 
 ### Garantia e recurso de liquidez com fatores e conjuntos independentes
 
@@ -1605,7 +1607,7 @@ dezembro de 2026, o substituem pelo procedimento por preço de exercício limite
 | `P_cen` com encerramento em vários dias | não diz qual dia usar | se a regra acrescentaria pagamento em algum dos dias, levanta `UncoveredPositionError` |
 | unidades de negociação diferentes no mesmo ativo-objeto e vencimento | não trata | levanta `UncoveredPositionError`: os exercícios estão em escalas diferentes, e a regra poderia desligar sem aviso |
 | cenários empatados como o pior | "apenas o pior cenário" | cada um recebe o próprio pagamento, e vale o pior. Descartado: a primeira linha, que faz a margem depender da ordem dos cenários |
-| conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora |
+| conjunto em que a margem mínima fica abaixo dos prêmios, Fórmulas p. 91 | `max(Σ min(...); Pay_min)` toma o lugar do valor das lançadas | o conjunto paga menos e abate o acréscimo dos outros; vale o pior entre a carteira com a regra inteira e sem ela (Manual p. 349). Descartado: só os acréscimos, que o documento não diz. Num conjunto que encerra em vários dias, a redução é deixada de fora. Quando o conjunto das compras e o das vendas do mesmo objeto e vencimento se qualificam, cada um tem o mesmo `Pay_min` de piso, "por conjunto"; descartado: um só piso na soma dos dois. Conferir: comparar com o simulador |
 | momento da margem mínima, Manual p. 349 | "após a adoção dos procedimentos de subcarteira" | só a pior subcarteira recebe a regra, ou todas as empatadas como pior |
 | opção elegível ao recurso de liquidez | o recurso usa os fluxos das posições elegíveis | o prêmio entra nos fluxos elegíveis, e o que a margem mínima muda no conjunto também, quando todas as lançadas dele são elegíveis. Com só parte delas elegível e a regra mudando o conjunto, levanta `UncoveredPositionError`: nenhuma página diz como o `M*` se divide entre as opções |
 | opção comprada ainda não liquidada | não coberto aqui | as posições são tomadas como já pagas |
@@ -1669,6 +1671,7 @@ As páginas são da versão 1.22 das Fórmulas, ver [Método](method.md). Os tes
 | delta de uma opção de venda, p. 70 e 83 | `ΔG` com `φ`, que é negativo na venda | usa o delta de **compra** para as duas. A superfície vai de 0,01 a 0,99, e os prêmios de derivativos da B3 cumprem a paridade, o que pede uma só volatilidade por exercício. Conferido: ler a venda com o módulo do delta dela se afasta mais da B3 |
 | índice do spline no prazo, p. 80 | não diz se são dias corridos ou de saque | dias de saque, como o `T` das fórmulas. Os dados não separam as duas leituras, porque quase todo vencimento cai em um vértice |
 | volatilidade zero | a fórmula de prêmio a troca por 10⁻⁷, p. 38 | aceita zero na superfície (a do IDI tem zeros) e usa 10⁻⁷ no delta |
+| volatilidade positiva abaixo de 10⁻⁷ no delta | a troca da p. 38 é da fórmula de prêmio; o delta, p. 70 e 83, usa `σ` sem troca | usa `max(σ, 10⁻⁷)` no delta, para não dividir por zero. Descartado: trocar só `σ ≤ 0`, que numa superfície sintética `[10⁻¹², 0,001]` muda a volatilidade implícita de 0,0005000000005 para 10⁻¹² |
 | várias volatilidades servem | fica a de menor erro, p. 84 | segue o documento; só levanta se duas empatarem no menor erro |
 | `Q = 1.000`, p. 82 | define o passo para `151 < Q < 1.000`, `151` e `1.001`, e nunca para `1.000`, o máximo | levanta `UncoveredPositionError`. Exige um *smile* com quase 100 pontos de amplitude |
 | `P` e `Q` não inteiros, p. 80 e 82 | `Q` arredonda para cima; `P` não diz | `P` arredonda para baixo, para a partição não passar do último delta |

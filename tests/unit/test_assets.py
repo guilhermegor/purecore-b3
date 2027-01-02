@@ -15,6 +15,7 @@ from purecore_b3._internal.closeout.assets import (
     find_forward_purchase_day,
     find_lent_return_day,
     measure_forward_shortfall,
+    plan_sales,
     plan_trades,
 )
 from purecore_b3._internal.closeout.losses import measure_losses
@@ -466,3 +467,9 @@ def test_quantities_that_add_up_past_the_limit_raise() -> None:
     cls_movement = Movement(day=2, quantity=10**15, price=1.0)
     with pytest.raises(ValueError, match="too large to add up"):
         _accumulate(*[cls_movement] * 9224, limit=10**20)
+
+
+def test_deposit_sold_early_in_a_long_horizon_is_calculated() -> None:
+    """The days after the last sale multiply nothing, so nothing overflows."""
+    arr_sold = plan_sales(horizon=10_000, quantity=10**15, lag=2, daily_limit=10**15)
+    assert (arr_sold.sum(), arr_sold[1]) == (10**15, 10**15)

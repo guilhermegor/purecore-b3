@@ -38,9 +38,9 @@ se o investidor é pessoa física ou instituição.
 
 | Posição | Estado |
 |---------|--------|
-| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
+| Futuros das fórmulas de risco 1 a 3, 5 a 12, 15 a 18 e 20 a 24, e 13 já valorizando | coberto; a 18 antes de começar a valorizar, só se o [início vem depois dos dias dos cenários, ou no último](decisions.md#o-que-fica-sem-calculo-entre-as-formulas-13-14-18-e-19) |
 | Futuro da fórmula 4 (ouro), retirada da versão 1.22 | não coberto |
-| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice |
+| Fator ou preço no prazo do contrato, a partir de uma curva por vértice | coberto, entre o primeiro e o último vértice, com preços e fatores positivos |
 | Fator de risco independente, em termo que multiplica o preço | coberto, declarado no contrato |
 | Conjunto independente de fatores | coberto, declarado no contrato |
 | Transição de liquidez perto do vencimento | coberto, com o dia e o limite informados no contrato |
