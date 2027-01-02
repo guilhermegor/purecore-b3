@@ -118,6 +118,28 @@ class Asset(metaclass=TypeChecker):
             message=f"{self.symbol}: independent_set cannot be blank or have surrounding spaces",
         )
 
+    @property
+    def borrower_recall_days(self) -> int:
+        """Days from a recall to the delivery by the borrower.
+
+        Returns
+        -------
+        int
+            The settlement days.
+        """
+        return self.settlement_days
+
+    @property
+    def lender_recall_days(self) -> int:
+        """Days from a recall to the receipt by the lender.
+
+        Returns
+        -------
+        int
+            One more than the settlement days.
+        """
+        return self.settlement_days + 1
+
 
 @dataclass(frozen=True)
 class _Projection(metaclass=TypeChecker):
@@ -139,6 +161,79 @@ class _Projection(metaclass=TypeChecker):
     cash: tuple[tuple[int, float], ...] = ()
     forwards: tuple[tuple[int, float, str], ...] = ()
     repurchases: tuple[tuple[int, int, float, float], ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
+class PublicBond(metaclass=TypeChecker):
+    """A federal government bond that a securities lending contract lends.
+
+    Only a :class:`Loan` takes it: spot trades, forwards, repos and collateral in public bonds are
+    not covered.
+
+    Attributes
+    ----------
+    symbol : str
+        Code of the bond and its maturity.
+    risk_factor : str
+        The scenario of its price, in reais per unit.
+    daily_liquidity_limit : Decimal
+        Units that can be traded on one day. A fraction of a unit is dropped.
+    independent : bool
+        Whether B3 marks the factor of its price as independent, which is not covered. There is
+        no default.
+    independent_set : str | None
+        Label of its independent set of factors, which is not covered. ``None`` states there is
+        none; there is no default.
+    """
+
+    symbol: str
+    risk_factor: str
+    daily_liquidity_limit: Decimal
+    independent: bool
+    independent_set: str | None
+
+    def __post_init__(self) -> None:
+        """Refuse a field of the wrong type or outside its range."""
+        _check_fields(self)
+        require_amount(self.daily_liquidity_limit, name=f"{self.symbol}: daily_liquidity_limit")
+        require(
+            self.independent_set is None
+            or (self.independent_set == self.independent_set.strip() != ""),
+            message=f"{self.symbol}: independent_set cannot be blank or have surrounding spaces",
+        )
+
+    @property
+    def settlement_days(self) -> int:
+        """Settlement days of a spot trade.
+
+        Returns
+        -------
+        int
+            One.
+        """
+        return 1
+
+    @property
+    def borrower_recall_days(self) -> int:
+        """Days from a recall to the delivery by the borrower, figure 7.58.
+
+        Returns
+        -------
+        int
+            Four.
+        """
+        return 4
+
+    @property
+    def lender_recall_days(self) -> int:
+        """Days from a recall to the receipt by the lender, figure 7.60.
+
+        Returns
+        -------
+        int
+            Four.
+        """
+        return 4
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -515,6 +610,10 @@ class CorporatePayment(metaclass=TypeChecker):
 class Loan(metaclass=TypeChecker):
     """A securities lending contract.
 
+    What a borrower owes goes in ``payments``: the corporate payments or coupons and the lending
+    fee. The package computes neither, and leaving either out gives a margin that may be below
+    B3's, with no error.
+
     ``payments`` is empty by default, and the package cannot know that one is missing: a borrowed
     asset with an event that is not informed gets a margin below B3's, with no error (Manual,
     section 7.4.2.4, p. 294). A payment is debited on its day even after the asset is returned.
@@ -525,7 +624,7 @@ class Loan(metaclass=TypeChecker):
 
     Attributes
     ----------
-    asset : Asset
+    asset : Asset | PublicBond
         What is lent.
     quantity : int
         Units, positive when the holder lent them and negative when the holder borrowed them.
@@ -539,10 +638,10 @@ class Loan(metaclass=TypeChecker):
     to_collateral : bool
         Whether a lent asset returns straight into a collateral portfolio, which is not covered.
     payments : Sequence[CorporatePayment]
-        What a borrowed asset pays while borrowed, kept as a tuple.
+        What the borrower owes, the lending fee included, kept as a tuple.
     """
 
-    asset: Asset
+    asset: Asset | PublicBond
     quantity: int
     maturity: int
     grace: int | None
@@ -599,10 +698,39 @@ class Loan(metaclass=TypeChecker):
         -------
         _Projection
             The return of the asset, when it is of use.
+
+        Raises
+        ------
+        UncoveredPositionError
+            If the loan needs a rule this version does not have.
         """
+        _require_plain_bond(self)
         if self.quantity > 0:
             return _project_lent(self, int_horizon=horizon)
         return _project_borrowed(self, int_horizon=horizon)
+
+
+@type_checker
+def _require_plain_bond(cls_loan: Loan) -> None:
+    """Refuse a public bond with an independent factor or set.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        The loan.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it lends such a bond.
+    """
+    cls_asset = cls_loan.asset
+    if isinstance(cls_asset, PublicBond) and (
+        cls_asset.independent or cls_asset.independent_set is not None
+    ):
+        raise UncoveredPositionError(
+            f"{cls_asset.symbol}: a public bond with an independent factor or set is not covered"
+        )
 
 
 @type_checker
@@ -634,7 +762,7 @@ def _project_lent(cls_loan: Loan, *, int_horizon: int) -> _Projection:
     int_day = find_lent_return_day(
         maturity=cls_loan.maturity,
         grace=cls_loan.grace,
-        lag=cls_loan.asset.settlement_days,
+        recall_days=cls_loan.asset.lender_recall_days,
         horizon=int_horizon,
     )
     return _receive(int_day, int_quantity=cls_loan.quantity)
@@ -689,7 +817,7 @@ def _project_borrowed(cls_loan: Loan, *, int_horizon: int) -> _Projection:
     int_day = find_borrowed_return_day(
         maturity=cls_loan.maturity,
         grace=cls_loan.grace,
-        lag=cls_loan.asset.settlement_days,
+        recall_days=cls_loan.asset.borrower_recall_days,
         horizon=int_horizon,
     )
     return _Projection(
@@ -1075,7 +1203,7 @@ def _collect_deposit_sales(
 
 @type_checker
 def _add_deposit_sales(
-    cls_asset: Asset,
+    cls_asset: Asset | PublicBond,
     *,
     dict_sold: dict[str, list[NDArray[np.int64]]],
     sold: NDArray[np.int64],
@@ -1084,7 +1212,7 @@ def _add_deposit_sales(
 
     Parameters
     ----------
-    cls_asset : Asset
+    cls_asset : Asset | PublicBond
         The asset deposited.
     dict_sold : dict[str, list[NDArray[np.int64]]]
         Sales by factor, changed in place.
@@ -1256,7 +1384,7 @@ def _leave_limit(int_limit: int, *, sold: NDArray[np.int64] | None) -> int | NDA
 
 @type_checker
 def _find_levels(
-    str_factor: str, *, cls_scenarios: Scenarios, cls_asset: Asset
+    str_factor: str, *, cls_scenarios: Scenarios, cls_asset: Asset | PublicBond
 ) -> NDArray[np.float64]:
     """Return the levels of one risk factor.
 
@@ -1266,7 +1394,7 @@ def _find_levels(
         Name of the scenario.
     cls_scenarios : Scenarios
         The scenarios.
-    cls_asset : Asset
+    cls_asset : Asset | PublicBond
         The asset that needs it, for the message.
 
     Returns
@@ -1346,7 +1474,7 @@ def _find_expected_day(cls_loan: Loan) -> int:
     int_day = fn_find(
         maturity=cls_loan.maturity,
         grace=cls_loan.grace,
-        lag=cls_loan.asset.settlement_days,
+        recall_days=_find_recall_days(cls_loan),
         horizon=cls_loan.maturity,
     )
     return cls_loan.maturity if int_day is None else int_day
@@ -1374,7 +1502,7 @@ def _is_due_at_the_end(cls_loan: Loan, *, int_horizon: int) -> bool:
         and find_borrowed_return_day(
             maturity=cls_loan.maturity,
             grace=cls_loan.grace,
-            lag=cls_loan.asset.settlement_days,
+            recall_days=cls_loan.asset.borrower_recall_days,
             horizon=int_horizon,
         )
         == int_horizon
@@ -1402,8 +1530,59 @@ def _is_ignored(cls_loan: Loan, *, int_horizon: int) -> bool:
         and find_lent_return_day(
             maturity=cls_loan.maturity,
             grace=cls_loan.grace,
-            lag=cls_loan.asset.settlement_days,
+            recall_days=cls_loan.asset.lender_recall_days,
             horizon=int_horizon,
         )
         is None
     )
+
+
+@type_checker
+def _find_recall_days(cls_loan: Loan) -> int:
+    """Return the days from a recall to the movement of the asset.
+
+    Parameters
+    ----------
+    cls_loan : Loan
+        The loan.
+
+    Returns
+    -------
+    int
+        Those of the lender for a lent asset, and of the borrower otherwise.
+    """
+    if cls_loan.quantity > 0:
+        return cls_loan.asset.lender_recall_days
+    return cls_loan.asset.borrower_recall_days
+
+
+@type_checker
+def _require_no_eligible_bond(
+    positions: Sequence[AssetPosition], *, eligible: frozenset[str]
+) -> None:
+    """Refuse a public bond listed for the liquidity resource.
+
+    Parameters
+    ----------
+    positions : Sequence[AssetPosition]
+        The positions in assets.
+    eligible : frozenset[str]
+        Symbols the caller lists.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If a public bond is among them.
+    """
+    list_listed = sorted(
+        {
+            cls_item.asset.symbol
+            for cls_item in positions
+            if isinstance(cls_item.asset, PublicBond) and cls_item.asset.symbol in eligible
+        }
+    )
+    if list_listed:
+        raise UncoveredPositionError(
+            f"{', '.join(list_listed)}: a public bond is not eligible for the liquidity resource, "
+            "remove it from eligible"
+        )

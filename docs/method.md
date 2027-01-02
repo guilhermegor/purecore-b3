@@ -656,6 +656,28 @@ Código: `measure_bond_trades`, `core0.PrivateBond` e `core0.BondTrade`. Testes:
 [`test_core0_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_bonds.py).
 Nenhum número foi comparado com o simulador da B3.
 
+### 8.11 Empréstimo de renda fixa pública
+
+> "O pior caso para as obrigações de entrega é, de forma geral, um pedido de antecipação da liquidação pelo doador em D+1, o que gera uma obrigação de entrega pelo tomador em D+5."
+>
+> [Manual, seção 7.4.2.4, p. 295](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=295)
+
+> "envolve a hipótese de solicitação de antecipação da liquidação pelo doador em D+2 com recebimento do ativo em D+6."
+>
+> [Manual, seção 7.4.2.4, p. 296](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=296)
+
+O recall leva 4 dias dos dois lados, e a operação à vista liquida em 1 dia. O encerramento é o das seções 8.1 a
+8.4: a compra parte de D+2, respeita o limite diário e, quando não chega a tempo, há falha de entrega, como na
+figura 7.59.
+
+Exemplo: tomador de 40 títulos, limite de 10 por dia, preços de R$ 1.000, 1.010, 1.020 e 1.030 de D+2 a D+5.
+Os fluxos são −10.000 em D+3, −10.100 em D+4, −20.400 em D+5 (a compra de D+4 e o débito da falha) e −100 em D+6
+(a compra de D+5, menos a devolução do débito). A margem é R$ 40.600,00.
+
+Código: `core0.PublicBond`, aceito por `core0.Loan`. Testes:
+[`test_core0_public_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_public_bonds.py).
+Nenhum número foi comparado com o simulador da B3.
+
 ## 9. Posições colateralizadas pelo participante (`core2`)
 
 Código: [`core2/risk.py`](https://github.com/guilhermegor/purecore-b3/blob/main/src/purecore_b3/core2/risk.py).

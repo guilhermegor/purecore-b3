@@ -85,7 +85,9 @@ def find_forward_purchase_day(*, maturity: int) -> int:
 
 
 @type_checker
-def find_borrowed_return_day(*, maturity: int, grace: int | None, lag: int, horizon: int) -> int:
+def find_borrowed_return_day(
+    *, maturity: int, grace: int | None, recall_days: int, horizon: int
+) -> int:
     """Return the day a borrowed asset without cover is due, in the worst case.
 
     Parameters
@@ -95,8 +97,8 @@ def find_borrowed_return_day(*, maturity: int, grace: int | None, lag: int, hori
     grace : int | None
         Days to the end of the grace period, ``0`` when it has ended, and ``None`` when the
         lender cannot recall the asset.
-    lag : int
-        Settlement days of the asset.
+    recall_days : int
+        Days from the recall to the delivery of the asset.
     horizon : int
         Last day of the closeout, ``T``.
 
@@ -107,12 +109,12 @@ def find_borrowed_return_day(*, maturity: int, grace: int | None, lag: int, hori
     """
     if grace is None:
         return min(maturity, horizon)
-    return min(maturity, horizon, max(1, grace + 1) + lag)
+    return min(maturity, horizon, max(1, grace + 1) + recall_days)
 
 
 @type_checker
 def find_lent_return_day(
-    *, maturity: int, grace: int | None, lag: int, horizon: int
+    *, maturity: int, grace: int | None, recall_days: int, horizon: int
 ) -> int | None:
     """Return the day a lent asset comes back, or ``None`` when it is of no use.
 
@@ -126,8 +128,8 @@ def find_lent_return_day(
     grace : int | None
         Days to the end of the grace period, ``0`` when it has ended, and ``None`` when the
         lender cannot recall the asset.
-    lag : int
-        Settlement days of the asset.
+    recall_days : int
+        Days from the recall to the delivery of the asset.
     horizon : int
         Last day of the closeout, ``T``.
 
@@ -138,7 +140,7 @@ def find_lent_return_day(
     """
     int_recalled = horizon + 1
     if grace is not None:
-        int_recalled = max(_INT_FIRST_DAY, grace + 1) + lag + 1
+        int_recalled = max(_INT_FIRST_DAY, grace + 1) + recall_days
     int_day = min(maturity, int_recalled)
     return int_day if int_day <= horizon else None
 
