@@ -1116,6 +1116,16 @@ strike numa compra, ou abaixo dele numa venda, é recusada, porque daria prêmio
 paridade entre compra e venda, um swap à taxa de mercado vale zero hoje, a ponta a 100% sem juro adicional
 acompanha o índice, e os dias dos fluxos das figuras 7.10 a 7.19.
 
+### Dias de saque repetidos em uma ponta em índice
+
+A B3 pode ter pregão em um dia sem liquidação bancária, e então o prazo em dias de saque se
+repete em duas colunas. Nas fórmulas `123` e `124`, com curva de carregamento de base 252, `H`
+é contado em dias de saque, o fator do contrato usa `T + H − T0`, que não muda de uma coluna
+para outra, e nada pede que `H` cresça a cada uma
+([Fórmulas 1.22, p. 47 a 49](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf#page=47)),
+então o pacote aceita a contagem repetida. Na base 360 os dias são corridos e têm de crescer:
+uma contagem repetida é um erro de entrada.
+
 ### Barreiras: o custo de carregamento das fórmulas 3.5 c
 
 Isto é uma **leitura do pacote**, não uma afirmação da B3.
