@@ -44,6 +44,60 @@ CORN_PATHS = np.array([[70.0, 69.0, 68.0, 68.0], [70.0, 71.0, 72.0, 72.0]])
 SCENARIOS = Scenarios({"corn": CORN_PATHS, "cattle": CORN_PATHS[::-1]})
 
 
+def _call(**kwargs: object) -> Option:
+    """Return a call struck at 100 on a level that goes from 100 to 110."""
+    dict_option = {
+        "symbol": "CALL",
+        "formula_id": 61,
+        "strike": Decimal(100),
+        "is_call": True,
+        "risk_factors": {0: "spot", 1: "rate", 4: "vol"},
+        "multiplier": Decimal(10),
+        "trading_unit": Decimal(1),
+        "daily_liquidity_limit": Decimal(1000),
+        "minimum_closeout_day": 2,
+        "days_to_maturity": 25,
+        "near_maturity_days": 1,
+        "rate_business_days": (30, 29, 28, 27, 26),
+        "optimized_closeout": False,
+        "liquidity_transition_day": None,
+        "independent_factors": frozenset(),
+        "independent_set": None,
+    }
+    return Option(**{**dict_option, **kwargs})
+
+
+_OPTION_SCENARIOS = Scenarios(
+    {
+        "spot": np.array([[100.0, 110, 110, 110, 110]]),
+        "rate": np.full((1, 5), 1.0),
+        "vol": np.full((1, 5), 0.2),
+    }
+)
+
+
+def _option_risk(*positions: OptionPosition, **kwargs: object) -> Decimal:
+    return calculate_risk(positions, scenarios=_OPTION_SCENARIOS, master_count=2, **kwargs).risk
+
+
+def _closeout_cost() -> Decimal:
+    """Return what ``core0`` asks for one written call, with a minimum margin adding nothing."""
+    return calculate_allocated(
+        [],
+        option_positions=[OptionPosition(_call(), -1)],
+        scenarios=_OPTION_SCENARIOS,
+        minimum_margins=[
+            MinimumMargin(
+                underlying="spot",
+                envelope_down=Decimal("-0.2"),
+                envelope_up=Decimal("0.2"),
+                neutral_price=Decimal(100),
+                minimum_delta=Decimal(0),
+            )
+        ],
+    ).risk
+
+
 def test_one_position_loses_what_core0_says() -> None:
     """With nothing to offset, the two modules agree."""
     positions = [Position(CORN, 3)]
@@ -271,60 +325,6 @@ def test_two_losses_too_large_to_add_raise() -> None:
     ]
     with pytest.raises(ValueError, match="too large"):
         calculate_risk(positions, scenarios=SCENARIOS, master_count=2)
-
-
-def _call(**kwargs: object) -> Option:
-    """Return a call struck at 100 on a level that goes from 100 to 110."""
-    dict_option = {
-        "symbol": "CALL",
-        "formula_id": 61,
-        "strike": Decimal(100),
-        "is_call": True,
-        "risk_factors": {0: "spot", 1: "rate", 4: "vol"},
-        "multiplier": Decimal(10),
-        "trading_unit": Decimal(1),
-        "daily_liquidity_limit": Decimal(1000),
-        "minimum_closeout_day": 2,
-        "days_to_maturity": 25,
-        "near_maturity_days": 1,
-        "rate_business_days": (30, 29, 28, 27, 26),
-        "optimized_closeout": False,
-        "liquidity_transition_day": None,
-        "independent_factors": frozenset(),
-        "independent_set": None,
-    }
-    return Option(**{**dict_option, **kwargs})
-
-
-_OPTION_SCENARIOS = Scenarios(
-    {
-        "spot": np.array([[100.0, 110, 110, 110, 110]]),
-        "rate": np.full((1, 5), 1.0),
-        "vol": np.full((1, 5), 0.2),
-    }
-)
-
-
-def _option_risk(*positions: OptionPosition, **kwargs: object) -> Decimal:
-    return calculate_risk(positions, scenarios=_OPTION_SCENARIOS, master_count=2, **kwargs).risk
-
-
-def _closeout_cost() -> Decimal:
-    """Return what ``core0`` asks for one written call, with a minimum margin adding nothing."""
-    return calculate_allocated(
-        [],
-        option_positions=[OptionPosition(_call(), -1)],
-        scenarios=_OPTION_SCENARIOS,
-        minimum_margins=[
-            MinimumMargin(
-                underlying="spot",
-                envelope_down=Decimal("-0.2"),
-                envelope_up=Decimal("0.2"),
-                neutral_price=Decimal(100),
-                minimum_delta=Decimal(0),
-            )
-        ],
-    ).risk
 
 
 def test_written_option_costs_its_closeout() -> None:

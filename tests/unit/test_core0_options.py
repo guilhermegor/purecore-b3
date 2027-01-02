@@ -169,6 +169,143 @@ def _balance_of_two_sets(*positions: OptionPosition, eligible: set[str]) -> Deci
     ).balance
 
 
+def _deposit(**kwargs: object) -> CollateralAsset:
+    return CollateralAsset(asset=_stock(**kwargs), quantity=10, liquid=True)
+
+
+def _expiring(*, maturity: int = 1, **kwargs: object) -> Option:
+    days = tuple(max(maturity - day, 0) for day in range(5))
+    return _option(
+        strike=Decimal(100),
+        days_to_maturity=maturity,
+        near_maturity_days=0,
+        rate_business_days=days,
+        **kwargs,
+    )
+
+
+def _margin_call(*, quantity: int, idx: list[float], option: Option) -> Decimal:
+    """Three calls struck at 100, with the underlying at 110, beside three futures."""
+    return calculate_balance(
+        [Position(_future(), 3)],
+        option_positions=[OptionPosition(option, quantity)],
+        scenarios=_scenarios(
+            spot=_paths([100, 110, 110, 110, 110]),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths(idx),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data()],
+    ).margin_call
+
+
+def _two_delays(day: int = 2) -> tuple[OptionPosition, OptionPosition]:
+    """Written calls far from the money: ``A`` is exercised on ``day``, ``B`` is traded on it."""
+    dict_terms = {
+        "days_to_maturity": day,
+        "near_maturity_days": 0,
+        "rate_business_days": tuple(max(day - done, 0) for done in range(5)),
+        "underlying_traded_spot": True,
+    }
+    cls_exercised = _option(symbol="A", minimum_closeout_day=day, **dict_terms)
+    cls_traded = _option(
+        symbol="B",
+        minimum_closeout_day=1,
+        daily_liquidity_limit=Decimal(0),
+        liquidity_transition_day=day,
+        daily_liquidity_limit_after_transition=Decimal(1000),
+        **dict_terms,
+    )
+    return OptionPosition(cls_exercised, -1), OptionPosition(cls_traded, -1)
+
+
+def _margin_of_the_set(*positions: OptionPosition) -> Decimal:
+    """Hold them beside a future that credits on D+4."""
+    return calculate_balance(
+        [Position(_future(minimum_closeout_day=3), 40)],
+        option_positions=positions,
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            rate=np.full((1, 5), 1.0),
+            vol=np.full((1, 5), 0.2),
+            idx=_paths([100, 100, 100, 101, 101]),
+        ),
+        collateral=Decimal(0),
+        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
+    ).margin_call
+
+
+_EXPIRING_ON_D1 = {
+    "days_to_maturity": 1,
+    "near_maturity_days": 0,
+    "rate_business_days": (1, 0, 0, 0, 0),
+}
+
+
+def _foreign(**kwargs: object) -> Option:
+    dict_option = {
+        "formula_id": 69,
+        "strike": Decimal(100),
+        "risk_factors": {0: "spot", 1: "rate", 3: "fx", 4: "vol"},
+        "underlying_traded_spot": False,
+    }
+    return _option(**{**dict_option, **kwargs})
+
+
+def _foreign_scenarios(*, idx: list[float]) -> Scenarios:
+    """Underlying at 110, no interest, almost no volatility, and R$ 5 then R$ 6 per unit."""
+    return _scenarios(
+        spot=_paths([100, 110, 110, 110, 110]),
+        rate=np.full((1, 5), 1.0),
+        vol=np.zeros((1, 5)),
+        fx=_paths([5, 5, 6, 6, 6]),
+        idx=_paths(idx),
+    )
+
+
+def _di_terms(**kwargs: object) -> DiTerms:
+    dict_terms = {
+        "underlying_rate_factor": "future",
+        "underlying_rate_business_days": (68, 67, 66, 65, 64),
+        "calendar_days": (14, 13, 12, 11, 10),
+        "underlying_calendar_days": (101, 100, 99, 98, 97),
+    }
+    return DiTerms(**{**dict_terms, **kwargs})
+
+
+def _di_option(**kwargs: object) -> Option:
+    dict_option = {
+        "formula_id": 63,
+        "strike": Decimal("0.10"),
+        "risk_factors": {1: "short", 4: "vol"},
+        "multiplier": Decimal(1),
+        "trading_unit": Decimal(100000),
+        "near_maturity_days": 0,
+        "rate_business_days": (8, 7, 6, 5, 4),
+        "underlying_traded_spot": False,
+        "di_terms": _di_terms(),
+    }
+    return _option(**{**dict_option, **kwargs})
+
+
+def _di_margin_call(cls_option: Option, *, short_factor: float, future_factor: float) -> Decimal:
+    """Hold three bought options beside three futures that pay 60,000 on D+3."""
+    return calculate_balance(
+        [Position(_future(multiplier=Decimal(1000)), 3)],
+        option_positions=[OptionPosition(cls_option, 3)],
+        scenarios=_scenarios(
+            spot=_paths([100] * 5),
+            vol=np.full((1, 5), 0.1),
+            rate=np.full((1, 5), 1.0),
+            short=np.full((1, 5), short_factor),
+            future=np.full((1, 5), future_factor),
+            idx=_paths([100, 100, 80, 80, 80]),
+        ),
+        collateral=Decimal(0),
+    ).margin_call
+
+
 def test_written_option_pays_the_premium_of_the_closeout_day() -> None:
     """Three contracts bought back on D+2, in the scenario where the price rose."""
     decimal_risk = _risk(OptionPosition(_option(), -3))
@@ -603,10 +740,6 @@ def test_set_that_is_only_partly_eligible_raises_when_the_rule_changes_it() -> N
         )
 
 
-def _deposit(**kwargs: object) -> CollateralAsset:
-    return CollateralAsset(asset=_stock(**kwargs), quantity=10, liquid=True)
-
-
 def test_collateral_pays_the_premium_of_a_written_option() -> None:
     """Ten shares are sold beside the reversal of the option: the balance gains their price."""
     cls_position = OptionPosition(_option(), -3)
@@ -664,33 +797,6 @@ def test_volatility_at_or_below_zero_is_the_minimum_value(float_volatility: floa
         for float_level in (float_volatility, 1e-7)
     ]
     assert list_risks[0] == list_risks[1]
-
-
-def _expiring(*, maturity: int = 1, **kwargs: object) -> Option:
-    days = tuple(max(maturity - day, 0) for day in range(5))
-    return _option(
-        strike=Decimal(100),
-        days_to_maturity=maturity,
-        near_maturity_days=0,
-        rate_business_days=days,
-        **kwargs,
-    )
-
-
-def _margin_call(*, quantity: int, idx: list[float], option: Option) -> Decimal:
-    """Three calls struck at 100, with the underlying at 110, beside three futures."""
-    return calculate_balance(
-        [Position(_future(), 3)],
-        option_positions=[OptionPosition(option, quantity)],
-        scenarios=_scenarios(
-            spot=_paths([100, 110, 110, 110, 110]),
-            rate=np.full((1, 5), 1.0),
-            vol=np.full((1, 5), 0.2),
-            idx=_paths(idx),
-        ),
-        collateral=Decimal(0),
-        minimum_margins=[_margin_data()],
-    ).margin_call
 
 
 @pytest.mark.parametrize(
@@ -758,42 +864,6 @@ def test_signalling_nan_names_the_field(field: str) -> None:
         _option(**kwargs)
 
 
-def _two_delays(day: int = 2) -> tuple[OptionPosition, OptionPosition]:
-    """Written calls far from the money: ``A`` is exercised on ``day``, ``B`` is traded on it."""
-    dict_terms = {
-        "days_to_maturity": day,
-        "near_maturity_days": 0,
-        "rate_business_days": tuple(max(day - done, 0) for done in range(5)),
-        "underlying_traded_spot": True,
-    }
-    cls_exercised = _option(symbol="A", minimum_closeout_day=day, **dict_terms)
-    cls_traded = _option(
-        symbol="B",
-        minimum_closeout_day=1,
-        daily_liquidity_limit=Decimal(0),
-        liquidity_transition_day=day,
-        daily_liquidity_limit_after_transition=Decimal(1000),
-        **dict_terms,
-    )
-    return OptionPosition(cls_exercised, -1), OptionPosition(cls_traded, -1)
-
-
-def _margin_of_the_set(*positions: OptionPosition) -> Decimal:
-    """Hold them beside a future that credits on D+4."""
-    return calculate_balance(
-        [Position(_future(minimum_closeout_day=3), 40)],
-        option_positions=positions,
-        scenarios=_scenarios(
-            spot=_paths([100] * 5),
-            rate=np.full((1, 5), 1.0),
-            vol=np.full((1, 5), 0.2),
-            idx=_paths([100, 100, 100, 101, 101]),
-        ),
-        collateral=Decimal(0),
-        minimum_margins=[_margin_data(minimum_delta=Decimal(1))],
-    ).margin_call
-
-
 @pytest.mark.parametrize("order", [slice(None), slice(None, None, -1)])
 def test_minimum_margin_of_a_set_paid_on_two_days_raises(order: slice) -> None:
     """No page says how the correction is split, and the order must not choose."""
@@ -858,39 +928,11 @@ def test_option_on_a_future_need_not_say_its_underlying(formula_id: int) -> None
     assert _risk(OptionPosition(cls_option, -3)) == Decimal("300.00")
 
 
-@pytest.mark.parametrize("formula_id", [62, 65])
+@pytest.mark.parametrize("formula_id", [62, 63, 65, 69])
 def test_option_on_a_future_cannot_be_on_a_spot_asset(formula_id: int) -> None:
     """True would pay its exercise a day late."""
     with pytest.raises(ValueError, match="CALL130: formula .* is an option on a future"):
         _option(formula_id=formula_id, underlying_traded_spot=True)
-
-
-_EXPIRING_ON_D1 = {
-    "days_to_maturity": 1,
-    "near_maturity_days": 0,
-    "rate_business_days": (1, 0, 0, 0, 0),
-}
-
-
-def _foreign(**kwargs: object) -> Option:
-    dict_option = {
-        "formula_id": 69,
-        "strike": Decimal(100),
-        "risk_factors": {0: "spot", 1: "rate", 3: "fx", 4: "vol"},
-        "underlying_traded_spot": False,
-    }
-    return _option(**{**dict_option, **kwargs})
-
-
-def _foreign_scenarios(*, idx: list[float]) -> Scenarios:
-    """Underlying at 110, no interest, almost no volatility, and R$ 5 then R$ 6 per unit."""
-    return _scenarios(
-        spot=_paths([100, 110, 110, 110, 110]),
-        rate=np.full((1, 5), 1.0),
-        vol=np.zeros((1, 5)),
-        fx=_paths([5, 5, 6, 6, 6]),
-        idx=_paths(idx),
-    )
 
 
 @pytest.mark.parametrize(
@@ -938,48 +980,6 @@ def test_exchange_rate_that_is_not_positive_raises(rate: float) -> None:
     )
     with pytest.raises(ValueError, match="CALL130: exchange_rate"):
         _risk(OptionPosition(_foreign(), 3), scenarios=cls_scenarios)
-
-
-def _di_terms(**kwargs: object) -> DiTerms:
-    dict_terms = {
-        "underlying_rate_factor": "future",
-        "underlying_rate_business_days": (68, 67, 66, 65, 64),
-        "calendar_days": (14, 13, 12, 11, 10),
-        "underlying_calendar_days": (101, 100, 99, 98, 97),
-    }
-    return DiTerms(**{**dict_terms, **kwargs})
-
-
-def _di_option(**kwargs: object) -> Option:
-    dict_option = {
-        "formula_id": 63,
-        "strike": Decimal("0.10"),
-        "risk_factors": {1: "short", 4: "vol"},
-        "multiplier": Decimal(1),
-        "trading_unit": Decimal(100000),
-        "near_maturity_days": 0,
-        "rate_business_days": (8, 7, 6, 5, 4),
-        "underlying_traded_spot": False,
-        "di_terms": _di_terms(),
-    }
-    return _option(**{**dict_option, **kwargs})
-
-
-def _di_margin_call(cls_option: Option, *, short_factor: float, future_factor: float) -> Decimal:
-    """Hold three bought options beside three futures that pay 60,000 on D+3."""
-    return calculate_balance(
-        [Position(_future(multiplier=Decimal(1000)), 3)],
-        option_positions=[OptionPosition(cls_option, 3)],
-        scenarios=_scenarios(
-            spot=_paths([100] * 5),
-            vol=np.full((1, 5), 0.1),
-            rate=np.full((1, 5), 1.0),
-            short=np.full((1, 5), short_factor),
-            future=np.full((1, 5), future_factor),
-            idx=_paths([100, 100, 80, 80, 80]),
-        ),
-        collateral=Decimal(0),
-    ).margin_call
 
 
 @pytest.mark.parametrize(

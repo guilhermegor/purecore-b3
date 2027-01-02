@@ -166,7 +166,7 @@ Uma opção listada com o prêmio pago na operação. Os campos de liquidez, pra
 | `risk_factors` | `0` preço do ativo-objeto (ou do futuro, em `62` e `65`), `1` fator de juro, `2` fator de carregamento (só `60` e `64`), `3` reais por unidade da moeda estrangeira (só `69`) e `4` a volatilidade anual da opção, como fração: 20% ao ano é `0.20`, e não `20`, que dá uma margem errada sem aviso |
 | `multiplier` e `trading_unit` | o `M` e o `N` da fórmula; `N` é `1` fora da `60` |
 | `rate_business_days` | dias de saque que restam hoje e em cada dia de D+1 a D+T, zero no dia do vencimento; vem de [`count_closeout_terms`](calendar.md) |
-| `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
+| `underlying_traded_spot` | opcional: `True` se o ativo-objeto é ação, unit ou cota de ETF, negociado no mercado à vista; `False` se não. Obrigatório na opção das fórmulas `60`, `61` e `64` (à vista, índice e moeda) que vence até o `minimum_closeout_day`. Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`. |
 
 Um fator ou conjunto independente levanta `UncoveredPositionError`, também quando é outra posição que declara
 um dos fatores da opção independente ou em um conjunto.

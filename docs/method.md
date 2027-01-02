@@ -915,7 +915,7 @@ A opção que vence antes do primeiro dia em que pode ser negociada não é ence
 O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
 vencimento tem de ser zero.
 
-Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
+Nas fórmulas `62`, `63`, `65` e `69`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
 
 Nas opções sobre ações, units e cotas de ETF (`underlying_traded_spot=True`), o exercício até o prazo mínimo,
 inclusive, é pago **dois** dias depois, sem limite diário:

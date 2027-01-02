@@ -505,12 +505,7 @@ def _check_option_ranges(cls_option: Option) -> None:
     _check_maturity_day(cls_option)
     if cls_option.formula_id in _SET_ON_FUTURES:
         _set_on_future(cls_option)
-    require(
-        (cls_option.di_terms is not None) == (cls_option.formula_id == _INT_DI_OPTION),
-        message=f"{cls_option.symbol}: di_terms goes with formula 63, and only with it",
-    )
-    if cls_option.di_terms is not None:
-        _check_di_option(cls_option, cls_terms=cls_option.di_terms)
+    _check_di_terms(cls_option)
 
 
 @type_checker
@@ -528,6 +523,23 @@ def _set_on_future(cls_option: Option) -> None:
         "so underlying_traded_spot cannot be True",
     )
     store_fields(cls_option, dict_values={"underlying_traded_spot": False})
+
+
+@type_checker
+def _check_di_terms(cls_option: Option) -> None:
+    """Refuse an underlying future where none belongs, or a missing or wrong one.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option, with its fields already stored.
+    """
+    require(
+        (cls_option.di_terms is not None) == (cls_option.formula_id == _INT_DI_OPTION),
+        message=f"{cls_option.symbol}: di_terms goes with formula 63, and only with it",
+    )
+    if cls_option.di_terms is not None:
+        _check_di_option(cls_option, cls_terms=cls_option.di_terms)
 
 
 @type_checker

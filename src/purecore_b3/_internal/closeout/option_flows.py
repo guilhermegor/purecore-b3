@@ -93,7 +93,7 @@ def _require_one_answer(options: Sequence[Option]) -> None:
     """
     dict_said: dict[str, bool] = {}
     for cls_option in (said for said in options if said.underlying_traded_spot is not None):
-        str_underlying = cls_option.risk_factors[_INT_PRICE]
+        str_underlying = _find_underlying(cls_option)
         bool_spot = bool(cls_option.underlying_traded_spot)
         require(
             dict_said.setdefault(str_underlying, bool_spot) == bool_spot,
