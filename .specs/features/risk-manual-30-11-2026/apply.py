@@ -222,8 +222,13 @@ def kind_of(url: str) -> str | None:
 def document_before(text: str) -> str:
     """Return the kind of the document named last, close enough before a page number."""
     section = re.split(r"\n#{2,4} ", text[-2000:])[-1]
-    names = [match.lastgroup for match in NAME.finditer(section)]
-    return names[-1] if names else ""
+    names = list(NAME.finditer(section))
+    if not names:
+        return ""
+    kind = names[-1].lastgroup
+    if kind is None:
+        raise ValueError(f"{names[-1][0]!r} matched no kind of document")
+    return kind
 
 
 def set_pages(chunk: str, *, move: Move, kind: str, first: int | None, where: str) -> str:
