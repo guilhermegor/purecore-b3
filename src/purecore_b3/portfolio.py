@@ -211,6 +211,26 @@ class Future(metaclass=TypeChecker):
         _check_ranges(self)
 
 
+_SET_ON_FUTURES = frozenset({62, 65})
+
+
+@type_checker
+def _as_float(amount: Decimal) -> float:
+    """Return an amount as a float, and a signalling NaN as NaN.
+
+    Parameters
+    ----------
+    amount : Decimal
+        A field of a contract.
+
+    Returns
+    -------
+    float
+        The same number. ``float`` alone raises on a signalling NaN, without naming the field.
+    """
+    return float("nan") if amount.is_snan() else float(amount)
+
+
 @type_checker
 def _check_ranges(cls_future: Future | Option) -> None:
     """Refuse a field of a future outside its range.
@@ -221,10 +241,11 @@ def _check_ranges(cls_future: Future | Option) -> None:
         The contract, with its fields already stored.
     """
     dict_valid = {
-        "multiplier must be positive and finite": 0 < float(cls_future.multiplier) < inf,
-        "trading_unit must be positive and finite": 0 < float(cls_future.trading_unit) < inf,
+        "multiplier must be positive and finite": 0 < _as_float(cls_future.multiplier) < inf,
+        "trading_unit must be positive and finite": 0 < _as_float(cls_future.trading_unit) < inf,
         "daily_liquidity_limit must be zero or more, and finite": (
-            float(cls_future.daily_liquidity_limit) < inf and cls_future.daily_liquidity_limit >= 0
+            _as_float(cls_future.daily_liquidity_limit) < inf
+            and cls_future.daily_liquidity_limit >= 0
         ),
         "minimum_closeout_day must be positive": cls_future.minimum_closeout_day > 0,
         "days_to_maturity must be positive": cls_future.days_to_maturity > 0,
@@ -247,7 +268,7 @@ def _check_ranges(cls_future: Future | Option) -> None:
             or cls_future.liquidity_transition_day is not None
         ),
         "daily_liquidity_limit_after_transition must be zero or more, and finite": (
-            0 <= float(cls_future.daily_liquidity_limit_after_transition or 0) < inf
+            0 <= _as_float(cls_future.daily_liquidity_limit_after_transition or Decimal(0)) < inf
             and (cls_future.daily_liquidity_limit_after_transition or 0) >= 0
         ),
         "independent_factors must be qualifiers of risk_factors": (
@@ -357,6 +378,12 @@ class Option(metaclass=TypeChecker):
         As in :attr:`Future.closeout_group`.
     daily_liquidity_limit_after_transition : Decimal | None
         As in :attr:`Future.daily_liquidity_limit_after_transition`.
+    underlying_traded_spot : bool | None
+        Whether the underlying is a stock, a unit or an ETF share, traded in the spot equity
+        market. Needed only by an option that matures up to its ``minimum_closeout_day``: its
+        exercise is paid two days after the maturity, and that of the others one day after. An
+        option of formula ``62`` or ``65`` is on a future: ``None`` is stored as ``False``, and
+        ``True`` is refused.
     """
 
     symbol: str
@@ -377,6 +404,7 @@ class Option(metaclass=TypeChecker):
     independent_set: str | None
     closeout_group: str | None = None
     daily_liquidity_limit_after_transition: Decimal | None = None
+    underlying_traded_spot: bool | None = None
 
     def __post_init__(self) -> None:
         """Refuse a field of the wrong type or outside its range."""
@@ -413,7 +441,7 @@ def _check_option_ranges(cls_option: Option) -> None:
         The option, with its fields already stored.
     """
     require(
-        0 <= float(cls_option.strike) < inf,
+        0 <= _as_float(cls_option.strike) < inf,
         message=f"{cls_option.symbol}: strike must be zero or more, and finite",
     )
     tuple_days = cls_option.rate_business_days
@@ -426,6 +454,25 @@ def _check_option_ranges(cls_option: Option) -> None:
         message=f"{cls_option.symbol}: rate_business_days counts down to zero, today first",
     )
     _check_maturity_day(cls_option)
+    if cls_option.formula_id in _SET_ON_FUTURES:
+        _set_on_future(cls_option)
+
+
+@type_checker
+def _set_on_future(cls_option: Option) -> None:
+    """Answer that the underlying of an option on a future is not traded in the spot market.
+
+    Parameters
+    ----------
+    cls_option : Option
+        An option of formula ``62`` or ``65``, with its fields already stored.
+    """
+    require(
+        not cls_option.underlying_traded_spot,
+        message=f"{cls_option.symbol}: formula {cls_option.formula_id} is an option on a future, "
+        "so underlying_traded_spot cannot be True",
+    )
+    store_fields(cls_option, dict_values={"underlying_traded_spot": False})
 
 
 @type_checker

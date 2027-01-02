@@ -593,8 +593,9 @@ exceção é a do empréstimo doado que volta direto para a carteira de garantia
 
 > "excluídas as posições a liquidar em D+1"
 >
-> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348) Combinada com a seção 4, há até quatro cálculos, e vale o pior,
-[Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348). `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
+> [Manual, seção 7.7.3, p. 348](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=348)
+
+Combinada com a seção 4, há até quatro cálculos, e vale o pior. `left_out` traz o símbolo de cada contrato ou ativo com algo fora da pior carteira.
 
 ### 8.8 Operações que o participante colateraliza ficam fora
 
@@ -898,6 +899,17 @@ A opção que vence antes do primeiro dia em que pode ser negociada não é ence
 
 O pacote lê a data de liquidação esperada como o dia seguinte ao vencimento. O `rate_business_days` do dia do
 vencimento tem de ser zero.
+
+Nas fórmulas `62` e `65`, que são sobre futuro, não precisa: o pacote assume `False` e recusa `True`.
+
+Nas opções sobre ações, units e cotas de ETF (`underlying_traded_spot=True`), o exercício até o prazo mínimo,
+inclusive, é pago **dois** dias depois, sem limite diário:
+
+> "o exercício gera somente uma liquidação financeira para dois dias referente ao valor intrínseco"
+>
+> [Manual, seção 7.4.2.4 (a), p. 283](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=283), com as figuras 7.42 e 7.43
+
+As versões 0.2.3 e 0.2.4 do pacote pagam essas opções um dia antes.
 
 Esta seção cita a versão **1.22** das Fórmulas, de dezembro de 2026:
 [CORE – Fórmulas e Mapeamentos](https://www.b3.com.br/data/files/DD/82/A9/DF/8A732A100E75222AAC094EA8/CORE%20-%20Formulas%20e%20Mapeamentos%20-%20V1.22.pdf).

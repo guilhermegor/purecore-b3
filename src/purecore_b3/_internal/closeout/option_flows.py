@@ -2,7 +2,9 @@
 
 Closing an option is one trade: a bought option is sold and a written one is bought back, and the
 premium of the day of the trade settles on the next day. An option that matures before the closeout
-can trade pays or receives its intrinsic value of the maturity day instead.
+can trade pays or receives its intrinsic value of the maturity day instead, one day later. An
+option on a stock that matures up to that day, inclusive, is exercised too, and paid two days
+later.
 
 References
 ----------
@@ -68,6 +70,30 @@ def check_options(
     for cls_position in positions:
         _check_coverage(cls_position.option, set_fixed=set_fixed)
         _check_levels(cls_position.option, cls_scenarios=cls_scenarios)
+    _require_one_answer([cls_position.option for cls_position in positions])
+
+
+@type_checker
+def _require_one_answer(options: Sequence[Option]) -> None:
+    """Refuse two options that contradict each other about one underlying.
+
+    What an underlying is does not depend on the maturity. An option that says nothing
+    contradicts nothing.
+
+    Parameters
+    ----------
+    options : Sequence[Option]
+        Every option, its levels already checked.
+    """
+    dict_said: dict[str, bool] = {}
+    for cls_option in (said for said in options if said.underlying_traded_spot is not None):
+        str_underlying = cls_option.risk_factors[_INT_PRICE]
+        bool_spot = bool(cls_option.underlying_traded_spot)
+        require(
+            dict_said.setdefault(str_underlying, bool_spot) == bool_spot,
+            message=f"{cls_option.symbol}: options on {str_underlying} disagree on "
+            "underlying_traded_spot",
+        )
 
 
 @type_checker
@@ -258,12 +284,113 @@ def _closed_each_day(cls_position: OptionPosition, *, int_horizon: int) -> NDArr
        p. 258: an option that matures before it can be traded counts its intrinsic value.
        https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=258
     """
-    cls_option = cls_position.option
-    int_end = min(cls_option.minimum_closeout_day, int_horizon + 1)
-    if 0 < cls_option.days_to_maturity < int_end:
+    if _is_exercised(cls_position.option, int_horizon=int_horizon):
         return _matured(cls_position, int_horizon=int_horizon)
     arr_open = open_quantities(cls_position, int_horizon=int_horizon)
     return arr_open - np.append(arr_open[1:], 0.0)
+
+
+@type_checker
+def _is_exercised(cls_option: Option, *, int_horizon: int) -> bool:
+    """Return whether the option ends by its exercise instead of a trade.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    bool
+        Whether it matures before it can be traded or, on a stock, up to that day.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If it matures up to its minimum closeout day and does not say what its underlying is.
+
+    References
+    ----------
+    .. [1] B3. *Manual de Administração de Risco da Câmara B3*, 06/07/2026, section 7.4.2.4 (a),
+       p. 282-283: on a stock, the exercise up to the minimum term, inclusive, is paid two days
+       later. Section 7.4.2.1 (b), p. 258-259: other options, before the minimum term, one day.
+       https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=282
+    """
+    int_maturity = cls_option.days_to_maturity
+    if not 0 < int_maturity <= min(cls_option.minimum_closeout_day, int_horizon):
+        return False
+    bool_spot = _read_spot(cls_option)
+    return bool_spot or int_maturity < cls_option.minimum_closeout_day
+
+
+@type_checker
+def _read_spot(cls_option: Option) -> bool:
+    """Return whether the underlying is traded in the spot equity market, as stated.
+
+    Parameters
+    ----------
+    cls_option : Option
+        An option that matures up to its minimum closeout day.
+
+    Returns
+    -------
+    bool
+        What was stated.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If nothing was.
+    """
+    if cls_option.underlying_traded_spot is None:
+        raise UncoveredPositionError(
+            f"{cls_option.symbol}: underlying_traded_spot is needed for an option that matures up "
+            "to the minimum closeout day"
+        )
+    return cls_option.underlying_traded_spot
+
+
+@type_checker
+def _find_delay(cls_option: Option, *, int_horizon: int) -> int:
+    """Return how many days after the trade or the maturity the option is paid.
+
+    Parameters
+    ----------
+    cls_option : Option
+        The option.
+    int_horizon : int
+        Last day of the closeout.
+
+    Returns
+    -------
+    int
+        Two for the exercise of an option on a stock, and one otherwise.
+    """
+    is_exercised = _is_exercised(cls_option, int_horizon=int_horizon)
+    return 2 if is_exercised and cls_option.underlying_traded_spot else 1
+
+
+@type_checker
+def _settle(arr_flows: NDArray[np.float64], *, int_delay: int) -> NDArray[np.float64]:
+    """Move some flows to the day they are paid.
+
+    Parameters
+    ----------
+    arr_flows : NDArray[np.float64]
+        On the day of the trade or of the maturity.
+    int_delay : int
+        Days until the payment, ``1`` or ``2``.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        The same flows later. What would fall after the last day stays on it.
+    """
+    for _ in range(int_delay):
+        arr_flows = settle_next_day(arr_flows)
+    return arr_flows
 
 
 @type_checker
@@ -303,7 +430,7 @@ def option_cash_flows(
     Returns
     -------
     NDArray[np.float64]
-        Reais: a row per scenario, and a column per day from D+1, on the day the premium settles.
+        Reais: a row per scenario, and a column per day from D+1, on the day of the payment.
     """
     arr_closed = _closed_each_day(cls_position, int_horizon=cls_scenarios.horizon)
     arr_flows = np.zeros((len(next(iter(cls_scenarios.levels.values()))), arr_closed.size))
@@ -311,7 +438,8 @@ def option_cash_flows(
         arr_flows[:, int_column] = arr_closed[int_column] * _premiums(
             cls_position.option, cls_scenarios=cls_scenarios, int_day=int(int_column) + 1
         )
-    return settle_next_day(arr_flows)
+    int_delay = _find_delay(cls_position.option, int_horizon=cls_scenarios.horizon)
+    return _settle(arr_flows, int_delay=int_delay)
 
 
 @type_checker
@@ -457,6 +585,48 @@ def _drop_reductions(
 
 
 @type_checker
+def _find_set_delay(
+    positions: Sequence[OptionPosition],
+    *,
+    arr_added: NDArray[np.float64],
+    int_day: int,
+    int_horizon: int,
+) -> int:
+    """Return when what the minimum margin changes in a set is paid.
+
+    Parameters
+    ----------
+    positions : Sequence[OptionPosition]
+        Options of one underlying and maturity.
+    arr_added : NDArray[np.float64]
+        What the rule changes, per scenario asked for.
+    int_day : int
+        Day on which the set closes.
+    int_horizon : int
+        Last day of the closeout. What would be paid after it is paid on it.
+
+    Returns
+    -------
+    int
+        Days after the close, leading to the day every option is paid on whenever there is
+        something to pay.
+
+    Raises
+    ------
+    UncoveredPositionError
+        If the rule changes a set whose options are paid on different days.
+    """
+    set_delays = {_find_delay(p.option, int_horizon=int_horizon) for p in positions}
+    set_days = {min(int_day + int_delay, int_horizon) for int_delay in set_delays}
+    if len(set_days) > 1 and _drop_noise(arr_added, int_decimals=8).any():
+        raise UncoveredPositionError(
+            f"{positions[0].option.symbol}: minimum margin of a set whose options are paid on "
+            "different days is not covered"
+        )
+    return min(set_delays)
+
+
+@type_checker
 def _group_flows(
     positions: Sequence[OptionPosition],
     *,
@@ -513,7 +683,10 @@ def _group_flows(
         arr_added = _drop_reductions(arr_added, str_underlying=cls_data.underlying)
     arr_flows = np.zeros((len(cls_scenarios.levels[cls_data.underlying]), int_horizon))
     arr_flows[list(int_rows), int(list_columns[0])] = -arr_added
-    return settle_next_day(arr_flows)
+    int_delay = _find_set_delay(
+        positions, arr_added=arr_added, int_day=int(list_columns[0]) + 1, int_horizon=int_horizon
+    )
+    return _settle(arr_flows, int_delay=int_delay)
 
 
 @type_checker
