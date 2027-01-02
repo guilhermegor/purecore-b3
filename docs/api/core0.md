@@ -14,14 +14,14 @@ Módulo `purecore_b3.core0`: margem de posições alocadas, com garantia deposit
 | `calculate_balance(...).balance` | `totalDeficitSurplus` | depois | depois | negativo é déficit, positivo é sobra |
 | `calculate_balance(...).margin_call` | o déficit de `totalDeficitSurplus` | depois | depois | zero ou positivo |
 
-## `calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=())`
+## `calculate_risk(positions, *, scenarios, asset_positions=(), option_positions=(), minimum_margins=(), otc_positions=())`
 
 Calcula a margem de uma carteira antes de qualquer garantia e devolve um `RiskResult`.
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
 | `positions` | sequência de `Position` | os futuros, com cada contrato no máximo uma vez; pode ser vazia |
-| `asset_positions` | sequência de `SpotTrade`, `Forward` e `Loan` | as [posições em ativos](#posicoes-em-ativos) |
+| `asset_positions` | sequência de `SpotTrade`, `Forward`, `Loan`, `Repurchase` e `BondTrade` | as [posições em ativos](#posicoes-em-ativos) |
 | `option_positions` | sequência de `OptionPosition` | [opções listadas](portfolio.md#option) com o prêmio pago na operação |
 | `minimum_margins` | sequência de `MinimumMargin` | uma por ativo-objeto com opção lançada |
 | `scenarios` | `Scenarios` | o caminho de cada fator de risco que os contratos usam |
@@ -194,6 +194,8 @@ print(result.margin_call)
 | `Loan` | `asset`, `quantity` (positiva no doador), `maturity`, `grace` (dias até o fim da carência, ou `None` se o doador não pode antecipar), `covered`, `to_collateral`, `payments` (proventos do ativo tomado) |
 | `CorporatePayment` | `amount` (reais por unidade devidos pelo tomador), `days_to_payment` (`1` é D+1) |
 | `Repurchase` | do devedor que falhou: `asset`, `quantity` (positiva), `debtor_price`, `creditor_price` (preços médios da ordem de recompra), `settlement_day` (liquidação da reversão, `1` é D+1) |
+| `PrivateBond` | `symbol`, `risk_factor` (preço em reais por unidade), `daily_liquidity_limit`, `independent`, `independent_set` |
+| `BondTrade` | `bond`, `quantity` (positiva na compra), `price` (reais por unidade, não percentual do valor de face); liquida em D+1. Falha de entrega não é coberta e não deve ser passada como operação |
 
 Os prazos são dias úteis contados de hoje: D+1 é `1`. Do cálculo de ativos, só a compra e a venda à vista a liquidar de dois
 ETFs de fator independente foram
@@ -201,7 +203,10 @@ ETFs de fator independente foram
 
 | Não coberto | O que acontece |
 |-------------|----------------|
-| renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
+| renda fixa pública, operações compromissadas, empréstimo de renda fixa | não há como informar; não descreva um título como `Asset` |
+| falha de entrega de renda fixa privada | não é coberta; não a passe como `BondTrade` |
+| renda fixa privada com quantidade acima do limite diário, ou fator ou conjunto independente | levanta `UncoveredPositionError` |
+| renda fixa privada em `core1`, `core2` ou `estimate_risk` | levanta `UncoveredPositionError` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | recompra de um ativo de fator independente, ou que liquida depois do último dia | levanta `UncoveredPositionError` |
 | recompra de renda fixa privada ou pública (cotas de ETF são cobertas) | não há como informar |

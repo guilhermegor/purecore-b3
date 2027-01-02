@@ -42,6 +42,7 @@ from purecore_b3._internal.closeout.strategy import (
 from purecore_b3._internal.utils.typing import TypeChecker, type_checker
 from purecore_b3._internal.validation import require, store_fields, validate_fields
 from purecore_b3.core0.assets import AssetPosition
+from purecore_b3.core0.bonds import BondTrade
 from purecore_b3.core0.risk import _CLS_CONTEXT, _DECIMAL_ZERO, _to_decimal, _truncate_to_cents
 from purecore_b3.errors import UncoveredPositionError
 from purecore_b3.operations import Rolling, Structured, _copy_series
@@ -146,7 +147,7 @@ def estimate_risk(
     *,
     scenarios: Scenarios,
     closeout: OptimisedCloseout,
-    asset_positions: Sequence[AssetPosition] = (),
+    asset_positions: Sequence[AssetPosition | BondTrade] = (),
     option_positions: Sequence[object] = (),
     otc_positions: Sequence[object] = (),
 ) -> RiskEstimate:
@@ -176,8 +177,8 @@ def estimate_risk(
         The path of every risk factor of the positions and hedges.
     closeout : OptimisedCloseout
         The parameters of the strategy.
-    asset_positions : Sequence[AssetPosition]
-        Must be empty: stocks and loans are not covered together with an estimate.
+    asset_positions : Sequence[AssetPosition | BondTrade]
+        Must be empty: stocks, loans and bonds are not covered together with an estimate.
     option_positions : Sequence[object]
         Must be empty: options are not covered together with an estimate.
     otc_positions : Sequence[object]
@@ -246,8 +247,8 @@ def _check_scope(
     """
     list_futures = [p.future for p in positions] + list(cls_closeout.hedges)
     dict_problems = {
-        "stocks, loans, options and OTC contracts with an estimate are not covered": int_others
-        > 0,
+        "stocks, loans, bonds, options and OTC contracts "
+        "with an estimate are not covered": int_others > 0,
         "independent factors and sets are not covered by the estimate": any(
             cls_future.independent_factors or cls_future.independent_set
             for cls_future in list_futures

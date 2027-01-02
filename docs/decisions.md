@@ -687,11 +687,36 @@ teria como conferir uma lista vazia.
 
 **Como conferir:** `test_covered_borrower_still_owes_the_payment`.
 
+### Renda fixa privada: o que a seção 7.4.2.3 não diz
+
+**O que a seção diz:** uma operação à vista a liquidar em D+1 é encerrada pela operação contrária, na mesma
+quantidade, ao preço do cenário, com um fluxo em D+1
+([Manual, seção 7.4.2.3, p. 280-281](https://www.b3.com.br/data/files/38/C7/92/BC/3508F910FC0436F9AC094EA8/Manual%20de%20Administracao%20de%20Risco%20da%20Camara%20B3.pdf#page=280)).
+
+**Leituras do pacote:**
+
+- as operações de um mesmo título se compensam, cada uma com o seu preço;
+- o preço é em reais por unidade, e não em percentual do valor de face;
+- a quantidade líquida acima de `daily_liquidity_limit` levanta erro: a seção não diz como dividir em dias;
+- fator ou conjunto independente levanta erro: o pacote ainda não faz a busca própria deles para o título;
+- o recurso de liquidez nunca se aplica ao título, mesmo que o símbolo esteja em `eligible`: a lista da p. 353 não
+  inclui renda fixa privada. A margem não fica menor por isso;
+- falha de entrega não é coberta, e não há como informá-la: não a passe como `BondTrade`.
+
+**O que foi rejeitado:** descrever o título como `Asset`. A recompra sairia em D+1 e liquidaria em D+2, e o crédito
+da venda em D+1 poderia compensar outro débito, com margem **menor** que a da figura 7.38.
+
+**Como conferir:** `test_one_flow_on_the_first_day` e `test_uncovered_trade_raises`, em
+[`test_core0_bonds.py`](https://github.com/guilhermegor/purecore-b3/blob/main/tests/unit/test_core0_bonds.py).
+Nenhum número foi comparado com o simulador da B3.
+
 ### O que falta nas posições em ativos
 
 | Não coberto | O que acontece |
 |-------------|----------------|
-| renda fixa privada e pública, operações compromissadas | não há como informar; não descreva um título como `Asset` |
+| renda fixa pública, operações compromissadas, empréstimo de renda fixa | não há como informar; não descreva um título como `Asset` |
+| falha de entrega de renda fixa privada | não é coberta; não a passe como `BondTrade`, porque o pacote não a distingue de uma operação |
+| renda fixa privada com quantidade acima do limite diário, ou fator ou conjunto independente | levanta `UncoveredPositionError` |
 | evento corporativo não informado em `Loan.payments` | o pacote não tem como notar, e a margem sai **menor** que a da B3 |
 | provento recebido pelo doador | não há como informar; o crédito não entra, e a margem não fica menor por isso |
 | recompra de renda fixa privada ou pública (cotas de ETF são cobertas) | não há como informar |
